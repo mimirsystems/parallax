@@ -15,8 +15,10 @@ Nothing to opt into: `img()` and `Image` find HDR files by their bytes when they
 | OpenEXR, Radiance HDR | always (linear light) | `image` |
 
 Apps with their own float pixels make one with `HdrImage::from_linear(width, height, &rgba)` (linear light, BT.709
-primaries, 1.0 = SDR white) and paint `img(Arc::new(RenderImage::from_hdr(image)))`. `HdrImage::render(headroom)`
-gives the tone mapped pixels; `tone_map(value, peak, headroom)` is the curve.
+primaries, 1.0 = SDR white) and paint `img(Arc::new(RenderImage::from_hdr(image)))`. A live frame (video, a 3D
+engine) that already holds half floats uses `HdrImage::from_linear_f16(width, height, &rgba16)`, whose pixels are
+`[gpui::f16; 4]`, so they are stored as they are. `HdrImage::render(headroom)` gives the tone mapped pixels;
+`tone_map(value, peak, headroom)` is the curve.
 
 Light is relative to SDR white at 203 nits (BT.2408): PQ is decoded to nits and divided by 203, HLG goes through its
 OOTF at 1000 nits. BT.2020 and Display P3 primaries are converted to BT.709 (values outside it stay, negative or

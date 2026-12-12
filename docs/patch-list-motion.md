@@ -66,7 +66,8 @@ Earlier patches: [patch-list.md](patch-list.md) (0001–0046) and [patch-list-na
 | [0177](../patches/0177-styled-css-transform.patch) | CSS transforms on `Styled` (`StyledTransform`: `rotate`, `scale`, `scale_xy`, `skew_x`, `translate_x`, `transform_origin`, `degrees`), painted through 0176 ([paint-transform-affine.md](paint-transform-affine.md)) |
 | [0178](../patches/0178-transform-hit-testing.patch) | Hitboxes follow CSS transforms: `with_element_transformation`, `HitSpace` on each hitbox, the hit test maps the mouse into it ([paint-transform-affine.md](paint-transform-affine.md#clipping-and-hit-testing)) |
 | [0179](../patches/0179-object-fit-copy.patch) | `ObjectFit` derives `Clone`, `Copy`, `Debug`, `PartialEq` and `Eq`, so one value serves several images |
+| [0210](../patches/0210-hdr-f16-live-frames.patch) | HDR images: `HdrImage::from_linear_f16(width, height, &[[f16; 4]])` takes linear light as half floats for live frames, `gpui::f16` re-exported; `from_linear` shares its check and peak scan ([hdr-images.md](hdr-images.md)) |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

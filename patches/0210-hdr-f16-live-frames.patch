@@ -1,0 +1,114 @@
+Subject: HDR images: an f16 entry point for live frames
+
+What: `HdrImage::from_linear_f16(width, height, &[[f16; 4]])` takes linear light in half floats as a decoder or an
+engine already has it, so a frame that changes every paint skips the `f32` conversion on the way in. `f16` is
+re-exported from the fork (gpui's `half` type). `HdrImage::from_linear` now converts its pixels and goes through the
+same check and peak scan, so both entries store the same `f16` pixels and render identically.
+
+Why: HDR video and 3D engines hand over `f16` frames; converting them to `f32` (and back to `f16` to store) was
+wasted work on every live frame, and there was no entry point for pixels already in the type GPUI uploads
+(docs/hdr-images.md).
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
+index 24b9844..5d656a9 100644
+--- a/gpui/src/gpui.rs
++++ b/gpui/src/gpui.rs
+@@ -147,7 +147,7 @@ pub use elements::*;
+ pub use executor::*;
+ pub use geometry::*;
+ pub use hdr::*;
+-pub use hdr_image::{HdrImage, HdrImageError, HeadroomStep, tone_map};
++pub use hdr_image::{HdrImage, HdrImageError, HeadroomStep, f16, tone_map};
+ pub use gestures::*;
+ pub use global::*;
+ pub use status_bar::StatusBarTapEvent;
+diff --git a/gpui/src/hdr_image.rs b/gpui/src/hdr_image.rs
+index c16a4e5..35496c9 100644
+--- a/gpui/src/hdr_image.rs
++++ b/gpui/src/hdr_image.rs
+@@ -15,7 +15,7 @@ use gainmap_math::{
+     Color, GainMapMetadata, K_PQ_MAX_NITS, K_SDR_WHITE_NITS, apply_gain, gainmap_weight,
+     pq_inv_oetf, pq_oetf, sample_map, srgb_inv_oetf, srgb_oetf,
+ };
+-use half::f16;
++pub use half::f16;
+ 
+ /// A window headroom rounded down to quarter stops: the key an HDR image's atlas tile is made for, so a headroom
+ /// that wanders a little (macOS moves it with the display brightness) reuses the tile.
+@@ -83,6 +83,29 @@ impl HdrImage {
+         width: u32,
+         height: u32,
+         pixels: &[[f32; 4]],
++    ) -> Result<Self, HdrImageError> {
++        Self::from_linear_f16_vec(
++            width,
++            height,
++            pixels.iter().map(|pixel| pixel.map(f16::from_f32)).collect(),
++        )
++    }
++
++    /// Like [`Self::from_linear`], from half-float pixels as a decoder or an engine already has them: a live frame
++    /// skips the `f32` conversion on the way in. [`f16`] is the pixel type both paths store.
++    pub fn from_linear_f16(
++        width: u32,
++        height: u32,
++        pixels: &[[f16; 4]],
++    ) -> Result<Self, HdrImageError> {
++        Self::from_linear_f16_vec(width, height, pixels.to_vec())
++    }
++
++    /// The check and the peak [`Self::from_linear`] and [`Self::from_linear_f16`] share.
++    fn from_linear_f16_vec(
++        width: u32,
++        height: u32,
++        pixels: Vec<[f16; 4]>,
+     ) -> Result<Self, HdrImageError> {
+         if pixels.len() != width as usize * height as usize {
+             return Err(HdrImageError::WrongPixelCount {
+@@ -93,15 +116,15 @@ impl HdrImage {
+         }
+         let peak = pixels
+             .iter()
+-            .map(|[r, g, b, _]| r.max(*g).max(*b))
++            .map(|pixel| {
++                let [r, g, b, _] = pixel.map(f16::to_f32);
++                r.max(g).max(b)
++            })
+             .fold(0.0f32, f32::max);
+         Ok(Self {
+             width,
+             height,
+-            source: HdrSource::Linear {
+-                pixels: pixels.iter().map(|p| p.map(f16::from_f32)).collect(),
+-                peak,
+-            },
++            source: HdrSource::Linear { pixels, peak },
+         })
+     }
+ 
+@@ -421,4 +444,23 @@ mod tests {
+             })
+         );
+     }
++
++    #[test]
++    fn half_float_pixels_make_the_same_image() {
++        let linear = [[3.0, 3.0, 3.0, 1.0], [0.5, 0.25, 0.0, 0.5]];
++        let half: [[f16; 4]; 2] = linear.map(|pixel| pixel.map(f16::from_f32));
++        let from_f32 = HdrImage::from_linear(2, 1, &linear).expect("two pixels");
++        let from_f16 = HdrImage::from_linear_f16(2, 1, &half).expect("two pixels");
++        // Both paths store the same f16 pixels, so every rendition is identical.
++        assert_eq!(from_f32.render(4.0), from_f16.render(4.0));
++        assert_eq!(from_f32.sdr_bgra8(), from_f16.sdr_bgra8());
++        assert_eq!(
++            HdrImage::from_linear_f16(2, 2, &half).map(|_| ()),
++            Err(HdrImageError::WrongPixelCount {
++                width: 2,
++                height: 2,
++                pixels: 2
++            })
++        );
++    }
+ }

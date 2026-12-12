@@ -7,6 +7,11 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+### Added
+
+- `gpui::HdrImage::from_linear_f16` and the `gpui::f16` re-export: linear HDR pixels as half floats, so a live frame
+  skips the `f32` conversion on the way in (fork patch 0210).
+
 ### Fixed
 
 - `parallax-widgets`: a finished Cupertino refresh puts the content back (its inset was left behind); an empty detent
