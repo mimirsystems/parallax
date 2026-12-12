@@ -288,6 +288,16 @@ impl Run<'_> {
                 *slot = None;
                 continue;
             }
+            // A non-solid background (a gradient, a pattern) changes at once: drop a solid slot instead of treating
+            // the `None` the reader gives as a removal and fading the old colour to transparent.
+            let non_solid_background = channel.props == Props::BACKGROUND
+                && style.background.as_ref().is_some_and(|fill| {
+                    fill.color().is_none_or(|color| color.as_solid().is_none())
+                });
+            if non_solid_background {
+                *slot = None;
+                continue;
+            }
             let target = (channel.read)(style, self.rem);
             let start = self
                 .frame

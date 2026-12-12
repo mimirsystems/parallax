@@ -27,6 +27,12 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-motion`: a zero-width `Interval` is a step at its point instead of NaN (and a debug panic);
   `springify().damping_ratio(..)` applies without a duration.
 - `parallax-passkeys` on Windows: `attestation: "enterprise"` falls back to none, as Chromium does, instead of direct.
+- `parallax-style`: a shared layout morph records layout-space bounds, so scrolling alone no longer starts it offset
+  by the scroll delta; a gradient background replaces a solid at once instead of fading the solid to transparent.
+- `parallax-system`: an empty share text no longer adds a leading newline to the copied/emailed body.
+- `parallax-inlay-pdf` (web): a page index cannot overflow its `#page=`; `parallax-inlay-video`: metadata changes
+  reach the OS controls while paused and an empty title/artist clears them; `parallax-inlay-camera` (web): the
+  barcode scanner stops with the camera.
 
 ## [0.9.0] - 2026-12-12
 

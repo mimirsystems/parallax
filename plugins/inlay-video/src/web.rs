@@ -321,8 +321,8 @@ impl InlayImplementedInRust for Player {
         }
         self.video.set_loop(props.looping);
         if mask & (VideoPlayerProps::NOW_PLAYING_TITLE | VideoPlayerProps::NOW_PLAYING_ARTIST) != 0
-            && !(props.now_playing_title.is_empty() && props.now_playing_artist.is_empty())
         {
+            // Both empty clears the OS controls too.
             self.name(&props);
         }
         if mask & VideoPlayerProps::SECONDS_BETWEEN_TIME_UPDATES != 0 {
