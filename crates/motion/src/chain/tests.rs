@@ -463,15 +463,14 @@ fn springify_runs_on_a_spring() {
         }
     );
     assert_eq!(physical.spring().mass, 1.);
-    // `dampingRatio` without a duration is damping for the default stiffness: `c = 2ζ√(km)`.
+    // `dampingRatio` without a duration takes Reanimated's default duration, like a duration spring.
     let ratio = FadeIn.springify().damping_ratio(0.5).spring();
-    let mut checked = false;
-    if let SpringForm::Physical { stiffness, damping } = ratio.form {
-        checked = (damping - 2. * 0.5 * (stiffness * ratio.mass).sqrt()).abs() < 1e-3;
-    }
-    assert!(
-        checked,
-        "a ratio with no duration stays physical, with c = 2ζ√(km)"
+    assert_eq!(
+        ratio.form,
+        SpringForm::Duration {
+            duration: ms(550),
+            damping_ratio: 0.5
+        }
     );
 }
 

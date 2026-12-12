@@ -47,7 +47,12 @@ pub(crate) fn target_radius(size: gpui::Size<Pixels>, origin: Point<Pixels>) -> 
 }
 
 fn interval(elapsed: Duration, begin: Duration, end: Duration) -> f32 {
-    ((elapsed.as_secs_f32() - begin.as_secs_f32()) / (end - begin).as_secs_f32()).clamp(0., 1.)
+    let span = end.saturating_sub(begin).as_secs_f32();
+    if span <= 0. {
+        // A zero-length interval is already complete (an instant ripple), not 0/0 = NaN.
+        return if elapsed < begin { 0. } else { 1. };
+    }
+    ((elapsed.as_secs_f32() - begin.as_secs_f32()) / span).clamp(0., 1.)
 }
 
 /// The ripple `since_down` after the press, `since_up` after the release (`None` while held), in a box of `size`
@@ -335,10 +340,23 @@ pub(crate) fn pressable<E: gpui::Styled + gpui::ParentElement>(
         radii,
         corner_shape: style.corner_shape.unwrap_or_default(),
     };
-    surface
-        .relative()
-        .overflow_hidden()
-        .child(ink(id, tokens, shape, hovered, focused, window, cx))
+    // `InkTokens::color`'s `None` is the part's own text colour, so a filled button's ripple matches its label.
+    let color = tokens
+        .color
+        .or(style.text.color)
+        .unwrap_or(cx.theme().colors.foreground);
+    surface.relative().overflow_hidden().child(ink(
+        id,
+        InkTokens {
+            color: Some(color),
+            ..tokens
+        },
+        shape,
+        hovered,
+        focused,
+        window,
+        cx,
+    ))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -381,8 +399,8 @@ fn paint(
                 ) else {
                     return false;
                 };
-                // Held and fully grown: nothing moves, so no frame is asked for.
-                moving |= press.up.is_some() || now - press.down < spec.radius;
+                // Held and fully grown and faded in: nothing moves, so no frame is asked for.
+                moving |= press.up.is_some() || now - press.down < spec.radius.max(spec.fade_in);
                 let center = point(bounds.origin.x + f.center.x, bounds.origin.y + f.center.y);
                 let mut path = gpui::PathBuilder::fill();
                 for (i, at) in clipped_ripple(center, f.radius, bounds, radii)
@@ -413,6 +431,24 @@ mod tests {
     use gpui::size;
 
     const SIZE: gpui::Size<Pixels> = size(px(100.), px(40.));
+
+    #[test]
+    fn a_zero_duration_ink_interval_is_finite() {
+        let spec = InkRipple {
+            radius: Duration::ZERO,
+            fade_in: Duration::ZERO,
+            ..InkRipple::FLUTTER
+        };
+        let got = frame(&spec, SIZE, point(px(10.), px(10.)), Duration::ZERO, None)
+            .expect("an instant ripple starts");
+        assert_eq!(got.alpha, 1., "an instant fade-in is complete");
+        assert!(f32::from(got.radius).is_finite(), "radius {:?}", got.radius);
+        assert!(
+            f32::from(got.center.x).is_finite() && f32::from(got.center.y).is_finite(),
+            "centre {:?}",
+            got.center
+        );
+    }
 
     #[test]
     fn target_radius_reaches_the_farthest_corner() {

@@ -353,6 +353,10 @@ impl Motion for CarouselModel {
     fn step(&mut self, dt: f32) {
         self.axis.page = self.metrics.pitch();
         self.axis.lo = -(self.n.saturating_sub(1) as f32) * self.metrics.pitch();
+        // Pages can go: a rest beyond the last one heads back to the last page still shown.
+        if let Some(rest) = self.axis.rest {
+            self.axis.rest = Some(rest.clamp(self.axis.lo, self.axis.hi));
+        }
         let tune = self.tuning.axis;
         self.axis.step(&tune, dt);
         // The marker's leading edge follows the pages exactly; its trailing edge springs after it.
@@ -637,5 +641,20 @@ impl RenderOnce for ElasticCarousel {
                     carousel_parts(model, (f32::from(b.origin.x), f32::from(b.origin.y)), s)
                 },
             ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Dropping pages moves a rest beyond the new last page back to it, instead of settling off the end.
+    #[test]
+    fn dropping_pages_clamps_the_rest() {
+        let mut model = CarouselModel::new(CarouselMetrics::default(), 3, 0.);
+        model.axis.rest = Some(-2. * model.metrics.pitch());
+        model.n = 1;
+        model.step(1. / 60.);
+        assert_eq!(model.axis.rest, Some(0.));
     }
 }

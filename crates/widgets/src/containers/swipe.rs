@@ -297,7 +297,14 @@ impl Motion for SwipeModel {
                     // Snaps open or shut by where the finger would stop: past half the reach is open.
                     let stop = self.axis.pos.x + self.axis.vel / tune.drag;
                     self.axis.up(&tune);
-                    self.axis.rest = Some(if stop < -reach / 2. { -reach } else { 0. });
+                    let rest = if stop < -reach / 2. { -reach } else { 0. };
+                    self.axis.rest = Some(rest);
+                    // A flick faster than the spring can absorb would cross the rest and bounce; clamp it.
+                    let gap = rest - self.axis.pos.x;
+                    let top = tune.settle.0.sqrt() * gap.abs();
+                    if gap * self.axis.pos.v > 0. && self.axis.pos.v.abs() > top {
+                        self.axis.pos.v = top * gap.signum();
+                    }
                 }
             }
             Act::Ptr(Ptr::Wheel(..) | Ptr::Leave) => {}
@@ -550,5 +557,30 @@ impl RenderOnce for ElasticSwipe {
                     swipe_parts(model, (f32::from(b.origin.x), f32::from(b.origin.y)), s, 0.)
                 },
             ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fast flick toward the closed edge does not cross it and bounce back.
+    #[test]
+    fn a_fast_flick_does_not_overshoot() {
+        let mut model = SwipeModel::new(SwipeMetrics::default(), 1, 0.);
+        let reach = model.metrics.reach(1);
+        model.axis.down(0.);
+        model.axis.pos = SpringState {
+            x: -reach / 2.,
+            v: 2000.,
+        };
+        model.axis.vel = 2000.;
+        model.input(Act::Ptr(Ptr::Up));
+        let mut max = model.axis.pos.x;
+        for _ in 0..600 {
+            model.step(1. / 60.);
+            max = max.max(model.axis.pos.x);
+        }
+        assert!(max <= 1e-3, "crossed the closed edge by {max}");
     }
 }

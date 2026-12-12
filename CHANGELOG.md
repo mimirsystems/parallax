@@ -23,9 +23,16 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   offered years; a narrow time dial classifies its inner ring as it paints; a non-finite progress bound does not
   panic; a snapped value never falls below its minimum; a switch disabled mid-drag drops the grip; `Popup`'s
   resolved anchor corners use the trigger's real edges; a `DatePicker::set_date_time` the bounds refuse keeps the
-  old time.
+  old time; ink takes the part's own text colour, a zero-duration ink is instant and finite, and a fade-in longer
+  than the radius keeps asking for frames; the floating toolbar's gap folds with it; the elastic menu's start row is
+  one of its rows; the generic overlay's screen and hint use its own frame; the elastic virtual list takes finger
+  drags and a scaled scrollbar thumb keeps its minimum; catching a fling stops it and a fast swipe flick does not
+  overshoot; a carousel whose pages shrink returns to a shown page; an empty list steps safely and a shrinking one
+  clamps its selection.
 - `parallax-motion`: a zero-width `Interval` is a step at its point instead of NaN (and a debug panic);
-  `springify().damping_ratio(..)` applies without a duration.
+  `springify().damping_ratio(..)` takes Reanimated's 550 ms duration form, and a layout move's
+  `.springify().duration(..)` is respected; a run latches its reduce-motion reaction on its first frame, so changing
+  the setting mid-run no longer rewinds or freezes it.
 - `parallax-passkeys` on Windows: `attestation: "enterprise"` falls back to none, as Chromium does, instead of direct.
 - `parallax-style`: a shared layout morph records layout-space bounds, so scrolling alone no longer starts it offset
   by the scroll delta; a gradient background replaces a solid at once instead of fading the solid to transparent.

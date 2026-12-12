@@ -326,8 +326,10 @@ impl Motion for ListModel {
         match input {
             Act::Own(ListIn::Select(i)) => self.selected = i.min(self.n.saturating_sub(1)),
             Act::Own(ListIn::Step(d)) => {
-                self.selected =
-                    (self.selected as i64 + i64::from(d)).clamp(0, self.n as i64 - 1) as usize;
+                if self.n > 0 {
+                    self.selected =
+                        (self.selected as i64 + i64::from(d)).clamp(0, self.n as i64 - 1) as usize;
+                }
             }
             Act::Ptr(Ptr::Down(_, y)) => self.down = self.row_at(y),
             Act::Ptr(Ptr::Move(_, y)) => self.hover_row = self.row_at(y),
@@ -483,6 +485,11 @@ impl RenderOnce for ElasticList {
             s.model.tuning = tuning;
             s.model.metrics = m;
             s.model.n = self.items.len();
+            // Rows can go (a filter): keep the selection and pointer on rows that still exist.
+            let last = s.model.n.saturating_sub(1);
+            s.model.selected = s.model.selected.min(last);
+            s.model.hover_row = s.model.hover_row.filter(|row| *row <= last);
+            s.model.down = s.model.down.filter(|row| *row <= last);
         });
         let c = cx.theme().colors;
         let dis = state.read(cx).disabled;
@@ -636,5 +643,41 @@ mod tests {
             Harness(state)
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+
+    /// Stepping an empty list is a no-op, not `clamp(0, -1)`.
+    #[test]
+    fn stepping_an_empty_list_is_a_no_op() {
+        let mut model = ListModel::new(0, 0, 0.);
+        model.input(Act::Own(ListIn::Step(1)));
+        assert_eq!(model.selected, 0);
+    }
+
+    struct Shrinking(Entity<ContainerState<ListModel>>);
+
+    impl Render for Shrinking {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            ElasticList::new(
+                &self.0,
+                vec![("a".into(), "a".into()), ("b".into(), "b".into())],
+            )
+        }
+    }
+
+    /// When the rows go (a filter), the selection stays on a row that still exists.
+    #[gpui::test]
+    fn a_shrinking_list_clamps_its_selection(cx: &mut TestAppContext) {
+        cx.update(init_with_theme);
+        let state = cx.new(|cx| ContainerState::new(ListModel::new(5, 4, 0.), cx));
+        let probe = state.clone();
+        assert_eq!(
+            cx.update(|cx| probe.read(cx).model.selected),
+            4,
+            "the model starts on row 4"
+        );
+        let (_, cx) = cx.add_window_view(move |_, _| Shrinking(state));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        let selected = probe.read_with(cx, |s, _| s.model.selected);
+        assert_eq!(selected, 1, "the selection moves to the last remaining row");
     }
 }

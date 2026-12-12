@@ -181,9 +181,12 @@ impl MenuModel {
     /// At rest, closed, with row `chosen` ticked (a controlled menu's start).
     pub fn closed_on(chosen: usize) -> Self {
         let mut m = Self::new(false);
-        let chosen = chosen.min(m.ticks.len() - 1);
+        let rows = m.rows();
+        let chosen = chosen.min(rows.saturating_sub(1));
         m.ticks[0] = Tween::rest(0.);
-        m.ticks[chosen] = Tween::rest(1.);
+        if rows > 0 {
+            m.ticks[chosen] = Tween::rest(1.);
+        }
         m.chosen = chosen;
         m
     }
@@ -673,5 +676,12 @@ mod tests {
         assert_eq!(model.focus, Focus::Row(7));
         model.apply(0., Input::Pick(8));
         assert_eq!(model.chosen(), 7);
+    }
+
+    /// `closed_on` clamps to the rows the menu has, not the tick array's 8 slots.
+    #[test]
+    fn a_menu_starts_on_one_of_its_own_rows() {
+        assert_eq!(MenuModel::closed_on(7).chosen(), 3);
+        assert_eq!(MenuModel::closed_on(0).chosen(), 0);
     }
 }

@@ -1182,7 +1182,10 @@ impl OverlayModel {
     /// What is drawn now.
     pub fn parts(&self, frame: &Frame) -> Vec<Piece> {
         let now = self.time;
-        let (w, h) = self.kind().frame();
+        let hint = self.kind().hint();
+        // The instance's own frame (its metrics may differ from the kind's design), with the hint's band when it has
+        // one.
+        let (w, h) = self.frame(hint.is_some());
         // The screen the widget sits on: panels and bars read against it, not against the harness stage.
         let screen = match self.kind() {
             OverlayKind::Drawer | OverlayKind::FloatingToolbar => Tone::Surface,
@@ -1202,7 +1205,6 @@ impl OverlayModel {
             1.,
         )];
         out.extend(each!(&self.body, m => m.parts(now, frame)));
-        let hint = self.kind().hint();
         if let Some(text) = hint {
             let size = 12.;
             out.push(Piece::text(

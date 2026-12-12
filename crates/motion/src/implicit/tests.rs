@@ -19,11 +19,12 @@ use super::{
     LayoutExt, LayoutTransition, LinearTransition, Phase, SequencedTransition,
     layout::LayoutState,
     size::{SizeMotion, SizeState},
+    steps::Step,
 };
 use crate::{
     chain::BaseAnimationBuilder,
     curves::{Curve, Curves},
-    motion::{MotionValue, ReduceMotion, Spring, Timing, Transition},
+    motion::{MotionValue, ReduceMotion, Spring, SpringForm, Timing, Transition},
 };
 
 fn ms(millis: u64) -> Duration {
@@ -379,6 +380,25 @@ fn layout_transition_presets() {
         "EntryExitTransition.delay(10)",
         EntryExitTransition::default().delay(ms(10)),
         &[(305, FROM, 0.0)],
+    );
+}
+
+#[test]
+fn a_springified_layout_move_takes_a_later_duration() {
+    let plan = LinearTransition::default()
+        .springify()
+        .duration(ms(500))
+        .plan([10., 20., 100., 50.]);
+    let mut form = None;
+    if let Step::To(_, Transition::Spring(spring)) = &plan.rect[0][0] {
+        form = Some(spring.form);
+    }
+    assert_eq!(
+        form,
+        Some(SpringForm::Duration {
+            duration: ms(500),
+            damping_ratio: 1.0
+        })
     );
 }
 

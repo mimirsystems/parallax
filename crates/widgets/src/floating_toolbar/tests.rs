@@ -191,6 +191,17 @@ fn collapsing_folds_the_toolbar_into_the_fab(cx: &mut TestAppContext) {
             side,
             "{name}: FAB"
         );
+        if !shows && fab {
+            let content = cx
+                .debug_bounds("floating-toolbar-content")
+                .expect("content");
+            let fab = cx.debug_bounds("floating-toolbar-fab").expect("FAB");
+            let (content, fab) = (content.origin, fab.origin);
+            match axis {
+                Axis::Horizontal => assert_eq!(fab.x, content.x, "{name}: no gap before the FAB"),
+                Axis::Vertical => assert_eq!(fab.y, content.y, "{name}: no gap before the FAB"),
+            }
+        }
     }
 }
 
