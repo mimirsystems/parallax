@@ -1806,7 +1806,7 @@ impl LayerView {
             children,
             index,
             id,
-            dialog,
+            mut dialog,
             geometry,
             focus,
             reveal,
@@ -2135,6 +2135,19 @@ impl LayerView {
                         sizes.content = height
                     })),
             );
+        // An alert has no close button and its scrim does not close it; with no footer a pointer user is trapped, so
+        // give it a default OK (Escape/Enter are not reachable on touch).
+        if dialog.kind == DialogKind::Alert && dialog.footer.is_empty() {
+            let close_with = close_with.clone();
+            dialog.footer.push(
+                Button::new(("dialog-alert-ok", id))
+                    .debug_selector(move || format!("dialog-alert-ok-{id}"))
+                    .accessibility_label("OK")
+                    .child("OK")
+                    .on_click(move |_, window, cx| close_with(CloseReason::Cancel, window, cx))
+                    .into_any_element(),
+            );
+        }
         // Footer buttons wrap onto more rows when they do not fit (Flutter's `OverflowBar` in `AlertDialog`).
         let footer = (!dialog.footer.is_empty()).then(|| {
             div()

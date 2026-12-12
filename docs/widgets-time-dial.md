@@ -20,7 +20,7 @@ period. The time is whole minutes.
 | Input | Result |
 |---|---|
 | Tap on the face | The nearest value; minutes round to five. In hour mode, on to the minutes |
-| Drag on the face (past a 2 px slop) | The hand follows the pointer, any minute; on release in hour mode, on to the minutes |
+| Drag on the face (past a 2 px slop) | The hand follows the pointer or finger, any minute; on release in hour mode, on to the minutes |
 | Press lifted off the face (or outside the window) before the slop | Nothing: not a tap; `Pressed` clears |
 | ↑ → / ↓ ← on the focused face | One hour or minute, wrapping inside the period or the hour (Flutter's toggle steps); → and ← swap right to left (`LayoutDirection`) |
 | Page Up / Page Down | Two hours or fifteen minutes (React Aria's page steps, shared with `TimeField`) |
@@ -67,7 +67,7 @@ size. The labels under the selector are clipped to its box (GPUI clips to rectan
 
 Tests ([tests.rs](../crates/widgets/src/time_dial/tests.rs)): time_picker_test.dart's dial taps, drags and rounding,
 its hour and minute increment and decrement cases as rows; angles, rings, radii, the dot between labels, the keys; the
-dial driven by clicks, a drag, keys and its toggles; its nodes; the styling contract.
+dial driven by clicks, a touch drag, keys and its toggles; its nodes; the styling contract.
 
 ---
 *Last updated: 2026-12-04 · Audited for Parallax 0.9.x*

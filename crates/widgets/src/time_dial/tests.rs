@@ -752,6 +752,27 @@ fn taps_drags_keys_and_toggles_pick_the_time(cx: &mut TestAppContext) {
     );
 }
 
+/// A finger drag on the face moves the hand (the face claims the touch, so the page does not scroll from it).
+#[gpui::test]
+fn a_touch_drag_moves_the_hand(cx: &mut TestAppContext) {
+    let (cx, state, _) = harness(cx, None);
+    let c = cx
+        .debug_bounds("time-dial-face")
+        .expect("the face")
+        .center();
+    let from = point(c.x + px(50.), c.y);
+    let to = point(c.x - px(50.), c.y);
+    crate::button::tests::touch(cx, TouchPhase::Started, from);
+    crate::button::tests::touch(cx, TouchPhase::Moved, to);
+    crate::button::tests::touch(cx, TouchPhase::Ended, to);
+    draw(cx);
+    assert_eq!(
+        state.read_with(cx, |s, _| (s.time(), s.mode())),
+        (time(9, 30, 0, 0), DialMode::Minute),
+        "the touch drag picked 9 and moved on to minutes"
+    );
+}
+
 /// A press shows `Pressed` until the pointer lifts; lifted off the face (or outside the window) without a drag it is no
 /// tap. (name, lift offset from the centre, the time and mode after)
 #[gpui::test]
