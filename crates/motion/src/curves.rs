@@ -142,6 +142,10 @@ impl<C: Curve> Curve for Interval<C> {
         debug_assert!(self.end >= 0.0);
         debug_assert!(self.end <= 1.0);
         debug_assert!(self.end >= self.begin);
+        if self.end <= self.begin {
+            // A zero-width interval is a step at its point; dividing by zero would make it NaN (or panic at t == begin).
+            return if t < self.begin { 0.0 } else { 1.0 };
+        }
         let t = ((t - self.begin) / (self.end - self.begin)).clamp(0.0, 1.0);
         if t == 0.0 || t == 1.0 {
             return t;

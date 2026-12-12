@@ -238,8 +238,8 @@ pub(crate) fn theta_for_pan(
     cycle: HourCycle,
 ) -> (f64, f64) {
     let (dx, dy) = offset;
-    let label_radius = side / 2. - DIAL_PADDING;
-    let inner_radius = label_radius - INNER_DIAL_OFFSET;
+    // The radii `radii` paints with (clamped on a narrow dial); classification must match what the person sees.
+    let (_, inner_radius, _) = radii(side, 0.);
     let mut angle = (dx.atan2(dy) - PI / 2.).rem_euclid(TWO_PI);
     let distance = (dx * dx + dy * dy).sqrt();
     let radius = ((distance - inner_radius) / INNER_DIAL_OFFSET).clamp(0., 1.);

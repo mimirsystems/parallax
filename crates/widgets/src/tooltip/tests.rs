@@ -216,6 +216,56 @@ fn touch_shows_a_tooltip_only_on_long_press(cx: &mut TestAppContext) {
     assert_eq!(shown(cx), None);
 }
 
+/// A covering surface takes the long press: the tooltip under it does not show through (window-level long-press
+/// listeners otherwise see every press inside their bounds).
+#[gpui::test]
+fn a_covering_surface_takes_the_long_press(cx: &mut TestAppContext) {
+    struct Covered;
+    impl Render for Covered {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let at = point(px(100.), px(100.));
+            div()
+                .size_full()
+                .child(
+                    div()
+                        .absolute()
+                        .left(at.x)
+                        .top(at.y)
+                        .w(px(40.))
+                        .h(px(40.))
+                        .child(
+                            Tooltip::new("tip", "Alpha")
+                                .trigger(div().id("a").debug_selector(|| "a".into()).size(px(40.))),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("cover")
+                        .occlude()
+                        .absolute()
+                        .left(at.x)
+                        .top(at.y)
+                        .w(px(40.))
+                        .h(px(40.)),
+                )
+        }
+    }
+
+    cx.update(init_with_theme);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let content = cx.new(|_| Covered);
+        Root::new(content, window, cx)
+    });
+    cx.simulate_resize(size(px(400.), px(300.)));
+    cx.update(|window, _| window.activate_window());
+    draw(cx);
+    let at = point(px(120.), px(120.));
+    touch(cx, TouchPhase::Started, at);
+    wait(cx, 600);
+    assert_eq!(shown(cx), None, "the cover takes the long press");
+    touch(cx, TouchPhase::Ended, at);
+}
+
 /// WAI-ARIA tooltip: keyboard focus shows it after the delay, focus leaving hides it; a click's focus does not.
 #[gpui::test]
 fn keyboard_focus_shows_the_tooltip(cx: &mut TestAppContext) {

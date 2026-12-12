@@ -23,10 +23,11 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 use std::cell::Cell;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, ElementId, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement, LongPressEvent, MouseButton, ParentElement as _, Pixels, Render, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Subscription, Task,
-    TouchPhase, WeakEntity, Window, canvas, deferred, div, prelude::FluentBuilder as _,
+    AnyElement, App, Bounds, Context, ElementId, Entity, FocusHandle, HitboxBehavior,
+    InteractiveElement as _, IntoElement, LongPressEvent, MouseButton, ParentElement as _, Pixels,
+    Render, RenderOnce, Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
+    Subscription, Task, TouchPhase, WeakEntity, Window, canvas, deferred, div,
+    prelude::FluentBuilder as _,
 };
 use parallax_motion::{Motion, Transition};
 
@@ -615,11 +616,16 @@ impl RenderOnce for Tooltip {
             })
             .child(
                 canvas(
-                    |_, _, _| {},
-                    move |bounds, _, window, _| {
+                    |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+                    move |bounds, hitbox, window, _| {
                         let weak = weak.clone();
                         window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
-                            if !phase.bubble() || !bounds.contains(&event.start_position) {
+                            // Only the topmost element hears the long press: a popup, a dialog or any covering
+                            // surface painted over the trigger takes it, as the context menu's own guard does.
+                            if !phase.bubble()
+                                || !bounds.contains(&event.start_position)
+                                || !hitbox.is_hovered(window)
+                            {
                                 return;
                             }
                             match event.phase {

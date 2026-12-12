@@ -100,6 +100,21 @@ fn keys_map_to_steps() {
     }
 }
 
+/// A snapped value never falls below `min`, even when `min` is off the step grid: the precision rounding must not
+/// move the floor down.
+#[test]
+fn a_snapped_value_never_falls_below_min() {
+    let rows = [
+        ("off-grid min", 0.123, 0.123, 10., 0.1, 0.123),
+        ("an ordinary step", 1., 0., 10., 1., 1.),
+    ];
+    for (name, value, min, max, step, expected) in rows {
+        let got = snap_value_to_step(value, min, max, step);
+        assert!(got >= min, "{name}: {got} < {min}");
+        assert!((got - expected).abs() < 1e-9, "{name}: {got} != {expected}");
+    }
+}
+
 /// gpui-base's `dragging_snaps_from_min`: (value, min, max, step) → snapped.
 #[test]
 fn dragging_snaps_from_min() {

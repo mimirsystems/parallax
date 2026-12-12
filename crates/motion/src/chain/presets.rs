@@ -408,21 +408,27 @@ impl LayoutAnimation {
             Some(_) => Spring::GENTLE_WITH_DURATION,
             None => Spring::GENTLE,
         };
+        let mass = self.mass.unwrap_or(base.mass);
         let form = match (base.form, self.base.duration) {
             (SpringForm::Duration { damping_ratio, .. }, Some(duration)) => SpringForm::Duration {
                 duration,
                 damping_ratio: self.damping_ratio.unwrap_or(damping_ratio),
             },
-            (SpringForm::Physical { stiffness, damping }, _) => SpringForm::Physical {
-                stiffness: self.stiffness.unwrap_or(stiffness),
-                damping: self.damping.unwrap_or(damping),
-            },
+            (SpringForm::Physical { stiffness, damping }, _) => {
+                let stiffness = self.stiffness.unwrap_or(stiffness);
+                // A ratio with no duration is damping for the stiffness: `c = 2ζ√(km)`.
+                let damping = self.damping.unwrap_or_else(|| match self.damping_ratio {
+                    Some(ratio) => 2. * ratio * (stiffness * mass).sqrt(),
+                    None => damping,
+                });
+                SpringForm::Physical { stiffness, damping }
+            }
             // `base` is the physical preset when no duration is given.
             (form @ SpringForm::Duration { .. }, None) => form,
         };
         Spring {
             form,
-            mass: self.mass.unwrap_or(base.mass),
+            mass,
             overshoot_clamping: self.overshoot_clamping.unwrap_or(base.overshoot_clamping),
             energy_threshold: self.energy_threshold.unwrap_or(base.energy_threshold),
         }

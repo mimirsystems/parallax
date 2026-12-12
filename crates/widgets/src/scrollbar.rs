@@ -678,8 +678,7 @@ fn bar(
                 let offset = handle.offset();
                 let current = along(axis, offset);
                 let start = geometry.start(current);
-                let on_thumb = pointer >= start - geometry.inset
-                    && pointer <= start + geometry.length + geometry.inset;
+                let on_thumb = on_thumb(geometry, pointer, current);
                 match on_thumb {
                     true => {
                         handle.start_drag();
@@ -764,7 +763,20 @@ fn bar(
                                 window.prevent_default();
                                 cx.stop_propagation();
                                 let pointer = along(axis, event.start_position);
-                                let start = geometry.start(along(axis, handle.offset()));
+                                let current = along(axis, handle.offset());
+                                let start = geometry.start(current);
+                                if !on_thumb(geometry, pointer, current) {
+                                    // A finger on the track pages toward the press, as a mouse click does.
+                                    let view = match axis {
+                                        Axis::Vertical => viewport.size.height,
+                                        Axis::Horizontal => viewport.size.width,
+                                    };
+                                    let to =
+                                        page_toward(current, start, pointer, view, geometry.extent);
+                                    handle.set_offset(with_along(axis, handle.offset(), to));
+                                    state.update(cx, |_, cx| cx.notify());
+                                    return;
+                                }
                                 handle.start_drag();
                                 state.update(cx, |state, cx| {
                                     state.drag = Some(Drag {
@@ -793,6 +805,12 @@ fn bar(
             .left_0(),
         )
         .refine_style(&parts.resolve(ScrollbarPart::Track, states))
+}
+
+/// Whether `pointer` is on `geometry`'s thumb, its inset hit padding included.
+fn on_thumb(geometry: ThumbGeometry, pointer: Pixels, offset: Pixels) -> bool {
+    let start = geometry.start(offset);
+    pointer >= start - geometry.inset && pointer <= start + geometry.length + geometry.inset
 }
 
 /// The pointer's position (or a scroll offset) along `axis`.

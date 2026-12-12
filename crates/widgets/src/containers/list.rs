@@ -512,8 +512,10 @@ impl RenderOnce for ElasticList {
                 hook,
                 move |model, bounds, s, window, cx| {
                     let origin = (f32::from(bounds.origin.x), f32::from(bounds.origin.y));
-                    let first = shape(window, &items[0].0, m.font, c.foreground, &font);
-                    let parts = list_parts(model, origin, width, s, f32::from(first.width));
+                    let first_width = items.first().map_or(0., |(title, _)| {
+                        f32::from(shape(window, title, m.font, c.foreground, &font).width)
+                    });
+                    let parts = list_parts(model, origin, width, s, first_width);
                     let radius = |b: &Bounds<f32>| (b.size.height / 2.).min(m.row_r * s);
                     let get = |name| part_of(&parts, name).copied();
                     if let Some(b) = get("list") {
@@ -610,3 +612,29 @@ impl RenderOnce for ElasticList {
 }
 
 use gpui::Bounds;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::init_with_theme;
+    use gpui::{AppContext as _, Context, Render, TestAppContext};
+
+    struct Harness(Entity<ContainerState<ListModel>>);
+
+    impl Render for Harness {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            ElasticList::new(&self.0, Vec::new())
+        }
+    }
+
+    /// An empty elastic list paints: it has no first row to measure.
+    #[gpui::test]
+    fn an_empty_elastic_list_paints(cx: &mut TestAppContext) {
+        cx.update(init_with_theme);
+        let (_, cx) = cx.add_window_view(|_, cx| {
+            let state = cx.new(|cx| ContainerState::new(ListModel::new(0, 0, 0.), cx));
+            Harness(state)
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+}

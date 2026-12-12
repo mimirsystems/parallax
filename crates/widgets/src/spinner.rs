@@ -190,6 +190,12 @@ const ROTATION_COUNT: u32 = 1333;
 /// `_CircularProgressIndicatorPainter._epsilon`: the shortest sweep drawn.
 const EPSILON: f32 = 0.001;
 
+/// Flutter's determinate arc sweep: `max(_epsilon, value * 2π)`, so no value draws nothing and one draws the whole
+/// circle.
+pub(crate) fn determinate_sweep(value: f32) -> f32 {
+    (value * TAU).max(EPSILON)
+}
+
 /// `_CircularProgressIndicatorState`'s tweens at controller value `t`, then the painter's arc: (start, sweep) in
 /// radians, clockwise from the right, starting at the top (`_startAngle`).
 pub(crate) fn circular_arc(t: f32) -> (f32, f32) {
@@ -363,7 +369,7 @@ impl RenderOnce for Spinner {
         let frame = move |t: Option<f32>| match (&drawn, shown) {
             (Drawn::Circular, Some(value)) => Frame::Arc {
                 start: -TAU / 4.,
-                sweep: value * (TAU - EPSILON),
+                sweep: determinate_sweep(value),
                 track: Some(track),
             },
             (Drawn::Spokes, Some(value)) => Frame::Spokes(spoke_alphas(0., value)),

@@ -334,7 +334,8 @@ impl RenderOnce for ProgressBar {
             .aria_min_numeric_value(f64::from(min))
             .aria_max_numeric_value(f64::from(max))
             .map(|this| match value {
-                Some(value) => this.aria_numeric_value(f64::from(value.clamp(min, max.max(min)))),
+                // `max`/`min` rather than `clamp`, which panics on a NaN bound.
+                Some(value) => this.aria_numeric_value(f64::from(value.max(min).min(max.max(min)))),
                 None => this.aria_busy(true),
             })
             .when_some(value_text, |this, text| this.aria_value(text))

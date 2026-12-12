@@ -20,6 +20,23 @@ fn pick(offset: (f64, f64), round: bool, selected: Time, mode: DialMode, cycle: 
     time_for_theta(theta, round, radius, selected, mode, cycle)
 }
 
+/// A narrow dial clamps its painted radii to the minimum; the pan classification uses the same radii, so a tap on
+/// the painted inner ring is inner (before, unclamped radii called it outer).
+#[test]
+fn a_narrow_dial_classifies_its_inner_ring_as_it_paints() {
+    let side = 100.;
+    let (_, inner, _) = radii(side, 0.);
+    let (_, radius) = theta_for_pan(
+        (inner, 0.),
+        side,
+        true,
+        time(9, 0, 0, 0),
+        DialMode::Hour,
+        HourCycle::H23,
+    );
+    assert_eq!(radius, 0., "a tap on the painted inner ring");
+}
+
 /// time_picker_test.dart's dial taps and drags (from 7:00, 50 px off the centre), and the 24-hour rings. (name,
 /// offset, tap, selected, mode, cycle, picked)
 #[test]

@@ -163,6 +163,24 @@ fn a_bar_is_a_progress_indicator(cx: &mut TestAppContext) {
     }
 }
 
+/// A non-finite bound must not panic the accessibility value (`f32::clamp` does); the value is sanitised.
+#[gpui::test]
+fn a_non_finite_bound_does_not_panic(cx: &mut TestAppContext) {
+    let cx = harness(cx, || {
+        ProgressBar::new("bar")
+            .value(Some(50.))
+            .range(f32::NAN, 100.)
+            .into_any_element()
+    });
+    let update = cx.a11y_tree_updates().pop().expect("a tree update");
+    let (_, node) = update
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == A11yRole::ProgressIndicator)
+        .expect("a progress indicator");
+    assert_eq!(node.numeric_value(), Some(50.));
+}
+
 /// The bar fills from the start edge (the right in right to left, gpui-kit), the buffer ahead of it; an endless bar
 /// under reduced motion is a still line across the middle and asks for no frames.
 #[gpui::test]

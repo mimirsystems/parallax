@@ -11,7 +11,7 @@ use gpui::{
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
     RenderOnce, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement,
     StyleRefinement, Styled, Toggled, TouchDragEvent, TouchDragKind, TouchDragStart, TouchPhase,
-    Window, accesskit, canvas, div, point, prelude::FluentBuilder as _,
+    Window, accesskit, canvas, div, point, prelude::FluentBuilder as _, px,
 };
 use parallax_motion::Transition;
 
@@ -516,19 +516,22 @@ impl RenderOnce for SegmentedControl {
             }
             (material, _) => material,
         };
-        let thumb = thumb.map(|bounds| {
-            div()
-                .debug_selector(|| "segmented-thumb".into())
-                .absolute()
-                .left(bounds.origin.x)
-                .top(bounds.origin.y)
-                .w(bounds.size.width)
-                .h(bounds.size.height)
-                .rounded(radius.md)
-                .material(thumb_material)
-                .shadow(cx.theme().shadow.sm.clone())
-                .refine_style(&parts.resolve(SegmentedPart::Thumb, &[]))
-        });
+        // The thumb is the track's first child even before a selection, so segment indices never shift by one.
+        let thumb = thumb
+            .map(|bounds| {
+                div()
+                    .debug_selector(|| "segmented-thumb".into())
+                    .absolute()
+                    .left(bounds.origin.x)
+                    .top(bounds.origin.y)
+                    .w(bounds.size.width)
+                    .h(bounds.size.height)
+                    .rounded(radius.md)
+                    .material(thumb_material)
+                    .shadow(cx.theme().shadow.sm.clone())
+                    .refine_style(&parts.resolve(SegmentedPart::Thumb, &[]))
+            })
+            .or(Some(div().absolute().w(px(0.)).h(px(0.))));
 
         // Mouse and finger drags across the track, outside the segments' own clicks.
         let drag_layer = (!self.disabled).then(|| {

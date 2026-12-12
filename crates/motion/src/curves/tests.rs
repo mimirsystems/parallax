@@ -233,6 +233,17 @@ fn curve_endpoints() {
     }
 }
 
+/// A zero-width interval is a step at its point, not a division by zero: at `t == begin` it used to become NaN and
+/// panic the debug assertion in `Curve::transform`.
+#[test]
+fn a_zero_width_interval_is_a_step() {
+    let interval = Interval::new(0.5, 0.5);
+    let rows = [(0.0, 0.0), (0.4, 0.0), (0.5, 1.0), (0.6, 1.0), (1.0, 1.0)];
+    for (t, expected) in rows {
+        assert_eq!(interval.transform(t), expected, "Interval(0.5, 0.5) at {t}");
+    }
+}
+
 /// `Curve is continuous`: no step between samples 0.005 apart is steeper than slope 20, for every predefined
 /// curve but `easeInOutExpo`, which is discontinuous at its midpoint.
 #[test]

@@ -351,7 +351,20 @@ impl MaskPattern {
                     return final_str.into();
                 }
 
-                text.to_owned().into()
+                // No group separator: the fraction limit still applies.
+                let Some(max) = *fraction else {
+                    return text.to_owned().into();
+                };
+                let mut parts = text.split('.');
+                let int_part = parts.next().unwrap_or("");
+                match parts.next() {
+                    Some(frac) if max > 0 => {
+                        let frac: String = frac.chars().take(max).collect();
+                        format!("{int_part}.{frac}").into()
+                    }
+                    Some(_) => int_part.to_owned().into(),
+                    None => text.to_owned().into(),
+                }
             }
             Self::Pattern { tokens, .. } => {
                 let mut result = String::new();

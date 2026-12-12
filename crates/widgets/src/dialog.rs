@@ -1473,13 +1473,12 @@ fn detent_heights(
         return vec![max];
     }
     let default = [size.map_or(Detent::FitContent, Detent::Height)];
+    let detents = detents.filter(|detents| !detents.is_empty());
     let cap = match (detents, size) {
         (None, None) => max * _defaultScrollControlDisabledMaxHeightRatio,
         (Some(_) | None, _) => max,
     };
-    let detents = detents
-        .filter(|detents| !detents.is_empty())
-        .unwrap_or(&default);
+    let detents = detents.unwrap_or(&default);
     let mut heights: Vec<Pixels> = detents
         .iter()
         .map(|detent| {

@@ -20,6 +20,21 @@ mod fixes;
 
 type Configure = Rc<dyn Fn(Dialog) -> Dialog>;
 
+/// An empty detent list means "no detents", so the default content detent keeps the 9/16 cap. (Before, the empty
+/// list skipped the cap and only the later filter treated it as absent.)
+#[test]
+fn an_empty_detent_list_keeps_the_default_cap() {
+    let natural = px(700.);
+    let max = px(800.);
+    let none = detent_heights(None, None, natural, max, false);
+    let empty = detent_heights(Some(&[]), None, natural, max, false);
+    assert_eq!(empty, none, "an empty list is no detents");
+    assert_eq!(
+        none,
+        vec![max * _defaultScrollControlDisabledMaxHeightRatio]
+    );
+}
+
 /// App content: an "Open" button that opens the configured dialog, and a background control.
 struct Content {
     opener: FocusHandle,

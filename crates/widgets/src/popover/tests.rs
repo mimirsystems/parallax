@@ -64,6 +64,20 @@ fn open_state_registers_and_unregisters_deferred_context(cx: &mut TestAppContext
     });
 }
 
+/// A popover that is open from its first frame is in the deferred context too, not just one opened later.
+#[gpui::test]
+fn a_default_open_state_registers_the_deferred_context(cx: &mut TestAppContext) {
+    let state = cx.update(|cx| {
+        init_with_theme(cx);
+        let state = cx.new(|cx| PopoverState::new(true, cx));
+        assert!(state.read(cx).is_open());
+        assert!(GlobalState::is_in_deferred_context(cx));
+        state
+    });
+    cx.update(|_| drop(state));
+    cx.update(|cx| assert!(!GlobalState::is_in_deferred_context(cx)));
+}
+
 struct PopoverHarness {
     changes: Rc<RefCell<Vec<bool>>>,
     default_open: bool,

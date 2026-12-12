@@ -7,6 +7,22 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+### Fixed
+
+- `parallax-widgets`: a finished Cupertino refresh puts the content back (its inset was left behind); an empty detent
+  list keeps the bottom sheet's default 9/16 cap; the segmented control keeps the thumb's child slot before a
+  selection, so a press picks the segment under it; a masked caret stays on a character boundary with a multi-byte
+  separator; a masked number's fraction limit applies without a group separator; an `ElasticList` with no rows
+  paints; a default-open popover registers its deferred context; a zero- or over-full elastic menu ignores rows it
+  cannot draw instead of panicking; the calendar's month paging and year-view Enter stay inside the bounds and
+  offered years; a narrow time dial classifies its inner ring as it paints; a non-finite progress bound does not
+  panic; a snapped value never falls below its minimum; a switch disabled mid-drag drops the grip; `Popup`'s
+  resolved anchor corners use the trigger's real edges; a `DatePicker::set_date_time` the bounds refuse keeps the
+  old time.
+- `parallax-motion`: a zero-width `Interval` is a step at its point instead of NaN (and a debug panic);
+  `springify().damping_ratio(..)` applies without a duration.
+- `parallax-passkeys` on Windows: `attestation: "enterprise"` falls back to none, as Chromium does, instead of direct.
+
 ## [0.9.0] - 2026-12-12
 
 A new line: the OS's own views as elements of a Parallax page (inlays), Parallax inside existing native apps (native
