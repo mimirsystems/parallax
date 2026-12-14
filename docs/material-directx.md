@@ -12,6 +12,7 @@ follows the wgpu renderer ([material-wgpu.md](material-wgpu.md)) rule for rule a
 | Step | What | Cost rule |
 |---|---|---|
 | capture | `CopySubresourceRegion` of each region the batch captures from the back buffer into level 0 of its pyramid texture; the origin snaps to the grid of the deepest level, so a pane moving over a still backdrop builds the same pyramid | reach rect only |
+| pictures | the picture of each native view under the region ([0216](../patches/0216-directx-live-images.patch), `directx_live_image.rs`), drawn into level 0 behind what the window has there, so glass refracts a view and GPUI's pixels over it stay in front | one draw per view under glass |
 | pyramid | the levels the batch's deepest frost reads (`levels_for`, up to 7), each drawn from the one above (Dual Kawase: 4 × centre + 4 diagonal taps, / 8), one render-target switch per level, no depth | blur on downsampled copies |
 | material | back buffer and depth rebound, viewport depth set to the batch's; one instanced draw per run of the batch's backdrops, reading its region's mip chain | one pyramid per region |
 | skip | a region whose key a kept pyramid holds draws without capturing or blurring | skip when unchanged |

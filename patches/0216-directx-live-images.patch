@@ -1,0 +1,684 @@
+Direct3D 11: live images, and the pictures of native views under glass.
+
+What:
+- `directx_live_image.rs` draws `PrimitiveBatch::LiveImages` (patch 0214): one texture per picture, written only when
+  its frame's number changed, with the `live_image` module of `shaders.hlsl` (the part, the rounded corners, four
+  samples where it is drawn smaller). The colours are multiplied by their alpha, so it has its own blend state.
+- Frames of linear light go through `tone_map`'s curve (ITU-R BT.2390, as `hdr_image.rs` has it) onto the window's
+  headroom, then into the extended sRGB the frame holds (patch 0163).
+- A Direct3D 11 frame is copied on the GPU, from GPUI's device or from another one through the texture's shared handle.
+  One with a keyed mutex is copied between `AcquireSync(0)` and `ReleaseSync(0)`; while its maker holds it, the picture
+  keeps the frame it has. A frame this renderer can't take is refused (`LiveImage::refuse`), logged once.
+- A backdrop's capture gets the pictures of the native views under it (`BackdropPlan::pictures_under`) in level 0 before
+  the pyramid is built, drawn behind what the window has there. So glass refracts the view, GPUI's own pixels over the
+  view stay in front, and the edge of the view's hole mixes as the window shows it.
+- `LiveImageFrame::from_d3d11_texture` says which textures that takes.
+
+Why a patch: the batches, the captures and the pipelines are the renderer's own.
+
+Verified by compiling for x86_64-pc-windows-gnu, and by drawing with this renderer offscreen under Wine 11 (DXVK, shaders
+compiled by Wine's d3dcompiler): live images with rounded corners, a mirrored part, linear light at headroom 1 and 4,
+and four panes of glass over a native view with a picture. Not run on Windows; textures shared between devices were
+only refused there, as that setup has no shared handles.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/src/live_image/windows.rs b/gpui/src/live_image/windows.rs
+index 401d160..8c5b32a 100644
+--- a/gpui/src/live_image/windows.rs
++++ b/gpui/src/live_image/windows.rs
+@@ -5,9 +5,13 @@ use crate::{DevicePixels, size};
+ use ::windows::Win32::Graphics::Direct3D11::{D3D11_TEXTURE2D_DESC, ID3D11Texture2D};
+ 
+ impl LiveImageFrame {
+-    /// A Direct3D 11 texture, as Media Foundation and Windows.Graphics.Capture hand out: BGRA, NV12 or RGBA of half
+-    /// floats. It is on GPUI's device, or made to be shared (`D3D11_RESOURCE_MISC_SHARED` and its kin), and nothing
+-    /// writes to it once it is shown.
++    /// A Direct3D 11 texture: BGRA, RGBA, or RGBA of half floats, which hold linear light over SDR white and are cut at
++    /// the window's headroom. Each frame is copied on the GPU when it is drawn.
++    ///
++    /// It is on GPUI's device, or made with `D3D11_RESOURCE_MISC_SHARED` or `D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX`
++    /// (not with `_NTHANDLE`). Nothing writes to it once it is shown, but for one with a keyed mutex: GPUI reads that
++    /// between `AcquireSync(0)` and `ReleaseSync(0)`, so its maker writes the next frame into it the same way, then
++    /// shows it again.
+     pub fn from_d3d11_texture(texture: ID3D11Texture2D) -> Self {
+         let mut desc = D3D11_TEXTURE2D_DESC::default();
+         // SAFETY: `desc` is a valid place for the description of a live texture.
+diff --git a/gpui_renderer_d3d11/build.rs b/gpui_renderer_d3d11/build.rs
+index 6ad891c..2286b7e 100644
+--- a/gpui_renderer_d3d11/build.rs
++++ b/gpui_renderer_d3d11/build.rs
+@@ -5,7 +5,7 @@ use std::{
+     path::{Path, PathBuf},
+ };
+ 
+-const SHADER_MODULES: [&str; 13] = [
++const SHADER_MODULES: [&str; 14] = [
+     "quad",
+     "opaque_quad",
+     "shadow",
+@@ -14,6 +14,7 @@ const SHADER_MODULES: [&str; 13] = [
+     "monochrome_sprite",
+     "subpixel_sprite",
+     "polychrome_sprite",
++    "live_image",
+     "native_view",
+     "rounded_native_view",
+     "backdrop_material",
+diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
+index bd49727..c8bf6fe 100644
+--- a/gpui_renderer_d3d11/src/directx_renderer.rs
++++ b/gpui_renderer_d3d11/src/directx_renderer.rs
+@@ -72,6 +72,7 @@ use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shade
+ mod backdrop_plan;
+ mod custom_material;
+ mod directx_backdrop;
++mod directx_live_image;
+ mod gpu_timer;
+ mod hdr_display;
+ mod hdr_output;
+@@ -177,6 +178,8 @@ struct DirectXRenderPipelines {
+     mono_sprites: PipelineState<MonochromeSprite>,
+     subpixel_sprites: PipelineState<SubpixelSprite>,
+     poly_sprites: PipelineState<PolychromeSprite>,
++    /// Pictures whose pixels change while they show, and their textures (patch 0216).
++    live_images: directx_live_image::LiveImages,
+     native_view_holes: HolePipelines,
+     backdrops: directx_backdrop::BackdropPipelines,
+     /// Custom materials (the app's material shaders, patch 0154), compiled on the device these pipelines belong to.
+@@ -600,6 +603,7 @@ impl D3D11Renderer {
+                 hdr_output::format(self.output),
+             )?;
+         }
++        self.pipelines.live_images.forget_all_but(scene);
+         let mut quad_cursor: u32 = 0;
+         let mut path_tile_cursor = 0;
+         for batch in scene.batches() {
+@@ -640,6 +644,7 @@ impl D3D11Renderer {
+                 PrimitiveBatch::PolychromeSprites { texture_id, range } => {
+                     self.draw_polychrome_sprites(*texture_id, range.start, range.len())
+                 }
++                PrimitiveBatch::LiveImages(range) => self.draw_live_images(scene, range.clone()),
+                 PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range.clone()]),
+                 PrimitiveBatch::NativeViews(range) => self.draw_native_view_holes(scene, range.clone()),
+                 // A batch that reads the backdrop: backdrops, and custom materials whose shader reads it.
+@@ -1290,6 +1295,7 @@ impl DirectXRenderPipelines {
+             16,
+             create_blend_state(device)?,
+         )?;
++        let live_images = directx_live_image::LiveImages::new(device)?;
+         let opaque_quad_pipeline = OpaqueQuadPipeline::new(device)?;
+         let native_view_holes = HolePipelines::new(device)?;
+         let backdrops = directx_backdrop::BackdropPipelines::new(device, format)?;
+@@ -1305,6 +1311,7 @@ impl DirectXRenderPipelines {
+             mono_sprites,
+             subpixel_sprites,
+             poly_sprites,
++            live_images,
+             native_view_holes,
+             backdrops,
+             custom_materials: Default::default(),
+@@ -2097,6 +2104,7 @@ pub(crate) mod shader_resources {
+         MonochromeSprite,
+         SubpixelSprite,
+         PolychromeSprite,
++        LiveImage,
+         NativeView,
+         RoundedNativeView,
+         BackdropMaterial,
+@@ -2146,6 +2154,8 @@ pub(crate) mod shader_resources {
+             (ShaderModule::PolychromeSprite, ShaderStage::Fragment) => {
+                 compiled_shader!("polychrome_sprite_ps")
+             }
++            (ShaderModule::LiveImage, ShaderStage::Vertex) => compiled_shader!("live_image_vs"),
++            (ShaderModule::LiveImage, ShaderStage::Fragment) => compiled_shader!("live_image_ps"),
+             (ShaderModule::NativeView, ShaderStage::Vertex) => compiled_shader!("native_view_vs"),
+             (ShaderModule::NativeView, ShaderStage::Fragment) => compiled_shader!("native_view_ps"),
+             (ShaderModule::RoundedNativeView, ShaderStage::Vertex) => {
+diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
+index 13cd510..7cfc384 100644
+--- a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
++++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
+@@ -305,7 +305,7 @@ impl D3D11Renderer {
+         };
+         for region in planned.captures {
+             if self.pipelines.backdrops.regions[region].action == Action::Capture {
+-                self.capture(region)?;
++                self.capture(scene, region)?;
+             }
+         }
+         let devices = self.devices.as_ref().context("devices missing")?;
+@@ -391,9 +391,10 @@ impl D3D11Renderer {
+         )
+     }
+ 
+-    /// Copies region `index` of the plan from the target into its pyramid and builds the levels it reads. Leaves
+-    /// the pyramid's last level bound as the render target.
+-    fn capture(&mut self, index: usize) -> Result<()> {
++    /// Copies region `index` of the plan from the target into its pyramid, puts the pictures of the native views under
++    /// it behind that (patch 0216), and builds the levels it reads. Leaves the last level drawn bound as the render
++    /// target.
++    fn capture(&mut self, scene: &Scene, index: usize) -> Result<()> {
+         let devices = self.devices.as_ref().context("devices missing")?;
+         let resources = self.resources.as_ref().context("resources missing")?;
+         let context = &devices.device_context;
+@@ -422,7 +423,7 @@ impl D3D11Renderer {
+         };
+         // SAFETY: the context, pyramid and render target are live and of one format; `copied` lies inside the
+         // render target (the region is clipped to the frame) and fits the pyramid's level 0 (sized from it). The
+-        // state set after is live objects only, which Direct3D keeps references to.
++        // target and the viewport outlive their calls.
+         unsafe {
+             context.CopySubresourceRegion(
+                 &pyramid.texture,
+@@ -434,6 +435,26 @@ impl D3D11Renderer {
+                 0,
+                 Some(&copied),
+             );
++            // The window's viewport, moved so that the region's corner is level 0's. No depth: a picture is behind.
++            context.OMSetRenderTargets(Some(slice::from_ref(&pyramid.targets[0])), None);
++            context.RSSetViewports(Some(&[D3D11_VIEWPORT {
++                TopLeftX: -(rect.x as f32),
++                TopLeftY: -(rect.y as f32),
++                ..resources.viewport
++            }]));
++        }
++        for (view, picture) in pipelines.plan.pictures_under(scene, region) {
++            self.pipelines.live_images.draw(
++                devices,
++                &self.globals,
++                picture,
++                view.picture_placement(),
++                scene.hdr_headroom.max(1.),
++                directx_live_image::Draws::Capture,
++            )?;
++        }
++        // SAFETY: live objects only, which Direct3D keeps references to.
++        unsafe {
+             context.PSSetConstantBuffers(2, Some(slice::from_ref(&pipelines.params)));
+             context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+             context.VSSetShader(&pipelines.pyramid_vertex, None);
+diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs
+new file mode 100644
+index 0000000..157f710
+--- /dev/null
++++ b/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs
+@@ -0,0 +1,346 @@
++//! Live images on Direct3D 11 (patch 0216): one texture per picture, written when its frame's number changed, drawn in
++//! the window over what is there, and into a backdrop's capture behind what is there (the picture of a native view, for
++//! the glass over it: `directx_backdrop.rs`). The scene's side is in GPUI's `live_image.rs` (patch 0214).
++//!
++//! A Direct3D frame is copied too, on the GPU: its texture need not be one a shader can read, and one with a keyed
++//! mutex is held for as long as the copy is recorded, so its maker can write the next frame into it.
++
++use std::{collections::HashMap, ops::Range};
++
++use gpui::{LiveImage, LiveImageFrame, LiveImageId, LiveImagePixels, LiveImagePlacement};
++use windows::Win32::Graphics::{
++    Direct3D11::{D3D11_BLEND, D3D11_BLEND_INV_DEST_ALPHA},
++    Dxgi::{
++        Common::{
++            DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT,
++        },
++        IDXGIKeyedMutex, IDXGIResource,
++    },
++};
++
++use super::*;
++
++/// What a frame's texture can hold: (its format, whether that is linear light and not sRGB). Extend with a row per
++/// format Direct3D can both copy and filter.
++const FORMATS: [(DXGI_FORMAT, bool); 3] = [
++    (DXGI_FORMAT_B8G8R8A8_UNORM, false),
++    (DXGI_FORMAT_R8G8B8A8_UNORM, false),
++    (DXGI_FORMAT_R16G16B16A16_FLOAT, true),
++];
++
++/// `LiveImage` in shaders.hlsl.
++#[derive(Clone, Copy, Debug)]
++#[repr(C)]
++struct LiveImageRecord {
++    placement: LiveImagePlacement,
++    /// The brightest light in the picture, over SDR white; 0 for sRGB colours, which are drawn as they are.
++    peak: f32,
++    /// How many times SDR white the window shows.
++    headroom: f32,
++}
++
++pub(super) struct LiveImages {
++    /// In the window, over what is there.
++    over: PipelineState<LiveImageRecord>,
++    /// In a capture, behind what is there: GPUI's pixels over the view stay in front, and the edge of its hole mixes.
++    under: PipelineState<LiveImageRecord>,
++    written: HashMap<LiveImageId, Written>,
++}
++
++/// What a picture's texture holds.
++struct Written {
++    /// 0 until a frame is in it.
++    number: u64,
++    texture: ID3D11Texture2D,
++    view: Option<ID3D11ShaderResourceView>,
++    size: Size<DevicePixels>,
++    format: DXGI_FORMAT,
++    /// The last texture a frame came in, and the same one on this device.
++    opened: Option<(ID3D11Texture2D, ID3D11Texture2D)>,
++}
++
++/// Where a picture is drawn.
++#[derive(Clone, Copy)]
++pub(super) enum Draws {
++    Window,
++    Capture,
++}
++
++impl LiveImages {
++    pub(super) fn new(device: &ID3D11Device) -> Result<Self> {
++        let pipeline =
++            |label, blend| PipelineState::new(device, label, ShaderModule::LiveImage, 1, blend);
++        Ok(Self {
++            over: pipeline(
++                "live_image_pipeline",
++                premultiplied_blend(device, D3D11_BLEND_ONE, D3D11_BLEND_INV_SRC_ALPHA)?,
++            )?,
++            under: pipeline(
++                "live_image_capture_pipeline",
++                premultiplied_blend(device, D3D11_BLEND_INV_DEST_ALPHA, D3D11_BLEND_ONE)?,
++            )?,
++            written: HashMap::default(),
++        })
++    }
++
++    /// Lets go of the textures of pictures `scene` doesn't have.
++    pub(super) fn forget_all_but(&mut self, scene: &Scene) {
++        self.written.retain(|id, _| {
++            let pictures = scene
++                .native_views
++                .iter()
++                .filter_map(|view| view.picture.as_ref());
++            (scene.live_images.iter().map(|shown| &shown.image))
++                .chain(pictures)
++                .any(|image| image.id() == *id)
++        });
++    }
++
++    /// Draws `image`'s newest frame at `placement`, which is in the window's pixels: the viewport moves a capture's.
++    /// A picture without a frame draws nothing.
++    pub(super) fn draw(
++        &mut self,
++        devices: &DirectXRendererDevices,
++        globals: &DirectXGlobalElements,
++        image: &LiveImage,
++        placement: LiveImagePlacement,
++        headroom: f32,
++        draws: Draws,
++    ) -> Result<()> {
++        let Some((number, frame)) = image.frame() else {
++            return Ok(());
++        };
++        let context = &devices.device_context;
++        if let Err(error) = self.write(devices, image.id(), number, &frame) {
++            log::error!("a live image's frame can't be drawn: {error:#}");
++            self.written.remove(&image.id());
++            image.refuse(&frame);
++            return Ok(());
++        }
++        let Some(written) = (self.written.get(&image.id())).filter(|written| written.number != 0)
++        else {
++            return Ok(());
++        };
++        let linear = FORMATS
++            .iter()
++            .any(|(format, linear)| *format == written.format && *linear);
++        let record = LiveImageRecord {
++            placement: placement.showing(&frame),
++            peak: match frame.pixels() {
++                LiveImagePixels::LinearF16 { peak, .. } => *peak,
++                // A texture says nothing of its peak: light above the headroom is cut.
++                _ if linear => headroom,
++                _ => 0.,
++            },
++            headroom,
++        };
++        let pipeline = match draws {
++            Draws::Window => &mut self.over,
++            Draws::Capture => &mut self.under,
++        };
++        pipeline.update_buffer(&devices.device, context, &[record])?;
++        pipeline.draw_range_with_texture(
++            context,
++            slice::from_ref(&written.view),
++            globals
++                .batch_params_buffer
++                .as_ref()
++                .context("batch params buffer missing")?,
++            slice::from_ref(&globals.sampler),
++            0,
++            1,
++        )
++    }
++
++    /// Puts `frame` in the picture's texture, unless it is there.
++    fn write(
++        &mut self,
++        devices: &DirectXRendererDevices,
++        id: LiveImageId,
++        number: u64,
++        frame: &LiveImageFrame,
++    ) -> Result<()> {
++        if self
++            .written
++            .get(&id)
++            .is_some_and(|written| written.number == number)
++        {
++            return Ok(());
++        }
++        let format = match frame.pixels() {
++            LiveImagePixels::Bgra8 { .. } => DXGI_FORMAT_B8G8R8A8_UNORM,
++            LiveImagePixels::LinearF16 { .. } => DXGI_FORMAT_R16G16B16A16_FLOAT,
++            LiveImagePixels::D3d11Texture(texture) => {
++                let mut desc = D3D11_TEXTURE2D_DESC::default();
++                // SAFETY: `desc` is a valid place for the description of a live texture.
++                unsafe { texture.GetDesc(&mut desc) };
++                desc.Format
++            }
++            _ => anyhow::bail!("this kind of frame is for another renderer"),
++        };
++        anyhow::ensure!(
++            FORMATS.iter().any(|(known, _)| *known == format),
++            "a texture of DXGI format {}",
++            format.0
++        );
++        let before = self.written.remove(&id);
++        let mut written = match before
++            .filter(|written| written.size == frame.size() && written.format == format)
++        {
++            Some(written) => written,
++            None => Written::new(&devices.device, frame.size(), format)?,
++        };
++        let context = &devices.device_context;
++        match (frame.pixels(), frame.rows()) {
++            (_, Some((bytes, bytes_per_row))) => {
++                // SAFETY: the rows hold every byte of the texture's size (the frame's constructors check it) and outlive
++                // the call, which copies them.
++                unsafe {
++                    context.UpdateSubresource(
++                        &written.texture,
++                        0,
++                        None,
++                        bytes.as_ptr().cast(),
++                        bytes_per_row,
++                        0,
++                    )
++                };
++                written.number = number;
++            }
++            (LiveImagePixels::D3d11Texture(theirs), None) => {
++                let ours = match &written.opened {
++                    Some((known, ours)) if known == theirs => ours.clone(),
++                    _ => on_device(&devices.device, theirs)?,
++                };
++                // A maker that writes the next frame just now is not waited for: the picture keeps the frame it has, and
++                // the next present looks again.
++                if copy(context, &ours, &written.texture) {
++                    written.number = number;
++                }
++                written.opened = Some((theirs.clone(), ours));
++            }
++            _ => {}
++        }
++        self.written.insert(id, written);
++        Ok(())
++    }
++}
++
++impl Written {
++    /// A texture with no frame in it yet: their numbers count from 1.
++    fn new(device: &ID3D11Device, size: Size<DevicePixels>, format: DXGI_FORMAT) -> Result<Self> {
++        let desc = D3D11_TEXTURE2D_DESC {
++            Width: size.width.0 as u32,
++            Height: size.height.0 as u32,
++            MipLevels: 1,
++            ArraySize: 1,
++            Format: format,
++            SampleDesc: DXGI_SAMPLE_DESC {
++                Count: 1,
++                Quality: 0,
++            },
++            Usage: D3D11_USAGE_DEFAULT,
++            BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
++            CPUAccessFlags: 0,
++            MiscFlags: 0,
++        };
++        let (mut texture, mut view) = (None, None);
++        // SAFETY: plain creation on a live device; the descriptor and the out pointers outlive their calls.
++        let texture = unsafe {
++            device.CreateTexture2D(&desc, None, Some(&mut texture))?;
++            let texture = texture.context("creating a live image's texture")?;
++            device.CreateShaderResourceView(&texture, None, Some(&mut view))?;
++            texture
++        };
++        Ok(Self {
++            number: 0,
++            texture,
++            view,
++            size,
++            format,
++            opened: None,
++        })
++    }
++}
++
++/// `texture` on `device`: itself, or what its maker's device shares.
++fn on_device(device: &ID3D11Device, texture: &ID3D11Texture2D) -> Result<ID3D11Texture2D> {
++    // SAFETY: plain calls on live objects. The handle names the texture for as long as that lives, and is not one to
++    // close; the out pointer outlives its call.
++    unsafe {
++        if texture.GetDevice()? == *device {
++            return Ok(texture.clone());
++        }
++        let shared = texture.cast::<IDXGIResource>()?.GetSharedHandle()?;
++        let mut opened: Option<ID3D11Texture2D> = None;
++        device
++            .OpenSharedResource(shared, &mut opened)
++            .context("a texture of another device that isn't shared with GPUI's")?;
++        opened.context("opening a shared texture")
++    }
++}
++
++/// Copies the first picture of `from` into `to`, of one size and format. False when `from`'s maker holds its keyed
++/// mutex.
++fn copy(context: &ID3D11DeviceContext, from: &ID3D11Texture2D, to: &ID3D11Texture2D) -> bool {
++    let record = || {
++        // SAFETY: two live textures on the context's device; without a box the whole subresource is copied.
++        unsafe { context.CopySubresourceRegion(to, 0, 0, 0, 0, from, 0, None) }
++    };
++    let Ok(mutex) = from.cast::<IDXGIKeyedMutex>() else {
++        record();
++        return true;
++    };
++    // SAFETY: plain calls on a live mutex, released after the copy is recorded: the next to acquire it waits on the GPU
++    // for that copy. A timeout is a success code, so the mutex is taken only when the call says exactly `S_OK`.
++    unsafe {
++        let acquired = (windows::core::Interface::vtable(&mutex).AcquireSync)(
++            windows::core::Interface::as_raw(&mutex),
++            0,
++            0,
++        );
++        if acquired != windows::Win32::Foundation::S_OK {
++            return false;
++        }
++        record();
++        mutex.ReleaseSync(0).log_err();
++    }
++    true
++}
++
++/// A blend of colours that are multiplied by their alpha: theirs by `source`, what is there by `destination`.
++fn premultiplied_blend(
++    device: &ID3D11Device,
++    source: D3D11_BLEND,
++    destination: D3D11_BLEND,
++) -> Result<ID3D11BlendState> {
++    let mut desc = D3D11_BLEND_DESC::default();
++    let target = &mut desc.RenderTarget[0];
++    target.BlendEnable = true.into();
++    (target.BlendOp, target.BlendOpAlpha) = (D3D11_BLEND_OP_ADD, D3D11_BLEND_OP_ADD);
++    (target.SrcBlend, target.SrcBlendAlpha) = (source, source);
++    (target.DestBlend, target.DestBlendAlpha) = (destination, destination);
++    target.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL.0 as u8;
++    let mut state = None;
++    // SAFETY: plain creation; the descriptor and the out pointer outlive the call.
++    unsafe { device.CreateBlendState(&desc, Some(&mut state))? };
++    state.context("creating a live image's blend state")
++}
++
++impl D3D11Renderer {
++    /// Draws live images at the batch's depth.
++    pub(super) fn draw_live_images(&mut self, scene: &Scene, range: Range<usize>) -> Result<()> {
++        let devices = self.devices.as_ref().context("devices missing")?;
++        for shown in &scene.live_images[range] {
++            self.pipelines.live_images.draw(
++                devices,
++                &self.globals,
++                &shown.image,
++                shown.placement,
++                scene.hdr_headroom.max(1.),
++                Draws::Window,
++            )?;
++        }
++        Ok(())
++    }
++}
+diff --git a/gpui_renderer_d3d11/src/shaders.hlsl b/gpui_renderer_d3d11/src/shaders.hlsl
+index 16499e7..2b16296 100644
+--- a/gpui_renderer_d3d11/src/shaders.hlsl
++++ b/gpui_renderer_d3d11/src/shaders.hlsl
+@@ -1603,6 +1603,127 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
+     return color;
+ }
+ 
++/*
++**
++**              Live images (patch 0216)
++**
++*/
++
++// `LiveImageRecord` in directx_live_image.rs.
++struct LiveImage {
++    Bounds bounds;
++    Bounds content_mask;
++    // Where the whole picture lies; a negative size mirrors it.
++    Bounds image_bounds;
++    Corners corner_radii;
++    TransformationMatrix transformation;
++    float opacity;
++    uint pad;
++    // The brightest light in the picture, over SDR white; 0 for sRGB colours, which are drawn as they are.
++    float peak;
++    // How many times SDR white the window shows.
++    float headroom;
++};
++
++struct LiveImageFragmentInput {
++    nointerpolation uint image_id: TEXCOORD0;
++    float4 position: SV_Position;
++    float2 local_position: TEXCOORD1;
++};
++
++StructuredBuffer<LiveImage> live_images: register(t1);
++
++LiveImageFragmentInput live_image_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_InstanceID) {
++    float2 unit_vertex = float2(float(vertex_id & 1u), 0.5 * float(vertex_id & 2u));
++    uint image_id = batch_start_index + instance_id;
++    LiveImage image = live_images[image_id];
++    PlacedVertex vertex = place_vertex(unit_vertex, image.bounds, image.content_mask, image.transformation);
++
++    LiveImageFragmentInput output;
++    output.position = vertex.position;
++    output.local_position = vertex.local_position;
++    output.image_id = image_id;
++    return output;
++}
++
++// SMPTE ST 2084, of light over 10,000 nits (hdr_image/gainmap_math.rs).
++static const float PQ_M1 = 2610.0 / 16384.0;
++static const float PQ_M2 = 2523.0 / 4096.0 * 128.0;
++static const float PQ_C1 = 3424.0 / 4096.0;
++static const float PQ_C2 = 2413.0 / 4096.0 * 32.0;
++static const float PQ_C3 = 2392.0 / 4096.0 * 32.0;
++// SDR white, 203 nits (BT.2408), of PQ's 10,000.
++static const float PQ_SDR_WHITE = 203.0 / 10000.0;
++
++// `light` is over SDR white.
++float pq_encode(float light) {
++    float power = pow(max(light * PQ_SDR_WHITE, 0.0), PQ_M1);
++    return pow((PQ_C1 + PQ_C2 * power) / (1.0 + PQ_C3 * power), PQ_M2);
++}
++
++float pq_decode(float encoded) {
++    float power = pow(max(encoded, 0.0), 1.0 / PQ_M2);
++    return pow(max(power - PQ_C1, 0.0) / (PQ_C2 - PQ_C3 * power), 1.0 / PQ_M1) / PQ_SDR_WHITE;
++}
++
++// `tone_map` in GPUI's hdr_image.rs: the ITU-R BT.2390 EETF, light up to `peak` mapped into `headroom`.
++float tone_map(float light, float peak, float headroom) {
++    peak = min(peak, 1.0 / PQ_SDR_WHITE);
++    light = clamp(light, 0.0, peak);
++    if (peak <= headroom) {
++        return light;
++    }
++    float source_peak = pq_encode(peak);
++    float e1 = pq_encode(light) / source_peak;
++    float most = pq_encode(headroom) / source_peak;
++    float knee = 1.5 * most - 0.5;
++    float t = (e1 - knee) / (1.0 - knee);
++    float t2 = t * t;
++    float t3 = t2 * t;
++    float rolled = (2.0 * t3 - 3.0 * t2 + 1.0) * knee + (t3 - 2.0 * t2 + t) * (1.0 - knee)
++        + (3.0 * t2 - 2.0 * t3) * most;
++    return min(pq_decode((e1 < knee ? e1 : rolled) * source_peak), headroom);
++}
++
++// The sRGB curve, continued past 1 and mirrored below 0 as extended sRGB is: what `extended_srgb_to_linear` undoes.
++float3 linear_to_extended_srgb(float3 light) {
++    float3 magnitude = abs(light);
++    float3 higher = 1.055 * pow(magnitude, 1.0 / 2.4) - 0.055;
++    float3 lower = magnitude * 12.92;
++    return sign(light) * (magnitude <= 0.0031308 ? lower : higher);
++}
++
++// Colours multiplied by their alpha, as the picture has them and both pipelines blend them.
++float4 live_image_fragment(LiveImageFragmentInput input): SV_Target {
++    LiveImage image = live_images[input.image_id];
++    if (!is_unit_transformation(image.transformation) && outside_mask(input.position.xy, image.content_mask)) {
++        return float4(0.0, 0.0, 0.0, 0.0);
++    }
++    float2 at = (input.local_position - image.image_bounds.origin) / image.image_bounds.size;
++    float4 color = t_sprite.SampleLevel(s_sprite, at, 0.0);
++    // Drawn smaller than it is, a picture takes four samples a pixel: sharp down to a quarter of its size.
++    float2 picture_size;
++    t_sprite.GetDimensions(picture_size.x, picture_size.y);
++    float2 across = fwidth(at);
++    float2 spread = across * picture_size > 1.0 ? across * 0.25 : 0.0;
++    if (any(spread > 0.0)) {
++        float2 other = spread * float2(1.0, -1.0);
++        color = 0.25 * (t_sprite.SampleLevel(s_sprite, at + spread, 0.0) + t_sprite.SampleLevel(s_sprite, at - spread, 0.0)
++            + t_sprite.SampleLevel(s_sprite, at + other, 0.0) + t_sprite.SampleLevel(s_sprite, at - other, 0.0));
++    }
++    if (image.peak > 0.0 && color.a > 0.0) {
++        // By the brightest channel, so the hue stays.
++        float3 light = color.rgb / color.a;
++        float brightest = max(light.r, max(light.g, light.b));
++        if (brightest > 0.0) {
++            light *= tone_map(brightest, image.peak, image.headroom) / brightest;
++        }
++        color.rgb = linear_to_extended_srgb(light) * color.a;
++    }
++    float distance = quad_sdf(input.local_position, image.bounds, image.corner_radii, CORNER_SHAPE_CIRCULAR);
++    return color * (image.opacity * saturate(0.5 - distance));
++}
++
+ /*
+ **
+ **              Native views
