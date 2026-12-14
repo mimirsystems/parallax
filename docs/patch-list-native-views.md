@@ -34,5 +34,5 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0214](../patches/0214-live-images.patch) | Live images (`LiveImage`, `live_image()`): pictures whose frames present the window without drawing it, and glass that refracts a native view given a picture of it (`NativeView::set_picture_for_glass`); wgpu first ([live-images.md](live-images.md)) |
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

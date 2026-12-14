@@ -5170,6 +5170,7 @@ name = "parallax-gpui-wgpu"
 version = "0.3.1-parallax.0.gpui.20261209.7.g322df1c"
 dependencies = [
  "anyhow",
+ "ash",
  "bytemuck",
  "cosmic-text",
  "etagere",

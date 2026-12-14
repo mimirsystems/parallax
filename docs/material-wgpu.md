@@ -12,6 +12,7 @@ How the wgpu renderer (Linux, Android, the web) draws `PrimitiveBatch::Backdrops
 | `wgpu_renderer/backdrop.rs` | the frame plan, the capture, the blur pyramid, the off-screen frame; its pure tables and their tests |
 | `shaders_material.wgsl` | the material (`fs_backdrop`), one pyramid step (`fs_backdrop_build`), the off-screen blit |
 | `shaders_material_storage.wgsl`, `shaders_material_webgl.wgsl` | `load_backdrop` over each instance transport |
+| `wgpu_renderer/live_image.rs`, `shaders_live_image.wgsl` | live images, and native views' pictures under glass (patch 0214, [live-images.md](live-images.md)) |
 | `wgpu_renderer.rs` | hooks: the `Backdrops` arm, `begin_frame_pass`, `RenderTarget`, `gpu_tier`, `COPY_SRC` on the surface |
 
 ## A frame
@@ -24,9 +25,10 @@ How the wgpu renderer (Linux, Android, the web) draws `PrimitiveBatch::Backdrops
    **reuses** it; otherwise it **captures** into a recycled or new one.
 3. The opaque prepass stops at the first capture (`GlobalParams.opaque_cut`); later opaque quads draw in their
    batches. So no quad painted over a backdrop is in its capture ("opaque above" golden row).
-4. At a capturing batch the pass ends, the rect is copied into level 0, each level is one Dual Kawase draw into the
-   next mip (viewport = what was captured), and the pass resumes with `LoadOp::Load`. Depth restarts: nothing after
-   a capture can sit behind a prepass quad, so depth is never stored. A reusing batch draws without a split.
+4. At a capturing batch the pass ends, the rect is copied into level 0, the pictures of the native views under it are
+   drawn into that level behind what it holds (destination-over), each level is one Dual Kawase draw into the next mip
+   (viewport = what was captured), and the pass resumes with `LoadOp::Load`. Depth restarts: nothing after a capture
+   can sit behind a prepass quad, so depth is never stored. A reusing batch draws without a split.
 5. Surfaces without `COPY_SRC` (GL, WebGL2) draw a capturing frame into `backdrop_indirect_frame` and blit it on at
    the end. A frame that only reuses draws straight onto the surface.
 
@@ -48,8 +50,7 @@ something under every pane changes each frame; reusing: nothing does.
 | NVIDIA RTX 5060, Vulkan | 0.081 ms | 0.137 / 0.092 ms | 0.200 / 0.159 ms | ≈ 0.012–0.056 ms |
 | lavapipe (CPU), Vulkan | 1.82 ms | 10.3 / 3.6 ms | 15.9 / 11.6 ms | ≈ 1.4–8.5 ms |
 
-The same test times continuous-cornered panes and 40 bordered quads over their shadows per corner shape:
-[corner-shapes.md](corner-shapes.md#cost).
+The same test times corner shapes: [corner-shapes.md](corner-shapes.md#cost).
 
 Groups (patch 0158, same run, NVIDIA, capturing / reusing; 320 × 360 px panes 50 px apart): 4 separate panes
 0.201 / 0.167 ms, the same 4 in one group merging within 24 px 0.264 / 0.223 ms (each member's draw grows by
@@ -72,9 +73,8 @@ motion demo's Glass screen under xvfb with WebGL2, a pixel of the frosted pane o
 
 ## Not yet
 
-Layers, ink and water; a tilt-driven light (one constant now). Groups, glow, morph and the mask are patch 0158
-([material-groups.md](material-groups.md)).
+Layers, ink and water; a tilt-driven light.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
