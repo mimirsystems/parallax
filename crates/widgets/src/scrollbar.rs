@@ -745,7 +745,8 @@ fn bar(
                 .into_iter()
                 .flatten(),
         )
-        // A finger on the thumb claims the touch and drags it.
+        // A finger on the thumb claims the touch and drags it. One on the track stays a tap, which pages as a click
+        // does (above), or a pan of the content under it.
         .child(
             canvas(
                 |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
@@ -760,23 +761,14 @@ fn bar(
                             (TouchPhase::Started, TouchDragStart::Down, _)
                                 if hitbox.is_hovered(window) && !window.default_prevented() =>
                             {
-                                window.prevent_default();
-                                cx.stop_propagation();
                                 let pointer = along(axis, event.start_position);
                                 let current = along(axis, handle.offset());
-                                let start = geometry.start(current);
                                 if !on_thumb(geometry, pointer, current) {
-                                    // A finger on the track pages toward the press, as a mouse click does.
-                                    let view = match axis {
-                                        Axis::Vertical => viewport.size.height,
-                                        Axis::Horizontal => viewport.size.width,
-                                    };
-                                    let to =
-                                        page_toward(current, start, pointer, view, geometry.extent);
-                                    handle.set_offset(with_along(axis, handle.offset(), to));
-                                    state.update(cx, |_, cx| cx.notify());
                                     return;
                                 }
+                                window.prevent_default();
+                                cx.stop_propagation();
+                                let start = geometry.start(current);
                                 handle.start_drag();
                                 state.update(cx, |state, cx| {
                                     state.drag = Some(Drag {
