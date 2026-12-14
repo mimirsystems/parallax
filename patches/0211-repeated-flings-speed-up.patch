@@ -8,7 +8,7 @@ stop the old fling when the finger lands.
 
 It replaces patch 0209, which followed Flutter's `carriedMomentum` (iOS's rule of 2018 as Flutter remembers it): that
 drops the carried speed when the new fling is less than half as fast, so ten flings went 232 rows where a UIScrollView
-goes 868.
+goes 868. `ScrollPhysics::carried_momentum`, public in 0.9.0, stays for now, deprecated and unused.
 
 Why a patch: the recognizer and its flings are core's, and nothing outside sees a caught fling.
 
@@ -288,3 +288,28 @@ index f10b537..ec3dd0d 100644
      /// Plays a haptic on the platform (Flutter's `HapticFeedback` calls); a
      /// platform without haptics, such as a desktop, plays nothing. GPUI plays
      /// [`GestureTuning::long_press_haptic`](crate::GestureTuning) itself when
+diff --git a/gpui/src/gestures/scroll_physics.rs b/gpui/src/gestures/scroll_physics.rs
+index 8b3aa29..0b0c7a2 100644
+--- a/gpui/src/gestures/scroll_physics.rs
++++ b/gpui/src/gestures/scroll_physics.rs
+@@ -130,6 +130,20 @@ impl ScrollPhysics {
+         }
+     }
+ 
++    /// The velocity patch 0209 carried from a caught fling into the next one, Flutter's
++    /// `BouncingScrollPhysics.carriedMomentum`. Nothing reads it any more: flings in a row speed up by their streak
++    /// (`fling_streak.rs`).
++    #[deprecated(since = "0.9.1", note = "flings in a row speed up on their own; nothing replaces this")]
++    pub fn carried_momentum(&self, existing_velocity: f32) -> f32 {
++        match self {
++            Self::Bouncing { .. } => {
++                let speed = f64::from(existing_velocity.abs());
++                (0.000816 * speed.powf(1.967)).min(40000.0) as f32 * existing_velocity.signum()
++            }
++            Self::Clamping => 0.0,
++        }
++    }
++
+     /// The minimum amount of pixel distance drags must move by to start motion
+     /// the first time or after each time the drag motion stopped.
+     ///

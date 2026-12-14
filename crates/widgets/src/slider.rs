@@ -39,6 +39,7 @@ use crate::{
     ValueMapping,
     a11y_disabled::A11yDisabledExt as _,
     part_style::{Pointer, PointerStyle, apply_part, bare},
+    pointer::Holder,
     theme_text::Typeset as _,
     theme_tokens::MaterialExt as _,
     toggle_control::{Hold, ThumbMotion, TouchStep, ink, touch_drag_layer},
@@ -425,24 +426,17 @@ impl SliderState {
 
     /// The thumb a pointer or finger holds, if any (it follows them without animating).
     fn held_thumb(&self) -> Option<Thumb> {
-        match self.hold {
-            Hold::Pointer(Grip::Thumb(thumb))
-            | Hold::Touch {
-                grip: Grip::Thumb(thumb),
-                ..
-            } => Some(thumb),
-            Hold::Idle
-            | Hold::Pointer(Grip::Coincident { .. })
-            | Hold::Touch {
-                grip: Grip::Coincident { .. },
-                ..
-            }
-            | Hold::TouchOffered { .. } => None,
+        match self.hold.grip() {
+            Some(Grip::Thumb(thumb)) => Some(thumb),
+            Some(Grip::Coincident { .. }) | None => None,
         }
     }
 
-    /// Ends a press or drag: emits a release if a thumb was held.
-    fn release(&mut self, cx: &mut Context<Self>) {
+    /// The pointer being dispatched lifted: ends its press or drag, with a release if it held a thumb.
+    fn release(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.hold.own_grip(window).is_none() {
+            return;
+        }
         let held = self.held_thumb().is_some();
         self.hold = Hold::Idle;
         if held {
@@ -464,17 +458,12 @@ impl SliderState {
         cx: &mut Context<Self>,
     ) {
         let start_position = event.start_position;
-        match (self.hold.touch_step(event), self.hold) {
+        let by = Holder::current(window);
+        match (self.hold.touch_step(event, hit, window), self.hold) {
             (TouchStep::Offer, _) => {
-                self.release(cx);
-                if hit && !window.default_prevented() {
-                    let kind = touch_drag_kind(axis);
-                    window.compete_for_touch_drag(kind);
-                    self.hold = Hold::TouchOffered {
-                        start_position,
-                        kind,
-                    };
-                }
+                let kind = touch_drag_kind(axis);
+                window.compete_for_touch_drag(kind);
+                self.hold = Hold::TouchOffered { by, kind };
             }
             (TouchStep::Win, _) => {
                 cx.stop_propagation();
@@ -484,15 +473,15 @@ impl SliderState {
                 let thumb = self
                     .select(axis, start_position, toward_end, radius, rtl)
                     .unwrap_or(Thumb::End);
-                self.hold = Hold::Touch {
-                    start_position,
+                self.hold = Hold::Held {
+                    by,
                     grip: Grip::Thumb(thumb),
                 };
                 self.take(axis, event.position, thumb, rtl, cx);
             }
             (
                 TouchStep::Move,
-                Hold::Touch {
+                Hold::Held {
                     grip: Grip::Thumb(thumb),
                     ..
                 },
@@ -502,26 +491,34 @@ impl SliderState {
             }
             (TouchStep::End, _) => {
                 cx.stop_propagation();
-                self.release(cx);
+                self.release(window, cx);
             }
             (TouchStep::Move, _) | (TouchStep::Ignore, _) => {}
         }
     }
 
-    /// A mouse press at `position`: takes the thumb it selects, or waits for the first move on coincident thumbs.
+    /// A press at `position`, unless another pointer has the slider: takes the thumb it selects, or waits for the first
+    /// move on coincident thumbs.
     fn press(
         &mut self,
         axis: Axis,
         position: Point<Pixels>,
         radius: Pixels,
         rtl: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<Thumb> {
+        if !self.hold.open(window) {
+            return None;
+        }
         let thumb = self.select(axis, position, px(0.), radius, rtl);
-        self.hold = Hold::Pointer(match thumb {
-            Some(thumb) => Grip::Thumb(thumb),
-            None => Grip::Coincident { press: position },
-        });
+        self.hold = Hold::Held {
+            by: Holder::current(window),
+            grip: match thumb {
+                Some(thumb) => Grip::Thumb(thumb),
+                None => Grip::Coincident { press: position },
+            },
+        };
         if let Some(thumb) = thumb {
             self.take(axis, position, thumb, rtl, cx);
         }
@@ -536,22 +533,25 @@ impl SliderState {
         position: Point<Pixels>,
         radius: Pixels,
         rtl: bool,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<Thumb> {
-        match self.hold {
-            Hold::Pointer(Grip::Thumb(thumb)) => {
+        match self.hold.own_grip(window)? {
+            Grip::Thumb(thumb) => {
                 self.move_thumb_to(axis, position, thumb, rtl, cx);
                 None
             }
-            Hold::Pointer(Grip::Coincident { press }) => {
+            Grip::Coincident { press } => {
                 let toward_end =
                     self.offset_along(axis, position, rtl) - self.offset_along(axis, press, rtl);
                 let thumb = self.select(axis, press, toward_end, radius, rtl)?;
-                self.hold = Hold::Pointer(Grip::Thumb(thumb));
+                self.hold = Hold::Held {
+                    by: Holder::current(window),
+                    grip: Grip::Thumb(thumb),
+                };
                 self.take(axis, position, thumb, rtl, cx);
                 Some(thumb)
             }
-            Hold::Idle | Hold::TouchOffered { .. } | Hold::Touch { .. } => None,
         }
     }
 }
@@ -1552,7 +1552,7 @@ impl RenderOnce for Slider {
                 move |event, window, cx| {
                     let rtl = LayoutDirection::global(cx).is_rtl();
                     let thumb = state.update(cx, |state, cx| {
-                        state.press(axis, event.position, touch_radius, rtl, cx)
+                        state.press(axis, event.position, touch_radius, rtl, window, cx)
                     });
                     if let Some(thumb) = thumb {
                         focus_thumb(&focus, thumb, window, cx);
@@ -1573,7 +1573,7 @@ impl RenderOnce for Slider {
                     let rtl = LayoutDirection::global(cx).is_rtl();
                     let position = event.event.position;
                     let decided = state.update(cx, |state, cx| {
-                        state.drag_to(axis, position, touch_radius, rtl, cx)
+                        state.drag_to(axis, position, touch_radius, rtl, window, cx)
                     });
                     if let Some(thumb) = decided {
                         focus_thumb(&focus, thumb, window, cx);
@@ -1582,10 +1582,10 @@ impl RenderOnce for Slider {
             })
             .on_mouse_up(MouseButton::Left, {
                 let state = state.clone();
-                move |_, _, cx| state.update(cx, |state, cx| state.release(cx))
+                move |_, window, cx| state.update(cx, |state, cx| state.release(window, cx))
             })
-            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
-                state.update(cx, |state, cx| state.release(cx))
+            .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                state.update(cx, |state, cx| state.release(window, cx))
             })
         })
         .child(track)

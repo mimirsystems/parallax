@@ -244,6 +244,17 @@ impl Navigator {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        // Every finger's drags are heard here. The swipe is the finger's that started it, until it lifts.
+        let touch = window.current_touch_id();
+        let starts = (event.phase, event.start) == (TouchPhase::Started, TouchDragStart::Down);
+        let held = self.drag != EdgeDrag::Idle
+            && self
+                .drag_touch
+                .is_some_and(|touch| window.is_touch_down(touch));
+        if touch != self.drag_touch && (!starts || held) {
+            return false;
+        }
+        self.drag_touch = touch;
         let bounds = hitbox.bounds;
         let direction = self.text_direction;
         let step = match (event.phase, event.start) {

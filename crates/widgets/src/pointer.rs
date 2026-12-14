@@ -7,7 +7,35 @@
 //! - **press:** is this press a tap the widget's touch path already handles? Fingers and pens both send `TouchEvent`s
 //!   (iOS, Android, Windows), so both of their synthesized presses belong to the touch path.
 
-use gpui::{Pixels, PointerDevice, PointerSource, Window, px};
+use gpui::{Pixels, PointerDevice, PointerSource, TouchId, Window, px};
+
+/// Which pointer has a press or a drag. GPUI's listeners hear every pointer in the window, another finger's drag and
+/// the mouse events of its taps among them, so whatever follows one keeps its holder and acts on that one's events only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Holder {
+    Mouse,
+    /// A finger or a pen.
+    Touch(TouchId),
+}
+
+impl Holder {
+    /// The pointer whose event is being dispatched.
+    pub(crate) fn current(window: &Window) -> Self {
+        window
+            .current_touch_id()
+            .map_or(Holder::Mouse, Holder::Touch)
+    }
+
+    /// Whether this holder keeps the pointer being dispatched out: the first one has the widget, until it lifts. A
+    /// finger that is up no longer does: a drag that loses (a tap, a pan) tells no one.
+    pub(crate) fn blocks(self, window: &Window) -> bool {
+        self != Self::current(window)
+            && match self {
+                Holder::Mouse => true,
+                Holder::Touch(touch) => window.is_touch_down(touch),
+            }
+    }
+}
 
 /// How far a held mouse travels before a press becomes a drag (a carousel's pages, a time dial's hand): GPUI's own
 /// drag start (`DRAG_THRESHOLD`, div.rs), which is also Flutter's `kPrecisePointerPanSlop` (constants.dart).

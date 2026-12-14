@@ -1615,8 +1615,10 @@ impl RenderOnce for ElasticSlider {
                                 && press_hit.is_hovered(window)
                             {
                                 press_state.update(cx, |s, cx| {
-                                    window.focus(&s.focus, cx);
-                                    s.input(Input::Press(along(event.position)), cx)
+                                    if s.touch.press(window) {
+                                        window.focus(&s.focus, cx);
+                                        s.input(Input::Press(along(event.position)), cx)
+                                    }
                                 });
                             }
                         });
@@ -1638,20 +1640,26 @@ impl RenderOnce for ElasticSlider {
                         );
                         if held {
                             let move_state = paint_state.clone();
-                            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                                if phase.bubble() {
-                                    move_state.update(cx, |s, cx| {
-                                        s.input(Input::Move(along(event.position)), cx)
-                                    });
-                                }
-                            });
+                            window.on_mouse_event(
+                                move |event: &MouseMoveEvent, phase, window, cx| {
+                                    if phase.bubble() {
+                                        move_state.update(cx, |s, cx| {
+                                            if s.touch.is_own(window) {
+                                                s.input(Input::Move(along(event.position)), cx)
+                                            }
+                                        });
+                                    }
+                                },
+                            );
                         }
                         // Every frame: a touch tap's up comes in the same frame as its down.
                         let up_state = paint_state.clone();
-                        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                             if phase.bubble() && event.button == MouseButton::Left {
                                 up_state.update(cx, |s, cx| {
-                                    if matches!(s.model.hold, Hold::Held { .. }) {
+                                    if s.touch.release(window)
+                                        && matches!(s.model.hold, Hold::Held { .. })
+                                    {
                                         s.input(Input::Release, cx)
                                     }
                                 });

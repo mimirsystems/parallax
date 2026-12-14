@@ -165,6 +165,7 @@ How the code works:
 | [overscroll.md](overscroll.md) | Patch 0017: bounce, stretch and glow in `div` scroll containers, chosen by `GestureTuning::overscroll` from the behaviour table, the per-container `.overscroll(..)`, the ported `ScrollPosition` glue, limits and tests |
 | [patch-tests.md](patch-tests.md) | patch-test.sh: running GPUI's own lib tests (every patch's tests) on the fork crate, stand-in fonts, skipped tests, the CI job |
 | [gesture-recognizers.md](gesture-recognizers.md) | Patch 0013: Flutter's recognizer tests as table rows through the test platform, the tuning, slop, per-target tap-count and fling-distance fixes, the touch trace format for trace replay |
+| [many-fingers.md](many-fingers.md) | Patch 0213: any number of fingers at once, how they share a scroll view, the tests |
 | [touch-drag.md](touch-drag.md) | Patches 0044–0045: claiming a touch drag at touch down or competing for it past the slop (Flutter's tap-and-drag recognizers), the slop per `TouchDragKind`, who uses it, the tests |
 | [touch-drag-axis.md](touch-drag-axis.md) | Patch 0170: every element under a touch competes for its drag on its own axis, the innermost per kind; the axis the finger moves along picks the winner (Flutter's arena) |
 | [patch-translation.md](patch-translation.md) | patch-paths.sh: vendored ↔ GPUI repository layout, refused files, manifest twins in patches/gpui/, the crate table |
@@ -274,6 +275,7 @@ How the code works:
 | [traces-desktop.md](traces-desktop.md) | Gate 3's desktop trace fixtures: the folders the replay reads, what a Windows, Wayland, X11 or macOS harness must write, the device column, the Weston headless harness for Wayland and X11, checking a harness |
 | [traces.md](traces.md) | Touch traces for Gate 2: hello's trace pad recorder, record-traces.sh on the Android emulator, headless Chromium (CDP) and the iOS simulator (idb), the replay test and its tolerance |
 | [scroll-physics.md](scroll-physics.md) | Patch 0012: GPUI's one `ScrollPhysics` (Flutter's bouncing and clamping physics) for flings, overscroll and the table, Flutter's physics module on GPUI's springs, what is not ported yet, the ported test tables |
+| [overscroll-lists.md](overscroll-lists.md) | Patch 0212: how list and uniform_list overscroll, and which of nested scroll views moves with a pan |
 | [widgets-adaptive.md](widgets-adaptive.md) | `SizeClass` (compact, medium, expanded from any width; `SizeClassLayout`) and adaptive overlays: the (size class × opening device) → popover, sheet or native table for `Select`, `Combobox`, `DropdownMenu` and the generic select, combobox and menu, the native presenter hook |
 | [widgets-select.md](widgets-select.md) | parallax-widgets' `Select` and `Combobox`: the list's decisions (transition, filter, groups, React Aria's text rules), keys, pointer and touch, size and placement, screen-reader tree, parts, states and motion |
 | [widgets-text-field.md](widgets-text-field.md) | parallax-widgets' `TextField` and its multi-line mode: builder, editing states, secure input, helper and error text, offsets and formatting, parts, states and motion, theme tokens, tests |

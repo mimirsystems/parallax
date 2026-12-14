@@ -17,13 +17,13 @@ use gpui::{
     FocusHandle, HitboxBehavior, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation, ParentElement as _, Pixels, Point,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    TouchDragEvent, TouchDragKind, TouchEvent, TouchPhase, Window, canvas, deferred, div,
-    prelude::FluentBuilder as _, px, relative,
+    TouchDragEvent, TouchDragKind, Window, canvas, deferred, div, prelude::FluentBuilder as _, px,
+    relative,
 };
 
 use crate::ActiveTheme as _;
 use crate::layout_direction::LayoutDirection;
-use crate::pointer::press_by_touch;
+use crate::pointer::{Holder, press_by_touch};
 use crate::styled::StyledExt as _;
 use crate::toggle_control::{Hold, TouchStep};
 
@@ -185,7 +185,7 @@ impl RenderOnce for Split {
             hold,
             focus.is_focused(window) && window.last_input_was_keyboard(),
         ) {
-            (Hold::Pointer(_) | Hold::Touch { .. }, _) => colors.primary,
+            (Hold::Held { .. }, _) => colors.primary,
             (Hold::Idle | Hold::TouchOffered { .. }, true) => colors.ring,
             (Hold::Idle | Hold::TouchOffered { .. }, false) => colors.border,
         };
@@ -253,9 +253,14 @@ impl RenderOnce for Split {
                             cx.stop_propagation();
                             let grip = grab(event.position, cx);
                             state.update(cx, |s, cx| {
-                                s.hold = Hold::Pointer(grip);
-                                window.focus(&s.focus, cx);
-                                cx.notify();
+                                if s.hold.open(window) {
+                                    s.hold = Hold::Held {
+                                        by: Holder::Mouse,
+                                        grip,
+                                    };
+                                    window.focus(&s.focus, cx);
+                                    cx.notify();
+                                }
                             });
                         }
                     });
@@ -263,7 +268,9 @@ impl RenderOnce for Split {
                         let (state, move_to) = (state.clone(), move_to.clone());
                         move |event: &MouseMoveEvent, phase, window, cx| {
                             let s = state.read(cx);
-                            let Hold::Pointer(grip) = s.hold else { return };
+                            let Some(grip) = s.hold.own_grip(window) else {
+                                return;
+                            };
                             if !phase.bubble() {
                                 return;
                             }
@@ -282,25 +289,12 @@ impl RenderOnce for Split {
                     });
                     window.on_mouse_event({
                         let state = state.clone();
-                        move |_: &MouseUpEvent, phase, _, cx| {
-                            if phase.bubble() && matches!(state.read(cx).hold, Hold::Pointer(_)) {
+                        move |_: &MouseUpEvent, phase, window, cx| {
+                            if phase.bubble() && state.read(cx).hold.own_grip(window).is_some() {
                                 state.update(cx, |s, cx| {
                                     s.hold = Hold::Idle;
                                     cx.notify();
                                 });
-                            }
-                        }
-                    });
-                    // A touch that lifts before the drag it offered wins (a tap on the handle) sends no drag end:
-                    // the offer ends with the touch.
-                    window.on_mouse_event({
-                        let state = state.clone();
-                        move |event: &TouchEvent, phase, _, cx| {
-                            if phase.bubble()
-                                && matches!(event.phase, TouchPhase::Ended | TouchPhase::Cancelled)
-                                && matches!(state.read(cx).hold, Hold::TouchOffered { .. })
-                            {
-                                state.update(cx, |s, _| s.hold = Hold::Idle);
                             }
                         }
                     });
@@ -310,33 +304,24 @@ impl RenderOnce for Split {
                         }
                         let s = state.read(cx);
                         let (hold, bounds) = (s.hold, s.bounds);
-                        let step = hold.touch_step(event);
+                        let step = hold.touch_step(event, hitbox.is_hovered(window), window);
+                        let by = Holder::current(window);
                         // Step → next hold; a won or held drag also moves the line.
                         let next = match (step, hold) {
                             (TouchStep::Offer, _) => {
-                                if hitbox.is_hovered(window) && !window.default_prevented() {
-                                    let kind = match axis {
-                                        Axis::Horizontal => TouchDragKind::Horizontal,
-                                        Axis::Vertical => TouchDragKind::Vertical,
-                                    };
-                                    window.compete_for_touch_drag(kind);
-                                    Hold::TouchOffered {
-                                        start_position: event.start_position,
-                                        kind,
-                                    }
-                                } else {
-                                    Hold::Idle
-                                }
+                                let kind = match axis {
+                                    Axis::Horizontal => TouchDragKind::Horizontal,
+                                    Axis::Vertical => TouchDragKind::Vertical,
+                                };
+                                window.compete_for_touch_drag(kind);
+                                Hold::TouchOffered { by, kind }
                             }
                             (TouchStep::Win, _) => {
                                 let grip = grab(event.start_position, cx);
                                 move_to(along(bounds, event.position) - grip.as_f32(), window, cx);
-                                Hold::Touch {
-                                    start_position: event.start_position,
-                                    grip,
-                                }
+                                Hold::Held { by, grip }
                             }
-                            (TouchStep::Move, Hold::Touch { grip, .. }) => {
+                            (TouchStep::Move, Hold::Held { grip, .. }) => {
                                 move_to(along(bounds, event.position) - grip.as_f32(), window, cx);
                                 hold
                             }

@@ -28,7 +28,7 @@ use std::{
 use futures_channel::oneshot;
 use gpui::{
     App, BackGestureEvent, BackGesturePhase, BackGestureSource, Context, EventEmitter, FocusHandle,
-    KeyBinding, SharedString, VelocityTracker, VelocityTrackerKind, Window, actions,
+    KeyBinding, SharedString, TouchId, VelocityTracker, VelocityTrackerKind, Window, actions,
 };
 
 pub use back::{BACK_GESTURE_WIDTH, DROPPED_SWIPE_PAGE_ANIMATION_DURATION, MIN_FLING_VELOCITY};
@@ -199,6 +199,8 @@ pub struct Navigator {
     text_direction: TextDirection,
     frames: element::Frames,
     drag: element::EdgeDrag,
+    /// The finger `drag` is of (none for a test's).
+    drag_touch: Option<TouchId>,
     /// The edge drag's velocity samples, fresh at each drag's start.
     drag_velocity: VelocityTracker,
     /// Hero flights between this navigator's routes (Flutter's `HeroController` observer).
@@ -227,6 +229,7 @@ impl Navigator {
             text_direction: TextDirection::Ltr,
             frames: element::Frames::default(),
             drag: element::EdgeDrag::default(),
+            drag_touch: None,
             drag_velocity: VelocityTracker::with_kind(VelocityTrackerKind::LeastSquares),
             heroes: HeroController::new(),
             built: hero::Registry::default(),

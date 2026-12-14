@@ -36,6 +36,9 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0214](../patches/0214-live-images.patch) | Live images (`LiveImage`, `live_image()`): pictures whose frames present the window without drawing it, and glass that refracts a native view given a picture of it (`NativeView::set_picture_for_glass`); wgpu first ([live-images.md](live-images.md)) |
 | [0215](../patches/0215-metal-live-images.patch) | Metal (macOS, iOS): draws live images, and the pictures of native views under glass (needs 0214) ([material-metal.md](material-metal.md)) |
 | [0216](../patches/0216-directx-live-images.patch) | Live images and the pictures of native views under glass on Direct3D 11: frames from memory, linear light toned onto the headroom, and Direct3D textures, also shared ones with a keyed mutex ([material-directx.md](material-directx.md)) |
+| [0220](../patches/0220-web-lost-touch-ends.patch) | Web: a finger whose end never came is cancelled by the next start; every finger can tap a text field ([native-view-web-input.md](native-view-web-input.md)) |
+| [0221](../patches/0221-macos-touches-on-several-views.patch) | macOS: fingers on the page and on several native views are gestures of their own ([desktop-touch-macos.md](desktop-touch-macos.md)) |
+| [0222](../patches/0222-ios-native-view-touch-reset.patch) | iOS: a native view's touch recognizer counts each sequence from no fingers ([native-view-ios.md](native-view-ios.md)) |
 
 ---
 *Last updated: 2026-12-14 · Audited for Parallax 0.9.x*

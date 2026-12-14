@@ -26,7 +26,8 @@ around it: [android.md](android.md). Why the Java is Flutter's: [porting rules](
 4. **TouchEvent.** Each `DEVICE_KINDS` row names a route: finger and unknown → `TouchEvent { device: Touch }`,
    stylus and eraser → `Pen`, mouse and trackpad → mouse and scroll events ([android-mouse.md](android-mouse.md)).
    `Pointers` maps Flutter's `device` (Android pointer id and tool type) to a fresh upstream `TouchId` per touch,
-   since GPUI ids must never be reused and Android's are. The touch column of `CHANGES` says what each change becomes:
+   since GPUI ids must never be reused and Android's are; a start of one still down lost its end, so that one is
+   cancelled first. A palm the system takes back (`FLAG_CANCELED`) is a cancel of that finger. The touch column of `CHANGES` says what each change becomes:
    down → `Started`, move → `Moved`, up → `Ended`, cancel → `Cancelled`; add, remove and a pen's hover send nothing.
    Positions are divided by the display density (logical pixels); pressure becomes `force` when the device reports a
    range; the record's `time_stamp` (`getEventTime`) becomes `TouchEvent::time_stamp` by its age against

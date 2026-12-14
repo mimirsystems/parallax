@@ -10,14 +10,35 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 ### Added
 
 - Glass over an inlay (video, camera, web page, map, PDF, controls) bends and blurs what the OS draws there, on iOS,
-  macOS, Android, Linux and Windows (not yet run on a PC), and over a video, camera or map on the web. Pictures of it are taken only while glass lies over it; protected video keeps the fallback
-  colour. An app's own native view gives its picture with `NativeView::set_picture_for_glass`.
+  macOS, Android, Linux and Windows (not yet run on a PC), and over a video, camera or map on the web. Pictures of it
+  are taken only while glass lies over it; protected video keeps the fallback colour. An app's own native view gives
+  its picture with `NativeView::set_picture_for_glass`.
 - `gpui::LiveImage` and `live_image()`: video, camera, 3D and HDR frames that show without drawing the window again, from
   memory (8-bit, or linear half floats tone mapped on the GPU), Core Video buffers, dmabufs or browser elements (fork
   patches 0214 to 0216; [live-images.md](docs/live-images.md)).
+- Any number of fingers at once: each taps, presses, drags, pans, pinches and flings on its own, on GPUI's elements, the
+  widgets and native views ([many-fingers.md](docs/many-fingers.md)). `MultitouchDragStrategy` says how several fingers
+  move one scroll view; `Window::current_touch_id` and `Window::is_touch_down` name the finger behind an event.
+
+### Changed
+
+- `list` and `uniform_list` overscroll as `div` scroll containers do (a bounce on iOS and macOS, a stretch on Android),
+  and only one of several nested scroll views moves with a pan ([overscroll-lists.md](docs/overscroll-lists.md)).
+
+### Deprecated
+
+- `ScrollPhysics::carried_momentum`: nothing reads it since flings in a row speed up on their own. It goes no earlier
+  than 0.11.
 
 ### Fixed
 
+- iOS: quick flings in a row speed up as UIKit's do. A list keeps gliding while another is flung, and a tap just after a
+  bounce settles is no longer lost.
+- A second finger no longer moves, restarts or ends another finger's drag in a widget or the navigator's back swipe.
+- Android: fingers on several native views, or on a view and the page, are separate gestures; a rejected palm cancels
+  only its own finger.
+- macOS: a finger on the page no longer ends a gesture in a native view. Web: a finger whose end never came is
+  cancelled, and a field can be tapped while another finger is down.
 - `parallax-widgets`: a finished Cupertino refresh puts the content back (its inset was left behind); an empty detent
   list keeps the bottom sheet's default 9/16 cap; the segmented control keeps the thumb's child slot before a
   selection, so a press picks the segment under it; a masked caret stays on a character boundary with a multi-byte

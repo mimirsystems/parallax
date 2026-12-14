@@ -47,7 +47,7 @@ use crate::{
     measure::measure,
     part_draw::ring_style,
     part_style::{apply_part, ring_and_press},
-    pointer::{hover_by_touch, press_by_touch},
+    pointer::{Holder, hover_by_touch, press_by_touch},
     positioner::window_margin,
     spinner::Spinner,
     theme_feedback::FeedbackMotionTokens,
@@ -474,15 +474,26 @@ enum Drag {
     Idle,
     /// A finger or mouse button down on it, not yet past the pan slop: a tap on a button inside still clicks.
     Pressed {
+        by: Holder,
         start: Point<Pixels>,
         device: PointerDevice,
     },
     /// Following the pointer: its travel since `origin`, where it passed the slop (Flutter's
     /// `DragStartBehavior.start`: the slop is not part of the swipe).
     Swiping {
+        by: Holder,
         origin: Point<Pixels>,
         device: PointerDevice,
     },
+}
+
+impl Drag {
+    fn holder(self) -> Option<Holder> {
+        match self {
+            Drag::Idle => None,
+            Drag::Pressed { by, .. } | Drag::Swiping { by, .. } => Some(by),
+        }
+    }
 }
 
 /// A toast the host keeps: its data, resolved motion and the motions that place it.
@@ -878,9 +889,11 @@ impl Toasts {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let swipeable = self.config.swipe_or_default() != ToastSwipe::Off;
-        if let Some((entry, _)) = self.entry_mut(id).filter(|_| swipeable) {
-            entry.drag = Drag::Pressed { start, device };
+        if let Some((entry, _)) = self.entry_mut(id)
+            && (entry.drag.holder()).is_none_or(|holder| !holder.blocks(window))
+        {
+            let by = Holder::current(window);
+            entry.drag = Drag::Pressed { by, start, device };
         }
         self.pause(PauseReason::Hold, true, window, cx);
     }
@@ -898,16 +911,27 @@ impl Toasts {
         id: &ToastId,
         at: Point<Pixels>,
         now: Instant,
+        window: &Window,
         cx: &mut Context<Self>,
     ) {
+        if self.config.swipe_or_default() == ToastSwipe::Off {
+            return;
+        }
         let Some((entry, _)) = self.entry_mut(id) else {
             return;
         };
+        if entry.drag.holder() != Some(Holder::current(window)) {
+            return;
+        }
         let origin = match entry.drag {
-            Drag::Pressed { start, device }
+            Drag::Pressed { by, start, device }
                 if (at - start).magnitude() > f64::from(gpui::slops(device, None).pan) =>
             {
-                entry.drag = Drag::Swiping { origin: at, device };
+                entry.drag = Drag::Swiping {
+                    by,
+                    origin: at,
+                    device,
+                };
                 at
             }
             Drag::Swiping { origin, .. } => origin,
@@ -924,7 +948,11 @@ impl Toasts {
         let axis = self.config.swipe_or_default().axis(rtl);
         let dismiss = cx.theme().feedback.toast.swipe_dismiss;
         let mut dismissed = false;
-        if let Some((entry, _)) = self.entry_mut(id) {
+        let current = Some(Holder::current(window));
+        if let Some((entry, _)) = self
+            .entry_mut(id)
+            .filter(|(entry, _)| entry.drag.holder() == current)
+        {
             let swiped = matches!(entry.drag, Drag::Swiping { .. });
             entry.drag = Drag::Idle;
             if let (true, Some(axis)) = (swiped, axis) {
@@ -953,7 +981,9 @@ impl Toasts {
         if dismissed {
             self.leave(id, ToastCloseReason::Swipe, window, cx);
         }
-        self.pause(PauseReason::Hold, false, window, cx);
+        // Another finger may hold another toast.
+        let held = (self.manager.iter()).any(|(_, entry, _)| entry.drag != Drag::Idle);
+        self.pause(PauseReason::Hold, held, window, cx);
         cx.notify();
     }
 
@@ -970,7 +1000,7 @@ impl Toasts {
             .unwrap_or_else(|| cx.background_executor().now());
         match event.phase {
             TouchPhase::Started => self.press(id, event.position, PointerDevice::Touch, window, cx),
-            TouchPhase::Moved => self.swipe_move(id, event.position, now, cx),
+            TouchPhase::Moved => self.swipe_move(id, event.position, now, window, cx),
             TouchPhase::Ended | TouchPhase::Cancelled => self.release(id, window, cx),
         }
     }
@@ -1171,14 +1201,14 @@ impl Render for Toasts {
                 |_, _, _| {},
                 move |_, _, window, _| {
                     let moving = this.clone();
-                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                         if !phase.bubble() || event.pressed_button != Some(MouseButton::Left) {
                             return;
                         }
                         let now = cx.background_executor().now();
                         _ = moving.update(cx, |toasts, cx| {
                             if let Some(id) = toasts.mouse_drag() {
-                                toasts.swipe_move(&id, event.position, now, cx);
+                                toasts.swipe_move(&id, event.position, now, window, cx);
                             }
                         });
                     });

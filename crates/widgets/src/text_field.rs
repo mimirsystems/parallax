@@ -48,6 +48,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::animate::Tracked;
 use crate::part_style::{Pointer, PointerStyle, apply_part, bare};
 use crate::part_tokens::LabelPlacement;
+use crate::pointer::Holder;
 use crate::state_style::{State, StyleSheet};
 use crate::{ActiveTheme as _, StyledExt as _};
 use blink_cursor::BlinkCursor;
@@ -178,6 +179,8 @@ pub struct TextField {
     floated: Tracked<f32>,
     /// Flutter's selection gestures and overlay; `None` where the platform selects natively (iOS).
     selection_ui: Option<TextSelection>,
+    /// Whose the selection gesture is, while there is one.
+    selecting: Option<Holder>,
     /// The text last drawn (the shown text: masked when secure), `None` while the placeholder shows.
     last_layout: Option<Rc<Shaped>>,
     /// The text area last drawn.
@@ -260,6 +263,7 @@ impl TextField {
             error_opacity: Tracked::at(0., reduce_motion),
             floated: Tracked::at(0., reduce_motion),
             selection_ui: behaviour.and_then(|behaviour| TextSelection::for_behaviour(&behaviour)),
+            selecting: None,
             last_layout: None,
             last_bounds: None,
             last_origin: Point::default(),
@@ -1019,6 +1023,28 @@ impl TextField {
 
     /// Runs one pointer input through Flutter's selection engine and applies what it asks for.
     fn selection_input(&mut self, input: Input, window: &mut Window, cx: &mut Context<Self>) {
+        // The engine follows one pointer: a gesture goes on and ends by the one that started it, and no other starts
+        // one meanwhile.
+        let current = Holder::current(window);
+        let own = self.selecting == Some(current);
+        let (heard, next) = match input {
+            Input::Down { .. }
+            | Input::DragWon { .. }
+            | Input::LongPressStart { .. }
+            | Input::HandleDown { .. } => {
+                let open = (self.selecting).is_none_or(|holder| !holder.blocks(window));
+                (open, Some(current))
+            }
+            Input::Move { .. } | Input::LongPressMove { .. } | Input::HandleMove { .. } => {
+                (own, self.selecting)
+            }
+            Input::Up | Input::LongPressEnd | Input::HandleUp | Input::Cancel => (own, None),
+            Input::SecondaryTap { .. } | Input::Typed | Input::Blurred => (true, self.selecting),
+        };
+        if !heard {
+            return;
+        }
+        self.selecting = next;
         let field = self.engine_field(window);
         let Some(_) = self.last_bounds else {
             return;

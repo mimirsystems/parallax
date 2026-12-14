@@ -3,18 +3,25 @@
 // @ v0.88.1 (c30b7f86850d47422637a64c70508e7411dbd8ea), Kotlin to Java. Copyright (c) Meta Platforms, Inc. and
 // affiliates. MIT, see third_party/react-native/LICENSE.
 //
-// Kept: handleTouchEvent's gesture tracking (the target is found on ACTION_DOWN and keeps every
-// event until ACTION_UP or ACTION_CANCEL) and its log messages. The target is a native view's
-// handle, found by GPUI's hit test, and each event goes to the view itself, offset into its
-// coordinates (NativeViews.dispatchTouchEvent, Flutter's translateMotionEvent), not to JS.
+// Kept: handleTouchEvent's gesture tracking (the target is found as a pointer goes down and keeps its
+// events until it is up or cancelled). The target is a native view's handle, found by GPUI's hit
+// test, and each event goes to the view itself, offset into its coordinates
+// (NativeViews.dispatchTouchEvent, Flutter's translateMotionEvent), not to JS.
+// Changed: one gesture per target instead of one for the window, as a ViewGroup's touch targets
+// (MotionEventSplitter).
 // Parallax's own (not in RN): the view's touch mode (NativeViews.touches) decides at the down
 // whether the gesture goes to it and whether GPUI gets it too; handleHoverEvent sends a mouse's hovers,
 // handleGenericMotionEvent wheel turns. Who wins a touch the view shares with GPUI, or has a wheel's scroll, is decided by GPUI's core
 // (patches 0186 and 0197), not here: docs/native-view-android.md.
 package io.github.xuckless.parallax;
 
-import android.util.Log;
+import android.os.SystemClock;
+import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.MotionEvent.PointerCoords;
+import android.view.MotionEvent.PointerProperties;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Forwards touch gestures that start on a native view which takes them (GPUI's hit test says the
@@ -23,14 +30,18 @@ import android.view.MotionEvent;
  * {@link #handleTouchEvent} for every touch, before GPUI's own processor.
  */
 final class NativeViewTouchDispatcher {
-  private static final String TAG = "NativeViewTouch";
+  /** The target of a gesture on no view that takes touches. */
+  private static final int PAGE = -1;
 
   /** GPUI's answer for a touch down: the handle of the native view topmost there, or -1. */
   interface HitTest {
     int nativeViewAt(float x, float y);
   }
 
-  /** Gives GPUI an event that view `nativeView` has too. Returns whether GPUI has won a touch of it. */
+  /**
+   * Gives GPUI an event of the pointers that went down on view `nativeView`, or on none (-1). Returns
+   * whether GPUI has won a touch of it.
+   */
   interface Contest {
     boolean dispatch(MotionEvent event, int nativeView);
   }
@@ -52,13 +63,13 @@ final class NativeViewTouchDispatcher {
   private final Contest contest;
 
   /**
-   * Whose the current gesture is. Mirrors gpui core's `Contest` (patches 0186 and 0210): SHARED is Open, VIEW is
+   * Whose a gesture is. Mirrors gpui core's `Contest` (patches 0186 and 0210): SHARED is Open, VIEW is
    * View, GPUI is Window; HELD is a SHARED gesture the view asked to keep before GPUI hears. One gesture has one
    * owner, however many pointers join it: core decides that, not this class. Change a state here only with
    * `Contest` in the fork.
    */
-  private enum Gesture {
-    /** GPUI's: none is under way, it started on no view that takes touches, or GPUI won it. */
+  private enum Owner {
+    /** GPUI's: the page's gesture, or one GPUI won. */
     GPUI,
     /** The view's, while GPUI competes for it (TOUCHES_SHARED_WITH_PAGE). */
     SHARED,
@@ -68,19 +79,48 @@ final class NativeViewTouchDispatcher {
     VIEW,
   }
 
-  private Gesture gesture = Gesture.GPUI;
+  /** The pointers that went down on one target, from the first to the last of them. */
+  private static final class Gesture {
+    /** The native view (RN's targetTag), or PAGE. */
+    final int target;
 
-  /** The native view a gesture that isn't GPUI's goes to (RN's targetTag). */
-  private int targetTag = -1;
+    Owner owner;
 
-  /** Where the current gesture started, and how far it has come. */
-  private float startX;
+    final List<PointerProperties> pointers = new ArrayList<>();
 
-  private float startY;
+    /** Its first pointer, where that one started and how far it has come. */
+    final int first;
 
-  private float movedX;
+    final float startX;
 
-  private float movedY;
+    final float startY;
+
+    float movedX;
+
+    float movedY;
+
+    Gesture(int target, Owner owner, int first, float startX, float startY) {
+      this.target = target;
+      this.owner = owner;
+      this.first = first;
+      this.startX = startX;
+      this.startY = startY;
+    }
+
+    List<Integer> ids() {
+      List<Integer> ids = new ArrayList<>();
+      for (PointerProperties pointer : pointers) {
+        ids.add(pointer.id);
+      }
+      return ids;
+    }
+  }
+
+  /** Those under way: at most one per target. */
+  private final List<Gesture> gestures = new ArrayList<>();
+
+  /** The gesture whose view has an event now, or null. */
+  private Gesture dispatching;
 
   /** The native view the mouse is over, or -1. */
   private int hoveredTag = -1;
@@ -95,8 +135,13 @@ final class NativeViewTouchDispatcher {
     // so between events too, so GPUI hears it with the next one (compete).
     nativeViews.onViewTakesDrag(
         () -> {
-          if (gesture == Gesture.SHARED && !isScrollerAtItsEnd()) {
-            gesture = Gesture.HELD;
+          // Android does not say which view asks. Between events it may be any that is touched.
+          for (Gesture gesture : gestures) {
+            if ((dispatching == null || dispatching == gesture)
+                && gesture.owner == Owner.SHARED
+                && !isScrollerAtItsEnd(gesture)) {
+              gesture.owner = Owner.HELD;
+            }
           }
         });
   }
@@ -105,94 +150,159 @@ final class NativeViewTouchDispatcher {
    * Whether the drag is one the view's scrollers can't follow, though they can scroll the other way. A
    * scroller asks to keep every drag along its axis, at its end too, where the page around it goes on.
    */
-  private boolean isScrollerAtItsEnd() {
-    if (movedX == 0 && movedY == 0) {
+  private boolean isScrollerAtItsEnd(Gesture gesture) {
+    if (gesture.movedX == 0 && gesture.movedY == 0) {
       return false;
     }
-    int towards = NativeViewScrollers.towards(movedX, movedY);
+    int towards = NativeViewScrollers.towards(gesture.movedX, gesture.movedY);
     int axis =
         towards == NativeViewScrollers.TOP || towards == NativeViewScrollers.BOTTOM
             ? NativeViews.KEEPS_VERTICAL_DRAGS
             : NativeViews.KEEPS_HORIZONTAL_DRAGS;
-    return (nativeViews.touches(targetTag) & axis) == 0
-        && !nativeViews.canScrollTowards(targetTag, startX, startY, towards)
-        && nativeViews.canScrollTowards(targetTag, startX, startY, towards ^ 1);
+    int view = gesture.target;
+    return (nativeViews.touches(view) & axis) == 0
+        && !nativeViews.canScrollTowards(view, gesture.startX, gesture.startY, towards)
+        && nativeViews.canScrollTowards(view, gesture.startX, gesture.startY, towards ^ 1);
   }
 
-  /** Forwards `ev` to the gesture's view, if it has one. Returns false when GPUI still has to get it. */
+  /**
+   * Gives each gesture its own pointers of `ev`: its view, and GPUI. Returns false when no view has any,
+   * and GPUI still has to get it.
+   */
   boolean handleTouchEvent(MotionEvent ev) {
     int action = ev.getActionMasked();
     if (action == MotionEvent.ACTION_DOWN) {
-      if (gesture != Gesture.GPUI) {
-        Log.e(TAG, "Got DOWN touch before receiving UP or CANCEL from last gesture");
+      cancelLeftOver();
+    }
+    if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+      addPointer(ev, ev.getActionIndex());
+    }
+    boolean onView = gestures.stream().anyMatch(gesture -> gesture.target != PAGE);
+    if (onView) {
+      // A copy: what hears the event may end the gestures, as a window that closes does.
+      for (Gesture gesture : new ArrayList<>(gestures)) {
+        MotionEvent part = MotionEventSplitter.split(ev, gesture.ids());
+        if (part != null) {
+          dispatch(gesture, part);
+          part.recycle();
+        }
       }
-
-      // First event for this gesture. We use the hit test to find the native view that will handle
-      // this gesture, if any.
-      startX = ev.getX();
-      startY = ev.getY();
-      targetTag = hitTest.nativeViewAt(startX, startY);
-      gesture = started(nativeViews.touches(targetTag), ev);
     }
-    if (gesture == Gesture.GPUI) {
-      return false;
+    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+      gestures.clear();
+    } else if (action == MotionEvent.ACTION_POINTER_UP) {
+      forget(ev.getPointerId(ev.getActionIndex()));
     }
-    movedX = ev.getX() - startX;
-    movedY = ev.getY() - startY;
-    switch (action) {
-      case MotionEvent.ACTION_DOWN:
-      case MotionEvent.ACTION_MOVE:
-      case MotionEvent.ACTION_POINTER_DOWN:
-      case MotionEvent.ACTION_POINTER_UP:
-        nativeViews.dispatchTouchEvent(targetTag, ev);
-        compete(ev);
-        break;
-      case MotionEvent.ACTION_UP:
-      case MotionEvent.ACTION_CANCEL:
-        // End of the gesture: we expect no further event associated with it.
-        nativeViews.dispatchTouchEvent(targetTag, ev);
-        compete(ev);
-        gesture = Gesture.GPUI;
-        break;
-      default:
-        Log.w(TAG, "Warning : touch event was ignored. Action=" + action + " Target=" + targetTag);
-    }
-    return true;
+    return onView;
   }
 
-  private static Gesture started(int mode, MotionEvent ev) {
+  private void forget(int pointerId) {
+    for (Gesture gesture : gestures) {
+      gesture.pointers.removeIf(pointer -> pointer.id == pointerId);
+    }
+    gestures.removeIf(gesture -> gesture.pointers.isEmpty());
+  }
+
+  /** A pointer went down: it joins the gesture on what it landed on, or starts one. */
+  private void addPointer(MotionEvent ev, int index) {
+    forget(ev.getPointerId(index));
+    float x = ev.getX(index);
+    float y = ev.getY(index);
+    int over = hitTest.nativeViewAt(x, y);
+    int mode = nativeViews.touches(over);
+    int target = mode == NativeViews.TOUCHES_PAGE_ONLY ? PAGE : over;
+    Gesture joined = null;
+    for (Gesture gesture : gestures) {
+      if (gesture.target == target) {
+        joined = gesture;
+      }
+    }
+    if (joined == null) {
+      joined = new Gesture(target, started(mode, ev.getToolType(index)), ev.getPointerId(index), x, y);
+      gestures.add(joined);
+    }
+    PointerProperties pointer = new PointerProperties();
+    ev.getPointerProperties(index, pointer);
+    joined.pointers.add(pointer);
+  }
+
+  /** The window's first pointer is down, so no other is: one still here lost its end. */
+  private void cancelLeftOver() {
+    for (Gesture gesture : gestures) {
+      long now = SystemClock.uptimeMillis();
+      int count = gesture.pointers.size();
+      PointerCoords[] coords = new PointerCoords[count];
+      for (int i = 0; i < count; i++) {
+        coords[i] = new PointerCoords();
+      }
+      MotionEvent cancel =
+          MotionEvent.obtain(
+              now,
+              now,
+              MotionEvent.ACTION_CANCEL,
+              count,
+              gesture.pointers.toArray(new PointerProperties[0]),
+              coords,
+              /* metaState= */ 0,
+              /* buttonState= */ 0,
+              /* xPrecision= */ 1,
+              /* yPrecision= */ 1,
+              /* deviceId= */ 0,
+              /* edgeFlags= */ 0,
+              InputDevice.SOURCE_TOUCHSCREEN,
+              /* flags= */ 0);
+      dispatch(gesture, cancel);
+      cancel.recycle();
+    }
+    gestures.clear();
+  }
+
+  private static Owner started(int mode, int toolType) {
     switch (mode) {
       case NativeViews.TOUCHES_PAGE_ONLY:
-        return Gesture.GPUI;
+        return Owner.GPUI;
       case NativeViews.TOUCHES_VIEW_ONLY:
-        return Gesture.VIEW;
+        return Owner.VIEW;
       default:
         // TOUCHES_SHARED_WITH_PAGE and what it keeps. GPUI competes for touches; a mouse would click behind the view.
-        return ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE ? Gesture.VIEW : Gesture.SHARED;
+        return toolType == MotionEvent.TOOL_TYPE_MOUSE ? Owner.VIEW : Owner.SHARED;
     }
   }
 
   /**
-   * GPUI's turn at an event of a shared gesture, after the view's: the innermost is asked first. The
-   * loser's touches are cancelled, all of them: to a View they are one gesture.
+   * Gives an event of `gesture`'s pointers to who has it. GPUI's turn at a shared one is after the
+   * view's: the innermost is asked first. The loser's touches are cancelled, all of them: to a View
+   * they are one gesture.
    */
-  private void compete(MotionEvent ev) {
-    switch (gesture) {
+  private void dispatch(Gesture gesture, MotionEvent ev) {
+    int first = ev.findPointerIndex(gesture.first);
+    if (first != -1) {
+      gesture.movedX = ev.getX(first) - gesture.startX;
+      gesture.movedY = ev.getY(first) - gesture.startY;
+    }
+    if (gesture.owner != Owner.GPUI) {
+      dispatching = gesture;
+      nativeViews.dispatchTouchEvent(gesture.target, ev);
+      dispatching = null;
+    }
+    switch (gesture.owner) {
+      case GPUI:
+        contest.dispatch(ev, gesture.target);
+        break;
       case SHARED:
-        if (contest.dispatch(ev, targetTag)) {
-          gesture = Gesture.GPUI;
+        if (contest.dispatch(ev, gesture.target)) {
+          gesture.owner = Owner.GPUI;
           MotionEvent cancel = cancelled(ev);
-          nativeViews.dispatchTouchEvent(targetTag, cancel);
+          nativeViews.dispatchTouchEvent(gesture.target, cancel);
           cancel.recycle();
         }
         break;
       case HELD:
-        gesture = Gesture.VIEW;
+        gesture.owner = Owner.VIEW;
         MotionEvent cancel = cancelled(ev);
-        contest.dispatch(cancel, targetTag);
+        contest.dispatch(cancel, gesture.target);
         cancel.recycle();
         break;
-      case GPUI:
       case VIEW:
         break;
     }

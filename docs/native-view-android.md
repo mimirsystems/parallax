@@ -55,7 +55,7 @@ this (`--es view control|view|hosted` picks the surface's kind, `--ez animate tr
 | a `View` of the app around an island takes focus | GPUI's window turns inactive: its field blurs |
 | the focused `View` is hidden | GPUI's view takes focus, so keys and Back reach GPUI |
 | Back while a `View` has focus | the underlay hands it to GPUI's view first (`KeyboardManager`, as without views) |
-| touch down, wheel turn | `NativeViewTouchDispatcher` (React Native's `JSTouchDispatcher`, ported) asks Rust's hit test (`on_hit_test_native_view`) and the view's touch mode; the gesture goes to that view until up or cancel, besides GPUI or instead of it, or until GPUI wins it |
+| touch down, wheel turn | `NativeViewTouchDispatcher` (React Native's `JSTouchDispatcher`, ported) asks Rust's hit test (`on_hit_test_native_view`) and the view's touch mode; the gesture goes to that view until up or cancel, besides GPUI or instead of it, or until GPUI wins it. Fingers on several views, or a view and the page, are a gesture each: `MotionEventSplitter` gives each its own pointers, as a ViewGroup does |
 | a mouse hovers | GPUI hears it, and the view it is over, if that takes touches: a web page learns from it what a wheel would scroll |
 
 Frames that change no placement call nothing, so the view's own frames never wake GPUI.

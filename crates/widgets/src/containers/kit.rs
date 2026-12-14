@@ -486,9 +486,11 @@ pub fn bind_pointer<M: Motion>(
     window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
         if phase.bubble() && event.button == MouseButton::Left && hb.is_hovered(window) {
             s.update(cx, |s, cx| {
-                window.focus(&s.focus, cx);
-                let (x, y) = local(event.position);
-                s.send(Act::Ptr(Ptr::Down(x, y)), cx);
+                if s.touch.press(window) {
+                    window.focus(&s.focus, cx);
+                    let (x, y) = local(event.position);
+                    s.send(Act::Ptr(Ptr::Down(x, y)), cx);
+                }
             });
         }
     });
@@ -499,18 +501,22 @@ pub fn bind_pointer<M: Motion>(
             return;
         }
         let (x, y) = local(event.position);
-        if held || hb.is_hovered(window) {
-            s.update(cx, |s, cx| s.send(Act::Ptr(Ptr::Move(x, y)), cx));
-        } else {
-            s.update(cx, |s, cx| s.send(Act::Ptr(Ptr::Leave), cx));
-        }
+        let act = match held || hb.is_hovered(window) {
+            true => Ptr::Move(x, y),
+            false => Ptr::Leave,
+        };
+        s.update(cx, |s, cx| {
+            if s.touch.is_free(window) {
+                s.send(Act::Ptr(act), cx);
+            }
+        });
     });
     // Every frame: a touch tap's up comes in the same frame as its down.
     let s = state.clone();
-    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
         if phase.bubble() && event.button == MouseButton::Left {
             s.update(cx, |s, cx| {
-                if s.model.held() {
+                if s.touch.release(window) && s.model.held() {
                     s.send(Act::Ptr(Ptr::Up), cx)
                 }
             });
@@ -521,7 +527,9 @@ pub fn bind_pointer<M: Motion>(
         if phase.bubble() && hitbox.is_hovered(window) {
             let d = event.delta.pixel_delta(px(16.));
             s.update(cx, |s, cx| {
-                s.send(Act::Ptr(Ptr::Wheel(f32::from(d.x), f32::from(d.y))), cx)
+                if s.touch.is_free(window) {
+                    s.send(Act::Ptr(Ptr::Wheel(f32::from(d.x), f32::from(d.y))), cx)
+                }
             });
         }
     });

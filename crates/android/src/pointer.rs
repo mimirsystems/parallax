@@ -428,12 +428,18 @@ impl Clock {
     }
 }
 
-/// The pointers in progress. Touches: Flutter's `device` → GPUI's [`TouchId`]; GPUI ids are never reused, Android's
-/// are.
+/// A finger or pen that is down.
+#[derive(Clone, Copy, Debug)]
+struct Touch {
+    id: TouchId,
+    position: Point<Pixels>,
+}
+
+/// The pointers in progress. Touches by Flutter's `device`; GPUI's ids are never reused, Android's are.
 #[derive(Debug, Default)]
 pub(crate) struct Pointers {
     next_touch: u64,
-    touches: HashMap<i64, TouchId>,
+    touches: HashMap<i64, Touch>,
     mouse: Mouse,
     /// Where the last pointer event was, in logical pixels: GPUI's `mouse_position`.
     pub(crate) last_position: Point<Pixels>,
@@ -464,10 +470,7 @@ impl Pointers {
                     (None, Route::Mouse) => {
                         self.mouse(data.mouse, data, position, logical, modifiers)
                     }
-                    (None, Route::Touch(device)) => self
-                        .touch(data, device, position, clock)
-                        .into_iter()
-                        .collect(),
+                    (None, Route::Touch(device)) => self.touch(data, device, position, clock),
                 };
                 if !inputs.is_empty() {
                     self.last_position = position;
@@ -477,36 +480,59 @@ impl Pointers {
             .collect()
     }
 
+    /// The touches one record makes. A start of a pointer still down lost that one's end: it is cancelled first. A
+    /// move that goes nowhere makes none, as in Flutter's `PointerDataPacketConverter`: Android tells of every finger
+    /// when one moves. A cancel is where the touch last was.
     fn touch(
         &mut self,
         data: &PointerData,
         device: PointerDevice,
         position: Point<Pixels>,
         clock: Clock,
-    ) -> Option<PlatformInput> {
-        let phase = data.touch?;
-        let id = match phase {
-            TouchPhase::Started => {
-                let id = TouchId(self.next_touch);
-                // 2^64 touches never happen; wrapping keeps the counter panic-free.
-                self.next_touch = self.next_touch.wrapping_add(1);
-                self.touches.insert(data.device, id);
-                id
-            }
-            TouchPhase::Moved => *self.touches.get(&data.device)?,
-            TouchPhase::Ended | TouchPhase::Cancelled => self.touches.remove(&data.device)?,
+    ) -> Vec<PlatformInput> {
+        let Some(phase) = data.touch else {
+            return Vec::new();
         };
         let range = data.pressure_max - data.pressure_min;
-        Some(PlatformInput::Touch(
-            TouchEvent::new(id, phase, position)
-                .with_force(
-                    (range > 0.0).then(|| {
+        let event = |touch: Touch, phase| {
+            PlatformInput::Touch(
+                TouchEvent::new(touch.id, phase, touch.position)
+                    .with_force((range > 0.0).then(|| {
                         ((data.pressure - data.pressure_min) / range).clamp(0.0, 1.0) as f32
-                    }),
-                )
-                .with_device(device)
-                .with_time_stamp(clock.at(data.time_stamp)),
-        ))
+                    }))
+                    .with_device(device)
+                    .with_time_stamp(clock.at(data.time_stamp)),
+            )
+        };
+        match phase {
+            TouchPhase::Started => {
+                let touch = Touch {
+                    id: TouchId(self.next_touch),
+                    position,
+                };
+                // 2^64 touches never happen; wrapping keeps the counter panic-free.
+                self.next_touch = self.next_touch.wrapping_add(1);
+                let stale = self.touches.insert(data.device, touch);
+                (stale
+                    .map(|stale| event(stale, TouchPhase::Cancelled))
+                    .into_iter())
+                .chain([event(touch, phase)])
+                .collect()
+            }
+            TouchPhase::Moved => match self.touches.get_mut(&data.device) {
+                Some(touch) if touch.position != position => {
+                    touch.position = position;
+                    vec![event(*touch, phase)]
+                }
+                Some(_) | None => Vec::new(),
+            },
+            TouchPhase::Ended => (self.touches.remove(&data.device).into_iter())
+                .map(|touch| event(Touch { position, ..touch }, phase))
+                .collect(),
+            TouchPhase::Cancelled => (self.touches.remove(&data.device).into_iter())
+                .map(|touch| event(touch, phase))
+                .collect(),
+        }
     }
 
     /// One mouse or trackpad record; `logical` converts the record's physical pixels. Only press, move, release

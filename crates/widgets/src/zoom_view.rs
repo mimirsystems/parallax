@@ -50,7 +50,7 @@ use crate::{
     StyledExt as _,
     containers::kit::Base,
     measure::measure,
-    pointer::{MOUSE_SLOP, press_by_touch},
+    pointer::{Holder, MOUSE_SLOP, press_by_touch},
 };
 
 /// Every number a zoom view runs on. Defaults: Flutter's `InteractiveViewer` where it has the number, else derived
@@ -264,13 +264,6 @@ enum PinchKind {
     Scale,
 }
 
-/// Which pointer pans.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Pointer {
-    Mouse,
-    Touch,
-}
-
 /// What moves the view. Transitions: a finger down while zoomed → `Offered`; its drag wins → `Panning`; a mouse down
 /// while zoomed → `Pressed`, past the slop → `Panning`; a pinch → `Pinching`; a release → `Flinging` (it coasts),
 /// `Settling` (it springs inside the limits or to a double tap's scale) or `Idle`; any gesture stops a motion.
@@ -278,7 +271,7 @@ enum Gesture {
     /// Nothing: the view rests.
     Idle,
     /// A finger came down on a zoomed view and it competes for the finger's pan (so a tap stays a tap).
-    Offered,
+    Offered { by: Holder },
     /// The mouse went down at `at` on a zoomed view; it pans once it travels [`MOUSE_SLOP`].
     Pressed { at: Point<Pixels> },
     /// Two fingers or a trackpad zoom: `raw` is the scale the fingers ask for (before the band), `scene` the child
@@ -292,7 +285,7 @@ enum Gesture {
     },
     /// A finger or the mouse pans: the offset is `from` plus the pointer's travel from `grab`.
     Panning {
-        by: Pointer,
+        by: Holder,
         grab: Point<Pixels>,
         from: Point<Pixels>,
         tracker: Box<VelocityTracker>,
@@ -516,7 +509,7 @@ fn heading(state: &ZoomState) -> f32 {
     match state.gesture {
         Gesture::Flinging { to } | Gesture::Settling { to } => to.scale,
         Gesture::Idle
-        | Gesture::Offered
+        | Gesture::Offered { .. }
         | Gesture::Pressed { .. }
         | Gesture::Pinching { .. }
         | Gesture::Panning { .. } => state.view.value().scale,
@@ -705,6 +698,11 @@ impl RenderOnce for ZoomView {
                 let zoom = event.modifiers.control || event.modifiers.platform;
                 wheel.update(cx, |s, cx| {
                     let Some(frame) = s.frame(t) else { return };
+                    if let Gesture::Offered { by } | Gesture::Panning { by, .. } = &s.gesture
+                        && by.blocks(window)
+                    {
+                        return;
+                    }
                     let z = s.view.value();
                     let at = s.local(event.position);
                     let delta = event.delta.pixel_delta(window.line_height());
@@ -761,7 +759,7 @@ fn drag_layer(state: gpui::Entity<ZoomState>, t: Rc<ZoomTuning>) -> impl IntoEle
         move |_, hitbox, window, _| {
             let (moved, up) = (state.clone(), state.clone());
             let (move_t, up_t) = (t.clone(), t.clone());
-            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                 if !phase.bubble() || event.pressed_button != Some(MouseButton::Left) {
                     return;
                 }
@@ -773,7 +771,7 @@ fn drag_layer(state: gpui::Entity<ZoomState>, t: Rc<ZoomTuning>) -> impl IntoEle
                                 >= f64::from(MOUSE_SLOP.as_f32()) =>
                         {
                             Gesture::Panning {
-                                by: Pointer::Mouse,
+                                by: Holder::Mouse,
                                 grab: at,
                                 from: s.view.value().offset,
                                 tracker: Box::new(VelocityTracker::with_kind(
@@ -783,18 +781,18 @@ fn drag_layer(state: gpui::Entity<ZoomState>, t: Rc<ZoomTuning>) -> impl IntoEle
                         }
                         gesture => gesture,
                     };
-                    if pan_to(s, Pointer::Mouse, event.position, now, &move_t) {
+                    if pan_to(s, Holder::current(window), event.position, now, &move_t) {
                         cx.notify();
                     }
                 });
             });
-            window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                 if !phase.bubble() || event.button != MouseButton::Left {
                     return;
                 }
                 let now = cx.background_executor().now();
                 up.update(cx, |s, cx| {
-                    if end_pan(s, Pointer::Mouse, now, &up_t) {
+                    if end_pan(s, Holder::current(window), now, &up_t) {
                         cx.notify();
                     }
                 });
@@ -806,37 +804,47 @@ fn drag_layer(state: gpui::Entity<ZoomState>, t: Rc<ZoomTuning>) -> impl IntoEle
                 }
                 let hit = hitbox.is_hovered(window);
                 let now = cx.background_executor().now();
+                let current = Holder::current(window);
                 state.update(cx, |s, cx| {
                     let zoomed = s
                         .frame(&t)
                         .is_some_and(|frame| frame.zoomed(s.view.value(), &t));
                     let handled = match (event.phase, event.start, &s.gesture) {
                         (TouchPhase::Started, TouchDragStart::Down, gesture) => {
-                            // A finger stops a coast, as on iOS (a settle runs on until the drag wins); an offer the
-                            // last finger left behind (a tap loses silently) ends.
-                            let competes = hit && zoomed && !window.default_prevented();
-                            match (competes, gesture) {
-                                (true, Gesture::Flinging { .. }) => {
+                            // A finger stops a coast, as on iOS (a settle runs on until the drag wins). A pan and a
+                            // pinch are the fingers' that have them.
+                            let open = match gesture {
+                                Gesture::Offered { by } | Gesture::Panning { by, .. } => {
+                                    !by.blocks(window)
+                                }
+                                Gesture::Pinching { .. } => false,
+                                Gesture::Idle
+                                | Gesture::Pressed { .. }
+                                | Gesture::Flinging { .. }
+                                | Gesture::Settling { .. } => true,
+                            };
+                            if hit && zoomed && open && !window.default_prevented() {
+                                if matches!(gesture, Gesture::Flinging { .. }) {
                                     let z = s.view.value();
                                     s.show(z);
                                 }
-                                (false, Gesture::Offered) => s.gesture = Gesture::Idle,
-                                _ => {}
-                            }
-                            if competes {
                                 for kind in ZOOMED_DRAG_KINDS {
                                     window.compete_for_touch_drag(kind);
                                 }
-                                s.gesture = Gesture::Offered;
+                                s.gesture = Gesture::Offered { by: current };
                             }
                             false
                         }
-                        (TouchPhase::Started, TouchDragStart::PastSlop(_), Gesture::Offered) => {
+                        (
+                            TouchPhase::Started,
+                            TouchDragStart::PastSlop(_),
+                            Gesture::Offered { by },
+                        ) if *by == current => {
                             let z = s.view.value();
                             s.show(z);
                             // The slop already travelled: pan from where the drag won.
                             s.gesture = Gesture::Panning {
-                                by: Pointer::Touch,
+                                by: current,
                                 grab: event.position,
                                 from: z.offset,
                                 tracker: Box::new(VelocityTracker::with_kind(
@@ -846,14 +854,10 @@ fn drag_layer(state: gpui::Entity<ZoomState>, t: Rc<ZoomTuning>) -> impl IntoEle
                             true
                         }
                         (TouchPhase::Moved, _, Gesture::Panning { .. }) => {
-                            pan_to(s, Pointer::Touch, event.position, now, &t)
-                        }
-                        (TouchPhase::Ended | TouchPhase::Cancelled, _, Gesture::Offered) => {
-                            s.gesture = Gesture::Idle;
-                            false
+                            pan_to(s, current, event.position, now, &t)
                         }
                         (TouchPhase::Ended | TouchPhase::Cancelled, _, Gesture::Panning { .. }) => {
-                            end_pan(s, Pointer::Touch, now, &t)
+                            end_pan(s, current, now, &t)
                         }
                         _ => false,
                     };
@@ -874,7 +878,7 @@ fn drag_layer(state: gpui::Entity<ZoomState>, t: Rc<ZoomTuning>) -> impl IntoEle
 /// Moves a pan by `by` to pointer `position` (window pixels); whether it did.
 fn pan_to(
     s: &mut ZoomState,
-    by: Pointer,
+    by: Holder,
     position: Point<Pixels>,
     now: Instant,
     t: &ZoomTuning,
@@ -905,7 +909,7 @@ fn pan_to(
 }
 
 /// Ends a pan by `by`: coasts or springs back; whether one ended.
-fn end_pan(s: &mut ZoomState, by: Pointer, now: Instant, t: &ZoomTuning) -> bool {
+fn end_pan(s: &mut ZoomState, by: Holder, now: Instant, t: &ZoomTuning) -> bool {
     match &s.gesture {
         Gesture::Panning {
             by: panning,
@@ -916,7 +920,7 @@ fn end_pan(s: &mut ZoomState, by: Pointer, now: Instant, t: &ZoomTuning) -> bool
             s.release(PinchKind::Pan, velocity, 0., Point::default(), t);
             true
         }
-        Gesture::Pressed { .. } => {
+        Gesture::Pressed { .. } if by == Holder::Mouse => {
             s.gesture = Gesture::Idle;
             false
         }

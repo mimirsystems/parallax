@@ -886,12 +886,14 @@ impl RenderOnce for ElasticToast {
                                         && event.button == MouseButton::Left
                                         && logical.contains(&event.position)
                                     {
-                                        window.focus(&press_focus, cx);
                                         press.update(cx, |s, cx| {
-                                            s.input(
-                                                ToastInput::Press(f32::from(event.position.x)),
-                                                cx,
-                                            )
+                                            if s.touch.press(window) {
+                                                window.focus(&press_focus, cx);
+                                                s.input(
+                                                    ToastInput::Press(f32::from(event.position.x)),
+                                                    cx,
+                                                )
+                                            }
                                         });
                                     }
                                 },
@@ -899,13 +901,17 @@ impl RenderOnce for ElasticToast {
                             if matches!(model.phase, Phase::Held { .. }) {
                                 let moves = state.clone();
                                 window.on_mouse_event(
-                                    move |event: &MouseMoveEvent, phase, _, cx| {
+                                    move |event: &MouseMoveEvent, phase, window, cx| {
                                         if phase.bubble() {
                                             moves.update(cx, |s, cx| {
-                                                s.input(
-                                                    ToastInput::Move(f32::from(event.position.x)),
-                                                    cx,
-                                                )
+                                                if s.touch.is_own(window) {
+                                                    s.input(
+                                                        ToastInput::Move(f32::from(
+                                                            event.position.x,
+                                                        )),
+                                                        cx,
+                                                    )
+                                                }
                                             });
                                         }
                                     },
@@ -913,15 +919,19 @@ impl RenderOnce for ElasticToast {
                             }
                             // Every frame: a touch tap's up comes in the same frame as its down.
                             let up = state.clone();
-                            window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-                                if phase.bubble() && event.button == MouseButton::Left {
-                                    up.update(cx, |s, cx| {
-                                        if matches!(s.model.phase, Phase::Held { .. }) {
-                                            s.input(ToastInput::Release, cx)
-                                        }
-                                    });
-                                }
-                            });
+                            window.on_mouse_event(
+                                move |event: &MouseUpEvent, phase, window, cx| {
+                                    if phase.bubble() && event.button == MouseButton::Left {
+                                        up.update(cx, |s, cx| {
+                                            if s.touch.release(window)
+                                                && matches!(s.model.phase, Phase::Held { .. })
+                                            {
+                                                s.input(ToastInput::Release, cx)
+                                            }
+                                        });
+                                    }
+                                },
+                            );
                             // Touch: a won finger drag feeds the mouse's press, moves and release.
                             let focus = focus.clone();
                             let x = |p: Point<gpui::Pixels>| f32::from(p.x);

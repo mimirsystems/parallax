@@ -1,0 +1,306 @@
+Web: a finger whose end the browser never sent is cancelled, and every finger can tap a text field.
+
+What (gpui_platform_web): `TouchIds` keeps where each finger is. A pointerdown with the id of one still here cancels that
+one first, and a primary pointerdown (the browser's word for no other finger is down) cancels all it left behind, on the
+canvas and on a shared native view. Whether a release may summon the keyboard is kept per finger: it was one
+pointer for the window, so a tap on a field while another finger was held down did not.
+
+Why a patch: the window's pointer events and their ids are the backend's own.
+
+Tests: `browser_pointer_id_reuse_gets_a_new_touch_id`, its calls given the position.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
+index 712232b..1dbafef 100644
+--- a/gpui_platform_web/src/events.rs
++++ b/gpui_platform_web/src/events.rs
+@@ -127,28 +127,75 @@ pub(crate) struct ClickState {
+     current_count: usize,
+ }
+ 
++/// A finger that is down.
++#[derive(Clone, Copy, Debug)]
++pub(crate) struct ActiveTouch {
++    pub(crate) id: TouchId,
++    start: Point<Pixels>,
++    position: Point<Pixels>,
++    /// Whether it may still resolve into a tap: until it travels beyond touch slop. Virtual keyboard and IME focus may
++    /// only change when a touch release completes a tap; pans must leave them untouched, or scrolling over editable
++    /// content flickers the keyboard and drags the caret around.
++    may_tap: bool,
++}
++
+ #[derive(Default)]
+ pub(crate) struct TouchIds {
+     next: u64,
+-    active: FxHashMap<i32, TouchId>,
++    active: FxHashMap<i32, ActiveTouch>,
+ }
+ 
+ impl TouchIds {
+-    pub(crate) fn start(&mut self, pointer_id: i32) -> Option<TouchId> {
++    pub(crate) fn start(&mut self, pointer_id: i32, position: Point<Pixels>) -> Option<TouchId> {
+         let next = self.next.checked_add(1)?;
+         let touch_id = TouchId(self.next);
+         self.next = next;
+-        self.active.insert(pointer_id, touch_id);
++        self.active.insert(
++            pointer_id,
++            ActiveTouch {
++                id: touch_id,
++                start: position,
++                position,
++                may_tap: true,
++            },
++        );
+         Some(touch_id)
+     }
+ 
+     pub(crate) fn active(&self, pointer_id: i32) -> Option<TouchId> {
+-        self.active.get(&pointer_id).copied()
++        self.active.get(&pointer_id).map(|touch| touch.id)
+     }
+ 
+-    pub(crate) fn end(&mut self, pointer_id: i32) -> Option<TouchId> {
++    pub(crate) fn move_to(
++        &mut self,
++        pointer_id: i32,
++        position: Point<Pixels>,
++        slop: Pixels,
++    ) -> Option<TouchId> {
++        let touch = self.active.get_mut(&pointer_id)?;
++        touch.position = position;
++        // Mirror the slop rule of gpui's tap recognizer: once the touch travels beyond it, its release must not affect
++        // the keyboard. Only gpui knows what the gesture truly resolved to; this platform-side shadow exists because
++        // the keyboard decision must be made synchronously inside the browser's pointerup handler.
++        touch.may_tap &= (position - touch.start).magnitude() <= f64::from(slop);
++        Some(touch.id)
++    }
++
++    pub(crate) fn end(&mut self, pointer_id: i32) -> Option<ActiveTouch> {
+         self.active.remove(&pointer_id)
+     }
++
++    /// Takes the touches whose end the browser never sent, as `pointer_id` goes down: that one, if it is still here, and
++    /// all of them if it is the first finger down (a primary pointer: no other touch is active).
++    fn take_lost(&mut self, pointer_id: i32, first: bool) -> Vec<ActiveTouch> {
++        let ids = match first {
++            true => self.active.keys().copied().collect(),
++            false => vec![pointer_id],
++        };
++        (ids.iter())
++            .filter_map(|id| self.active.remove(id))
++            .collect()
++    }
+ }
+ 
+ impl Default for ClickState {
+@@ -271,6 +318,18 @@ impl WebWindowInner {
+         changed
+     }
+ 
++    /// Cancels the touches a new one shows to be over, so none stays pressed or scrolling.
++    pub(crate) fn cancel_lost_touches(&self, started: &web_sys::PointerEvent) {
++        let lost = (self.touch_ids.borrow_mut())
++            .take_lost(started.pointer_id(), started.is_primary());
++        for touch in lost {
++            self.dispatch_input(PlatformInput::Touch(
++                TouchEvent::new(touch.id, TouchPhase::Cancelled, touch.position)
++                    .with_time_stamp(event_time_stamp(started)),
++            ));
++        }
++    }
++
+     fn register_pointer_down(self: &Rc<Self>) -> EventListenerHandle {
+         let this = Rc::clone(self);
+         self.listen("pointerdown", move |event: JsValue| {
+@@ -296,15 +355,13 @@ impl WebWindowInner {
+                 if this.keyboard_likely_dismissed() {
+                     this.set_virtual_keyboard_enabled(false);
+                 }
+-                let Some(touch_id) = this.touch_ids.borrow_mut().start(event.pointer_id()) else {
++                this.cancel_lost_touches(&event);
++                let started = (this.touch_ids.borrow_mut()).start(event.pointer_id(), position);
++                let Some(touch_id) = started else {
+                     log::error!("exhausted touch identifiers");
+                     return;
+                 };
+                 this.state.borrow_mut().mouse_position = position;
+-                if this.touch_tap_candidate.get().is_none() {
+-                    this.touch_tap_candidate
+-                        .set(Some((event.pointer_id(), position)));
+-                }
+                 this.dispatch_input(PlatformInput::Touch(
+                     TouchEvent::new(touch_id, TouchPhase::Started, position)
+                         .with_time_stamp(event_time_stamp(&event)),
+@@ -313,7 +370,7 @@ impl WebWindowInner {
+                 // Keyboard and IME focus intentionally do not change here:
+                 // whether this touch is a tap or a pan is only known at
+                 // release, and only a tap may affect them (see
+-                // `touch_tap_candidate`). The release handler still runs
++                // `ActiveTouch::may_tap`). The release handler still runs
+                 // within a user gesture, as keyboard summoning requires.
+                 return;
+             }
+@@ -362,22 +419,15 @@ impl WebWindowInner {
+             let position = pointer_position_in_element(&event);
+ 
+             if event.pointer_type() == "touch" {
+-                let Some(touch_id) = this.touch_ids.borrow_mut().end(event.pointer_id()) else {
++                let Some(touch) = this.touch_ids.borrow_mut().end(event.pointer_id()) else {
+                     return;
+                 };
+                 this.state.borrow_mut().mouse_position = position;
+-                let completes_tap = match this.touch_tap_candidate.get() {
+-                    Some((pointer_id, _)) if pointer_id == event.pointer_id() => {
+-                        this.touch_tap_candidate.set(None);
+-                        true
+-                    }
+-                    _ => false,
+-                };
+                 // A recognized tap is dispatched synchronously inside this
+                 // call, so the text-input check below sees the state the tap
+                 // produced.
+                 let dispatch_result = this.dispatch_input(PlatformInput::Touch(
+-                    TouchEvent::new(touch_id, TouchPhase::Ended, position)
++                    TouchEvent::new(touch.id, TouchPhase::Ended, position)
+                         .with_time_stamp(event_time_stamp(&event)),
+                 ));
+ 
+@@ -390,7 +440,7 @@ impl WebWindowInner {
+                 // A consumed tap may navigate to an editor under this same
+                 // coordinate. Do not reinterpret that navigation as editing.
+                 // Controls that intend typing can explicitly request a keyboard.
+-                if completes_tap
++                if touch.may_tap
+                     && viewport_stable
+                     && dispatch_result.is_some_and(|result| !result.default_prevented)
+                     && this.pointer_targets_text_input(position)
+@@ -481,17 +531,12 @@ impl WebWindowInner {
+         self.listen("pointercancel", move |event: JsValue| {
+             let event: web_sys::PointerEvent = event.unchecked_into();
+             if event.pointer_type() == "touch" {
+-                let Some(touch_id) = this.touch_ids.borrow_mut().end(event.pointer_id()) else {
++                let Some(touch) = this.touch_ids.borrow_mut().end(event.pointer_id()) else {
+                     return;
+                 };
+-                if let Some((pointer_id, _)) = this.touch_tap_candidate.get()
+-                    && pointer_id == event.pointer_id()
+-                {
+-                    this.touch_tap_candidate.set(None);
+-                }
+                 this.dispatch_input(PlatformInput::Touch(
+                     TouchEvent::new(
+-                        touch_id,
++                        touch.id,
+                         TouchPhase::Cancelled,
+                         pointer_position_in_element(&event),
+                     )
+@@ -606,22 +651,12 @@ impl WebWindowInner {
+             let position = pointer_position_in_element(&event);
+ 
+             if event.pointer_type() == "touch" {
+-                let Some(touch_id) = this.touch_ids.borrow().active(event.pointer_id()) else {
++                let moved = (this.touch_ids.borrow_mut())
++                    .move_to(event.pointer_id(), position, this.touch_slop.get());
++                let Some(touch_id) = moved else {
+                     return;
+                 };
+                 this.state.borrow_mut().mouse_position = position;
+-                // Mirror the slop rule of gpui's tap recognizer: once the
+-                // touch travels beyond it, its release must not affect the
+-                // keyboard. Only gpui knows what the gesture truly resolved
+-                // to; this platform-side shadow exists because the keyboard
+-                // decision must be made synchronously inside the browser's
+-                // pointerup handler.
+-                if let Some((pointer_id, start_position)) = this.touch_tap_candidate.get()
+-                    && pointer_id == event.pointer_id()
+-                    && (position - start_position).magnitude() > f64::from(this.touch_slop.get())
+-                {
+-                    this.touch_tap_candidate.set(None);
+-                }
+                 this.dispatch_input(PlatformInput::Touch(
+                     TouchEvent::new(touch_id, TouchPhase::Moved, position)
+                         .with_predicted_position(predicted_pointer_position(&event, position))
+@@ -1520,15 +1555,15 @@ mod tests {
+     #[test]
+     fn browser_pointer_id_reuse_gets_a_new_touch_id() {
+         let mut touch_ids = TouchIds::default();
+-        let first = touch_ids.start(7).expect("first touch id");
+-        let concurrent = touch_ids.start(8).expect("concurrent touch id");
++        let first = touch_ids.start(7, Point::default()).expect("first touch id");
++        let concurrent = touch_ids.start(8, Point::default()).expect("concurrent touch id");
+ 
+         assert_ne!(first, concurrent);
+         assert_eq!(touch_ids.active(7), Some(first));
+-        assert_eq!(touch_ids.end(7), Some(first));
++        assert_eq!(touch_ids.end(7).map(|touch| touch.id), Some(first));
+         assert_eq!(touch_ids.active(7), None);
+ 
+-        let reused = touch_ids.start(7).expect("reused pointer touch id");
++        let reused = (touch_ids.start(7, Point::default())).expect("reused pointer touch id");
+         assert_ne!(reused, first);
+         assert_ne!(reused, concurrent);
+     }
+diff --git a/gpui_platform_web/src/native_views/shared_input.rs b/gpui_platform_web/src/native_views/shared_input.rs
+index 4c4f008..34c53e9 100644
+--- a/gpui_platform_web/src/native_views/shared_input.rs
++++ b/gpui_platform_web/src/native_views/shared_input.rs
+@@ -65,6 +65,7 @@ impl WebWindowInner {
+         event: &web_sys::PointerEvent,
+         position: Point<Pixels>,
+     ) {
++        self.cancel_lost_touches(event);
+         self.forget_lifted_fingers();
+         let (Some(view), Some(element)) = (
+             self.native_views.shared_view_at(position),
+@@ -73,7 +74,7 @@ impl WebWindowInner {
+             return;
+         };
+         let pointer_id = event.pointer_id();
+-        let Some(touch) = self.touch_ids.borrow_mut().start(pointer_id) else {
++        let Some(touch) = self.touch_ids.borrow_mut().start(pointer_id, position) else {
+             log::error!("exhausted touch identifiers");
+             return;
+         };
+@@ -123,8 +124,12 @@ impl WebWindowInner {
+             return;
+         };
+         let touch = match phase {
+-            TouchPhase::Started | TouchPhase::Moved => self.touch_ids.borrow().active(pointer_id),
+-            TouchPhase::Ended | TouchPhase::Cancelled => self.touch_ids.borrow_mut().end(pointer_id),
++            TouchPhase::Started | TouchPhase::Moved => {
++                (self.touch_ids.borrow_mut()).move_to(pointer_id, position, self.touch_slop.get())
++            }
++            TouchPhase::Ended | TouchPhase::Cancelled => {
++                (self.touch_ids.borrow_mut().end(pointer_id)).map(|touch| touch.id)
++            }
+         };
+         let Some(touch) = touch else {
+             return;
+diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
+index 36ff74b..ff91b2d 100644
+--- a/gpui_platform_web/src/window.rs
++++ b/gpui_platform_web/src/window.rs
+@@ -87,12 +87,6 @@ pub(crate) struct WebWindowInner {
+     /// reflowed the layout, so the release position no longer refers to what
+     /// the user aimed at.
+     pub(crate) gesture_start_visual_viewport_height: Cell<f64>,
+-    /// A touch that may still resolve into a tap: its pointer id and starting
+-    /// position, cleared once it travels beyond touch slop. Virtual keyboard
+-    /// and IME focus may only change when a touch release completes a tap;
+-    /// pans must leave them untouched, or scrolling over editable content
+-    /// flickers the keyboard and drags the caret around.
+-    pub(crate) touch_tap_candidate: Cell<Option<(i32, Point<Pixels>)>>,
+     /// The gesture recognizer's touch slop for this window
+     /// (`WindowParams::gesture_tuning`, then `PlatformWindow::set_gesture_tuning`),
+     /// so the shadow above clears exactly when gpui's recognizer stops treating
+@@ -276,7 +270,6 @@ impl WebWindow {
+             is_composing: Cell::new(false),
+             suppress_focus_status_events: Cell::new(false),
+             gesture_start_visual_viewport_height: Cell::new(0.0),
+-            touch_tap_candidate: Cell::new(None),
+             touch_slop: Cell::new(params.gesture_tuning.touch_slop),
+             gestures_shared_with_page: Default::default(),
+             native_views: NativeViews::default(),

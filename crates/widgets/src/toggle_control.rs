@@ -28,6 +28,7 @@ use crate::{
     a11y_disabled::A11yDisabledExt as _,
     glow::glow_surface,
     part_style::{Pointer, PointerStyle, apply_part, bare},
+    pointer::Holder,
     theme_text::Typeset as _,
 };
 
@@ -219,17 +220,15 @@ impl ThumbMotion {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Hold<G> {
     Idle,
-    /// A mouse holds the thumb.
-    Pointer(G),
-    /// A touch on the control was offered as a drag and the control competes for it with `kind`, until it travels
+    /// A finger on the control was offered as a drag and the control competes for it with `kind`, until it travels
     /// past the slop (so a tap stays a tap).
     TouchOffered {
-        start_position: Point<Pixels>,
+        by: Holder,
         kind: TouchDragKind,
     },
-    /// A touch drag won. Every event of one drag carries the same start.
-    Touch {
-        start_position: Point<Pixels>,
+    /// The mouse, a finger's tap or a finger drag that won holds the thumb.
+    Held {
+        by: Holder,
         grip: G,
     },
 }
@@ -237,7 +236,7 @@ pub(crate) enum Hold<G> {
 /// What a touch drag event means for a [`Hold`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TouchStep {
-    /// The offer at touch down: compete for the drag.
+    /// The offer at touch down, on this control and no other pointer's: compete for the drag.
     Offer,
     /// The drag this control competed for won past the slop: one of its kind.
     Win,
@@ -247,27 +246,54 @@ pub(crate) enum TouchStep {
     Ignore,
 }
 
-impl<G> Hold<G> {
-    /// What `event` does to this hold: (phase, start, hold) → step, for the drag this hold started only.
-    pub(crate) fn touch_step(&self, event: &TouchDragEvent) -> TouchStep {
-        let start = event.start_position;
+impl<G: Copy> Hold<G> {
+    /// Whether the pointer being dispatched may take the control: no other one has it.
+    pub(crate) fn open(&self, window: &Window) -> bool {
+        match self {
+            Hold::Idle => true,
+            Hold::TouchOffered { by, .. } | Hold::Held { by, .. } => !by.blocks(window),
+        }
+    }
+
+    /// The grip, whoever has it.
+    pub(crate) fn grip(&self) -> Option<G> {
+        match self {
+            Hold::Held { grip, .. } => Some(*grip),
+            Hold::Idle | Hold::TouchOffered { .. } => None,
+        }
+    }
+
+    /// The grip of the pointer being dispatched, if that is the one that has it.
+    pub(crate) fn own_grip(&self, window: &Window) -> Option<G> {
+        match self {
+            Hold::Held { by, grip } if *by == Holder::current(window) => Some(*grip),
+            Hold::Idle | Hold::TouchOffered { .. } | Hold::Held { .. } => None,
+        }
+    }
+
+    /// What `event` does to this hold: (phase, start, hold) → step, for the finger this hold is of only. `hit`: the
+    /// control's layer is under the event.
+    pub(crate) fn touch_step(
+        &self,
+        event: &TouchDragEvent,
+        hit: bool,
+        window: &Window,
+    ) -> TouchStep {
+        let current = Holder::current(window);
         match (event.phase, event.start, self) {
-            (TouchPhase::Started, TouchDragStart::Down, _) => TouchStep::Offer,
+            (TouchPhase::Started, TouchDragStart::Down, hold)
+                if hit && !window.default_prevented() && hold.open(window) =>
+            {
+                TouchStep::Offer
+            }
             (
                 TouchPhase::Started,
                 TouchDragStart::PastSlop(won),
-                Hold::TouchOffered {
-                    start_position,
-                    kind,
-                },
-            ) if *start_position == start && won == *kind => TouchStep::Win,
-            (TouchPhase::Moved, _, Hold::Touch { start_position, .. })
-                if *start_position == start =>
-            {
-                TouchStep::Move
-            }
-            (TouchPhase::Ended | TouchPhase::Cancelled, _, Hold::Touch { start_position, .. })
-                if *start_position == start =>
+                Hold::TouchOffered { by, kind },
+            ) if *by == current && won == *kind => TouchStep::Win,
+            (TouchPhase::Moved, _, Hold::Held { by, .. }) if *by == current => TouchStep::Move,
+            (TouchPhase::Ended | TouchPhase::Cancelled, _, Hold::Held { by, .. })
+                if *by == current =>
             {
                 TouchStep::End
             }
@@ -296,6 +322,37 @@ pub struct TouchHold(Hold<()>);
 impl TouchHold {
     /// No touch: nothing offered, nothing won.
     pub const IDLE: TouchHold = TouchHold(Hold::Idle);
+
+    /// A mouse press, or a finger's tap as one: takes the widget unless another pointer has it.
+    pub(crate) fn press(&mut self, window: &Window) -> bool {
+        let open = self.0.open(window);
+        if open {
+            self.0 = Hold::Held {
+                by: Holder::current(window),
+                grip: (),
+            };
+        }
+        open
+    }
+
+    /// Whether the pointer being dispatched is the one that has the widget.
+    pub(crate) fn is_own(&self, window: &Window) -> bool {
+        self.0.own_grip(window).is_some()
+    }
+
+    /// Lets go, if it is.
+    pub(crate) fn release(&mut self, window: &Window) -> bool {
+        let own = self.is_own(window);
+        if own {
+            self.0 = Hold::Idle;
+        }
+        own
+    }
+
+    /// Whether a scroll or a hover may move the widget: no other pointer holds it.
+    pub(crate) fn is_free(&self, window: &Window) -> bool {
+        self.0.grip().is_none() || self.is_own(window)
+    }
 }
 
 /// Lets `state` follow a finger drag along `kind` as a pointer, for one frame: call it from a paint callback, as
@@ -304,7 +361,8 @@ impl TouchHold {
 /// widget competes with `kind`; once its drag wins past the slop, `feed` gets the press, each move and the release, and
 /// their propagation stops. `hold` names the widget's [`TouchHold`]. Every element under the touch competes with its
 /// own kind, and the axis the finger moves along picks the winner, so a horizontal slider in a vertical scroll view
-/// takes sideways drags and the scroll view vertical ones.
+/// takes sideways drags and the scroll view vertical ones. The first finger has the widget: a second one on it is left to
+/// what holds it, and fingers on other widgets are theirs.
 pub fn on_touch_pointer<S: 'static>(
     window: &mut Window,
     state: &Entity<S>,
@@ -319,27 +377,18 @@ pub fn on_touch_pointer<S: 'static>(
             return;
         }
         state.update(cx, |s, cx| {
-            let start_position = event.start_position;
             let held = hold(s).0;
+            let hit = hit(s, event, window);
+            let by = Holder::current(window);
             // Step → next hold and the pointer steps it makes. A step this hold did not start is ignored.
-            let (next, pointer) = match held.touch_step(event) {
-                TouchStep::Offer if hit(s, event, window) && !window.default_prevented() => {
+            let (next, pointer) = match held.touch_step(event, hit, window) {
+                TouchStep::Offer => {
                     window.compete_for_touch_drag(kind);
-                    (
-                        Hold::TouchOffered {
-                            start_position,
-                            kind,
-                        },
-                        None,
-                    )
+                    (Hold::TouchOffered { by, kind }, None)
                 }
-                TouchStep::Offer => (Hold::Idle, None),
                 TouchStep::Win => (
-                    Hold::Touch {
-                        start_position,
-                        grip: (),
-                    },
-                    Some(TouchPointer::Down(start_position)),
+                    Hold::Held { by, grip: () },
+                    Some(TouchPointer::Down(event.start_position)),
                 ),
                 TouchStep::Move => (held, Some(TouchPointer::Move(event.position))),
                 TouchStep::End => (Hold::Idle, Some(TouchPointer::Up)),
