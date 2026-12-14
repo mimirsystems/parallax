@@ -60,6 +60,22 @@ of them.
   kind of target again, so nothing stays pressed. `every_list_keeps_its_own_fling` compares glides with a glide alone.
 - `gestures/multitouch_drag_tests.rs`: Flutter's strategy cases, step by step.
 
+The widgets and the platforms, in the harnesses CI already runs:
+
+- `parallax-widgets`, `many_fingers_tests.rs`: two of each widget that keeps touch state (slider, switch, split,
+  time dial, scrollbar, carousel, swipe row, reorder list, colour area, segmented control, toast, zoom view) in one
+  window, one row each. A lane per finger plays on a fake clock; every instance must end where it ends when only its own
+  fingers play. Scenarios: a second, third and fifth finger on one widget, tapping, dragging, lifting before or after,
+  or cancelled; two widgets dragged at once, lifting in either order, one cancelled half way. A zoom view's extra
+  fingers join its pinch, so its row is two views double tapped at once. `open_scenarios` (ignored) holds what fails
+  today.
+- `parallax-motion`, `navigator/tests/back_shell.rs`: Cupertino's back swipe with other fingers tapping or dragging
+  elsewhere. Another finger's drag on the page is the ignored test: inside a navigator every touch lands on the
+  navigator's own hitbox, so fingers count as one target.
+- Android: `NativeViewTouchDispatcherTest.severalFingersGoToTheirOwnViews` (two views and the page, three fingers,
+  lifting in two orders, a reused id, a rejected palm, a full cancel, a lost end) and `pointer.rs` `several_fingers`
+  (the id of every touch).
+
 ---
 *Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

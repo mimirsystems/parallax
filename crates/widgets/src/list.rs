@@ -1710,7 +1710,7 @@ impl ListRow {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
-mod reorder_tests;
+pub(crate) mod reorder_tests;

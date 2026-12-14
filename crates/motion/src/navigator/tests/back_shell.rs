@@ -2,7 +2,8 @@
 // draw (Flutter's `NavigationNotification`s, combined by patch 0100), a key press beside a sidebar, the `Back` action
 // on the first route, and Cupertino's edge drag (`_CupertinoBackGestureDetectorState`, cupertino/route.dart @ 3.50.1).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use gpui::{
     Entity, InteractiveElement, KeyBinding, ParentElement, Pixels, Render, Styled, Window, div,
@@ -336,4 +337,284 @@ fn an_edge_drag_left_of_the_navigator_is_not_a_back_gesture(cx: &mut TestAppCont
     touch(cx, Ended, 5. + width * 0.7);
     settle(cx);
     assert_eq!(navigators[0].read_with(cx, |n, _| n.routes().len()), 2);
+}
+
+/// What a page's touch-drag listener heard: (finger, phase, start), in order.
+type Heard = Rc<RefCell<Vec<(u64, gpui::TouchPhase, gpui::TouchDragStart)>>>;
+
+/// A page whose body competes for the vertical drag of a finger landing on it and notes every touch drag event it hears:
+/// the first finger's drag, which a back swipe by another finger must leave alone.
+fn listening_page(heard: Heard) -> Route {
+    use gpui::{HitboxBehavior, ParentElement as _, Styled as _, canvas, div};
+    Route::new(move |_, _, _| {
+        let heard = heard.clone();
+        // Right of the edge strip, so the swipe's finger lands on another target than the page's drag.
+        div()
+            .size_full()
+            .pl(px(100.))
+            .child(
+                canvas(
+                    |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+                    move |_, hitbox, window, _| {
+                        let heard = heard.clone();
+                        window.on_mouse_event(
+                            move |event: &gpui::TouchDragEvent, phase, window, _| {
+                                if !phase.bubble() {
+                                    return;
+                                }
+                                let down = (event.phase, event.start)
+                                    == (gpui::TouchPhase::Started, gpui::TouchDragStart::Down);
+                                if down && hitbox.is_hovered_at(event.start_position, window) {
+                                    window.compete_for_touch_drag(gpui::TouchDragKind::Vertical);
+                                }
+                                if let Some(touch) = window.current_touch_id() {
+                                    heard.borrow_mut().push((touch.0, event.phase, event.start));
+                                }
+                            },
+                        );
+                    },
+                )
+                .size_full(),
+            )
+            .into_any_element()
+    })
+    .name("/A".to_string())
+}
+
+/// One finger's ticks: `None` waits.
+type Lane = (u64, Vec<Option<(gpui::TouchPhase, f32, f32)>>);
+
+fn lane(id: u64, wait: usize, events: Vec<(gpui::TouchPhase, f32, f32)>) -> Lane {
+    (
+        id,
+        vec![None; wait]
+            .into_iter()
+            .chain(events.into_iter().map(Some))
+            .collect(),
+    )
+}
+
+/// Down, `n` moves and up along a line from `from` to `to`.
+fn line(from: (f32, f32), to: (f32, f32), n: usize) -> Vec<(gpui::TouchPhase, f32, f32)> {
+    use gpui::TouchPhase::{Ended, Moved, Started};
+    let at = |k: usize| {
+        let t = k as f32 / n as f32;
+        (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)
+    };
+    let mut events = vec![(Started, from.0, from.1)];
+    events.extend((1..=n).map(|k| (Moved, at(k).0, at(k).1)));
+    events.push((Ended, to.0, to.1));
+    events
+}
+
+/// Several fingers with Cupertino's edge drag (docs/many-fingers.md): the swipe from the edge pops whatever the others
+/// do, and the others are not disturbed by it. Each row plays the lanes of a swipe (`S`), a finger dragging the page
+/// (`D`) and fingers that only add noise (`N`); the routes after all of them, and what the page heard from the drag's
+/// fingers, must equal the runs with only the swipe's or only the drag's lanes (the others' ticks kept, so time is the
+/// same). (name, swipe waits, a lane's owner, lane, popped when alone)
+fn back_swipe_rows(cx: &mut TestAppContext, with_a_drag: bool) -> Vec<String> {
+    use gpui::TouchPhase::{Cancelled, Ended, Started};
+    // Which group a lane belongs to, for the run that keeps only that group.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Who {
+        Swipe,
+        Drag,
+        Noise,
+    }
+    let play = |cx: &mut TestAppContext, lanes: &[(Who, Lane)], keep: &dyn Fn(Who) -> bool| {
+        let heard = Heard::default();
+        let (navigator, cx) = open(cx);
+        cx.update(|window, cx| {
+            navigator.update(cx, |n, cx| {
+                n.set_edge_swipe(super::super::EdgeSwipe::Cupertino, cx);
+                drop(n.push::<()>(listening_page(heard.clone()), window, cx));
+            })
+        });
+        settle(cx);
+        let rounds = lanes
+            .iter()
+            .map(|(_, (_, events))| events.len())
+            .max()
+            .unwrap_or(0);
+        for round in 0..rounds {
+            for (who, (id, events)) in lanes {
+                if let Some(Some((phase, x, y))) = events.get(round).filter(|_| keep(*who)) {
+                    cx.update(|window, cx| {
+                        window.dispatch_event(
+                            gpui::InputEvent::to_platform_input(
+                                gpui::TouchEvent::new(
+                                    gpui::TouchId(*id),
+                                    *phase,
+                                    point(px(*x), px(*y)),
+                                )
+                                .with_device(gpui::PointerDevice::Touch),
+                            ),
+                            cx,
+                        );
+                    });
+                }
+                cx.executor().advance_clock(Duration::from_millis(16));
+                cx.run_until_parked();
+                cx.update(|window, cx| window.simulate_next_frame(cx));
+            }
+        }
+        settle(cx);
+        let routes = navigator.read_with(cx, |n, _| n.routes().len());
+        let drag_ids: Vec<u64> = lanes
+            .iter()
+            .filter(|(who, _)| *who == Who::Drag)
+            .map(|(_, (id, _))| *id)
+            .collect();
+        let heard: Vec<_> = heard
+            .borrow()
+            .iter()
+            .filter(|(id, ..)| drag_ids.contains(id))
+            .copied()
+            .collect();
+        (routes, heard)
+    };
+    let width = {
+        let (navigator, cx) = open(cx);
+        settle(cx);
+        navigator.read_with(cx, |n, _| {
+            n.frames
+                .borrow()
+                .as_ref()
+                .map_or(0., |hitbox| f32::from(hitbox.bounds.size.width))
+        })
+    };
+    assert!(width > 100., "the navigator was laid out");
+    let swipe = |id, wait| {
+        (
+            Who::Swipe,
+            lane(id, wait, line((5., 100.), (5. + width * 0.7, 100.), 10)),
+        )
+    };
+    let drag = |id, wait| {
+        (
+            Who::Drag,
+            lane(id, wait, line((width / 2., 300.), (width / 2., 380.), 8)),
+        )
+    };
+    let tap = |id, wait, x, y| {
+        (
+            Who::Noise,
+            lane(id, wait, vec![(Started, x, y), (Ended, x, y)]),
+        )
+    };
+    let noise_drag = |id, wait| {
+        (
+            Who::Noise,
+            lane(
+                id,
+                wait,
+                line((width / 2. + 120., 300.), (width / 2. + 120., 400.), 6),
+            ),
+        )
+    };
+    let cancelled = |id, wait| {
+        (
+            Who::Noise,
+            lane(
+                id,
+                wait,
+                vec![
+                    (Started, width / 2. + 60., 200.),
+                    (Cancelled, width / 2. + 60., 200.),
+                ],
+            ),
+        )
+    };
+    let rows: Vec<(&str, Vec<(Who, Lane)>)> = vec![
+        (
+            "a drag, then a swipe by a second finger",
+            vec![drag(1, 0), swipe(2, 2)],
+        ),
+        (
+            "a swipe, then a drag by a second finger",
+            vec![swipe(1, 0), drag(2, 3)],
+        ),
+        (
+            "a drag that lifts after the swipe",
+            vec![drag(1, 0), swipe(2, 0)],
+        ),
+        (
+            "a drag that lifts before the swipe",
+            vec![drag(1, 0), swipe(2, 6)],
+        ),
+        (
+            "a swipe, a drag, and a third and fifth finger tapping",
+            vec![
+                swipe(1, 0),
+                drag(2, 1),
+                tap(3, 4, 300., 200.),
+                tap(5, 7, 100., 250.),
+            ],
+        ),
+        (
+            "a swipe and a second, third and fifth finger dragging elsewhere",
+            vec![
+                swipe(1, 0),
+                noise_drag(2, 2),
+                noise_drag(3, 3),
+                noise_drag(5, 4),
+            ],
+        ),
+        (
+            "a swipe, a drag, and a cancelled finger",
+            vec![swipe(1, 0), drag(2, 1), cancelled(3, 4)],
+        ),
+        (
+            "a swipe taps by a second finger on the strip",
+            vec![swipe(1, 0), tap(2, 5, 8., 300.)],
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (name, lanes) in &rows {
+        let has_drag = lanes.iter().any(|(who, _)| *who == Who::Drag);
+        if has_drag != with_a_drag {
+            continue;
+        }
+        let (routes_alone, _) = play(cx, lanes, &|who| who == Who::Swipe);
+        let (_, heard_alone) = play(cx, lanes, &|who| who == Who::Drag);
+        let (routes, heard) = play(cx, lanes, &|_| true);
+        let has_swipe = lanes.iter().any(|(who, _)| *who == Who::Swipe);
+        if has_swipe && routes != routes_alone {
+            failures.push(format!(
+                "{name}: {routes} routes, the swipe alone {routes_alone}"
+            ));
+        }
+        if has_swipe && routes_alone != 1 {
+            failures.push(format!(
+                "{name}: the swipe alone left {routes_alone} routes"
+            ));
+        }
+        if has_drag && heard != heard_alone {
+            failures.push(format!(
+                "{name}: the page heard {heard:?}, the drag alone {heard_alone:?}"
+            ));
+        }
+        if has_drag && heard_alone.is_empty() {
+            failures.push(format!("{name}: the page heard nothing of the drag alone"));
+        }
+    }
+    failures
+}
+
+#[gpui::test]
+fn a_back_swipe_and_fingers_that_only_tap_or_drag_elsewhere_leave_each_other_alone(
+    cx: &mut TestAppContext,
+) {
+    let failures = back_swipe_rows(cx, false);
+    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
+}
+
+/// Open: inside a navigator the innermost hitbox under every touch is the navigator's own, so fingers count as on one
+/// target and the second finger's drag, or the swipe after another finger's drag, never starts (patch 0213's
+/// `landing`). Runs with `--include-ignored`; fails until that is settled.
+#[gpui::test]
+#[ignore = "open: every finger inside a navigator lands on the navigator's own hitbox"]
+fn a_back_swipe_and_another_fingers_drag_leave_each_other_alone(cx: &mut TestAppContext) {
+    let failures = back_swipe_rows(cx, true);
+    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
