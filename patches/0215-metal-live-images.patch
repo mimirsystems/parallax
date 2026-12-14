@@ -13,7 +13,7 @@ What (gpui_apple):
 
 Why a patch: the render pass, its batches and the backdrop's capture are the renderer's own.
 
-Verified on pixl-mac: compiles for macOS and the iOS simulator; seen on the iPhone 17 Pro simulator with
+Verified on a Mac: compiles for macOS and the iOS simulator; seen on the iPhone 17 Pro simulator with
 plugins/inlay/example (glass over a video, a map, a web page, a PDF and controls) and with live images of each format.
 
 Upstream: not filed (patch rule 14).
