@@ -1,0 +1,290 @@
+iOS: repeated quick flings speed up as UIScrollView's do.
+
+What (gpui core): `gestures/fling_streak.rs`. From the fourth fast fling in a row on, a fling starts faster than the
+finger left it, by a multiplier that grows with every fling and with how far its finger dragged (`FlingStreak`, its
+numbers as named constants). Any slow release, reversal, pause or resting finger ends the streak. Only `Bouncing`
+physics counts; `Clamping` (Android) starts every fling from its own finger, as RecyclerView and ScrollView do, which
+stop the old fling when the finger lands.
+
+It replaces patch 0209, which followed Flutter's `carriedMomentum` (iOS's rule of 2018 as Flutter remembers it): that
+drops the carried speed when the new fling is less than half as fast, so ten flings went 232 rows where a UIScrollView
+goes 868.
+
+Why a patch: the recognizer and its flings are core's, and nothing outside sees a caught fling.
+
+The rule: measured with a UIScrollView app in the iOS 27.2 simulator (docs/scroll-physics.md). Its shape is the one
+Telegram for iOS describes (a reference only: no code is copied), and every fling measured fits it.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
+index 4a0d486..06d1dd9 100644
+--- a/gpui/src/elements/div.rs
++++ b/gpui/src/elements/div.rs
+@@ -2921,6 +2921,9 @@ impl Interactivity {
+                     axis.layout(extents, offset, tuning.scroll_physics, now);
+                     *moving = axis.is_moving();
+                     animating |= axis.is_animating();
++                    if *offset > px(0.) || *offset < -max {
++                        window.end_fling_streak();
++                    }
+                 }
+                 if animating {
+                     window.request_animation_frame();
+diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
+index d3589f4..5e33be5 100644
+--- a/gpui/src/gestures.rs
++++ b/gpui/src/gestures.rs
+@@ -38,6 +38,8 @@ use crate::{
+ 
+ mod drag_arena;
+ use drag_arena::DragArena;
++mod fling_streak;
++use fling_streak::FlingStreak;
+ mod native_view;
+ pub(crate) use native_view::{Contest, NativeViewTouch, NativeViewTouches};
+ mod pinch;
+@@ -784,6 +786,8 @@ struct ActiveTouch {
+     /// reverse a pan when integer browser coordinates repeat.
+     last_movement: Point<Pixels>,
+     velocity_tracker: VelocityTracker,
++    /// That of the fling it caught, while the finger keeps it up.
++    streak: Option<FlingStreak>,
+ }
+ 
+ struct CompletedTap {
+@@ -811,6 +815,8 @@ struct Momentum {
+     started_at: Instant,
+     /// Distance already emitted along `direction`, in pixels.
+     emitted_distance: f32,
++    /// The fast flings in a row up to this one.
++    streak: Option<FlingStreak>,
+ }
+ 
+ impl TouchGestureRecognizer {
+@@ -884,16 +890,14 @@ impl TouchGestureRecognizer {
+         match event.phase {
+             TouchPhase::Started => {
+                 // Pushed first: `handle_event` tags it with the momentum's device.
+-                let caught_fling = if let Some(momentum) = self.momentum.take() {
++                let caught_fling = self.momentum.take();
++                if let Some(momentum) = &caught_fling {
+                     recognized.push(RecognizedTouchGesture::Scroll(scroll_event(
+                         momentum.position,
+                         Point::default(),
+                         TouchPhase::Ended,
+                     )));
+-                    true
+-                } else {
+-                    false
+-                };
++                }
+                 if matches!(self.state, TouchGestureState::Idle) {
+                     let mut velocity_tracker =
+                         VelocityTracker::with_kind(self.tuning.velocity_tracker);
+@@ -908,8 +912,10 @@ impl TouchGestureRecognizer {
+                         emitted_position: event.position,
+                         last_movement: Point::default(),
+                         velocity_tracker,
++                        streak: (caught_fling.as_ref())
++                            .and_then(|momentum| momentum.streak?.caught(sampled_at)),
+                     };
+-                    if caught_fling {
++                    if caught_fling.is_some() {
+                         // A touch that catches a fling is a drag from the
+                         // first pixel: waiting out the slop would freeze the
+                         // content mid-scroll and then jump. It can also never
+@@ -1027,6 +1033,9 @@ impl TouchGestureRecognizer {
+                 TouchGestureState::Panning { mut touch, axis } if touch.id == event.id => {
+                     let mut raw_delta = event.position - touch.last_position;
+                     lock_delta_to_axis(&mut raw_delta, axis);
++                    touch.streak = touch.streak.and_then(|streak| {
++                        streak.after_step(raw_delta, event.position - touch.start_position, sampled_at)
++                    });
+                     if raw_delta != Point::default() {
+                         touch.last_movement = raw_delta;
+                     }
+@@ -1174,6 +1183,17 @@ impl TouchGestureRecognizer {
+                     if speed.is_finite() && self.tuning.is_fling_gesture(speed, distance) {
+                         let direction = point(velocity.x / speed, velocity.y / speed);
+                         let speed = speed.min(self.tuning.max_fling_velocity);
++                        let mut dragged = event.position - touch.start_position;
++                        lock_delta_to_axis(&mut dragged, axis);
++                        let streak = FlingStreak::released(
++                            touch.streak,
++                            self.tuning.scroll_physics,
++                            direction,
++                            speed,
++                            dragged.magnitude() as f32,
++                            sampled_at,
++                        );
++                        let speed = speed * streak.map_or(1., |streak| streak.multiplier());
+                         if let Some(simulation) =
+                             fling_simulation(self.tuning.scroll_physics, speed)
+                         {
+@@ -1201,6 +1221,7 @@ impl TouchGestureRecognizer {
+                                 simulation,
+                                 started_at: now,
+                                 emitted_distance,
++                                streak,
+                             });
+                         }
+                     }
+@@ -1421,6 +1442,19 @@ impl TouchGestureRecognizer {
+     /// to dispatch, or `None` when no momentum is in progress. The final step
+     /// carries [`TouchPhase::Ended`] to close the synthetic scroll stream.
+     /// Paired with the device of the touch that flung.
++    /// A scroll view is past its edge: flings that bounce there start from the finger's own speed, as a
++    /// `UIScrollView`'s do, and the next one counts from the start.
++    pub(crate) fn end_fling_streak(&mut self) {
++        if let Some(momentum) = &mut self.momentum {
++            momentum.streak = None;
++        }
++        if let TouchGestureState::Caught(touch) | TouchGestureState::Panning { touch, .. } =
++            &mut self.state
++        {
++            touch.streak = None;
++        }
++    }
++
+     pub(crate) fn tick_momentum(
+         &mut self,
+         now: Instant,
+diff --git a/gpui/src/gestures/fling_streak.rs b/gpui/src/gestures/fling_streak.rs
+new file mode 100644
+index 0000000..de0490b
+--- /dev/null
++++ b/gpui/src/gestures/fling_streak.rs
+@@ -0,0 +1,116 @@
++//! Repeated flings that speed up, as a `UIScrollView`'s do: a fling over one that still moves adds no velocity, it
++//! counts. From the fourth fast one in a row on, each glides a growing multiple of its own finger's distance.
++//!
++//! The rule is UIKit's `_fastScrollCount` and `_fastScrollMultiplier`. Measured with a `UIScrollView` that logs its
++//! `scrollViewWillEndDragging` velocity and target (iPhone 18 Pro simulator, iOS 27.2, flings of 125 to 300 pt at 0.5
++//! to 3 pt per ms, 350 to 1200 ms apart): the target is 498 ms of the finger's velocity away times this multiplier, to
++//! three digits. The constants agree with the ones Telegram-iOS names in its CoreListDemo's ReleaseDecision.swift
++//! (commit 4334a025cfdfcbf10ed5d98d5f07914797e7c19f, GPL-2.0: read for its facts, no code taken).
++
++use std::time::Duration;
++
++use gpui_scheduler::Instant;
++
++use super::ScrollPhysics;
++use crate::{Pixels, Point};
++
++/// A release this fast, in pixels per second, counts; a slower one ends the streak.
++const MIN_COUNTED_FLING_SPEED: f32 = 600.;
++/// The fast flings in a row before one that speeds up.
++const COUNTED_FLINGS_BEFORE_SPEEDUP: u32 = 3;
++/// The drag distance, in pixels, that adds 1 to the multiplier of the first fling that speeds up. Each fling after it
++/// adds half as much again.
++const DRAG_DISTANCE_PER_MULTIPLE: f32 = 240.;
++/// The most of that distance one drag counts for.
++const MAX_DRAG_MULTIPLE: f32 = 0.9;
++const MAX_MULTIPLIER: f32 = 16.;
++/// The finger has to come back within this long after it let go.
++const MAX_PAUSE: Duration = Duration::from_secs(1);
++/// A catching finger that slows down to this many pixels per second, or turns round, ends the streak...
++const MIN_DRAG_SPEED: f32 = 130.;
++/// ...once it moved this far, in pixels, as `UIPanGestureRecognizer` begins.
++const MIN_DRAG_DISTANCE: f32 = 10.;
++
++/// The fast flings in a row up to one, held by that fling while it moves and then by the finger that catches it. A
++/// fling nobody catches takes its streak with it.
++#[derive(Clone, Copy, Debug)]
++pub(super) struct FlingStreak {
++    flings: u32,
++    multiplier: f32,
++    /// The unit vector of the finger's velocity.
++    direction: Point<f32>,
++    /// When the finger let go; then, when the one that caught the fling last moved.
++    finger_at: Instant,
++}
++
++impl FlingStreak {
++    /// How many times the distance of the finger's own fling the last one goes.
++    pub(super) fn multiplier(&self) -> f32 {
++        self.multiplier
++    }
++
++    /// For a finger that catches the fling at `now`.
++    pub(super) fn caught(self, now: Instant) -> Option<Self> {
++        (now.saturating_duration_since(self.finger_at) <= MAX_PAUSE).then_some(Self {
++            finger_at: now,
++            ..self
++        })
++    }
++
++    /// After that finger moved by `step`, `travelled` from where it went down in all.
++    pub(super) fn after_step(
++        self,
++        step: Point<Pixels>,
++        travelled: Point<Pixels>,
++        now: Instant,
++    ) -> Option<Self> {
++        if step == Point::default() {
++            return Some(self);
++        }
++        let along = |moved: Point<Pixels>| {
++            f32::from(moved.x) * self.direction.x + f32::from(moved.y) * self.direction.y
++        };
++        let elapsed = now.saturating_duration_since(self.finger_at).as_secs_f32();
++        let keeps =
++            along(travelled).abs() < MIN_DRAG_DISTANCE || along(step) >= MIN_DRAG_SPEED * elapsed;
++        keeps.then_some(Self {
++            finger_at: now,
++            ..self
++        })
++    }
++
++    /// The streak of the fling released along `direction` at `speed` pixels per second, after a drag of `distance`
++    /// pixels that held the streak `caught`. `None` for one that doesn't count, or whose physics never speeds up:
++    /// Android's `RecyclerView` and `ScrollView` stop their `OverScroller` as the finger lands, so its flywheel adds
++    /// nothing.
++    pub(super) fn released(
++        caught: Option<Self>,
++        physics: ScrollPhysics,
++        direction: Point<f32>,
++        speed: f32,
++        distance: f32,
++        now: Instant,
++    ) -> Option<Self> {
++        let counts = match physics {
++            ScrollPhysics::Bouncing { .. } => speed >= MIN_COUNTED_FLING_SPEED,
++            ScrollPhysics::Clamping => false,
++        };
++        let (flings, multiplier) = caught
++            .filter(|streak| {
++                streak.direction.x * direction.x + streak.direction.y * direction.y > 0.
++            })
++            .map_or((0, 1.), |streak| (streak.flings, streak.multiplier));
++        let added = flings
++            .checked_sub(COUNTED_FLINGS_BEFORE_SPEEDUP)
++            .map_or(0., |sped_up| {
++                (1. + sped_up as f32 / 2.)
++                    * (distance / DRAG_DISTANCE_PER_MULTIPLE).min(MAX_DRAG_MULTIPLE)
++            });
++        counts.then_some(Self {
++            flings: flings + 1,
++            multiplier: (multiplier + added).min(MAX_MULTIPLIER),
++            direction,
++            finger_at: now,
++        })
++    }
++}
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index f10b537..ec3dd0d 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -4594,6 +4594,11 @@ impl Window {
+             .fling_velocity(cx.background_executor().now())
+     }
+ 
++    /// For a scroll view past its edge: see `gestures/fling_streak.rs`.
++    pub(crate) fn end_fling_streak(&mut self) {
++        self.touch_gestures.end_fling_streak();
++    }
++
+     /// Plays a haptic on the platform (Flutter's `HapticFeedback` calls); a
+     /// platform without haptics, such as a desktop, plays nothing. GPUI plays
+     /// [`GestureTuning::long_press_haptic`](crate::GestureTuning) itself when
