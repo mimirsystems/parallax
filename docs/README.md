@@ -61,12 +61,14 @@ For app developers, start here:
 | [inlay-generated.md](inlay-generated.md) | What `cargo parallax inlays` generates from a spec: the Rust an app and a kind use, the Swift and Kotlin base classes, each type in each language |
 | [cli-inlays.md](cli-inlays.md) | `cargo parallax inlays`: the three generated files, `--check` |
 | [inlay-apple.md](inlay-apple.md) | Inlays on iOS and macOS: the Swift host and runtime, SwiftUI hosting, glass, the controls and chrome |
+| [inlay-apple-glass.md](inlay-apple-glass.md) | Glass over inlays on iOS and macOS: where each kind's picture comes from, what it costs |
 | [inlay-media.md](inlay-media.md) | What each OS does behind the web, video, map, camera, PDF and pay inlays |
 | [inlay-media-android.md](inlay-media-android.md) | The media inlays on Android: WebView, Media3, Google Maps, CameraX and ML Kit, the OS's PDF renderer, Google Pay; what an app declares |
 | [inlay-media-web.md](inlay-media-web.md) | The media inlays in the browser: iframes, `<video>`, MapLibre GL JS, getUserMedia, the browser's PDF viewer, and what other sites' pages can't report |
 | [inlay-linux.md](inlay-linux.md) | Inlays on Linux: WPE WebKit, GStreamer, the camera portal, PDFium and MapLibre in Wayland surfaces; what the system must have |
 | [inlay-windows.md](inlay-windows.md) | Inlays on Windows: WebView2, Media Foundation, PDFium and MapLibre as visuals in GPUI's DirectComposition tree; what an app ships |
 | [inlay-android.md](inlay-android.md) | Inlays on Android: the Kotlin host and runtime, Compose hosting, the controls and chrome |
+| [inlay-android-glass.md](inlay-android-glass.md) | Glass over inlays on Android: `PixelCopy` pictures, what they cost, what stays a plain colour |
 | [native-view-android-groups.md](native-view-android-groups.md) | How Android moves a scroll group of native views with GPUI's own frame, and what older versions and TalkBack get |
 | [plugin-3d.md](plugin-3d.md) | `parallax-3d`, the 3D plugin: `Viewport3d` and the `Renderer` trait, a wgpu surface in a native view per target, the frame loop in GPUI's paint, the limits (nothing blends over the 3D) |
 | [plugin-3d-checks.md](plugin-3d-checks.md) | The 3D checks: `3d-checks.sh wayland` and `web`, what each row reads from screenshots and logs, the results per target |
@@ -118,6 +120,7 @@ How the code works:
 | [os-dialogs.md](os-dialogs.md) | Patches 0128–0131: file-type filters on path prompts, the iOS alert, document picker and iPad menu bar; what each platform does with them |
 | [hdr.md](hdr.md) | Patch 0160: HDR windows and colours brighter than white: `WindowOptions::dynamic_range`, `Background::brightness`, `Window::hdr_headroom`, the Metal float surface, checks |
 | [hdr-images.md](hdr-images.md) | Patch 0162: HDR images: PNG (`cICP`), AVIF and gain map JPEG decoding, tone mapping to the window's headroom (BT.2390 EETF), the `Rgba16Float` atlas tiles, checks |
+| [live-images.md](live-images.md) | Patches 0214-0216: pictures that change without a redraw (video, camera, HDR frames), and glass that refracts native views |
 | [material.md](material.md) | Patch 0150: backdrop materials (`Styled::backdrop`, `BackdropMaterial`), the tier table, how the scene orders a backdrop |
 | [material-layout.md](material-layout.md) | Patch 0150 for renderer patches: the `PaintBackdrop` instance layout and material rows, the plan to draw, how `CornerShape` packs, the test platform's hooks |
 | [material-groups.md](material-groups.md) | Patch 0158: backdrop groups (smooth-union merge, one batch per group), glow from a press point, morph between two rects, the blur mask; the source's light curves |

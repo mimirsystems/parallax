@@ -132,6 +132,10 @@ its DXGI display HDR query (patch 0163, directx_renderer/hdr_display.rs), licens
 License 2.0 or the MIT License, used under the Apache License 2.0 (third_party/wgpu/PORTED.md).
 Copyright The gfx-rs developers.
 
+parallax-gpui-wgpu includes code ported from wgpu (https://github.com/gfx-rs/wgpu) wgpu-hal v30.0.2, its Vulkan dmabuf
+import (patch 0214, wgpu_renderer/live_image/dmabuf.rs), licensed under the Apache License 2.0 or the MIT License, used
+under the Apache License 2.0 (third_party/wgpu/PORTED.md). Copyright The gfx-rs developers.
+
 parallax-gpui-web includes code ported from GoogleChromeLabs/page-lifecycle
 (https://github.com/GoogleChromeLabs/page-lifecycle) 0.1.2, its page lifecycle state machine
 (patch 0035, page_lifecycle.rs), licensed under the Apache License 2.0. Copyright 2018 Google Inc.
