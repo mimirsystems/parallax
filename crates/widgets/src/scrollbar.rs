@@ -26,6 +26,7 @@ use parallax_motion::{Motion, Transition};
 use web_time::Instant;
 
 use crate::part_draw::triangle;
+use crate::pointer::Holder;
 use crate::{
     ActiveTheme as _, Customize, LayoutDirection, MotionTokens, Placement, State, StyleSheet,
     StyledExt as _,
@@ -328,9 +329,10 @@ impl ScrollbarAxis {
     }
 }
 
-/// A thumb drag: the axis, where on the thumb it was grabbed.
+/// A thumb drag: whose it is, the axis, where on the thumb it was grabbed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Drag {
+    by: Holder,
     axis: Axis,
     grab: Pixels,
 }
@@ -672,8 +674,12 @@ fn bar(
         // A press on the thumb grabs it; elsewhere on the track it pages toward the press.
         .on_mouse_down(MouseButton::Left, {
             let (state, handle) = (state.clone(), handle.clone());
-            move |event, _, cx| {
+            move |event, window, cx| {
                 cx.stop_propagation();
+                if (state.read(cx).drag).is_some_and(|drag| drag.by.blocks(window)) {
+                    return;
+                }
+                let by = Holder::current(window);
                 let pointer = along(axis, event.position);
                 let offset = handle.offset();
                 let current = along(axis, offset);
@@ -684,6 +690,7 @@ fn bar(
                         handle.start_drag();
                         state.update(cx, |state, cx| {
                             state.drag = Some(Drag {
+                                by,
                                 axis,
                                 grab: pointer - start,
                             });
@@ -756,10 +763,15 @@ fn bar(
                         if !phase.bubble() {
                             return;
                         }
-                        let dragging = state.read(cx).drag.is_some_and(|drag| drag.axis == axis);
+                        let by = Holder::current(window);
+                        let drag = state.read(cx).drag;
+                        let dragging = drag.is_some_and(|drag| drag.axis == axis && drag.by == by);
+                        let open = drag.is_none_or(|drag| !drag.by.blocks(window));
                         match (event.phase, event.start, dragging) {
                             (TouchPhase::Started, TouchDragStart::Down, _)
-                                if hitbox.is_hovered(window) && !window.default_prevented() =>
+                                if open
+                                    && hitbox.is_hovered(window)
+                                    && !window.default_prevented() =>
                             {
                                 let pointer = along(axis, event.start_position);
                                 let current = along(axis, handle.offset());
@@ -772,6 +784,7 @@ fn bar(
                                 handle.start_drag();
                                 state.update(cx, |state, cx| {
                                     state.drag = Some(Drag {
+                                        by,
                                         axis,
                                         grab: (pointer - start).max(px(0.)),
                                     });
@@ -852,7 +865,7 @@ fn listeners(state: Entity<ScrollbarState>, handle: Rc<dyn ScrollbarHandle>) -> 
         move |bounds, _, window, _| {
             let (hover, moving, ending) = (state.clone(), state.clone(), state.clone());
             let (moving_handle, ending_handle) = (handle.clone(), handle.clone());
-            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                 if phase != DispatchPhase::Bubble {
                     return;
                 }
@@ -866,6 +879,7 @@ fn listeners(state: Entity<ScrollbarState>, handle: Rc<dyn ScrollbarHandle>) -> 
                 let dragging = moving
                     .read(cx)
                     .drag
+                    .filter(|drag| drag.by == Holder::current(window))
                     .and_then(|drag| moving.read(cx).geometry[axis_slot(drag.axis)]);
                 if let Some(geometry) = dragging
                     && event.pressed_button == Some(MouseButton::Left)
@@ -873,8 +887,9 @@ fn listeners(state: Entity<ScrollbarState>, handle: Rc<dyn ScrollbarHandle>) -> 
                     drag_to(&moving, &moving_handle, geometry, event.position, cx);
                 }
             });
-            window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-                if phase == DispatchPhase::Bubble && ending.read(cx).drag.is_some() {
+            window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| {
+                let own = |drag: Drag| drag.by == Holder::current(window);
+                if phase == DispatchPhase::Bubble && ending.read(cx).drag.is_some_and(own) {
                     end_drag(&ending, &ending_handle, cx);
                 }
             });

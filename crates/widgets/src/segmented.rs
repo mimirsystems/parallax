@@ -24,7 +24,7 @@ use crate::{
     ink::pressable,
     part_draw::{ring_overlay, ring_style},
     part_style::{apply_part, ring_and_press},
-    pointer::press_by_touch,
+    pointer::{Holder, press_by_touch},
     press_morph,
     roving::{self, Arrows, Slot},
     theme_text::Typeset as _,
@@ -203,9 +203,16 @@ struct SegmentedState {
     track: ScrollHandle,
     thumb: Indicator,
     drag: Drag,
+    /// Whose the drag is.
+    by: Holder,
 }
 
 impl SegmentedState {
+    /// Whether the pointer being dispatched may start a drag: no other one has it.
+    fn open(&self, window: &Window) -> bool {
+        self.drag == Drag::Idle || !self.by.blocks(window)
+    }
+
     /// The segments' bounds in window coordinates (the thumb is the track's first child).
     fn segments(&self, count: usize) -> Vec<Bounds<Pixels>> {
         (1..=count)
@@ -364,6 +371,7 @@ impl RenderOnce for SegmentedControl {
                 track: ScrollHandle::new(),
                 thumb: Indicator::Unplaced,
                 drag: Drag::Idle,
+                by: Holder::Mouse,
             },
         );
         let (track, thumb, drag) = state.update(cx, |state, cx| {
@@ -546,10 +554,17 @@ impl RenderOnce for SegmentedControl {
                               window: &mut Window,
                               cx: &mut App| {
                             let (before, picked) = state.update(cx, |state, _| {
+                                let current = Holder::current(window);
                                 let segments = state.segments(enabled.len());
                                 let Some(input) = input(&segments) else {
                                     return (state.drag, None);
                                 };
+                                let starts =
+                                    matches!(input, DragInput::Press { .. } | DragInput::TouchDown);
+                                if !(starts && state.open(window) || state.by == current) {
+                                    return (state.drag, None);
+                                }
+                                state.by = current;
                                 let before = state.drag;
                                 let (next, picked) = drag_step(state.drag, input, &enabled);
                                 state.drag = next;
@@ -607,7 +622,7 @@ impl RenderOnce for SegmentedControl {
                             up(&|_| Some(DragInput::Release), window, cx);
                         }
                     });
-                    let touch = feed;
+                    let (touch, touch_state) = (feed, state.clone());
                     let hit = hitbox;
                     window.on_mouse_event(move |event: &TouchDragEvent, phase, window, cx| {
                         if !phase.bubble() {
@@ -616,7 +631,10 @@ impl RenderOnce for SegmentedControl {
                         let (start, at) = (event.start_position, event.position);
                         let input = match (event.phase, event.start) {
                             (TouchPhase::Started, TouchDragStart::Down) => {
-                                if !hit.is_hovered(window) || window.default_prevented() {
+                                if !hit.is_hovered(window)
+                                    || window.default_prevented()
+                                    || !touch_state.read(cx).open(window)
+                                {
                                     return;
                                 }
                                 window.compete_for_touch_drag(TouchDragKind::Horizontal);

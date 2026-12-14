@@ -15,7 +15,7 @@
 use std::{rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Div, ElementId, Entity, FocusHandle, HitboxBehavior, Hsla,
+    AnyElement, App, Bounds, ClickEvent, Div, ElementId, FocusHandle, HitboxBehavior, Hsla,
     InteractiveElement as _, IntoElement, KeyBinding, MouseButton, ParentElement, Pixels, Point,
     RenderOnce, Role, SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement,
     Styled, Toggled, TouchDragEvent, TouchDragKind, TouchDragStart, TouchPhase, Window,
@@ -34,7 +34,7 @@ use crate::{
     ink::pressable,
     menu::{MenuBuilder as _, ShowContextMenu},
     part_style::{Pointer, apply_part, apply_pointer},
-    pointer::hover_by_touch,
+    pointer::{Holder, hover_by_touch},
     reorder::{
         MoveRowDown, MoveRowUp, OnReorder, ReorderState, RowReorder, Shift, drag_layer, grip_lines,
         release,
@@ -643,8 +643,6 @@ struct RowState {
     /// How far a reorder moves the row from its place, and where it is headed.
     shift: Motion<f32>,
     shift_target: f32,
-    /// The touch the grip competed for, by its start position.
-    grip_offered: Option<Point<Pixels>>,
 }
 
 /// A row's swipe touch: none, offered (the touch it competes for, by its start position) until it wins or loses,
@@ -652,8 +650,8 @@ struct RowState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum SwipeTouch {
     Idle,
-    Offered(Point<Pixels>),
-    Won(Point<Pixels>),
+    Offered(Holder),
+    Won { by: Holder, at: Point<Pixels> },
 }
 
 /// What a row does with input.
@@ -948,16 +946,9 @@ fn move_by_keys(row: Stateful<Div>, reorder: RowReorder) -> Stateful<Div> {
 /// The grip: a mouse press starts a drag (the group's drag layer follows it); a finger on it claims the touch, so a
 /// drag on the grip moves the row instead of scrolling. Hidden from screen readers: they move rows with
 /// the row's own actions.
-fn grip(
-    reorder: RowReorder,
-    row: &Entity<RowState>,
-    style: StyleRefinement,
-    color: Hsla,
-    gap: Pixels,
-) -> impl IntoElement {
+fn grip(reorder: RowReorder, style: StyleRefinement, color: Hsla, gap: Pixels) -> impl IntoElement {
     let lines = grip_lines(gap * 1.5, gap / 6., gap / 4., color);
     let (mouse, touch) = (reorder.clone(), reorder);
-    let row = row.clone();
     div()
         .id("reorder-grip")
         .aria_hidden(true)
@@ -970,50 +961,49 @@ fn grip(
         .self_stretch()
         .cursor_grab()
         .child(lines)
-        .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
             cx.stop_propagation();
             let index = mouse.index;
-            mouse
-                .state
-                .update(cx, |state, cx| state.grab(index, event.position, cx));
+            mouse.state.update(cx, |state, cx| {
+                state.grab(index, event.position, window, cx)
+            });
         })
         .child(
             canvas(
                 |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
                 move |_, hitbox, window, _| {
-                    let (touch, row) = (touch.clone(), row.clone());
+                    let touch = touch.clone();
                     window.on_mouse_event(move |event: &TouchDragEvent, phase, window, cx| {
                         if !phase.bubble() {
                             return;
                         }
                         let start = event.start_position;
-                        let offered = row.read(cx).grip_offered;
                         match (event.phase, event.start) {
                             // A finger on the grip claims the touch at once (a dedicated handle, as UIKit's
                             // reorder control): no slop, no scrolling.
                             (TouchPhase::Started, TouchDragStart::Down) => {
-                                let hit = hitbox.is_hovered(window) && !window.default_prevented();
-                                row.update(cx, |row, _| row.grip_offered = hit.then_some(start));
-                                if hit {
+                                if hitbox.is_hovered(window)
+                                    && !window.default_prevented()
+                                    && touch.state.read(cx).open(window)
+                                {
                                     window.prevent_default();
                                     cx.stop_propagation();
                                     let index = touch.index;
-                                    touch
-                                        .state
-                                        .update(cx, |state, cx| state.grab(index, start, cx));
+                                    touch.state.update(cx, |state, cx| {
+                                        state.grab(index, start, window, cx)
+                                    });
                                 }
                             }
-                            (TouchPhase::Moved, _) if offered == Some(start) => {
+                            (TouchPhase::Moved, _) if touch.state.read(cx).is_own(window) => {
                                 cx.stop_propagation();
                                 touch
                                     .state
                                     .update(cx, |state, cx| state.drag_to(event.position, cx));
                             }
                             (TouchPhase::Ended | TouchPhase::Cancelled, _)
-                                if offered == Some(start) =>
+                                if touch.state.read(cx).is_own(window) =>
                             {
                                 cx.stop_propagation();
-                                row.update(cx, |row, _| row.grip_offered = None);
                                 release(&touch.state, &touch.on_reorder, window, cx);
                             }
                             _ => {}
@@ -1079,7 +1069,6 @@ impl ListRow {
             touch: SwipeTouch::Idle,
             shift: Motion::new(0.).with_reduce_motion(reduce_motion),
             shift_target: 0.,
-            grip_offered: None,
         });
         let focus = self
             .focus
@@ -1360,7 +1349,6 @@ impl ListRow {
             .children(self.reorder.clone().map(|reorder| {
                 grip(
                     reorder,
-                    &state,
                     resolve(ListPart::Handle),
                     colors.muted_foreground,
                     lists.row_gap,
@@ -1472,33 +1460,44 @@ impl ListRow {
                         }
                         let hit = hitbox.is_hovered(window);
                         let now = cx.background_executor().now();
+                        let current = Holder::current(window);
                         state.update(cx, |state, cx| {
-                            let start = event.start_position;
+                            let holder = match state.touch {
+                                SwipeTouch::Idle => None,
+                                SwipeTouch::Offered(by) | SwipeTouch::Won { by, .. } => Some(by),
+                            };
                             match (event.phase, event.start, state.swipe) {
                                 (TouchPhase::Started, TouchDragStart::Down, _) => {
-                                    state.touch = SwipeTouch::Idle;
-                                    if hit && !window.default_prevented() {
+                                    let open = holder.is_none_or(|holder| !holder.blocks(window));
+                                    if hit && open && !window.default_prevented() {
                                         window.compete_for_touch_drag(TouchDragKind::Horizontal);
-                                        state.touch = SwipeTouch::Offered(start);
+                                        state.touch = SwipeTouch::Offered(current);
                                     }
                                 }
                                 (
                                     TouchPhase::Started,
                                     TouchDragStart::PastSlop(TouchDragKind::Horizontal),
                                     resting,
-                                ) if state.touch == SwipeTouch::Offered(start) => {
+                                ) if state.touch == SwipeTouch::Offered(current) => {
                                     cx.stop_propagation();
                                     let from = resting.rest(&geometry, direction);
                                     state.offset.track(point(px(from), px(0.)), now);
                                     // The slop already travelled: measure from where the drag won.
                                     state.swipe = Swipe::Dragging { from, drag: 0. };
-                                    state.touch = SwipeTouch::Won(event.position);
+                                    state.touch = SwipeTouch::Won {
+                                        by: current,
+                                        at: event.position,
+                                    };
                                 }
-                                (TouchPhase::Moved, _, Swipe::Dragging { from, .. }) => {
+                                (TouchPhase::Moved, _, Swipe::Dragging { from, .. })
+                                    if holder == Some(current) =>
+                                {
                                     cx.stop_propagation();
                                     let won_at = match state.touch {
-                                        SwipeTouch::Won(at) => at,
-                                        SwipeTouch::Idle | SwipeTouch::Offered(_) => start,
+                                        SwipeTouch::Won { at, .. } => at,
+                                        SwipeTouch::Idle | SwipeTouch::Offered(_) => {
+                                            event.start_position
+                                        }
                                     };
                                     let drag = f32::from(event.position.x - won_at.x);
                                     state.swipe = Swipe::Dragging { from, drag };
@@ -1512,7 +1511,7 @@ impl ListRow {
                                     TouchPhase::Ended | TouchPhase::Cancelled,
                                     _,
                                     Swipe::Dragging { from, drag: moved },
-                                ) => {
+                                ) if holder == Some(current) => {
                                     cx.stop_propagation();
                                     // Release where it is to read the release velocity, then head where it settles
                                     // (the velocity carries into that motion).

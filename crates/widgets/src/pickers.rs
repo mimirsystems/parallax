@@ -750,27 +750,38 @@ impl<S: Subject> RenderOnce for Picker<S> {
                             {
                                 let (x, y) = rel(event.position);
                                 press_state.update(cx, |st, cx| {
-                                    window.focus(&st.focus, cx);
-                                    press_step(st, Ptr::Down(x, y), cx);
+                                    if st.touch.press(window) {
+                                        window.focus(&st.focus, cx);
+                                        press_step(st, Ptr::Down(x, y), cx);
+                                    }
                                 });
                             }
                         });
                         if model.held() {
                             let move_state = paint_state.clone();
                             let move_step = step.clone();
-                            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                                if phase.bubble() {
-                                    let (x, y) = rel(event.position);
-                                    move_state
-                                        .update(cx, |st, cx| move_step(st, Ptr::Move(x, y), cx));
-                                }
-                            });
+                            window.on_mouse_event(
+                                move |event: &MouseMoveEvent, phase, window, cx| {
+                                    if phase.bubble() {
+                                        let (x, y) = rel(event.position);
+                                        move_state.update(cx, |st, cx| {
+                                            if st.touch.is_own(window) {
+                                                move_step(st, Ptr::Move(x, y), cx);
+                                            }
+                                        });
+                                    }
+                                },
+                            );
                         }
                         // Every frame: a touch tap's up comes in the same frame as its down.
                         let up_state = paint_state.clone();
-                        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                             if phase.bubble() && event.button == MouseButton::Left {
-                                up_state.update(cx, |st, cx| step(st, Ptr::Up, cx));
+                                up_state.update(cx, |st, cx| {
+                                    if st.touch.release(window) {
+                                        step(st, Ptr::Up, cx);
+                                    }
+                                });
                             }
                         });
                     },

@@ -38,6 +38,7 @@ use crate::{
     a11y_disabled::A11yDisabledExt as _,
     part_draw::{ring_band, ring_style},
     part_style::{Pointer, PointerStyle, apply_part, bare, ring_and_press},
+    pointer::Holder,
     roving::{self, Arrows, Slot},
     slider::snap_to_step,
     text_field::{Editing, TextField, TextFieldEvent},
@@ -628,11 +629,10 @@ impl ColorPickerState {
         }
     }
 
-    /// Lets go of the area's thumb: a release if a pointer or finger held it.
-    fn let_go(&mut self, cx: &mut Context<Self>) {
-        let held = matches!(self.hold, Hold::Pointer(()) | Hold::Touch { .. });
-        self.hold = Hold::Idle;
-        if held {
+    /// The pointer being dispatched lets go of the area's thumb: a release, if it held it.
+    fn let_go(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.hold.own_grip(window).is_some() {
+            self.hold = Hold::Idle;
             self.release(cx);
             cx.notify();
         }
@@ -649,17 +649,13 @@ impl ColorPickerState {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        match self.hold.touch_step(event) {
+        match self.hold.touch_step(event, hit, window) {
             TouchStep::Offer => {
-                self.let_go(cx);
-                if !hit || window.default_prevented() {
-                    return false;
-                }
                 // Claiming the offer wins the touch now (GPUI's `resolve_touch_drag`).
                 window.prevent_default();
                 cx.stop_propagation();
-                self.hold = Hold::Touch {
-                    start_position: event.start_position,
+                self.hold = Hold::Held {
+                    by: Holder::current(window),
                     grip: (),
                 };
                 self.area_point(event.position, rtl, cx);
@@ -671,7 +667,7 @@ impl ColorPickerState {
             }
             TouchStep::End => {
                 cx.stop_propagation();
-                self.let_go(cx);
+                self.let_go(window, cx);
             }
             // The area claims at the offer, so it never competes and never wins later.
             TouchStep::Win | TouchStep::Ignore => {}
@@ -971,7 +967,7 @@ impl RenderOnce for ColorPicker {
         let entity_id = self.state.entity_id();
         let (id, color, held) = {
             let s = self.state.read(cx);
-            let held = matches!(s.hold, Hold::Pointer(()) | Hold::Touch { .. });
+            let held = s.hold.grip().is_some();
             (s.id.clone(), s.color, held)
         };
         let value = color.hsla();
@@ -1136,7 +1132,13 @@ impl RenderOnce for ColorPicker {
                     move |event, window, cx| {
                         let rtl = LayoutDirection::global(cx).is_rtl();
                         let channel = state.update(cx, |state, cx| {
-                            state.hold = Hold::Pointer(());
+                            if !state.hold.open(window) {
+                                return state.focused;
+                            }
+                            state.hold = Hold::Held {
+                                by: Holder::current(window),
+                                grip: (),
+                            };
                             state.area_point(event.position, rtl, cx);
                             state.focused
                         });
@@ -1149,14 +1151,14 @@ impl RenderOnce for ColorPicker {
                 })
                 .on_drag_move({
                     let state = state.clone();
-                    move |event: &gpui::DragMoveEvent<AreaDrag>, _, cx| {
+                    move |event: &gpui::DragMoveEvent<AreaDrag>, window, cx| {
                         if event.drag(cx).0 != entity_id {
                             return;
                         }
                         let rtl = LayoutDirection::global(cx).is_rtl();
                         let position = event.event.position;
                         state.update(cx, |state, cx| {
-                            if state.hold == Hold::Pointer(()) {
+                            if state.hold.own_grip(window).is_some() {
                                 state.area_point(position, rtl, cx);
                             }
                         });
@@ -1164,11 +1166,11 @@ impl RenderOnce for ColorPicker {
                 })
                 .on_mouse_up(MouseButton::Left, {
                     let state = state.clone();
-                    move |_, _, cx| state.update(cx, |state, cx| state.let_go(cx))
+                    move |_, window, cx| state.update(cx, |state, cx| state.let_go(window, cx))
                 })
                 .on_mouse_up_out(MouseButton::Left, {
                     let state = state.clone();
-                    move |_, _, cx| state.update(cx, |state, cx| state.let_go(cx))
+                    move |_, window, cx| state.update(cx, |state, cx| state.let_go(window, cx))
                 })
                 .child(touch_drag_layer(move |event, hit, window, cx| {
                     let rtl = LayoutDirection::global(cx).is_rtl();

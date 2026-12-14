@@ -25,7 +25,7 @@ use gpui::{
 
 use crate::{
     ActiveTheme as _, ControlSize, LayoutDirection, SwitchThumb,
-    pointer::hover_by_touch,
+    pointer::{Holder, hover_by_touch},
     toggle_control::{
         ActivateHandler, Hold, ThumbMotion, ToggleCore, TogglePart, TouchStep, toggle_builders,
         touch_drag_layer,
@@ -178,7 +178,7 @@ impl RenderOnce for Switch {
         }
         // A held thumb follows the pointer at once; at rest it slides to the value.
         let (target, transition) = match *hold.read(cx) {
-            Hold::Pointer(grip) | Hold::Touch { grip, .. } => (grip.at, None),
+            Hold::Held { grip, .. } => (grip.at, None),
             Hold::Idle | Hold::TouchOffered { .. } => (thumb_target(checked), Some(transition)),
         };
         let thumb = window.use_keyed_state((id.clone(), "thumb"), cx, |_, _| {
@@ -189,7 +189,7 @@ impl RenderOnce for Switch {
         let slot = self.core.slot.take();
         let tokens = cx.theme().parts.switch_thumb;
         let hovered = window.use_keyed_state((id.clone(), "hover"), cx, |_, _| false);
-        let pressed = matches!(*hold.read(cx), Hold::Pointer(_) | Hold::Touch { .. });
+        let pressed = hold.read(cx).grip().is_some();
         // G5: the size heads for its state's on the thumb's motion, width and height each.
         let base = t.switch_height - t.switch_inset * 2.;
         let extent = thumb_extent(tokens, pressed, *hovered.read(cx), checked).map(|goal| {
@@ -347,7 +347,7 @@ fn drag_handlers(
     let mouse_up = {
         let (hold, on_change) = (hold.clone(), on_change.clone());
         move |event: &MouseUpEvent, window: &mut Window, cx: &mut App| {
-            let Hold::Pointer(grip) = *hold.read(cx) else {
+            let Some(grip) = hold.read(cx).own_grip(window) else {
                 return;
             };
             hold.update(cx, |hold, cx| {
@@ -373,37 +373,24 @@ fn drag_handlers(
         let hold = hold.clone();
         move |event: &gpui::TouchDragEvent, hit: bool, window: &mut Window, cx: &mut App| {
             let rtl = LayoutDirection::global(cx).is_rtl();
-            let step = hold.read(cx).touch_step(event);
+            let step = hold.read(cx).touch_step(event, hit, window);
+            let by = Holder::current(window);
             let x = event.position.x;
             let next = match (step, *hold.read(cx)) {
                 (TouchStep::Offer, _) => {
-                    let offered = hit && !window.default_prevented();
-                    if offered {
-                        window.compete_for_touch_drag(TouchDragKind::Horizontal);
-                    }
-                    Some(match offered {
-                        true => Hold::TouchOffered {
-                            start_position: event.start_position,
-                            kind: TouchDragKind::Horizontal,
-                        },
-                        false => Hold::Idle,
-                    })
+                    let kind = TouchDragKind::Horizontal;
+                    window.compete_for_touch_drag(kind);
+                    Some(Hold::TouchOffered { by, kind })
                 }
-                (TouchStep::Win, _) => Some(Hold::Touch {
-                    start_position: event.start_position,
+                (TouchStep::Win, _) => Some(Hold::Held {
+                    by,
                     grip: Grip::new(checked, event.start_position).moved(x, travel, rtl),
                 }),
-                (
-                    TouchStep::Move,
-                    Hold::Touch {
-                        start_position,
-                        grip,
-                    },
-                ) => Some(Hold::Touch {
-                    start_position,
+                (TouchStep::Move, Hold::Held { grip, .. }) => Some(Hold::Held {
+                    by,
                     grip: grip.moved(x, travel, rtl),
                 }),
-                (TouchStep::End, Hold::Touch { grip, .. }) => {
+                (TouchStep::End, Hold::Held { grip, .. }) => {
                     // A cancelled drag lets the thumb slide back; an ended one may toggle.
                     let toggle = (event.phase == TouchPhase::Ended)
                         .then(|| drag_end(grip.moved(x, travel, rtl).at, checked))
@@ -435,9 +422,14 @@ fn drag_handlers(
     node.relative()
         .on_mouse_down(MouseButton::Left, {
             let hold = hold.clone();
-            move |event, _, cx| {
+            move |event, window, cx| {
                 hold.update(cx, |hold, _| {
-                    *hold = Hold::Pointer(Grip::new(checked, event.position))
+                    if hold.open(window) {
+                        *hold = Hold::Held {
+                            by: Holder::current(window),
+                            grip: Grip::new(checked, event.position),
+                        };
+                    }
                 })
             }
         })
@@ -447,15 +439,18 @@ fn drag_handlers(
         })
         .on_drag_move({
             let hold = hold.clone();
-            move |event: &gpui::DragMoveEvent<SwitchDrag>, _, cx| {
+            move |event: &gpui::DragMoveEvent<SwitchDrag>, window, cx| {
                 if event.drag(cx).0 != drag_id {
                     return;
                 }
                 let rtl = LayoutDirection::global(cx).is_rtl();
                 let x = event.event.position.x;
                 hold.update(cx, |hold, cx| {
-                    if let Hold::Pointer(grip) = *hold {
-                        *hold = Hold::Pointer(grip.moved(x, travel, rtl));
+                    if let Some(grip) = hold.own_grip(window) {
+                        *hold = Hold::Held {
+                            by: Holder::current(window),
+                            grip: grip.moved(x, travel, rtl),
+                        };
                         cx.notify();
                     }
                 });

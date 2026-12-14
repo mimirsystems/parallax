@@ -31,6 +31,13 @@ with the same kind but is outer never hears them, as the winner stops their prop
 A container listens from `touch_layer` ([kit.rs](../crates/widgets/src/containers/kit.rs)), its first child, so its
 content (painted after it) competes first.
 
+## Several fingers
+
+Every listener hears every finger's drags, and the mouse events their taps make. So a widget keeps whose press or drag
+it follows (`Holder` in [pointer.rs](../crates/widgets/src/pointer.rs): the mouse, or a `TouchId` from
+`Window::current_touch_id`) in its hold's enum and acts on that one's events only. The first finger has the widget until
+it lifts (`Window::is_touch_down`); a second one on it competes for nothing. Two widgets follow two fingers.
+
 ## Not ported
 
 Flutter's tie rule: a move several drags accept at once goes to the deeper recognizer. The arena keeps one entry per

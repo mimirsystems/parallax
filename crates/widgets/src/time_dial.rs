@@ -39,7 +39,7 @@ use crate::{
     measure::measure,
     part_draw::{ring_style, solid_background, stroke_polyline},
     part_style::{apply_part, ring_and_press},
-    pointer::MOUSE_SLOP,
+    pointer::{Holder, MOUSE_SLOP},
     theme_text::Typeset as _,
     time_field::hour_of_period,
     toggle_control::touch_drag_layer,
@@ -517,9 +517,18 @@ enum Gesture {
     /// Nothing: the hand rests or turns.
     Idle,
     /// The pointer went down at `at`: a tap unless it travels [`MOUSE_SLOP`].
-    Pressed { at: Point<Pixels> },
+    Pressed { by: Holder, at: Point<Pixels> },
     /// The pointer drags the hand (Flutter's `_dragging`).
-    Dragging,
+    Dragging { by: Holder },
+}
+
+impl Gesture {
+    fn holder(self) -> Option<Holder> {
+        match self {
+            Gesture::Idle => None,
+            Gesture::Pressed { by, .. } | Gesture::Dragging { by } => Some(by),
+        }
+    }
 }
 
 /// Where a held pointer lifted.
@@ -671,17 +680,36 @@ impl TimeDialState {
     }
 
     /// Past the slop a press becomes a drag (`_handlePanStart`, `_handlePanUpdate`).
-    fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+    /// A press at `at`, unless another pointer has the hand. Whether it took it.
+    fn press(&mut self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) -> bool {
+        let open = (self.gesture.holder()).is_none_or(|holder| !holder.blocks(window));
+        if open {
+            let by = Holder::current(window);
+            self.gesture = Gesture::Pressed { by, at };
+            cx.notify();
+        }
+        open
+    }
+
+    /// Whether the pointer being dispatched has the hand.
+    fn is_own(&self, window: &Window) -> bool {
+        self.gesture.holder() == Some(Holder::current(window))
+    }
+
+    fn drag_to(&mut self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        if !self.is_own(window) {
+            return;
+        }
         self.gesture = match self.gesture {
-            Gesture::Pressed { at: from }
+            Gesture::Pressed { by, at: from }
                 if (at.x - from.x).abs().max((at.y - from.y).abs()) >= MOUSE_SLOP =>
             {
-                Gesture::Dragging
+                Gesture::Dragging { by }
             }
             gesture => gesture,
         };
         match self.gesture {
-            Gesture::Dragging => self.pan(at, false, cx),
+            Gesture::Dragging { .. } => self.pan(at, false, cx),
             Gesture::Idle | Gesture::Pressed { .. } => {}
         }
     }
@@ -689,7 +717,10 @@ impl TimeDialState {
     /// The pointer lifts: a tap on the face picks the rounded value (`_handleTapUp`), a drag keeps its own
     /// (`_handlePanEnd`); either way an hour pick moves on to the minutes (`onHourSelected`). A press lifted off the
     /// face (or outside the window) without dragging is no tap: it only lets go.
-    fn release(&mut self, lift: Lift, hand: Transition, cx: &mut Context<Self>) {
+    fn release(&mut self, lift: Lift, hand: Transition, window: &Window, cx: &mut Context<Self>) {
+        if !self.is_own(window) {
+            return;
+        }
         match (self.gesture, lift) {
             (Gesture::Idle, Lift::Face(_) | Lift::Outside) => return,
             (Gesture::Pressed { .. }, Lift::Outside) => {
@@ -698,7 +729,7 @@ impl TimeDialState {
                 return;
             }
             (Gesture::Pressed { .. }, Lift::Face(at)) => self.pan(at, true, cx),
-            (Gesture::Dragging, Lift::Face(_) | Lift::Outside) => {}
+            (Gesture::Dragging { .. }, Lift::Face(_) | Lift::Outside) => {}
         }
         self.gesture = Gesture::Idle;
         let next = dial_row(self.mode, self.cycle).next.unwrap_or(self.mode);
@@ -1058,7 +1089,7 @@ impl RenderOnce for TimeDial {
 
         let states: Vec<State> = match gesture {
             Gesture::Idle => vec![],
-            Gesture::Pressed { .. } | Gesture::Dragging => vec![State::Pressed],
+            Gesture::Pressed { .. } | Gesture::Dragging { .. } => vec![State::Pressed],
         };
         let (min, max) = dial_row(mode, cycle).range;
         let (record, down, up, up_out, keys, drags) = (
@@ -1105,11 +1136,11 @@ impl RenderOnce for TimeDial {
                     |_, _, _| {},
                     move |_, _, window, _| {
                         let state = drags.clone();
-                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                             if !phase.bubble() || event.pressed_button != Some(MouseButton::Left) {
                                 return;
                             }
-                            state.update(cx, |s, cx| s.drag_to(event.position, cx));
+                            state.update(cx, |s, cx| s.drag_to(event.position, window, cx));
                         });
                     },
                 )
@@ -1125,31 +1156,28 @@ impl RenderOnce for TimeDial {
                     (TouchPhase::Started, TouchDragStart::Down)
                         if hit && !window.default_prevented() =>
                     {
+                        // A second finger on the face is the dial's too, and moves nothing.
                         window.prevent_default();
                         cx.stop_propagation();
-                        touch_down.update(cx, |s, cx| {
-                            s.gesture = Gesture::Pressed {
-                                at: event.start_position,
-                            };
-                            cx.notify();
-                        });
+                        touch_down.update(cx, |s, cx| s.press(event.start_position, window, cx));
                     }
-                    // Every listener hears every drag: without a press here, this one is another widget's.
-                    _ if matches!(touch_drags.read(cx).gesture, Gesture::Idle) => {}
+                    // Every listener hears every drag: this one is another finger's, or another widget's.
+                    _ if !touch_drags.read(cx).is_own(window) => {}
                     (TouchPhase::Moved, _) => {
                         cx.stop_propagation();
-                        touch_drags.update(cx, |s, cx| s.drag_to(event.position, cx));
+                        touch_drags.update(cx, |s, cx| s.drag_to(event.position, window, cx));
                     }
                     (TouchPhase::Ended, _) => {
                         cx.stop_propagation();
                         touch_up.update(cx, |s, cx| {
-                            s.release(Lift::Face(event.position), touch_hand.clone(), cx)
+                            s.release(Lift::Face(event.position), touch_hand.clone(), window, cx)
                         });
                     }
                     (TouchPhase::Cancelled, _) => {
                         cx.stop_propagation();
-                        touch_up
-                            .update(cx, |s, cx| s.release(Lift::Outside, touch_hand.clone(), cx));
+                        touch_up.update(cx, |s, cx| {
+                            s.release(Lift::Outside, touch_hand.clone(), window, cx)
+                        });
                     }
                     (TouchPhase::Started, _) => {}
                 },
@@ -1170,20 +1198,17 @@ impl RenderOnce for TimeDial {
                     }
                 });
             })
-            .on_mouse_down(MouseButton::Left, move |event, _, cx| {
-                down.update(cx, |s, cx| {
-                    s.gesture = Gesture::Pressed { at: event.position };
-                    cx.notify();
-                });
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                down.update(cx, |s, cx| s.press(event.position, window, cx));
             })
-            .on_mouse_up(MouseButton::Left, move |event, _, cx| {
+            .on_mouse_up(MouseButton::Left, move |event, window, cx| {
                 up.update(cx, |s, cx| {
-                    s.release(Lift::Face(event.position), up_hand.clone(), cx)
+                    s.release(Lift::Face(event.position), up_hand.clone(), window, cx)
                 });
             })
-            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+            .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
                 up_out.update(cx, |s, cx| {
-                    s.release(Lift::Outside, up_out_hand.clone(), cx)
+                    s.release(Lift::Outside, up_out_hand.clone(), window, cx)
                 });
             });
         let face_el = STEP_ACTIONS

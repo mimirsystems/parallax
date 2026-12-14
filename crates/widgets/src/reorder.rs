@@ -16,6 +16,8 @@ use gpui::{
     ParentElement as _, Pixels, Point, SharedString, Styled as _, Window, actions, canvas, div, px,
 };
 
+use crate::pointer::Holder;
+
 /// A reorder drag.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Reorder {
@@ -206,6 +208,8 @@ pub type OnReorder = Rc<dyn Fn(usize, usize, &mut Window, &mut App)>;
 pub struct ReorderState {
     pub(crate) reorder: Reorder,
     pub(crate) slots: Slots,
+    /// Whose the last drag is.
+    by: Holder,
 }
 
 impl ReorderState {
@@ -213,11 +217,32 @@ impl ReorderState {
         Self {
             reorder: Reorder::Idle,
             slots: Rc::default(),
+            by: Holder::Mouse,
         }
     }
 
+    /// Whether the pointer being dispatched may grab a row: no other one drags.
+    pub(crate) fn open(&self, window: &Window) -> bool {
+        !self.is_dragging() || !self.by.blocks(window)
+    }
+
+    /// Whether the drag is that pointer's.
+    pub(crate) fn is_own(&self, window: &Window) -> bool {
+        self.is_dragging() && self.by == Holder::current(window)
+    }
+
     /// A row's grip was grabbed at `pointer`.
-    pub(crate) fn grab(&mut self, index: usize, pointer: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(crate) fn grab(
+        &mut self,
+        index: usize,
+        pointer: Point<Pixels>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.open(window) {
+            return;
+        }
+        self.by = Holder::current(window);
         self.reorder = Reorder::Dragging {
             from: index,
             grab: pointer,
@@ -288,14 +313,14 @@ pub(crate) fn drag_layer(
         },
         move |_, _, window, _| {
             let moving = state.clone();
-            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                if phase == DispatchPhase::Bubble && moving.read(cx).is_dragging() {
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if phase == DispatchPhase::Bubble && moving.read(cx).is_own(window) {
                     moving.update(cx, |state, cx| state.drag_to(event.position, cx));
                 }
             });
             let (ending, on_reorder) = (state.clone(), on_reorder.clone());
             window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble && ending.read(cx).is_dragging() {
+                if phase == DispatchPhase::Bubble && ending.read(cx).is_own(window) {
                     release(&ending, &on_reorder, window, cx);
                 }
             });

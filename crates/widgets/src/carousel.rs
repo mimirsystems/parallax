@@ -30,7 +30,7 @@ use crate::{
     measure::measure,
     part_draw::ring_style,
     part_style::{apply_part, ring_and_press},
-    pointer::MOUSE_SLOP,
+    pointer::{Holder, MOUSE_SLOP},
 };
 
 /// A carousel's pieces, for [`Carousel::part`] and [`CarouselDots::part`]; one theme sheet (`theme.styles.carousel`)
@@ -85,11 +85,20 @@ pub(crate) enum Drag {
     /// Nothing: the pages rest or snap.
     Idle,
     /// A finger came down and the carousel competes for its horizontal drag (so a tap stays a tap).
-    Offered,
+    Offered { by: Holder },
     /// The mouse went down at `x`; it drags once it travels [`MOUSE_SLOP`] (so a click on a page stays a click).
-    Pressed { x: Pixels },
+    Pressed { by: Holder, x: Pixels },
     /// A pointer or finger drags the pages: `from` is the position (in pages) and `x` the pointer where it began.
-    Held { from: f32, x: Pixels },
+    Held { by: Holder, from: f32, x: Pixels },
+}
+
+impl Drag {
+    fn holder(self) -> Option<Holder> {
+        match self {
+            Drag::Idle => None,
+            Drag::Offered { by } | Drag::Pressed { by, .. } | Drag::Held { by, .. } => Some(by),
+        }
+    }
 }
 
 /// `PageScrollPhysics._getTargetPixels` in pages: a release faster than `tolerance` (pages per second) moves half a
@@ -237,8 +246,12 @@ impl CarouselState {
         transition: Transition,
         scale: f32,
         now: web_time::Instant,
+        window: &Window,
         cx: &mut Context<Self>,
     ) {
+        if self.drag.holder() != Some(Holder::current(window)) {
+            return;
+        }
         let from = match self.drag {
             Drag::Held { from, .. } => from,
             // A click that never dragged.
@@ -246,7 +259,7 @@ impl CarouselState {
                 self.drag = Drag::Idle;
                 return;
             }
-            Drag::Idle | Drag::Offered => return,
+            Drag::Idle | Drag::Offered { .. } => return,
         };
         self.drag = Drag::Idle;
         let held = self.position.value();
@@ -353,7 +366,7 @@ impl RenderOnce for Carousel {
         let moving = matches!(drag, Drag::Held { .. }) || (position - page as f32).abs() > 1e-3;
         let states: Vec<State> = match drag {
             Drag::Held { .. } => vec![State::Pressed],
-            Drag::Idle | Drag::Offered | Drag::Pressed { .. } => vec![],
+            Drag::Idle | Drag::Offered { .. } | Drag::Pressed { .. } => vec![],
         };
         let stride = width.map(|width| width + self.spacing);
         // A page out of view at rest is not built (Flutter's PageView: `cacheExtent` 0 unless `allowImplicitScrolling`),
@@ -430,20 +443,27 @@ impl RenderOnce for Carousel {
                     }
                 });
             })
-            .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                 down.update(cx, |s, _| {
-                    s.drag = Drag::Pressed {
-                        x: event.position.x,
+                    if s.drag.holder().is_none_or(|holder| !holder.blocks(window)) {
+                        s.drag = Drag::Pressed {
+                            by: Holder::current(window),
+                            x: event.position.x,
+                        }
                     }
                 });
             })
-            .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+            .on_mouse_up(MouseButton::Left, move |_, window, cx| {
                 let now = cx.background_executor().now();
-                up.update(cx, |s, cx| s.release(snap_up.clone(), scale, now, cx));
+                up.update(cx, |s, cx| {
+                    s.release(snap_up.clone(), scale, now, window, cx)
+                });
             })
-            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+            .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
                 let now = cx.background_executor().now();
-                up_out.update(cx, |s, cx| s.release(snap_out.clone(), scale, now, cx));
+                up_out.update(cx, |s, cx| {
+                    s.release(snap_out.clone(), scale, now, window, cx)
+                });
             })
             .child(drag_layer(drags, snap_touch, scale));
         apply_part(
@@ -466,17 +486,21 @@ fn drag_layer(state: Entity<CarouselState>, snap: Transition, scale: f32) -> imp
         |bounds, window, _| window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal),
         move |_, hitbox, window, _| {
             let moved = state.clone();
-            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                 if !phase.bubble() || event.pressed_button != Some(MouseButton::Left) {
                     return;
                 }
                 let now = cx.background_executor().now();
                 let rtl = LayoutDirection::global(cx).is_rtl();
                 moved.update(cx, |s, cx| {
+                    if s.drag.holder() != Some(Holder::current(window)) {
+                        return;
+                    }
                     // Past the slop a press becomes a drag, measured from where the mouse went down.
                     s.drag = match s.drag {
-                        Drag::Pressed { x } if (event.position.x - x).abs() >= MOUSE_SLOP => {
+                        Drag::Pressed { by, x } if (event.position.x - x).abs() >= MOUSE_SLOP => {
                             Drag::Held {
+                                by,
                                 from: s.position.value(),
                                 x,
                             }
@@ -484,13 +508,13 @@ fn drag_layer(state: Entity<CarouselState>, snap: Transition, scale: f32) -> imp
                         drag => drag,
                     };
                     match s.drag {
-                        Drag::Held { from, x } => {
+                        Drag::Held { from, x, .. } => {
                             let width = s.width.unwrap_or(px(1.));
                             let at = dragged(from, event.position.x - x, width, rtl, s.count);
                             s.position.track(at, now);
                             cx.notify();
                         }
-                        Drag::Idle | Drag::Offered | Drag::Pressed { .. } => {}
+                        Drag::Idle | Drag::Offered { .. } | Drag::Pressed { .. } => {}
                     }
                 });
             });
@@ -502,38 +526,42 @@ fn drag_layer(state: Entity<CarouselState>, snap: Transition, scale: f32) -> imp
                 let hit = hitbox.is_hovered(window);
                 let now = cx.background_executor().now();
                 let rtl = LayoutDirection::global(cx).is_rtl();
+                let current = Holder::current(window);
                 state.update(cx, |s, cx| match (event.phase, event.start, s.drag) {
-                    (TouchPhase::Started, TouchDragStart::Down, _) => {
-                        s.drag = Drag::Idle;
-                        if hit && !window.default_prevented() {
+                    (TouchPhase::Started, TouchDragStart::Down, drag) => {
+                        let open = (drag.holder()).is_none_or(|holder| !holder.blocks(window));
+                        if hit && open && !window.default_prevented() {
                             window.compete_for_touch_drag(TouchDragKind::Horizontal);
-                            s.drag = Drag::Offered;
+                            s.drag = Drag::Offered { by: current };
                         }
                     }
                     (
                         TouchPhase::Started,
                         TouchDragStart::PastSlop(TouchDragKind::Horizontal),
-                        Drag::Offered,
-                    ) => {
+                        Drag::Offered { by },
+                    ) if by == current => {
                         cx.stop_propagation();
                         let from = s.position.value();
                         s.position.track(from, now);
                         // The slop already travelled: measure from where the drag won.
                         s.drag = Drag::Held {
+                            by,
                             from,
                             x: event.position.x,
                         };
                     }
-                    (TouchPhase::Moved, _, Drag::Held { from, x }) => {
+                    (TouchPhase::Moved, _, Drag::Held { by, from, x }) if by == current => {
                         cx.stop_propagation();
                         let width = s.width.unwrap_or(px(1.));
                         let at = dragged(from, event.position.x - x, width, rtl, s.count);
                         s.position.track(at, now);
                         cx.notify();
                     }
-                    (TouchPhase::Ended | TouchPhase::Cancelled, _, Drag::Held { .. }) => {
+                    (TouchPhase::Ended | TouchPhase::Cancelled, _, Drag::Held { by, .. })
+                        if by == current =>
+                    {
                         cx.stop_propagation();
-                        s.release(snap.clone(), scale, now, cx);
+                        s.release(snap.clone(), scale, now, window, cx);
                     }
                     _ => {}
                 });
