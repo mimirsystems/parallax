@@ -44,7 +44,9 @@ into scroll events, and the only clue it leaves is the window-wide `last_input_w
 the pointer source: the touch itself, or a press, click, long press (also when its timer fires), touch drag, pinch or
 scroll made from one, up to the last step of the fling it left. A scroll by several fingers names the one that started
 it; a pinch, the one that moved, came or left. It is `None` for a mouse, a key, render and after the event returns. A
-widget that keeps state for a press compares it, so a second finger can't end the first one's
+widget that keeps state for a press compares it, so a second finger can't end the first one's.
+`Window::is_touch_down(touch)` says whether that finger is still on the glass: a drag that lost sends no event, so a
+widget holding its offer asks. The click or fling a finger's end makes already finds it gone
 ([0213-gestures-for-every-finger.patch](../patches/0213-gestures-for-every-finger.patch)).
 
 ---
