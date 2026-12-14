@@ -9,7 +9,7 @@ mod page;
 
 use std::sync::atomic::Ordering;
 
-use parallax::gpui::{Context, NativeView, Window};
+use parallax::gpui::{Context, LiveImage, NativeView, Window};
 use parallax::linux::NativeViewBuffers;
 use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 
@@ -73,7 +73,18 @@ fn make_view(
     let view = unsafe { NativeView::new(proxy, window, cx) }.map_err(|error| error.to_string())?;
     view.set_accessibility_label("Wayland page");
     let buffers = NativeViewBuffers::of(&view).ok_or("the view is not a Wayland one")?;
-    page.start(buffers)?;
+    // `--glass`: the page also paints itself into a picture for the glass over it, while there is any.
+    let picture = LiveImage::new();
+    view.set_picture_for_glass(Some(picture.clone()), cx);
+    let wanted = page.picture_wanted.clone();
+    view.on_picture_for_glass_wanted(move |request, _, _| {
+        log::info!("native-view: picture for glass: {request:?}");
+        let size = request.map_or(0, |request| {
+            (request.size.width.0 as u64) << 32 | request.size.height.0 as u64
+        });
+        wanted.store(size, Ordering::Relaxed);
+    });
+    page.start(buffers, picture)?;
     let frames = page.frames.clone();
     Ok(Made::new(vec![Shown::new("view", view, page)], move || {
         frames.load(Ordering::Relaxed)
