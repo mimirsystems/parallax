@@ -11,9 +11,10 @@ Settled: do not reopen without the owner.
 | Motion | `parallax-motion`, on GPUI's own animation element and springs, never beside them; GPUI patches only for small hooks. A small page stack (Flutter's `Navigator` core) gives per-platform page transitions and back; apps may drive pages themselves (owner decisions, 2026-12-01). |
 | Widgets | `parallax-widgets`: behaviour-only widgets ported from GPUI Kit's `gpui-base`, every look from a theme given as data. gpui-base's own motion, navigation and code editor are not ported (`parallax-motion` and the hello text field cover them) (owner decision, 2026-12-02). |
 | New features | Ship as plugin crates on the facade (`parallax-system` is the first). After Gate 10 the core takes only bug fixes, upstream syncs, OS-release support and hooks a plugin provably can't do without (owner direction, 2026-12-02). Exception: the layout and app-shell buildout landed in `parallax-widgets` and the facade (owner decision, 2026-12-08; shipped in 0.7.0); the plugin-only rule has resumed. |
+| OS services (notifications, location, push, …) | One crate each when adding it makes the app ask the person, a store or Apple for something, or brings in someone else's library; a crate asks only for its own. No calls UI: an app that carries calls links its own Swift and Kotlin (owner decision, 2026-12-14). |
 | Errors | Typed errors, no panics in library code (see below). |
 | Tests | Pure-logic unit tests plus example smoke runs (see below). |
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
