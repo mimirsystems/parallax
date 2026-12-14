@@ -153,11 +153,30 @@ pub fn apply_platform_behaviour(cx: &mut gpui::App) {
     motion::navigator::bind_back_keys(cx);
     // The text field toolbar's Share: Android's share sheet (iOS's edit menu has its own).
     #[cfg(target_os = "android")]
-    cx.set_global(widgets::text_field::ShareText(|text| {
-        if let Err(error) = android::share_text(text) {
-            log::error!("cannot share the selected text: {error}");
+    {
+        cx.set_global(widgets::text_field::ShareText(|text| {
+            if let Err(error) = android::share_text(text) {
+                log::error!("cannot share the selected text: {error}");
+            }
+        }));
+        // Widgets follow the OS layout direction from the first view's report; later changes arrive
+        // through device_layout_direction_changed.
+        if let Some(rtl) = android::layout_direction() {
+            device_layout_direction_changed(cx, rtl);
         }
-    }));
+    }
+}
+
+/// The OS layout direction changed (`nativeLayoutDirection`): the widgets' global follows it, which
+/// redraws every window. What [`android_main!`] hands parallax-android; public only for the macro.
+#[doc(hidden)]
+pub fn device_layout_direction_changed(cx: &mut gpui::App, rtl: bool) {
+    let direction = if rtl {
+        widgets::LayoutDirection::Rtl
+    } else {
+        widgets::LayoutDirection::Ltr
+    };
+    direction.set_global(cx);
 }
 
 /// An Activity's view reported a new device touch slop, `touch_slop`, while the app runs (Android, a density change):
@@ -242,7 +261,8 @@ macro_rules! android_main {
                 ($launch)(cx)
             },
             $open_window,
-            $crate::device_touch_slop_changed
+            $crate::device_touch_slop_changed,
+            $crate::device_layout_direction_changed
         );
     };
 }

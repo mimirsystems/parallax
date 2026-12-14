@@ -67,6 +67,15 @@ impl LayoutDirection {
         }
     }
 
+    /// The direction of the preferred of `locales` (BCP 47 tags in preference order, as a platform reports
+    /// them): the first locale decides, as Android's `LocaleList` preference order does.
+    pub fn from_locales(locales: &[impl AsRef<str>]) -> Self {
+        locales
+            .first()
+            .map(|locale| Self::from_locale(locale.as_ref()))
+            .unwrap_or_default()
+    }
+
     /// The direction of a BCP 47 locale such as `ar-EG`, `he` or `en_US`.
     pub fn from_locale(locale: &str) -> Self {
         let language = locale.split(['-', '_', '.']).next().unwrap_or_default();
@@ -96,6 +105,23 @@ mod tests {
         ];
         for (locale, direction) in rows {
             assert_eq!(LayoutDirection::from_locale(locale), direction, "{locale}");
+        }
+    }
+
+    #[test]
+    fn locales_direction_follows_preference_order() {
+        let rows: [(&[&str], LayoutDirection); 4] = [
+            (&["ar-EG", "en"], LayoutDirection::Rtl),
+            (&["en", "ar"], LayoutDirection::Ltr),
+            (&[], LayoutDirection::Ltr),
+            (&["ur-PK"], LayoutDirection::Rtl),
+        ];
+        for (locales, direction) in rows {
+            assert_eq!(
+                LayoutDirection::from_locales(locales),
+                direction,
+                "{locales:?}"
+            );
         }
     }
 }

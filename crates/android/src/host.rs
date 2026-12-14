@@ -45,7 +45,7 @@ const VIEW_CLASS: &str = "io/github/xuckless/parallax/ParallaxSurfaceView";
 
 /// Java's native methods → Rust functions. To add one: declare it `static native` in `ParallaxSurfaceView.java`
 /// and add a row here with its JNI signature.
-fn natives() -> [NativeMethod; 33] {
+fn natives() -> [NativeMethod; 34] {
     let row = |name: &str, sig: &str, fn_ptr: *mut c_void| NativeMethod {
         name: name.into(),
         sig: sig.into(),
@@ -69,6 +69,11 @@ fn natives() -> [NativeMethod; 33] {
         ),
         row("nativeFrame", "(I)V", frame as *mut c_void),
         row("nativeColorScheme", "(IZ)V", color_scheme as *mut c_void),
+        row(
+            "nativeLayoutDirection",
+            "(IZ)V",
+            layout_direction as *mut c_void,
+        ),
         row(
             "nativeContrastChanged",
             "(I)V",
@@ -224,12 +229,20 @@ struct MainThreadHost {
     open_window: fn(&mut App),
     /// The app's hook for a changed device touch slop ([`crate::android_main!`]'s second argument).
     touch_slop_changed: TouchSlopChanged,
+    /// The app's hook for a changed OS layout direction ([`LayoutDirectionChanged`]).
+    layout_direction_changed: LayoutDirectionChanged,
 }
 
 /// Called on the main thread, in its own looper turn, when the device's touch slop moves to a new value (logical
 /// pixels) in one Activity's view: the facade re-applies the behaviour table's row with it, to the app's tuning and
 /// to that Activity's window (`None` before GPUI opens it).
 pub type TouchSlopChanged = fn(&mut App, Option<AnyWindowHandle>, Pixels);
+
+/// Called on the main thread, in its own looper turn, when the OS layout direction resolved for an
+/// Activity's view moves to right-to-left or back (`nativeLayoutDirection`): the facade sets the
+/// widgets' [`LayoutDirection`](https://docs.rs/parallax-widgets) global from it. The initial value is
+/// [`crate::layout_direction`]'s `Some` once a view has reported one.
+pub type LayoutDirectionChanged = fn(&mut App, bool);
 
 enum AppState {
     /// `JNI_OnLoad` ran; GPUI starts on the first Activity's first surface (it needs one to open a window).
@@ -367,6 +380,26 @@ impl MainThreadHost {
             });
         }
     }
+
+    /// The OS layout direction Java resolved (`nativeLayoutDirection`): stored on the shell for the
+    /// launch to read ([`crate::layout_direction`]); when it moved and GPUI runs, the app's
+    /// [`LayoutDirectionChanged`] hook hears it on the next looper turn, as a touch slop change does.
+    /// Before launch there is nothing to do: the launch reads the stored value.
+    fn follow_layout_direction(&self, rtl: bool) {
+        if self.shell.layout_direction_rtl.replace(Some(rtl)) == Some(rtl) {
+            return;
+        }
+        log::info!(
+            "parallax: OS layout direction is now {}",
+            if rtl { "RTL" } else { "LTR" }
+        );
+        let AppState::Running { cx, .. } = &*self.app.borrow() else {
+            return;
+        };
+        let hook = self.layout_direction_changed;
+        cx.spawn(async move |cx| cx.update(|cx| hook(cx, rtl)))
+            .detach();
+    }
 }
 
 /// The app's locales from Java: BCP-47 tags, comma-separated, preference order (`LocaleList.toLanguageTags()`),
@@ -413,11 +446,20 @@ pub unsafe fn on_load(
     launch: fn(&mut App),
     open_window: fn(&mut App),
     touch_slop_changed: TouchSlopChanged,
+    layout_direction_changed: LayoutDirectionChanged,
 ) -> jint {
     // SAFETY: the caller passes the JVM's own pointer (see # Safety).
     let installed = unsafe { JavaVM::from_raw(vm) }
         .map_err(Error::Jni)
-        .and_then(|vm| install(vm, launch, open_window, touch_slop_changed));
+        .and_then(|vm| {
+            install(
+                vm,
+                launch,
+                open_window,
+                touch_slop_changed,
+                layout_direction_changed,
+            )
+        });
     match installed {
         Ok(()) => JNI_VERSION_1_6,
         Err(error) => {
@@ -433,6 +475,7 @@ pub(crate) fn install(
     launch: fn(&mut App),
     open_window: fn(&mut App),
     touch_slop_changed: TouchSlopChanged,
+    layout_direction_changed: LayoutDirectionChanged,
 ) -> Result<(), Error> {
     if shell().is_ok() {
         return Ok(());
@@ -453,6 +496,7 @@ pub(crate) fn install(
             launch,
             open_window,
             touch_slop_changed,
+            layout_direction_changed,
         });
     });
     Ok(())
@@ -620,6 +664,12 @@ extern "system" fn color_scheme(_env: JNIEnv, _class: JClass, activity: jint, da
         _ => WindowAppearance::Dark,
     };
     with_window(activity, |_, window| window.follow_appearance(appearance));
+}
+
+/// The view's resolved OS layout direction (`ParallaxViewDelegate.isRtl`), from its constructor and each
+/// configuration change: the app's setting, not one Activity's ([`MainThreadHost::follow_layout_direction`]).
+extern "system" fn layout_direction(_env: JNIEnv, _class: JClass, _activity: jint, rtl: jboolean) {
+    with_host(|host| host.follow_layout_direction(rtl != JNI_FALSE));
 }
 
 /// `UiModeManager`'s contrast listener (`SystemColors.watchContrast`): the contrast level is no configuration change,
@@ -1036,6 +1086,9 @@ pub(crate) struct Shell {
     pub(crate) accessibility_display: Cell<AccessibilityDisplaySettings>,
     /// GPUI's text scale factor: the font scale Java last sent (1 until it does).
     pub(crate) text_scale: Cell<f32>,
+    /// The OS layout direction Java last resolved (`true` is RTL; `None` until a view reports one):
+    /// the launch reads it ([`crate::layout_direction`]).
+    pub(crate) layout_direction_rtl: Cell<Option<bool>>,
     /// Prompts and file prompts Java has not answered yet ([`crate::services`]).
     pub(crate) requests: Requests,
 }
@@ -1052,6 +1105,7 @@ impl Shell {
             callbacks: AppCallbacks::default(),
             accessibility_display: Cell::new(crate::accessibility::settings(None, None)),
             text_scale: Cell::new(1.0),
+            layout_direction_rtl: Cell::new(None),
             requests: Requests::default(),
         }
     }

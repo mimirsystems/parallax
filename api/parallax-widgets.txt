@@ -6302,6 +6302,7 @@ pub parallax_widgets::layout_direction::LayoutDirection::Ltr
 pub parallax_widgets::layout_direction::LayoutDirection::Rtl
 impl parallax_widgets::layout_direction::LayoutDirection
 pub fn parallax_widgets::layout_direction::LayoutDirection::from_locale(&str) -> Self
+pub fn parallax_widgets::layout_direction::LayoutDirection::from_locales(&[impl core::convert::AsRef<str>]) -> Self
 pub fn parallax_widgets::layout_direction::LayoutDirection::global(&gpui::app::App) -> Self
 pub fn parallax_widgets::layout_direction::LayoutDirection::is_rtl(self) -> bool
 pub fn parallax_widgets::layout_direction::LayoutDirection::set_global(self, &mut gpui::app::App)
@@ -16252,6 +16253,7 @@ pub parallax_widgets::LayoutDirection::Ltr
 pub parallax_widgets::LayoutDirection::Rtl
 impl parallax_widgets::layout_direction::LayoutDirection
 pub fn parallax_widgets::layout_direction::LayoutDirection::from_locale(&str) -> Self
+pub fn parallax_widgets::layout_direction::LayoutDirection::from_locales(&[impl core::convert::AsRef<str>]) -> Self
 pub fn parallax_widgets::layout_direction::LayoutDirection::global(&gpui::app::App) -> Self
 pub fn parallax_widgets::layout_direction::LayoutDirection::is_rtl(self) -> bool
 pub fn parallax_widgets::layout_direction::LayoutDirection::set_global(self, &mut gpui::app::App)

@@ -22,6 +22,9 @@
   exports on Android too); an eventfd registered with `ALooper_addFd` wakes the Looper, which drains it. Workers and one timer thread as on Linux.
 - **Frames.** `Choreographer` calls `nativeFrame` every vsync between `onResume` and `onPause`; GPUI draws if dirty,
   then Java pulls GPUI's framework calls (`nativeFrameworkCalls`: text input, [android-text-input.md](android-text-input.md), and haptics, [haptics.md](haptics.md)) and runs them.
+- **Layout direction.** The view resolves the OS direction (`Configuration.getLayoutDirection()`, the first
+  locale's for INHERIT/FIRSTSTRONG) and sends it at construction and on every configuration change; the facade
+  sets the widgets' `LayoutDirection` global from it at launch and follows later changes.
 - **Surface state machine** (one per Activity's window). [surface.rs](../crates/android/src/surface.rs): `Surface::{None, Ready(window), Recovering, Lost}`,
   one `next(state, event) → (state, action)` for the `SurfaceHolder` callbacks, vsync frames and recovery outcomes.
   The shell applies the action: `replace_surface` on a new window (Home → back), `unconfigure_surface` before Android

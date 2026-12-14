@@ -9,6 +9,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- Android widgets follow the OS layout direction: the view reports the resolved direction (configuration
+  changes included) and the facade sets `LayoutDirection` from it; `LayoutDirection::from_locales` reads a
+  locale preference list.
 - Glass over an inlay (video, camera, web page, map, PDF, controls) bends and blurs what the OS draws there, on iOS,
   macOS, Android, Linux and Windows (not yet run on a PC), and over a video, camera or map on the web. Pictures of it
   are taken only while glass lies over it; protected video keeps the fallback colour. An app's own native view gives

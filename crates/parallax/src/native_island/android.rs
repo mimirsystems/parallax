@@ -97,12 +97,16 @@ pub fn bind(
     launch: fn(&mut App),
 ) {
     Host::install(rows, launch);
-    let bound = embedded::load_into_host_app(&env, crate::device_touch_slop_changed)
-        .map_err(|error| error.to_string())
-        .and_then(|()| {
-            env.register_native_methods(view, &natives())
-                .map_err(|error| error.to_string())
-        });
+    let bound = embedded::load_into_host_app(
+        &env,
+        crate::device_touch_slop_changed,
+        crate::device_layout_direction_changed,
+    )
+    .map_err(|error| error.to_string())
+    .and_then(|()| {
+        env.register_native_methods(view, &natives())
+            .map_err(|error| error.to_string())
+    });
     // Java throws at its next native call, naming it.
     if let Err(error) = bound {
         log::error!("parallax: no islands: {error}");

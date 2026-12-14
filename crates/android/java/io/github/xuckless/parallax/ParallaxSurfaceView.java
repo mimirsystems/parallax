@@ -54,6 +54,11 @@ final class ParallaxSurfaceView extends SurfaceView implements SurfaceHolder.Cal
   // Light or dark, from the constructor and each configuration change (SystemColors.isDarkMode).
   static native void nativeColorScheme(int activity, boolean dark);
 
+  // The OS layout direction resolved for this view's configuration (ParallaxViewDelegate.isRtl):
+  // true when right-to-left. From the constructor and each configuration change, which the manifest's
+  // locale|layoutDirection keeps from recreating the Activity.
+  static native void nativeLayoutDirection(int activity, boolean rtl);
+
   // The contrast level changed (SystemColors.watchContrast): not a configuration change, so GPUI's
   // appearance observers are told here and read the new level.
   static native void nativeContrastChanged(int activity);

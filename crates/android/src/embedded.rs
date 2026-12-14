@@ -8,17 +8,22 @@ use jni::JNIEnv;
 
 use crate::{
     Error,
-    host::{self, TouchSlopChanged},
+    host::{self, LayoutDirectionChanged, TouchSlopChanged},
     lifecycle::ActivityId,
 };
 
 /// What `JNI_OnLoad` does in an app with an `android_main!`, for one without; after it, nothing.
-pub fn load_into_host_app(env: &JNIEnv, touch_slop_changed: TouchSlopChanged) -> Result<(), Error> {
+pub fn load_into_host_app(
+    env: &JNIEnv,
+    touch_slop_changed: TouchSlopChanged,
+    layout_direction_changed: LayoutDirectionChanged,
+) -> Result<(), Error> {
     host::install(
         env.get_java_vm()?,
         |_| {},
         |_| log::error!("parallax: this app has islands only, no window for a ParallaxActivity"),
         touch_slop_changed,
+        layout_direction_changed,
     )
 }
 

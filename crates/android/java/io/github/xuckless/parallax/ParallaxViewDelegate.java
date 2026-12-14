@@ -14,6 +14,7 @@ import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.Log;
 import android.util.SparseArray;
 import android.view.Choreographer;
@@ -136,6 +137,7 @@ final class ParallaxViewDelegate
     accessibilityManager = context.getSystemService(AccessibilityManager.class);
     nativeTextScaleFactor(view.getResources().getConfiguration().fontScale);
     nativeColorScheme(activity, SystemColors.isDarkMode(context));
+    nativeLayoutDirection(activity, isRtl(view.getResources().getConfiguration()));
     nativeViews = new NativeViews(activity, view, surface, textInputPlugin);
     nativeViewTouches =
         new NativeViewTouchDispatcher(
@@ -199,6 +201,7 @@ final class ParallaxViewDelegate
     nativeLocalesChanged(activity, newConfig.getLocales().toLanguageTags());
     nativeTextScaleFactor(newConfig.fontScale);
     nativeColorScheme(activity, SystemColors.isDarkMode(view.getContext()));
+    nativeLayoutDirection(activity, isRtl(newConfig));
     nativeViews.configurationChanged(newConfig);
   }
 
@@ -451,6 +454,20 @@ final class ParallaxViewDelegate
       // Is a keyboard, so return the full inset.
       return insets.getSystemWindowInsetBottom();
     }
+  }
+
+  // The configuration's resolved layout direction: RTL or LTR when it settles one, else (INHERIT or
+  // FIRSTSTRONG) the first locale's own direction, as TextUtils resolves it.
+  private static boolean isRtl(Configuration config) {
+    int direction = config.getLayoutDirection();
+    if (direction == View.LAYOUT_DIRECTION_RTL) {
+      return true;
+    }
+    if (direction == View.LAYOUT_DIRECTION_LTR) {
+      return false;
+    }
+    return TextUtils.getLayoutDirectionFromLocale(config.getLocales().get(0))
+        == View.LAYOUT_DIRECTION_RTL;
   }
 
   private float density() {
