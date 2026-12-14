@@ -78,6 +78,26 @@ final class PdfViewInlay: PdfViewInlayBase {
     if current != props.pageIndex { sendPageIndexChangedEvent(current) }
   }
 
+  #if canImport(AppKit)
+  /// PDFKit draws its pages in layers AppKit leaves white.
+  override func takePictureForGlass(on canvas: PictureForGlassCanvas) async -> PictureForGlass {
+    await canvas.drawOnMainThread { context in
+      for page in pdf.visiblePages {
+        let paper = page.bounds(for: pdf.displayBox)
+        let shown = pdf.convert(paper, from: page)
+        context.saveGState()
+        context.setFillColor(.white)
+        context.fill(shown)
+        context.translateBy(x: shown.minX, y: shown.minY)
+        context.scaleBy(x: shown.width / paper.width, y: shown.height / paper.height)
+        page.draw(with: pdf.displayBox, to: context)
+        context.restoreGState()
+      }
+      return true
+    }
+  }
+  #endif
+
   override func willBeDestroyed() {
     super.willBeDestroyed()
     if let pageObserver { NotificationCenter.default.removeObserver(pageObserver) }

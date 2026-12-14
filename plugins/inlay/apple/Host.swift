@@ -1,5 +1,6 @@
 // The Swift end of src/host/apple.rs, which finds this class by name: an app built without it has no OS views.
 
+import CoreVideo
 import Foundation
 import os
 
@@ -80,6 +81,7 @@ private enum Op: UInt8 {
       inlay.resetForNextInlay()
     case .destroy:
       inlay.address.route = nil
+      (inlay as? InlayView)?.setPictureForGlass(.zero) { _ in }
       inlay.willBeDestroyed()
       live[id] = nil
     case .background:
@@ -109,6 +111,13 @@ private enum Op: UInt8 {
     }
     return prototype.measure(
       SizeLimits(width: width.isFinite ? width : nil, height: height.isFinite ? height : nil))
+  }
+
+  /// Glass lies over `id`'s view, and pictures of it of `size` pixels are enough: each goes to `show`, nil for none to be
+  /// had. No size: the glass is gone.
+  @objc(setPictureForGlass:size:show:)
+  func setPictureForGlass(_ id: UInt32, size: CGSize, show: @escaping (CVPixelBuffer?) -> Void) {
+    (live[id] as? InlayView)?.setPictureForGlass(size, show: show)
   }
 
   /// The `UIView` or `NSView` of `id`, which this host keeps until the id's destroy op; nil for an object.

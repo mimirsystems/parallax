@@ -303,6 +303,44 @@ final class MapViewInlay: MapViewInlayBase {
     sendMapTappedEvent(MapCoordinate(map.convert(at, toCoordinateFrom: map)))
   }
 
+  #if canImport(AppKit)
+  // MARK: - The picture for glass
+
+  /// What a snapshot of the map shows.
+  private struct Scenery: Equatable {
+    let camera: MapCamera
+    let size: CGSize
+    let style: MapStyle
+    let appearance: NSAppearance.Name
+  }
+  private var snapshot: (scenery: Scenery, image: CGImage)?
+
+  /// The pins and controls over MapKit's own snapshot: Metal draws the map itself, which AppKit leaves out. A snapshot
+  /// takes a quarter of a second, off the main thread, so there is one per place and the glass trails a map in motion.
+  override func takePictureForGlass(on canvas: PictureForGlassCanvas) async -> PictureForGlass {
+    let scenery = Scenery(
+      camera: actual, size: map.bounds.size, style: props.style, appearance: map.effectiveAppearance.name)
+    if snapshot?.scenery != scenery {
+      let options = MKMapSnapshotter.Options()
+      options.camera = map.camera
+      options.size = scenery.size
+      options.appearance = map.effectiveAppearance
+      if #available(macOS 14.0, *) {
+        options.preferredConfiguration = map.preferredConfiguration
+      } else {
+        options.mapType = props.style.type
+      }
+      // Without a network, or asked too often, it fails: the last one stays until the next picture asks again.
+      let image = try? await MKMapSnapshotter(options: options).start().image
+      if let bitmap = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) { snapshot = (scenery, bitmap) }
+    }
+    guard let snapshot else { return .unavailable }
+    return await canvas.drawView(over: snapshot.image)
+  }
+
+  override func pictureForGlassNoLongerWanted() { snapshot = nil }
+  #endif
+
   override func willBeDestroyed() {
     super.willBeDestroyed()
     map.delegate = nil

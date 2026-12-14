@@ -32,6 +32,7 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0209](../patches/0209-repeated-flings-carry-momentum.patch) | iOS: a fling over one that is still moving adds to its speed, Flutter's `carriedMomentum` ([scroll-physics.md](scroll-physics.md)) |
 | [0210](../patches/0210-native-view-gesture-owner.patch) | A gesture shared with a native view has one owner, however many fingers join it: two undecided fingers are the view's pinch, and an extra finger never flips a decided gesture; the touch keeps the view it started on ([native-view-shared-input.md](native-view-shared-input.md#touches-a-view-shares-with-gpui)) |
 | [0214](../patches/0214-live-images.patch) | Live images (`LiveImage`, `live_image()`): pictures whose frames present the window without drawing it, and glass that refracts a native view given a picture of it (`NativeView::set_picture_for_glass`); wgpu first ([live-images.md](live-images.md)) |
+| [0215](../patches/0215-metal-live-images.patch) | Metal (macOS, iOS): draws live images, and the pictures of native views under glass (needs 0214) ([material-metal.md](material-metal.md)) |
 
 ---
 *Last updated: 2026-12-14 · Audited for Parallax 0.9.x*

@@ -1,0 +1,919 @@
+Live images and glass over native views on Metal (macOS, iOS).
+
+What (gpui_apple):
+- `metal_live_images.rs` and `live_image.metal`: a live image's newest frame is a texture, written only when the frame's
+  number changed. A frame in memory goes straight into a texture the GPU is done with (no staging buffer, no allocation
+  once a picture is warm); a Core Video buffer is wrapped by the renderer's texture cache without a copy (BGRA, 4:2:0 in
+  both ranges with the matrix the buffer names, RGBA half float). Linear light is tone mapped as `hdr_image.rs` has it
+  (BT.2390), to the scene's headroom. The shader follows wgpu's `shaders_live_image.wgsl` step by step. A format Metal
+  can't wrap is refused (`LiveImage::refuse`) and logged once.
+- `Backdrops::capture`: after the drawable's pixels are copied into level 0, each native view's picture is drawn behind
+  them (destination-over, front view first), then the pyramid is built. No view with a picture, no extra pass.
+- `draw_surfaces`' plane textures come from the same function.
+
+Why a patch: the render pass, its batches and the backdrop's capture are the renderer's own.
+
+Verified on pixl-mac: compiles for macOS and the iOS simulator; seen on the iPhone 17 Pro simulator with
+plugins/inlay/example (glass over a video, a map, a web page, a PDF and controls) and with live images of each format.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui_platform_apple/build.rs b/gpui_platform_apple/build.rs
+index 5bb406e..d3c2410 100644
+--- a/gpui_platform_apple/build.rs
++++ b/gpui_platform_apple/build.rs
+@@ -82,6 +82,10 @@ mod apple_build {
+             "TransformationMatrix".into(),
+             "BackdropInputIndex".into(),
+             "BackdropUniforms".into(),
++            "LiveImageInputIndex".into(),
++            "LiveImageTexels".into(),
++            "LiveImageLook".into(),
++            "LiveImagePlacement".into(),
+         ]);
+         config.no_includes = true;
+         config.enumeration.prefix_with_name = true;
+@@ -112,6 +116,7 @@ mod apple_build {
+         let local_src_paths = [
+             crate_dir.join("src/metal_renderer.rs"),
+             crate_dir.join("src/metal_backdrop.rs"),
++            crate_dir.join("src/metal_live_images.rs"),
+         ];
+ 
+         for src_path in gpui_src_paths.iter().chain(local_src_paths.iter()) {
+@@ -175,10 +180,14 @@ mod apple_build {
+             .to_path_buf()
+     }
+ 
+-    /// shaders.metal followed by the backdrop material (material.metal), which uses its helpers: one source, so one
+-    /// library, staged in OUT_DIR.
++    /// shaders.metal followed by the backdrop material (material.metal) and live images (live_image.metal), which use
++    /// its helpers: one source, so one library, staged in OUT_DIR.
+     fn stitch_material() -> PathBuf {
+-        let sources = ["./src/shaders.metal", "./src/material.metal"];
++        let sources = [
++            "./src/shaders.metal",
++            "./src/material.metal",
++            "./src/live_image.metal",
++        ];
+         let mut stitched = String::new();
+         for source in sources {
+             println!("cargo:rerun-if-changed={source}");
+diff --git a/gpui_platform_apple/src/live_image.metal b/gpui_platform_apple/src/live_image.metal
+new file mode 100644
+index 0000000..fa324d8
+--- /dev/null
++++ b/gpui_platform_apple/src/live_image.metal
+@@ -0,0 +1,115 @@
++// Live images (patch 0215), drawn over the frame or behind a backdrop's capture: metal_live_images.rs. Appended to
++// shaders.metal, whose helpers it uses.
++
++struct LiveImageFragmentInput {
++  float4 position [[position]];
++  // Where the fragment is before the placement's transformation. Not read off `position`: a capture is drawn through a
++  // viewport that starts elsewhere than the window.
++  float2 local_position;
++};
++
++vertex LiveImageFragmentInput live_image_vertex(
++    uint vertex_id [[vertex_id]],
++    constant LiveImagePlacement *placement [[buffer(LiveImageInputIndex_Placement)]],
++    constant Size_DevicePixels *viewport_size [[buffer(GlobalInputIndex_ViewportSize)]]) {
++  float2 unit_vertex = float2(float(vertex_id & 1u), 0.5 * float(vertex_id & 2u));
++  PlacedVertex placed = place_vertex(unit_vertex, placement->bounds, placement->content_mask.bounds,
++                                     placement->transformation, viewport_size);
++  return LiveImageFragmentInput{placed.position, placed.local_position};
++}
++
++// SMPTE ST 2084 (BT.2100-2, table 4), light in units of SDR white (203 nits) to its code value, and back.
++constant float PQ_SDR_WHITE = 203. / 10000.;
++constant float PQ_M1 = 2610. / 16384., PQ_M2 = 2523. / 32.;
++constant float PQ_C1 = 3424. / 4096., PQ_C2 = 2413. / 128., PQ_C3 = 2392. / 128.;
++
++float pq_encode(float light) {
++  float p = pow(max(light, 0.) * PQ_SDR_WHITE, PQ_M1);
++  return pow((PQ_C1 + PQ_C2 * p) / (1. + PQ_C3 * p), PQ_M2);
++}
++
++float pq_decode(float code) {
++  float p = pow(code, 1. / PQ_M2);
++  return pow(max(p - PQ_C1, 0.) / (PQ_C2 - PQ_C3 * p), 1. / PQ_M1) / PQ_SDR_WHITE;
++}
++
++// gpui's `tone_map` (hdr_image.rs), line for line: BT.2390's curve from light up to `peak` onto `headroom`.
++float live_image_tone_map(float value, float peak, float headroom) {
++  peak = min(peak, 1. / PQ_SDR_WHITE);
++  value = clamp(value, 0., peak);
++  if (peak <= headroom) {
++    return value;
++  }
++  float source_peak = pq_encode(peak);
++  float e1 = pq_encode(value) / source_peak;
++  float max_lum = pq_encode(headroom) / source_peak;
++  float ks = 1.5 * max_lum - 0.5;
++  float e2 = e1;
++  if (e1 >= ks) {
++    float t = (e1 - ks) / (1. - ks), t2 = t * t, t3 = t2 * t;
++    e2 = (2. * t3 - 3. * t2 + 1.) * ks + (t3 - 2. * t2 + t) * (1. - ks) + (-2. * t3 + 3. * t2) * max_lum;
++  }
++  return min(pq_decode(e2 * source_peak), headroom);
++}
++
++// Premultiplied linear light as the window's own encoded colours, tone mapped by its brightest channel so hue stays.
++float4 live_image_from_light(float4 light, float peak, float headroom) {
++  if (light.a <= 0.) {
++    return float4(0.);
++  }
++  float3 color = light.rgb / light.a;
++  float brightest = max3(color.r, color.g, color.b);
++  if (brightest > 0.) {
++    color *= live_image_tone_map(brightest, peak, headroom) / brightest;
++  }
++  // The sRGB curve, mirrored below 0 and continued above 1, as `brighten` has it.
++  float3 magnitude = abs(color);
++  color = sign(color) * select(1.055 * pow(magnitude, float3(1. / 2.4)) - 0.055, magnitude * 12.92,
++                               magnitude < 0.0031308);
++  return float4(color * light.a, light.a);
++}
++
++// The picture at `at` (a fraction of it), premultiplied.
++float4 live_image_texel(constant LiveImageLook *look, texture2d<float> picture, texture2d<float> chroma, float2 at) {
++  constexpr sampler picture_sampler(filter::linear, address::clamp_to_edge);
++  float4 texel = picture.sample(picture_sampler, at);
++  if (look->texels != LiveImageTexels_YCbCr) {
++    return texel;
++  }
++  constant auto &m = look->ycbcr_to_rgb;
++  float2 difference = chroma.sample(picture_sampler, at).rg;
++  float3 rgb = float3(m[0][0], m[0][1], m[0][2]) * texel.r + float3(m[1][0], m[1][1], m[1][2]) * difference.x +
++               float3(m[2][0], m[2][1], m[2][2]) * difference.y + float3(m[3][0], m[3][1], m[3][2]);
++  return float4(saturate(rgb), 1.);
++}
++
++// Premultiplied, as the pipelines blend it. The same steps as wgpu's shaders_live_image.wgsl.
++fragment float4 live_image_fragment(
++    LiveImageFragmentInput input [[stage_in]],
++    constant LiveImagePlacement *placement [[buffer(LiveImageInputIndex_Placement)]],
++    constant LiveImageLook *look [[buffer(LiveImageInputIndex_Look)]],
++    texture2d<float> picture [[texture(LiveImageInputIndex_Picture)]],
++    texture2d<float> chroma [[texture(LiveImageInputIndex_Chroma)]]) {
++  Bounds_ScaledPixels whole = placement->image_bounds;
++  float2 at = (input.local_position - float2(whole.origin.x, whole.origin.y)) /
++              float2(whole.size.width, whole.size.height);
++  // Drawn smaller than it is, a picture takes four samples a pixel: sharp down to a quarter of its size.
++  float2 texels_per_pixel = fwidth(at) * float2(picture.get_width(), picture.get_height());
++  float2 spread = select(float2(0.), fwidth(at) * 0.25, texels_per_pixel > float2(1.));
++  if (!is_unit_transformation(placement->transformation) &&
++      outside_mask(input.position.xy, placement->content_mask.bounds)) {
++    return float4(0.);
++  }
++  float4 color = live_image_texel(look, picture, chroma, at);
++  if (any(spread > float2(0.))) {
++    color = 0.25 * (live_image_texel(look, picture, chroma, at + spread) +
++                    live_image_texel(look, picture, chroma, at - spread) +
++                    live_image_texel(look, picture, chroma, at + spread * float2(1., -1.)) +
++                    live_image_texel(look, picture, chroma, at + spread * float2(-1., 1.)));
++  }
++  if (look->texels == LiveImageTexels_Linear) {
++    color = live_image_from_light(color, look->peak, look->headroom);
++  }
++  float distance = quad_sdf(input.local_position, placement->bounds, placement->corner_radii, CORNER_SHAPE_CIRCULAR);
++  return color * placement->opacity * saturate(0.5 - distance);
++}
+diff --git a/gpui_platform_apple/src/metal_backdrop.rs b/gpui_platform_apple/src/metal_backdrop.rs
+index cae665d..14914bd 100644
+--- a/gpui_platform_apple/src/metal_backdrop.rs
++++ b/gpui_platform_apple/src/metal_backdrop.rs
+@@ -311,7 +311,7 @@ impl MetalRenderer {
+                 encoder.endEncoding();
+                 for region in captures {
+                     if self.backdrops.regions[region].action == Action::Capture {
+-                        self.capture(command_buffer, target, region)?;
++                        self.capture(scene, command_buffer, target, viewport_size, region)?;
+                     }
+                 }
+                 let depth_texture = self.depth_texture_matching(target)?;
+@@ -394,11 +394,14 @@ impl MetalRenderer {
+         Ok(encoder)
+     }
+ 
+-    /// Copies region `index`'s rect of `target` into level 0 of its pyramid and builds the levels it reads.
++    /// Copies region `index`'s rect of `target` into level 0 of its pyramid, with the native views' pictures where their
++    /// holes are (patch 0215), and builds the levels it reads.
+     fn capture(
+-        &self,
++        &mut self,
++        scene: &Scene,
+         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
+         target: &ProtocolObject<dyn MTLTexture>,
++        viewport_size: Size<DevicePixels>,
+         index: usize,
+     ) -> Result<()> {
+         let Backdrops {
+@@ -435,6 +438,34 @@ impl MetalRenderer {
+         }
+         blit.endEncoding();
+ 
++        let mut pictures = plan.pictures_under(scene, region).peekable();
++        if pictures.peek().is_some() {
++            let pass = MTLRenderPassDescriptor::new();
++            // SAFETY: Index zero is within the render pass's color attachment array.
++            let attachment = unsafe { pass.colorAttachments().objectAtIndexedSubscript(0) };
++            attachment.setTexture(Some(&pyramid.levels[0]));
++            attachment.setLoadAction(MTLLoadAction::Load);
++            attachment.setStoreAction(MTLStoreAction::Store);
++            let encoder = command_buffer
++                .renderCommandEncoderWithDescriptor(&pass)
++                .context("creating the encoder of pictures under glass")?;
++            super::bind_globals(&encoder, &viewport_size, &0.);
++            // The window's pixels lie where the capture has them.
++            encoder.setViewport(MTLViewport {
++                originX: -f64::from(rect.x),
++                originY: -f64::from(rect.y),
++                ..viewport(viewport_size, 0., 1.)
++            });
++            self.live_images.draw_behind(
++                &self.device,
++                &self.core_video_texture_cache,
++                pictures,
++                scene.hdr_headroom.max(1.),
++                &encoder,
++            );
++            encoder.endEncoding();
++        }
++
+         // The captured part of a level: half the one above, rounded up.
+         let captured = |level: u32| {
+             [
+diff --git a/gpui_platform_apple/src/metal_live_images.rs b/gpui_platform_apple/src/metal_live_images.rs
+new file mode 100644
+index 0000000..fde41f9
+--- /dev/null
++++ b/gpui_platform_apple/src/metal_live_images.rs
+@@ -0,0 +1,544 @@
++//! Live images on Metal (patch 0215): a texture per picture, written when the picture has a new frame, and its two ways
++//! to be drawn: over the frame where a live image shows, and *behind* what a backdrop's capture holds where a native view
++//! gave its picture to the glass over it (`BackdropPlan::pictures_under`). The shader is live_image.metal.
++//!
++//! Frames in memory are copied once, straight into a texture the GPU is done with: each picture keeps the few it needs
++//! while its size stays, so a warm one allocates nothing. Core Video buffers are not copied: the texture cache wraps
++//! them, and the frame is held until the GPU has read it.
++
++use super::MetalRenderer;
++use anyhow::{Context as _, Result};
++use gpui::{
++    LiveImage, LiveImageCvPixelBuffer, LiveImageFrame, LiveImageId, LiveImagePixels,
++    LiveImagePlacement, PaintLiveImage, PaintNativeView, Scene,
++};
++use objc2::{rc::Retained, runtime::ProtocolObject};
++use objc2_core_foundation::{CFRetained, CFString};
++use objc2_core_video::{
++    CVBuffer, CVMetalTexture, CVMetalTextureCache, CVMetalTextureGetTexture, CVPixelBuffer,
++    CVPixelBufferGetHeightOfPlane, CVPixelBufferGetPixelFormatType, CVPixelBufferGetWidthOfPlane,
++    kCVImageBufferTransferFunction_Linear, kCVImageBufferTransferFunctionKey,
++    kCVImageBufferYCbCrMatrix_ITU_R_601_4, kCVImageBufferYCbCrMatrix_ITU_R_2020,
++    kCVImageBufferYCbCrMatrixKey, kCVPixelFormatType_32BGRA, kCVPixelFormatType_64RGBAHalf,
++    kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
++    kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVReturnSuccess,
++};
++use objc2_foundation::NSString;
++use objc2_metal::{
++    MTLBlendFactor, MTLDevice, MTLLibrary, MTLOrigin, MTLPixelFormat, MTLPrimitiveType, MTLRegion,
++    MTLRenderCommandEncoder, MTLRenderPipelineDescriptor, MTLRenderPipelineState, MTLSize,
++    MTLStorageMode, MTLTexture, MTLTextureDescriptor, MTLTextureUsage,
++};
++use std::{collections::HashMap, mem, ops::Range, ptr, sync::Arc};
++
++/// Buffer and texture slots of live_image.metal, after the two global ones (scene.h exports them).
++#[repr(C)]
++enum LiveImageInputIndex {
++    /// Buffer: the picture's `LiveImagePlacement`.
++    Placement = 2,
++    /// Buffer: its [`LiveImageLook`].
++    Look = 3,
++    /// Texture: the picture, or its luma.
++    Picture = 4,
++    /// Texture: the chroma of a 4:2:0 picture, the picture again otherwise.
++    Chroma = 5,
++}
++
++/// What the texels of a picture are.
++#[repr(C)]
++#[derive(Clone, Copy, Debug, PartialEq)]
++enum LiveImageTexels {
++    /// Premultiplied colour, sRGB encoded as the window's own.
++    Encoded = 0,
++    /// Premultiplied linear light, 1 = SDR white, to be tone mapped.
++    Linear = 1,
++    /// Opaque, luma in one texture and chroma in the other.
++    YCbCr = 2,
++}
++
++/// How a picture's texels become the window's colours.
++#[repr(C)]
++#[derive(Clone, Copy, Debug, PartialEq)]
++struct LiveImageLook {
++    /// The columns of the matrix that takes (luma, blue and red difference, 1) to red, green and blue.
++    ycbcr_to_rgb: [[f32; 4]; 4],
++    texels: LiveImageTexels,
++    /// The brightest light of a linear picture, over SDR white.
++    peak: f32,
++    /// What the window can show, over SDR white.
++    headroom: f32,
++}
++
++/// Where the brightest light of a Core Video buffer of linear light is taken to lie, over SDR white: the usual mastering
++/// peak, 1000 nits (BT.2408 puts SDR white at 203).
++const CORE_VIDEO_PEAK: f32 = 1000. / 203.;
++
++/// A Core Video format: its planes' Metal formats and how its texels read. A format Metal can wrap is one more row; a
++/// buffer of any other draws nothing.
++const CORE_VIDEO_FORMATS: [(u32, &[MTLPixelFormat], CoreVideoTexels); 4] = {
++    use CoreVideoTexels::*;
++    const YCBCR: &[MTLPixelFormat] = &[MTLPixelFormat::R8Unorm, MTLPixelFormat::RG8Unorm];
++    [
++        (
++            kCVPixelFormatType_32BGRA,
++            &[MTLPixelFormat::BGRA8Unorm],
++            Rgb,
++        ),
++        (
++            kCVPixelFormatType_64RGBAHalf,
++            &[MTLPixelFormat::RGBA16Float],
++            Rgb,
++        ),
++        (
++            kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
++            YCBCR,
++            YCbCr(VIDEO_RANGE),
++        ),
++        (
++            kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
++            YCBCR,
++            YCbCr(FULL_RANGE),
++        ),
++    ]
++};
++
++#[derive(Clone, Copy)]
++enum CoreVideoTexels {
++    /// Linear or encoded, as the buffer's transfer function says.
++    Rgb,
++    /// With this range, and the matrix the buffer names.
++    YCbCr(Range8),
++}
++
++/// How 8-bit luma and colour differences span their bytes: luma's black, luma's span, the differences' span.
++type Range8 = [f32; 3];
++const VIDEO_RANGE: Range8 = [16., 219., 224.];
++const FULL_RANGE: Range8 = [0., 255., 255.];
++
++/// The luma weights of red and blue in BT.601, BT.709 and BT.2020.
++const BT601: [f32; 2] = [0.299, 0.114];
++const BT709: [f32; 2] = [0.2126, 0.0722];
++const BT2020: [f32; 2] = [0.2627, 0.0593];
++
++/// [`LiveImageLook::ycbcr_to_rgb`] for the luma weights of red and blue, and the range of the bytes.
++fn ycbcr_to_rgb([red, blue]: [f32; 2], [black, luma, difference]: Range8) -> [[f32; 4]; 4] {
++    let green = 1. - red - blue;
++    let (y, c) = (255. / luma, 255. / difference);
++    // Each colour's share of the two differences.
++    let cb = [0., -2. * blue * (1. - blue) / green, 2. * (1. - blue)];
++    let cr = [2. * (1. - red), -2. * red * (1. - red) / green, 0.];
++    let offset = |n: usize| -black / luma - 128. / difference * (cb[n] + cr[n]);
++    [
++        [y, y, y, 0.],
++        [cb[0] * c, cb[1] * c, cb[2] * c, 0.],
++        [cr[0] * c, cr[1] * c, cr[2] * c, 0.],
++        [offset(0), offset(1), offset(2), 1.],
++    ]
++}
++
++/// A frame on the GPU.
++pub(super) struct FrameOnGpu {
++    /// The picture, or its luma, and the chroma or the picture again.
++    textures: [Retained<ProtocolObject<dyn MTLTexture>>; 2],
++    look: LiveImageLook,
++    /// What the textures of a Core Video frame belong to, held until the GPU has read them.
++    lent: Option<(Vec<CFRetained<CVMetalTexture>>, Arc<LiveImageFrame>)>,
++}
++
++// SAFETY: Metal textures and Core Video buffers are made on one thread and may be read and released on another, and a
++// frame on the GPU is only written while nothing else holds it.
++unsafe impl Send for FrameOnGpu {}
++// SAFETY: as for `Send`; a shared frame is only read.
++unsafe impl Sync for FrameOnGpu {}
++
++/// A picture the window shows.
++#[derive(Default)]
++struct Shown {
++    /// The number of the frame in `now`.
++    number: u64,
++    now: Option<Arc<FrameOnGpu>>,
++    /// Textures of frames in memory before it, to be written again once the GPU is done with them.
++    before: Vec<Arc<FrameOnGpu>>,
++}
++
++/// The pictures a renderer draws.
++pub(super) struct LiveImages {
++    /// Draws a picture over the frame.
++    over: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
++    /// Draws a picture behind what a capture holds.
++    behind: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
++    shown: HashMap<LiveImageId, Shown>,
++    /// What the frame being encoded draws, until its command buffer completes.
++    drawn: Vec<Arc<FrameOnGpu>>,
++    storage: MTLStorageMode,
++    /// A frame this renderer can't draw is told of once, not per frame.
++    told_of_refusal: bool,
++}
++
++impl LiveImages {
++    pub(super) fn new(
++        device: &ProtocolObject<dyn MTLDevice>,
++        library: &ProtocolObject<dyn MTLLibrary>,
++        format: MTLPixelFormat,
++        storage: MTLStorageMode,
++    ) -> Result<Self> {
++        Ok(Self {
++            over: build_pipeline(
++                device,
++                library,
++                "live_images",
++                format,
++                [MTLBlendFactor::One, MTLBlendFactor::OneMinusSourceAlpha],
++                MTLPixelFormat::Depth32Float,
++            )?,
++            behind: build_pipeline(
++                device,
++                library,
++                "live_images_behind",
++                format,
++                [
++                    MTLBlendFactor::OneMinusDestinationAlpha,
++                    MTLBlendFactor::One,
++                ],
++                MTLPixelFormat::Invalid,
++            )?,
++            shown: HashMap::new(),
++            drawn: Vec::new(),
++            storage,
++            told_of_refusal: false,
++        })
++    }
++
++    /// Draws `image`'s newest frame at `placement` into the pass `encoder` encodes, whose pipeline and viewport are set.
++    fn draw(
++        &mut self,
++        (device, core_video): (&ProtocolObject<dyn MTLDevice>, &CVMetalTextureCache),
++        encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
++        image: &LiveImage,
++        placement: &LiveImagePlacement,
++        headroom: f32,
++    ) {
++        let Some((number, frame)) = image.frame() else {
++            return;
++        };
++        let shown = self.shown.entry(image.id()).or_default();
++        if shown.number != number {
++            shown.number = number;
++            let before = shown.now.take();
++            let made = match frame.pixels() {
++                LiveImagePixels::CvPixelBuffer(buffer) => {
++                    shown.before.clear();
++                    wrap_core_video(core_video, buffer, &frame)
++                }
++                _ => {
++                    // A Core Video frame's textures are Core Video's: nothing of ours to write into again.
++                    (shown.before).extend(before.filter(|before| before.lent.is_none()));
++                    write_into_texture(device, self.storage, &frame, &mut shown.before)
++                }
++            };
++            match made {
++                Ok(now) => shown.now = Some(Arc::new(now)),
++                Err(error) => {
++                    image.refuse(&frame);
++                    if !mem::replace(&mut self.told_of_refusal, true) {
++                        log::warn!("a live image can't be drawn: {error:#}");
++                    }
++                }
++            }
++        }
++        let Some(now) = &shown.now else {
++            return;
++        };
++        let placement = placement.showing(&frame);
++        let look = LiveImageLook {
++            headroom,
++            ..now.look
++        };
++        // SAFETY: Metal copies both records, which have the layout and the slots the shader declares; the textures live
++        // until the command buffer completes (`drawn`).
++        unsafe {
++            for (index, bytes, length) in [
++                (
++                    LiveImageInputIndex::Placement,
++                    ptr::NonNull::from(&placement).cast(),
++                    mem::size_of_val(&placement),
++                ),
++                (
++                    LiveImageInputIndex::Look,
++                    ptr::NonNull::from(&look).cast(),
++                    mem::size_of_val(&look),
++                ),
++            ] {
++                let index = index as usize;
++                encoder.setVertexBytes_length_atIndex(bytes, length, index);
++                encoder.setFragmentBytes_length_atIndex(bytes, length, index);
++            }
++            let [picture, chroma] = &now.textures;
++            encoder
++                .setFragmentTexture_atIndex(Some(picture), LiveImageInputIndex::Picture as usize);
++            encoder.setFragmentTexture_atIndex(Some(chroma), LiveImageInputIndex::Chroma as usize);
++            encoder.drawPrimitives_vertexStart_vertexCount(MTLPrimitiveType::TriangleStrip, 0, 4);
++        }
++        self.drawn.push(now.clone());
++    }
++
++    /// What the encoded frame draws, to be held until the GPU is done with it. Textures of pictures `scene` no longer
++    /// has are let go.
++    pub(super) fn frame_encoded(&mut self, scene: &Scene) -> Vec<Arc<FrameOnGpu>> {
++        if !self.shown.is_empty() {
++            let pictures = || {
++                let under_glass = scene
++                    .native_views
++                    .iter()
++                    .filter_map(|view| view.picture.as_ref());
++                let shown = scene.live_images.iter().map(|shown| &shown.image);
++                shown.chain(under_glass)
++            };
++            self.shown
++                .retain(|id, _| pictures().any(|image| image.id() == *id));
++        }
++        mem::take(&mut self.drawn)
++    }
++
++    /// Draws the pictures of native views behind what the pass holds, front view first.
++    pub(super) fn draw_behind<'a>(
++        &mut self,
++        device: &ProtocolObject<dyn MTLDevice>,
++        core_video: &CVMetalTextureCache,
++        views: impl Iterator<Item = (&'a PaintNativeView, &'a LiveImage)>,
++        headroom: f32,
++        encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
++    ) {
++        encoder.setRenderPipelineState(&self.behind);
++        for (view, picture) in views {
++            let placement = view.picture_placement();
++            self.draw((device, core_video), encoder, picture, &placement, headroom);
++        }
++    }
++}
++
++impl MetalRenderer {
++    /// Draws the scene's live images `images` into the frame.
++    pub(super) fn draw_live_images(
++        &mut self,
++        scene: &Scene,
++        images: Range<usize>,
++        encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
++    ) {
++        encoder.setRenderPipelineState(&self.live_images.over);
++        for PaintLiveImage {
++            image, placement, ..
++        } in &scene.live_images[images]
++        {
++            self.live_images.draw(
++                (&self.device, &self.core_video_texture_cache),
++                encoder,
++                image,
++                placement,
++                scene.hdr_headroom.max(1.),
++            );
++        }
++    }
++}
++
++/// `frame`'s pixels, which are in memory, in a texture of `before` the GPU is done with, or a new one. Textures of
++/// another size or format than the frame's are let go.
++fn write_into_texture(
++    device: &ProtocolObject<dyn MTLDevice>,
++    storage: MTLStorageMode,
++    frame: &LiveImageFrame,
++    before: &mut Vec<Arc<FrameOnGpu>>,
++) -> Result<FrameOnGpu> {
++    let (format, texels, peak) = match frame.pixels() {
++        LiveImagePixels::Bgra8 { .. } => (MTLPixelFormat::BGRA8Unorm, LiveImageTexels::Encoded, 1.),
++        LiveImagePixels::LinearF16 { peak, .. } => {
++            (MTLPixelFormat::RGBA16Float, LiveImageTexels::Linear, *peak)
++        }
++        other => anyhow::bail!("Metal has no way to read {other:?}"),
++    };
++    let (rows, bytes_per_row) = frame.rows().context("a frame in memory has rows")?;
++    let size = frame.size();
++    let (width, height) = (size.width.0 as usize, size.height.0 as usize);
++    before.retain(|old| {
++        let [texture, _] = &old.textures;
++        texture.width() == width && texture.height() == height && texture.pixelFormat() == format
++    });
++    // Nobody else holds it: every command buffer that draws it has completed.
++    let free = before
++        .iter_mut()
++        .position(|old| Arc::get_mut(old).is_some());
++    let texture = match free {
++        Some(free) => before.swap_remove(free).textures[0].clone(),
++        None => {
++            let descriptor = MTLTextureDescriptor::new();
++            // SAFETY: the size is positive, as `LiveImage::frame` gives no frame without pixels.
++            unsafe {
++                descriptor.setWidth(width);
++                descriptor.setHeight(height);
++            }
++            descriptor.setPixelFormat(format);
++            descriptor.setUsage(MTLTextureUsage::ShaderRead);
++            descriptor.setStorageMode(storage);
++            device
++                .newTextureWithDescriptor(&descriptor)
++                .context("allocating a live image's texture")?
++        }
++    };
++    // SAFETY: `rows` holds the whole region at this pitch (the frame's constructor checked it), in the texture's format,
++    // and the GPU reads the texture in no frame that is under way.
++    unsafe {
++        texture.replaceRegion_mipmapLevel_withBytes_bytesPerRow(
++            MTLRegion {
++                origin: MTLOrigin { x: 0, y: 0, z: 0 },
++                size: MTLSize {
++                    width,
++                    height,
++                    depth: 1,
++                },
++            },
++            0,
++            ptr::NonNull::from(rows).cast(),
++            bytes_per_row as usize,
++        );
++    }
++    Ok(FrameOnGpu {
++        textures: [texture.clone(), texture],
++        look: LiveImageLook {
++            ycbcr_to_rgb: Default::default(),
++            texels,
++            peak,
++            headroom: 1.,
++        },
++        lent: None,
++    })
++}
++
++/// `frame`'s Core Video `buffer` as Metal textures, without a copy.
++fn wrap_core_video(
++    cache: &CVMetalTextureCache,
++    buffer: &LiveImageCvPixelBuffer,
++    frame: &Arc<LiveImageFrame>,
++) -> Result<FrameOnGpu> {
++    let buffer = buffer.buffer();
++    let code = CVPixelBufferGetPixelFormatType(buffer);
++    let (_, planes, texels) = CORE_VIDEO_FORMATS
++        .iter()
++        .find(|(known, ..)| *known == code)
++        .with_context(|| format!("no Metal format for Core Video's {code:#x}"))?;
++    let wrapped = planes
++        .iter()
++        .enumerate()
++        .map(|(plane, format)| plane_texture(cache, buffer, plane, *format))
++        .collect::<Result<Vec<_>>>()?;
++    let texture = |plane: Option<&CFRetained<CVMetalTexture>>| {
++        plane
++            .and_then(|plane| CVMetalTextureGetTexture(plane))
++            .context("retrieving a live image's Metal texture")
++    };
++    // SAFETY: the keys and values are Core Video's extern statics, set before any code runs.
++    let (texels, ycbcr_to_rgb) = unsafe {
++        match texels {
++            CoreVideoTexels::Rgb => {
++                let transfer = attachment(buffer, kCVImageBufferTransferFunctionKey);
++                match transfer.as_deref() == Some(kCVImageBufferTransferFunction_Linear) {
++                    true => (LiveImageTexels::Linear, Default::default()),
++                    false => (LiveImageTexels::Encoded, Default::default()),
++                }
++            }
++            CoreVideoTexels::YCbCr(range) => {
++                let matrix = attachment(buffer, kCVImageBufferYCbCrMatrixKey);
++                // BT.709 for the rest, and for a buffer that doesn't say.
++                let weights = [
++                    (kCVImageBufferYCbCrMatrix_ITU_R_601_4, BT601),
++                    (kCVImageBufferYCbCrMatrix_ITU_R_2020, BT2020),
++                ]
++                .into_iter()
++                .find(|(name, _)| matrix.as_deref() == Some(*name))
++                .map_or(BT709, |(_, weights)| weights);
++                (LiveImageTexels::YCbCr, ycbcr_to_rgb(weights, *range))
++            }
++        }
++    };
++    Ok(FrameOnGpu {
++        textures: [texture(wrapped.first())?, texture(wrapped.last())?],
++        look: LiveImageLook {
++            ycbcr_to_rgb,
++            texels,
++            peak: CORE_VIDEO_PEAK,
++            headroom: 1.,
++        },
++        lent: Some((wrapped, frame.clone())),
++    })
++}
++
++/// What `buffer` says of itself under `key`, where that is a string.
++fn attachment(buffer: &CVBuffer, key: &CFString) -> Option<CFRetained<CFString>> {
++    // SAFETY: the mode may be null when it isn't wanted.
++    let value = unsafe { buffer.attachment(key, ptr::null_mut()) }?;
++    value.downcast::<CFString>().ok()
++}
++
++/// `plane` of `buffer` as a Metal texture of `format`.
++pub(super) fn plane_texture(
++    cache: &CVMetalTextureCache,
++    buffer: &CVPixelBuffer,
++    plane: usize,
++    format: MTLPixelFormat,
++) -> Result<CFRetained<CVMetalTexture>> {
++    let width = CVPixelBufferGetWidthOfPlane(buffer, plane);
++    let height = CVPixelBufferGetHeightOfPlane(buffer, plane);
++    let mut texture = ptr::null_mut();
++    // SAFETY: the buffer has this plane in this format and size, and the output pointer is writable.
++    let status = unsafe {
++        CVMetalTextureCache::create_texture_from_image(
++            None,
++            cache,
++            buffer,
++            None,
++            format,
++            width,
++            height,
++            plane,
++            ptr::NonNull::from(&mut texture),
++        )
++    };
++    anyhow::ensure!(
++        status == kCVReturnSuccess,
++        "creating CoreVideo Metal texture for plane {plane}: status {status}"
++    );
++    let texture = ptr::NonNull::new(texture).context("retrieving CoreVideo Metal texture")?;
++    // SAFETY: The successful create call transfers ownership of this non-null texture.
++    Ok(unsafe { CFRetained::from_raw(texture) })
++}
++
++/// A pipeline of live_image.metal that multiplies what it draws and what is there by `blend`, for a pass with `depth`.
++fn build_pipeline(
++    device: &ProtocolObject<dyn MTLDevice>,
++    library: &ProtocolObject<dyn MTLLibrary>,
++    label: &str,
++    format: MTLPixelFormat,
++    [source, destination]: [MTLBlendFactor; 2],
++    depth: MTLPixelFormat,
++) -> Result<Retained<ProtocolObject<dyn MTLRenderPipelineState>>> {
++    let function = |name: &str| {
++        library
++            .newFunctionWithName(&NSString::from_str(name))
++            .with_context(|| format!("locating {name}"))
++    };
++    let descriptor = MTLRenderPipelineDescriptor::new();
++    descriptor.setLabel(Some(&NSString::from_str(label)));
++    descriptor.setVertexFunction(Some(&*function("live_image_vertex")?));
++    descriptor.setFragmentFunction(Some(&*function("live_image_fragment")?));
++    // SAFETY: Index zero is within the pipeline's color attachment array.
++    let color = unsafe { descriptor.colorAttachments().objectAtIndexedSubscript(0) };
++    color.setPixelFormat(format);
++    color.setBlendingEnabled(true);
++    color.setSourceRGBBlendFactor(source);
++    color.setSourceAlphaBlendFactor(source);
++    color.setDestinationRGBBlendFactor(destination);
++    color.setDestinationAlphaBlendFactor(destination);
++    descriptor.setDepthAttachmentPixelFormat(depth);
++    device
++        .newRenderPipelineStateWithDescriptor_error(&descriptor)
++        .with_context(|| format!("creating {label} render pipeline"))
++}
+diff --git a/gpui_platform_apple/src/metal_renderer.rs b/gpui_platform_apple/src/metal_renderer.rs
+index 6484de1..441f48f 100644
+--- a/gpui_platform_apple/src/metal_renderer.rs
++++ b/gpui_platform_apple/src/metal_renderer.rs
+@@ -14,8 +14,7 @@ use objc2_core_foundation::{CFRetained, CGSize};
+ use objc2_core_graphics::CGColorSpace;
+ use objc2_core_video::{
+     CVMetalTexture, CVMetalTextureCache, CVMetalTextureGetTexture, CVPixelBufferGetHeight,
+-    CVPixelBufferGetHeightOfPlane, CVPixelBufferGetPixelFormatType, CVPixelBufferGetWidth,
+-    CVPixelBufferGetWidthOfPlane, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVReturnSuccess,
++    CVPixelBufferGetPixelFormatType, CVPixelBufferGetWidth, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVReturnSuccess,
+ };
+ use objc2_foundation::{NSRange, NSString};
+ #[cfg(any(test, feature = "bench-support"))]
+@@ -55,6 +54,8 @@ const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
+ mod backdrop;
+ #[path = "metal_hdr.rs"]
+ mod hdr;
++#[path = "metal_live_images.rs"]
++mod live_images;
+ 
+ pub type Context = Arc<Mutex<InstanceBufferPool>>;
+ pub type Renderer = MetalRenderer;
+@@ -156,6 +157,8 @@ pub struct MetalRenderer {
+     depth_test_state: Retained<ProtocolObject<dyn MTLDepthStencilState>>,
+     depth_texture: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
+     backdrops: backdrop::Backdrops,
++    /// The live images and the pictures under glass (metal_live_images.rs).
++    live_images: live_images::LiveImages,
+     instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
+     sprite_atlas: Arc<MetalAtlas>,
+     core_video_texture_cache: CFRetained<CVMetalTextureCache>,
+@@ -426,6 +429,12 @@ impl MetalRenderer {
+         )?;
+ 
+         let backdrops = backdrop::Backdrops::new(&device, &library, format)?;
++        // As the atlas: only Apple GPUs create shared textures on macOS, and iOS has no managed ones.
++        let written_by_cpu = match cfg!(target_os = "ios") || is_apple_gpu {
++            true => MTLStorageMode::Shared,
++            false => MTLStorageMode::Managed,
++        };
++        let live_images = live_images::LiveImages::new(&device, &library, format, written_by_cpu)?;
+         let depth_write_state = build_depth_stencil_state(&device, true)?;
+         let depth_test_state = build_depth_stencil_state(&device, false)?;
+ 
+@@ -473,6 +482,7 @@ impl MetalRenderer {
+             depth_test_state,
+             depth_texture: None,
+             backdrops,
++            live_images,
+             instance_buffer_pool,
+             sprite_atlas,
+             core_video_texture_cache,
+@@ -650,11 +660,16 @@ impl MetalRenderer {
+ 
+         let instance_buffer_pool = self.instance_buffer_pool.clone();
+         let atlas_frame = self.sprite_atlas.begin_frame();
+-        let frame_resources = Cell::new(Some((writer.finish(), surface_textures, atlas_frame)));
++        let live_frames = self.live_images.frame_encoded(scene);
++        let frame_resources = Cell::new(Some((
++            writer.finish(),
++            (surface_textures, live_frames),
++            atlas_frame,
++        )));
+         let gpu_frame_nanos = self.gpu_frame_nanos.clone();
+         let block = RcBlock::new(
+             move |command_buffer: ptr::NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
+-                if let Some((instance_buffer, _surface_textures, atlas_frame)) =
++                if let Some((instance_buffer, _textures, atlas_frame)) =
+                     frame_resources.take()
+                 {
+                     drop(atlas_frame);
+@@ -961,6 +976,9 @@ impl MetalRenderer {
+                 PrimitiveBatch::NativeViews(range) => {
+                     self.draw_native_views(scene, range, instance_bindings, &command_encoder)
+                 }
++                PrimitiveBatch::LiveImages(range) => {
++                    self.draw_live_images(scene, range, &command_encoder)
++                }
+                 PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
+                 // A backdrop batch reads (above); only an empty one gets here, and draws nothing.
+                 PrimitiveBatch::Backdrops(_) => {}
+@@ -1386,32 +1404,13 @@ impl MetalRenderer {
+                 "unsupported surface pixel format: {pixel_format:#x}"
+             );
+ 
+-            let plane_texture = |plane, format| -> Result<CFRetained<CVMetalTexture>> {
+-                let width = CVPixelBufferGetWidthOfPlane(image_buffer, plane);
+-                let height = CVPixelBufferGetHeightOfPlane(image_buffer, plane);
+-                let mut texture = ptr::null_mut();
+-                // SAFETY: The buffer has two planes matching these formats and dimensions, and the output pointer is writable.
+-                let status = unsafe {
+-                    CVMetalTextureCache::create_texture_from_image(
+-                        None,
+-                        &self.core_video_texture_cache,
+-                        image_buffer,
+-                        None,
+-                        format,
+-                        width,
+-                        height,
+-                        plane,
+-                        ptr::NonNull::from(&mut texture),
+-                    )
+-                };
+-                anyhow::ensure!(
+-                    status == kCVReturnSuccess,
+-                    "creating CoreVideo Metal texture for plane {plane}: status {status}"
+-                );
+-                let texture =
+-                    ptr::NonNull::new(texture).context("retrieving CoreVideo Metal texture")?;
+-                // SAFETY: The successful create call transfers ownership of this non-null texture.
+-                Ok(unsafe { CFRetained::from_raw(texture) })
++            let plane_texture = |plane, format| {
++                live_images::plane_texture(
++                    &self.core_video_texture_cache,
++                    image_buffer,
++                    plane,
++                    format,
++                )
+             };
+             let y_texture = plane_texture(0, MTLPixelFormat::R8Unorm)?;
+             let cb_cr_texture = plane_texture(1, MTLPixelFormat::RG8Unorm)?;

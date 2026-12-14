@@ -4,11 +4,13 @@
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
+use block2::RcBlock;
 use objc2::msg_send;
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyClass, AnyObject, Bool};
-use objc2_core_foundation::CGSize;
-use parallax::gpui::{App, Pixels, Size, Window, px, size};
+use objc2_core_foundation::{CFRetained, CGSize};
+use objc2_core_video::CVPixelBuffer;
+use parallax::gpui::{App, LiveImage, LiveImageFrame, NativeView, Pixels, Size, Window, px, size};
 
 use crate::Error;
 use crate::host::{Message, SizeLimits};
@@ -135,6 +137,46 @@ impl Host {
             |length: f64, limit: f64| px(((length * scale).ceil() / scale).min(limit) as f32);
         (wanted.width.is_finite() && wanted.height.is_finite())
             .then(|| size(snap(wanted.width, width), snap(wanted.height, height)))
+    }
+
+    /// Glass over `id`'s `view` refracts the pictures Swift takes of it (apple/PictureForGlass.swift), for as long as
+    /// there is glass over it.
+    pub fn give_pictures_for_glass(&self, id: InlayId, view: &NativeView, cx: &mut App) {
+        let Some(host) = self.0.clone() else {
+            return;
+        };
+        let picture = LiveImage::new();
+        view.set_picture_for_glass(Some(picture.clone()), cx);
+        let show = {
+            let picture = picture.clone();
+            RcBlock::new(
+                move |buffer: *mut CVPixelBuffer| match NonNull::new(buffer) {
+                    // SAFETY: Swift lends a live buffer for this call; the frame keeps a reference of its own.
+                    Some(buffer) => picture.show(LiveImageFrame::from_cv_pixel_buffer(unsafe {
+                        CFRetained::retain(buffer)
+                    })),
+                    None => picture.clear(),
+                },
+            )
+        };
+        view.on_picture_for_glass_wanted(move |wanted, _, _| {
+            let (width, height) = match wanted {
+                Some(wanted) => (
+                    f64::from(wanted.size.width.0),
+                    f64::from(wanted.size.height.0),
+                ),
+                None => (0., 0.),
+            };
+            // SAFETY: Host.swift's `setPictureForGlass(_:size:show:)`, on the main thread; it copies the block.
+            unsafe {
+                msg_send![
+                    &host,
+                    setPictureForGlass: id,
+                    size: CGSize { width, height },
+                    show: &*show,
+                ]
+            }
+        });
     }
 
     pub fn raw(&self, id: InlayId) -> Option<NonNull<c_void>> {

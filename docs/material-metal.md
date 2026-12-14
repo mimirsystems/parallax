@@ -18,8 +18,13 @@ pyramid, plan) in `gpui_platform_apple`, ported from the owner's glass shader (p
    (the owner's Dual Kawase step) only as deep as the batch's widest frost reads, resume with `MTLLoadAction::Load`.
 4. **Draw:** one instanced draw of the batch's materials over their bounds, at the batch's depth.
 
-"Nothing changed" is the plan's key: the bytes of every primitive drawn under the region's rect before its
-capture. A video surface under it makes it capture every frame.
+"Nothing changed" is the plan's key: the bytes of every primitive drawn under the region before its capture. A video
+surface under it makes it capture every frame.
+
+**Pictures of native views** (patch [0215](../patches/0215-metal-live-images.patch)). The drawable is empty where a
+native view shows, as the view is under the layer. So after step 3's blit one more pass, on the pyramid's level 0, draws
+each view's picture *behind* what was copied (`1 - destination alpha, one`), front view first. It has no depth
+attachment: the memoryless one belongs to the frame's segments. No picture, no pass. Live images use the same shader.
 
 ## Rules it keeps
 
@@ -53,8 +58,7 @@ frame). *Moving*: the stripes under the glass move every frame, so every frame c
 The drawable route (`framebufferOnly` off once a window shows a backdrop) wins at every row, so it is the only one
 kept. The indirect frame pays a full-screen copy every frame. Per pane (510 × 360 px at scale 3): ≈ 0.35 ms for the
 first (capture and blur), ≈ 0.14 ms each after it in the same batch (the material pass), ≈ 0.09 ms with the kept
-pyramid. The iOS simulator numbers are in the patch's report only: the simulator runs on the Mac's GPU through a
-translation layer and says nothing about phones.
+pyramid. The iOS simulator's numbers say nothing about phones; it reports the Low tier, so glass there only frosts.
 
 ## Running the checks
 
@@ -67,9 +71,10 @@ cargo test -p parallax-gpui-apple --features test-support,objc2-core-video/CVBas
 ```
 
 The extra features fill gaps in the crate's own test build (upstream's tests need them too). `golden_rows` reads
-`../../goldens/material` of the crate: link `build/goldens` to `../goldens` first. Both row tests write each image to `<temp dir>/backdrop-rows/` for comparing with the other backends' goldens. For the iOS
-simulator, build with `--target aarch64-apple-ios-sim --no-run` and run the binary with `xcrun simctl spawn`.
+`../../goldens/material` of the crate: link `build/goldens` to `../goldens` first. Both row tests write each image to
+`<temp dir>/backdrop-rows/`. For the iOS simulator, build with `--target aarch64-apple-ios-sim --no-run` and run the
+binary with `xcrun simctl spawn`.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
