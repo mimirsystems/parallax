@@ -1,4 +1,4 @@
-//! parallax-inlay's example: five pages behind a row of buttons, `--page <name>` opening on one (the web's `?page=`,
+//! parallax-inlay's example: six pages behind a row of buttons, `--page <name>` opening on one (the web's `?page=`,
 //! Android's `page` intent extra). Each page is a module with its state and a `draw`; to add one, a module and a row
 //! of `PAGES`.
 
@@ -7,6 +7,7 @@ mod glass;
 mod refused;
 mod rows;
 mod shapes;
+mod views;
 
 use parallax::gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render,
@@ -23,7 +24,7 @@ struct Page {
 }
 
 /// The pages, in the order of their buttons.
-const PAGES: [Page; 5] = [
+const PAGES: [Page; 6] = [
     Page {
         name: "controls",
         title: "Controls",
@@ -49,6 +50,11 @@ const PAGES: [Page; 5] = [
         title: "Refused change",
         draw: refused::draw,
     },
+    Page {
+        name: "views",
+        title: "Glass over views",
+        draw: views::draw,
+    },
 ];
 
 /// The window's content: the page buttons and the page shown, each page's state beside the others'.
@@ -59,6 +65,7 @@ pub struct Demo {
     glass: glass::State,
     shapes: shapes::State,
     refused: refused::State,
+    views: views::State,
 }
 
 impl Demo {
@@ -70,6 +77,7 @@ impl Demo {
             glass: glass::State::default(),
             shapes: shapes::State::new(),
             refused: refused::State::default(),
+            views: views::State::default(),
         }
     }
 }
