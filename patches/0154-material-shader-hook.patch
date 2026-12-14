@@ -32,10 +32,10 @@ files, `custom_material.rs` per renderer); upstream files get small hooks.
 Needs patches 0150 to 0153. Upstream: not filed (patch rule 14). Docs: docs/material-shaders.md.
 
 diff --git a/gpui/Cargo.toml b/gpui/Cargo.toml
-index 4f227f0..9ab6448 100644
+index 58f4af0..9df82af 100644
 --- a/gpui/Cargo.toml
 +++ b/gpui/Cargo.toml
-@@ -402,6 +402,10 @@ default-features = false
+@@ -409,6 +409,10 @@ default-features = false
  [dependencies.lyon_path]
  version = "1.0.19"
  
@@ -46,7 +46,7 @@ index 4f227f0..9ab6448 100644
  [dependencies.num_cpus]
  version = "1.13"
  
-@@ -569,6 +573,14 @@ optional = true
+@@ -570,6 +574,14 @@ optional = true
  [dev-dependencies.accesskit_consumer]
  version = "0.39"
  
@@ -58,12 +58,12 @@ index 4f227f0..9ab6448 100644
 +    "hlsl-out",
 +]
 +
- [build-dependencies.embed-resource]
- version = "3.0"
- optional = true
-@@ -627,6 +639,14 @@ default-features = false
+ [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies.async-channel]
+ version = "2.5"
+ default-features = false
+@@ -618,6 +630,14 @@ default-features = false
  [target.'cfg(not(target_family = "wasm"))'.dependencies.pollster]
- version = "0.4.0"
+ version = "1.0.3"
  
 +[target.'cfg(target_os = "windows")'.dependencies.naga]
 +version = "30.0.1"
@@ -77,7 +77,7 @@ index 4f227f0..9ab6448 100644
  version = "0.3.4"
  features = ["wasm_js"]
 diff --git a/gpui/src/app.rs b/gpui/src/app.rs
-index ed39f19..0a617c8 100644
+index 1aa0824..648a522 100644
 --- a/gpui/src/app.rs
 +++ b/gpui/src/app.rs
 @@ -1062,6 +1062,8 @@ pub struct App {
@@ -89,7 +89,7 @@ index ed39f19..0a617c8 100644
      /// What the app follows of the OS's display settings ([`App::follow_os_display`]).
      os_display: OsDisplay,
      /// The app's override of the platform's gesture tuning, set by [`App::set_gesture_tuning`].
-@@ -1220,6 +1222,7 @@ impl App {
+@@ -1221,6 +1223,7 @@ impl App {
                  reduce_motion: startup_display.reduce_motion,
                  reduce_transparency: startup_display.reduce_transparency,
                  material_tier_cap: MaterialTier::Full,
@@ -97,7 +97,7 @@ index ed39f19..0a617c8 100644
                  os_display: OsDisplay {
                      last: accessibility_display,
                      motion: SetBy::Os,
-@@ -1627,6 +1630,19 @@ impl App {
+@@ -1628,6 +1631,19 @@ impl App {
          self.material_tier_cap
      }
  
@@ -118,10 +118,10 @@ index ed39f19..0a617c8 100644
      /// ([`crate::tier`]): [`MaterialTier::Blur`] drops refraction, [`MaterialTier::Solid`] draws fallback colours.
      pub fn set_material_tier_cap(&mut self, cap: MaterialTier) {
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index db040a7..c594cc5 100644
+index 91a5c22..6327d15 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -48,6 +48,7 @@ mod material;
+@@ -55,6 +55,7 @@ mod material;
  /// The scenes and comparison every renderer's backdrop golden rows share.
  #[cfg(any(test, feature = "test-support"))]
  pub mod material_goldens;
@@ -129,7 +129,7 @@ index db040a7..c594cc5 100644
  mod path_builder;
  mod path_winding;
  mod platform;
-@@ -143,6 +144,7 @@ pub use inspector::*;
+@@ -135,6 +136,7 @@ pub use inspector::*;
  pub use interactive::*;
  pub use keymap::*;
  pub use material::*;
@@ -1178,7 +1178,7 @@ index 0000000..c34e64c
 +    return vec4<f32>(color.rgb * multiplier, alpha);
 +}
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index 231b2a1..91d2407 100644
+index 1ba0e06..9a6644f 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
 @@ -6,7 +6,7 @@ use crate::{
@@ -1227,7 +1227,7 @@ index 231b2a1..91d2407 100644
          if let Some(renderer) = &mut state.renderer {
              renderer.render_scene(scene, device_size).warn_on_err();
 diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
-index 9683785..a5a8f1f 100644
+index 1465436..55d38a2 100644
 --- a/gpui/src/scene.rs
 +++ b/gpui/src/scene.rs
 @@ -9,7 +9,9 @@ use crate::{
@@ -1238,10 +1238,10 @@ index 9683785..a5a8f1f 100644
 +use crate::{
 +    CornerShape, MaterialShaders, MaterialTier, PaintBackdrop, PaintCustomMaterial, ShaderId,
 +};
+ use gpui_util::canonical_float_bits;
  use smallvec::SmallVec;
  use std::{
-     collections::VecDeque, fmt::Debug, iter::Peekable, ops::Range, rc::Rc, slice, time::Duration,
-@@ -67,6 +69,9 @@ pub struct Scene {
+@@ -70,6 +72,9 @@ pub struct Scene {
      pub surfaces: Vec<PaintSurface>,
      pub native_views: Vec<PaintNativeView>,
      pub backdrops: Vec<PaintBackdrop>,
@@ -1251,7 +1251,7 @@ index 9683785..a5a8f1f 100644
      /// The clipped bounds of the native views painted so far, so a backdrop
      /// painted over one can draw solid: the renderer can't read the view.
      native_view_bounds: Vec<Bounds<ScaledPixels>>,
-@@ -98,6 +103,7 @@ impl Scene {
+@@ -101,6 +106,7 @@ impl Scene {
          self.surfaces.clear();
          self.native_views.clear();
          self.backdrops.clear();
@@ -1259,7 +1259,7 @@ index 9683785..a5a8f1f 100644
          self.native_view_bounds.clear();
          self.animations.clear();
          self.paint_animations.clear();
-@@ -161,7 +167,7 @@ impl Scene {
+@@ -165,7 +171,7 @@ impl Scene {
              primitives: SmallVec::new(),
              bounds: Bounds::default(),
              max_kind: PrimitiveKind::Shadow,
@@ -1267,17 +1267,17 @@ index 9683785..a5a8f1f 100644
 +            max_shared_kind: PrimitiveKind::CustomMaterial,
              keeps_paint_order: false,
          });
-         self.paint_operations.push(PaintOperation::StartLayer);
-@@ -226,7 +232,7 @@ impl Scene {
+         self.paint_operations.push(PaintOperation::StartLayer(None));
+@@ -245,7 +251,7 @@ impl Scene {
          };
          let mut bounds = first.order_bounds();
          let mut max_kind = PrimitiveKind::Shadow;
 -        let mut max_shared_kind = PrimitiveKind::Backdrop;
 +        let mut max_shared_kind = PrimitiveKind::CustomMaterial;
-         for primitive in &primitives {
+         for primitive in primitives {
              let kind = primitive.kind();
              bounds = bounds.join(&primitive.order_bounds());
-@@ -268,6 +274,15 @@ impl Scene {
+@@ -287,6 +293,15 @@ impl Scene {
                      primitive = Primitive::Quad(backdrop.fallback_quad());
                  }
              }
@@ -1293,9 +1293,9 @@ index 9683785..a5a8f1f 100644
              _ => {}
          }
  
-@@ -327,6 +342,9 @@ impl Scene {
+@@ -349,6 +364,9 @@ impl Scene {
              Primitive::Backdrop(backdrop) => {
-                 self.backdrops.push(PaintBackdrop { order, ..backdrop })
+                 self.backdrops.push(PaintBackdrop { order, ..*backdrop })
              }
 +            Primitive::CustomMaterial(material) => self
 +                .custom_materials
@@ -1303,7 +1303,7 @@ index 9683785..a5a8f1f 100644
          }
      }
  
-@@ -374,6 +392,10 @@ impl Scene {
+@@ -454,6 +472,10 @@ impl Scene {
              .sort_by_key(|native_view| native_view.order);
          self.keep_first_painted_native_views();
          self.backdrops.sort_by_key(|backdrop| backdrop.order);
@@ -1314,7 +1314,7 @@ index 9683785..a5a8f1f 100644
  
          // Sorting moved the sprites, so animations learn where theirs ended up.
          if !self.animations.is_empty() {
-@@ -442,6 +464,8 @@ impl Scene {
+@@ -522,6 +544,8 @@ impl Scene {
              native_views_iter: self.native_views.iter().peekable(),
              backdrops_start: 0,
              backdrops_iter: self.backdrops.iter().peekable(),
@@ -1323,7 +1323,7 @@ index 9683785..a5a8f1f 100644
          }
      }
  }
-@@ -516,9 +540,11 @@ pub(crate) enum PrimitiveKind {
+@@ -596,9 +620,11 @@ pub(crate) enum PrimitiveKind {
      PolychromeSprite,
      Surface,
      NativeView,
@@ -1337,7 +1337,17 @@ index 9683785..a5a8f1f 100644
  }
  
  impl PrimitiveKind {
-@@ -542,7 +568,7 @@ impl PrimitiveKind {
+@@ -619,7 +645,8 @@ impl PrimitiveKind {
+             | Self::Underline
+             | Self::Surface
+             | Self::NativeView
+-            | Self::Backdrop) => kind,
++            | Self::Backdrop
++            | Self::CustomMaterial) => kind,
+         }
+     }
+ 
+@@ -628,7 +655,7 @@ impl PrimitiveKind {
      /// what is drawn before it, a backdrop reads it. One row per kind.
      fn keeps_paint_order(self) -> bool {
          match self {
@@ -1346,7 +1356,7 @@ index 9683785..a5a8f1f 100644
              Self::Shadow
              | Self::Quad
              | Self::Path
-@@ -575,6 +601,7 @@ pub enum Primitive {
+@@ -670,6 +697,7 @@ pub enum Primitive {
      Surface(PaintSurface),
      NativeView(PaintNativeView),
      Backdrop(PaintBackdrop),
@@ -1354,7 +1364,7 @@ index 9683785..a5a8f1f 100644
  }
  
  #[expect(missing_docs)]
-@@ -591,6 +618,7 @@ impl Primitive {
+@@ -686,6 +714,7 @@ impl Primitive {
              Primitive::Surface(_) => PrimitiveKind::Surface,
              Primitive::NativeView(_) => PrimitiveKind::NativeView,
              Primitive::Backdrop(_) => PrimitiveKind::Backdrop,
@@ -1362,7 +1372,7 @@ index 9683785..a5a8f1f 100644
          }
      }
  
-@@ -606,6 +634,7 @@ impl Primitive {
+@@ -701,6 +730,7 @@ impl Primitive {
              Primitive::Surface(surface) => &surface.bounds,
              Primitive::NativeView(native_view) => &native_view.bounds,
              Primitive::Backdrop(backdrop) => &backdrop.bounds,
@@ -1370,7 +1380,17 @@ index 9683785..a5a8f1f 100644
          }
      }
  
-@@ -635,6 +664,7 @@ impl Primitive {
+@@ -715,7 +745,8 @@ impl Primitive {
+             | Primitive::PolychromeSprite(_)
+             | Primitive::Surface(_)
+             | Primitive::NativeView(_)
+-            | Primitive::Backdrop(_) => TransformationMatrix::unit(),
++            | Primitive::Backdrop(_)
++            | Primitive::CustomMaterial(_) => TransformationMatrix::unit(),
+         }
+     }
+ 
+@@ -737,6 +768,7 @@ impl Primitive {
              Primitive::Surface(surface) => &surface.content_mask,
              Primitive::NativeView(native_view) => &native_view.content_mask,
              Primitive::Backdrop(backdrop) => &backdrop.content_mask,
@@ -1378,7 +1398,7 @@ index 9683785..a5a8f1f 100644
          }
      }
  
-@@ -643,6 +673,7 @@ impl Primitive {
+@@ -745,6 +777,7 @@ impl Primitive {
      fn order_bounds(&self) -> Bounds<ScaledPixels> {
          match self {
              Primitive::Backdrop(backdrop) => backdrop.reach_bounds(),
@@ -1386,7 +1406,7 @@ index 9683785..a5a8f1f 100644
              _ => self.clipped_bounds(),
          }
      }
-@@ -676,6 +707,8 @@ struct BatchIterator<'a> {
+@@ -778,6 +811,8 @@ struct BatchIterator<'a> {
      native_views_iter: Peekable<slice::Iter<'a, PaintNativeView>>,
      backdrops_start: usize,
      backdrops_iter: Peekable<slice::Iter<'a, PaintBackdrop>>,
@@ -1395,7 +1415,7 @@ index 9683785..a5a8f1f 100644
  }
  
  impl<'a> Iterator for BatchIterator<'a> {
-@@ -722,6 +755,12 @@ impl<'a> Iterator for BatchIterator<'a> {
+@@ -824,6 +859,12 @@ impl<'a> Iterator for BatchIterator<'a> {
                  self.backdrops_iter.peek().map(|backdrop| backdrop.order),
                  PrimitiveKind::Backdrop,
              ),
@@ -1408,7 +1428,7 @@ index 9683785..a5a8f1f 100644
          ];
          orders_and_kinds.sort_by_key(|(order, kind)| (order.unwrap_or(u32::MAX), *kind));
  
-@@ -897,6 +936,27 @@ impl<'a> Iterator for BatchIterator<'a> {
+@@ -999,6 +1040,27 @@ impl<'a> Iterator for BatchIterator<'a> {
                  self.backdrops_start = backdrops_end;
                  Some(PrimitiveBatch::Backdrops(backdrops_start..backdrops_end))
              }
@@ -1436,7 +1456,7 @@ index 9683785..a5a8f1f 100644
          }
      }
  }
-@@ -933,6 +993,11 @@ pub enum PrimitiveBatch {
+@@ -1035,6 +1097,11 @@ pub enum PrimitiveBatch {
      NativeViews(Range<usize>),
      /// Backdrop materials, read from what was drawn before them.
      Backdrops(Range<usize>),
@@ -1448,7 +1468,7 @@ index 9683785..a5a8f1f 100644
  }
  
  impl PrimitiveBatch {
-@@ -967,6 +1032,13 @@ impl PrimitiveBatch {
+@@ -1069,6 +1136,13 @@ impl PrimitiveBatch {
              Self::Surfaces(range) => format!("surfaces ({})", range.len()),
              Self::NativeViews(range) => format!("native views ({})", range.len()),
              Self::Backdrops(range) => format!("backdrops ({})", range.len()),
@@ -1462,7 +1482,7 @@ index 9683785..a5a8f1f 100644
          }
      }
  }
-@@ -1735,6 +1807,109 @@ mod tests {
+@@ -1943,6 +2017,109 @@ mod tests {
          }
      }
  
@@ -1572,7 +1592,7 @@ index 9683785..a5a8f1f 100644
      #[test]
      fn a_solid_backdrop_draws_its_fallback_colour_in_its_shape() {
          let mut solid = backdrop(0., 0., MaterialTier::Solid);
-@@ -1772,6 +1947,7 @@ mod tests {
+@@ -1980,6 +2157,7 @@ mod tests {
              (Surface, false),
              (NativeView, true),
              (Backdrop, true),
@@ -1581,19 +1601,36 @@ index 9683785..a5a8f1f 100644
          for (kind, keeps) in rows {
              assert_eq!(kind.keeps_paint_order(), keeps, "{kind:?}");
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 7964f5c..ccbab58 100644
+index eb77b66..2f784f8 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -28,7 +28,7 @@ use crate::{
+@@ -28,7 +28,6 @@ use crate::{
      WindowVisibility, point, prelude::*, px, rems, size, transparent_black,
  };
  
 -use crate::{Backdrop, CornerShape, MaterialTier, PaintBackdrop};
-+use crate::{Backdrop, CornerShape, MaterialTier, PaintBackdrop, PaintCustomMaterial};
  use crate::gestures::{
      BackGestureSource, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
      TouchGestureRecognizer,
-@@ -1594,6 +1594,8 @@ pub struct Window {
+@@ -36,6 +35,7 @@ use crate::gestures::{
+ use crate::interactive::{
+     PinchEvent, PointerDevice, PointerSource, TouchEvent, TouchId, TouchPhase,
+ };
++use crate::{Backdrop, CornerShape, MaterialTier, PaintBackdrop, PaintCustomMaterial};
+ use anyhow::{Context as _, Result, anyhow};
+ use derive_more::{Deref, DerefMut};
+ use futures::channel::oneshot;
+@@ -83,8 +83,8 @@ mod paint_animation;
+ mod paint_transform;
+ mod prompts;
+ 
+-pub use a11y::{A11ySubtreeBuilder, PASSWORD_MASKING_CHARACTER};
+ pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
++pub use a11y::{A11ySubtreeBuilder, PASSWORD_MASKING_CHARACTER};
+ use native_view::NativeViewState;
+ pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
+ pub(crate) use paint_animation::PaintAnimation;
+@@ -1632,6 +1632,8 @@ pub struct Window {
      pub(crate) next_frame: Frame,
      /// See [`Window::material_tier`].
      material_tier: MaterialTier,
@@ -1602,7 +1639,7 @@ index 7964f5c..ccbab58 100644
      next_hitbox_id: HitboxId,
      native_views: Vec<std::rc::Weak<NativeViewState>>,
      next_native_view_id: u64,
-@@ -2902,6 +2904,7 @@ impl Window {
+@@ -2941,6 +2943,7 @@ impl Window {
              next_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
              // Set from the renderer and the app at the start of every draw, before anything paints.
              material_tier: MaterialTier::Solid,
@@ -1610,15 +1647,15 @@ index 7964f5c..ccbab58 100644
              next_frame_callbacks,
              next_hitbox_id: HitboxId(0),
              native_views: Vec::new(),
-@@ -4648,6 +4651,7 @@ impl Window {
+@@ -4734,6 +4737,7 @@ impl Window {
  
          self.layout_engine.as_mut().unwrap().clear();
          self.text_system().finish_frame();
 +        self.next_frame.scene.material_shaders = cx.material_shaders.clone();
-         self.next_frame.scene.native_views_attached = self
-             .native_views
-             .iter()
-@@ -5927,21 +5931,39 @@ impl Window {
+         self.next_frame.scene.native_views_attached =
+             self.native_views.iter().any(|view| view.strong_count() > 0);
+         self.next_frame.finish(&mut self.rendered_frame);
+@@ -6015,21 +6019,37 @@ impl Window {
  
          let opacity = self.element_opacity();
          let scale_factor = self.scale_factor();
@@ -1641,19 +1678,17 @@ index 7964f5c..ccbab58 100644
 +        let content_mask = self.snapped_content_mask();
 +        let corner_radii = corner_radii.scale(scale_factor);
 +        match backdrop {
-+            Backdrop::Material(material) => {
-+                self.next_frame.scene.insert_primitive(PaintBackdrop {
-+                    order: 0,
-+                    tier: self.material_tier,
-+                    corner_shape,
-+                    bounds,
-+                    content_mask,
-+                    corner_radii,
-+                    material: material
-+                        .opacity(material.opacity * opacity)
-+                        .scale(scale_factor),
-+                })
-+            }
++            Backdrop::Material(material) => self.next_frame.scene.insert_primitive(PaintBackdrop {
++                order: 0,
++                tier: self.material_tier,
++                corner_shape,
++                bounds,
++                content_mask,
++                corner_radii,
++                material: material
++                    .opacity(material.opacity * opacity)
++                    .scale(scale_factor),
++            }),
 +            Backdrop::Custom(material) => {
 +                self.next_frame.scene.insert_primitive(PaintCustomMaterial {
 +                    order: 0,
@@ -2044,7 +2079,7 @@ index b9af2c4..8add41e 100644
  }
  
 diff --git a/gpui_platform_apple/src/metal_renderer.rs b/gpui_platform_apple/src/metal_renderer.rs
-index 2069c66..68ebb08 100644
+index f2f6985..b71a7a0 100644
 --- a/gpui_platform_apple/src/metal_renderer.rs
 +++ b/gpui_platform_apple/src/metal_renderer.rs
 @@ -38,6 +38,8 @@ use parking_lot::Mutex;
@@ -2058,22 +2093,22 @@ index 2069c66..68ebb08 100644
  #[cfg(feature = "runtime_shaders")]
 @@ -154,6 +156,8 @@ pub struct MetalRenderer {
      /// rendering headlessly without reading pixels back.
-     #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
+     #[cfg(any(test, feature = "headless-renderer"))]
      headless_render_target: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
 +    /// Draws custom materials (the app's material shaders).
 +    custom_materials: custom_material::CustomMaterialRenderer,
  }
  
  impl MetalRenderer {
-@@ -422,6 +426,7 @@ impl MetalRenderer {
+@@ -417,6 +421,7 @@ impl MetalRenderer {
              core_video_texture_cache,
-             #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
+             #[cfg(any(test, feature = "headless-renderer"))]
              headless_render_target: None,
 +            custom_materials: Default::default(),
          })
      }
  
-@@ -512,7 +517,7 @@ impl MetalRenderer {
+@@ -507,7 +512,7 @@ impl MetalRenderer {
          }
          // A backdrop copies what the frame drew under it out of the drawable, so a window that shows one keeps its
          // drawables readable from then on.
@@ -2082,7 +2117,7 @@ index 2069c66..68ebb08 100644
              layer.setFramebufferOnly(false);
          }
          let with_transaction = self.presents_with_transaction || places_native_views;
-@@ -762,6 +767,8 @@ impl MetalRenderer {
+@@ -758,6 +763,8 @@ impl MetalRenderer {
              .context("creating command buffer")?;
          let alpha = if self.opaque { 1. } else { 0. };
          let depth_texture = self.depth_texture_matching(texture)?;
@@ -2091,7 +2126,7 @@ index 2069c66..68ebb08 100644
  
          let mut command_encoder = new_command_encoder_for_texture(
              &command_buffer,
-@@ -779,8 +786,9 @@ impl MetalRenderer {
+@@ -775,8 +782,9 @@ impl MetalRenderer {
          let depth_scale = quad_depth_scale(scene.quads.len());
          bind_globals(&command_encoder, &viewport_size, &depth_scale);
  
@@ -2103,7 +2138,7 @@ index 2069c66..68ebb08 100644
          self.draw_opaque_quads(0..quads_below, instance_bindings, &command_encoder);
          command_encoder.setDepthStencilState(Some(&self.depth_test_state));
  
-@@ -804,6 +812,28 @@ impl MetalRenderer {
+@@ -800,6 +808,28 @@ impl MetalRenderer {
                  zfar,
              });
  
@@ -2132,7 +2167,7 @@ index 2069c66..68ebb08 100644
              match batch {
                  PrimitiveBatch::Shadows(range) => {
                      self.draw_shadows(range, instance_bindings, &command_encoder)
-@@ -857,22 +887,21 @@ impl MetalRenderer {
+@@ -853,22 +883,21 @@ impl MetalRenderer {
                      self.draw_native_views(range, instance_bindings, &command_encoder)
                  }
                  PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
@@ -2172,7 +2207,7 @@ index 2069c66..68ebb08 100644
              }
 diff --git a/gpui_platform_apple/src/metal_renderer/custom_material.rs b/gpui_platform_apple/src/metal_renderer/custom_material.rs
 new file mode 100644
-index 0000000..78de5fb
+index 0000000..a1cb42e
 --- /dev/null
 +++ b/gpui_platform_apple/src/metal_renderer/custom_material.rs
 @@ -0,0 +1,361 @@
@@ -2220,7 +2255,7 @@ index 0000000..78de5fb
 +
 +impl CustomMaterialRenderer {
 +    /// Compiles the pipelines the scene's custom materials need that aren't compiled yet (once each).
-+    pub fn prepare(
++    pub(super) fn prepare(
 +        &mut self,
 +        device: &ProtocolObject<dyn MTLDevice>,
 +        scene: &Scene,
@@ -2249,7 +2284,7 @@ index 0000000..78de5fb
 +    /// Draws custom materials `range` of the scene, all of shader `shader`. `pyramid` is the built-in material's
 +    /// pyramid texture and the prelude's `PreludeCapture` for this batch, when the frame captured one for it
 +    /// (metal_backdrop.rs).
-+    pub fn draw(
++    pub(super) fn draw(
 +        &self,
 +        encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
 +        scene: &Scene,
@@ -2538,10 +2573,10 @@ index 0000000..78de5fb
 +    }
 +}
 diff --git a/gpui_renderer_d3d11/Cargo.toml b/gpui_renderer_d3d11/Cargo.toml
-index 5280823..a307c34 100644
+index d951fdb..c98eb2e 100644
 --- a/gpui_renderer_d3d11/Cargo.toml
 +++ b/gpui_renderer_d3d11/Cargo.toml
-@@ -109,6 +109,7 @@ features = [
+@@ -113,6 +113,7 @@ features = [
      "Win32_UI_Shell_PropertiesSystem",
      "Win32_UI_WindowsAndMessaging",
      "Win32_Graphics_Direct3D",
@@ -2550,7 +2585,7 @@ index 5280823..a307c34 100644
      "Win32_Graphics_DirectComposition",
      "Win32_Graphics_Dxgi_Common",
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index e637007..16d644a 100644
+index 5cd08f2..6ca2d47 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
 @@ -70,6 +70,7 @@ use crate::directx_renderer::native_view_tree::{NativeViewHole, NativeViewTree,
@@ -2702,7 +2737,7 @@ index 1dd9278..cdc5ef9 100644
      let left = reach.origin.x.0.clamp(0., width).floor() as u32;
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/custom_material.rs b/gpui_renderer_d3d11/src/directx_renderer/custom_material.rs
 new file mode 100644
-index 0000000..84e85a1
+index 0000000..2ef87d3
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/custom_material.rs
 @@ -0,0 +1,443 @@
@@ -2770,7 +2805,7 @@ index 0000000..84e85a1
 +
 +impl CustomMaterialRenderer {
 +    /// Compiles the shaders the scene's custom materials need that aren't compiled yet (once each).
-+    pub fn prepare(
++    pub(super) fn prepare(
 +        &mut self,
 +        device: &ID3D11Device,
 +        scene: &Scene,
@@ -2802,7 +2837,7 @@ index 0000000..84e85a1
 +
 +    /// Draws custom materials `range` of the scene, all of shader `shader`. `pyramid` is the built-in material's
 +    /// pyramid view and capture constant buffer for this batch, when the frame captured one for it.
-+    pub fn draw(
++    pub(super) fn draw(
 +        &self,
 +        context: &ID3D11DeviceContext,
 +        scene: &Scene,
@@ -3307,7 +3342,7 @@ index 4556a89..add1122 100644
 -mod tests;
 +pub(super) mod tests;
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
-index 25ded53..11cd84f 100644
+index 270af4c..074924b 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
 @@ -22,7 +22,7 @@ const YELLOW: Hsla = hsla(1. / 6., 1., 0.5, 1.);
@@ -3338,7 +3373,7 @@ index 25ded53..11cd84f 100644
          bounds: bounds(rect),
          content_mask: whole_target(target),
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index dd80802..41317de 100644
+index 3e79f62..5a3ae6b 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
 @@ -17,6 +17,7 @@ use std::rc::Rc;
@@ -3356,17 +3391,17 @@ index dd80802..41317de 100644
 +    /// Draws custom materials, the app's material shaders (patch 0154).
 +    custom_materials: custom_material::CustomMaterialRenderer,
      /// Read by the headless renderer to create its render target.
-     #[cfg(all(
-         not(target_family = "wasm"),
-@@ -1419,6 +1422,7 @@ impl WgpuRendererCore {
+     target_format: wgpu::TextureFormat,
+     max_texture_size: u32,
+@@ -1470,6 +1473,7 @@ impl WgpuRendererCore {
              depth_texture: None,
              native_view_hole_inset: ScaledPixels(0.),
              backdrops: backdrop::BackdropRenderer::default(),
 +            custom_materials: custom_material::CustomMaterialRenderer::default(),
-             #[cfg(all(
-                 not(target_family = "wasm"),
-                 any(test, feature = "bench-support", feature = "test-support")
-@@ -1557,6 +1561,18 @@ impl WgpuRendererCore {
+             target_format,
+             max_texture_size,
+         }
+@@ -1604,6 +1608,18 @@ impl WgpuRendererCore {
              bytemuck::bytes_of(&globals),
          );
          self.prepare_texture_bind_groups(scene);
@@ -3385,7 +3420,7 @@ index dd80802..41317de 100644
          self.ensure_depth_texture(size);
          let depth_view = &self
              .depth_texture
-@@ -1617,6 +1633,40 @@ impl WgpuRendererCore {
+@@ -1664,6 +1680,40 @@ impl WgpuRendererCore {
                      maximum_depth,
                  );
  
@@ -3426,7 +3461,7 @@ index dd80802..41317de 100644
                  match batch {
                      PrimitiveBatch::Quads(range) => {
                          quad_cursor += range.len() as u32;
-@@ -1697,39 +1747,27 @@ impl WgpuRendererCore {
+@@ -1744,40 +1794,29 @@ impl WgpuRendererCore {
                              self.draw_instances(holes, pipeline, instance_range(range), &mut pass);
                          }
                      }
@@ -3460,8 +3495,10 @@ index dd80802..41317de 100644
 -                            );
 -                        }
 -                        if let Some(instances) = &instance_bindings.backdrops {
-+                        if let (Some(step), Some(instances)) = (step, &instance_bindings.backdrops) {
-                             self.backdrops.draw(&mut pass, step, instances, instance_range(range));
++                        if let (Some(step), Some(instances)) = (step, &instance_bindings.backdrops)
++                        {
+                             self.backdrops
+                                 .draw(&mut pass, step, instances, instance_range(range));
                          }
                      }
 +                    PrimitiveBatch::CustomMaterials { shader, range } => {
@@ -3483,7 +3520,7 @@ index dd80802..41317de 100644
                      // Kinds newer than this renderer draw nothing.
                      _ => {}
                  }
-@@ -3140,6 +3178,7 @@ mod tests {
+@@ -3167,6 +3206,7 @@ mod tests {
      use super::*;
  
      mod backdrop;
@@ -3492,7 +3529,7 @@ index dd80802..41317de 100644
      use gpui::{
          BorderStyle, ColorSpace, ContentMask, Corners, Edges, Hsla, MonochromeSprite, PathCurve,
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
-index ae86bf4..356e718 100644
+index c66c2d9..44e1407 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
 @@ -14,8 +14,8 @@
@@ -3616,7 +3653,7 @@ index ae86bf4..356e718 100644
  
 +    /// The pyramid's bind group layout, which custom materials that read the backdrop bind as their group 1. Present
 +    /// once a frame read the backdrop.
-+    pub fn pyramid_layout(&self) -> Option<&wgpu::BindGroupLayout> {
++    pub(super) fn pyramid_layout(&self) -> Option<&wgpu::BindGroupLayout> {
 +        self.resources.as_ref().map(|resources| &resources.layout)
 +    }
 +
@@ -3633,7 +3670,7 @@ index ae86bf4..356e718 100644
 +    }
 +
      /// Draws batch `step`'s materials into the pass.
-     pub fn draw(
+     pub(super) fn draw(
          &self,
 @@ -611,6 +671,7 @@ fn hash_steps(
  
@@ -3675,7 +3712,7 @@ index ae86bf4..356e718 100644
          }
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/custom_material.rs b/gpui_renderer_wgpu/src/wgpu_renderer/custom_material.rs
 new file mode 100644
-index 0000000..e21bbd7
+index 0000000..97c08cc
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/custom_material.rs
 @@ -0,0 +1,361 @@
@@ -3747,7 +3784,7 @@ index 0000000..e21bbd7
 +
 +impl CustomMaterialRenderer {
 +    /// Writes the frame's material uniforms and builds the pipelines its shaders need (once each).
-+    pub fn prepare(
++    pub(super) fn prepare(
 +        &mut self,
 +        target: &Target<'_>,
 +        queue: &wgpu::Queue,
@@ -3826,7 +3863,7 @@ index 0000000..e21bbd7
 +
 +    /// Draws custom materials `range` of the scene, all of shader `shader`, into the pass. `pyramid` is the
 +    /// built-in material's pyramid group and offset for this batch, when the frame captured one for it.
-+    pub fn draw(
++    pub(super) fn draw(
 +        &self,
 +        pass: &mut wgpu::RenderPass<'_>,
 +        scene: &Scene,

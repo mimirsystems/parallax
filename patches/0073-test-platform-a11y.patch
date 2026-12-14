@@ -18,7 +18,7 @@ button in it after, and a screen reader's `Click` reaches the button's `on_a11y_
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/platform/test.rs b/gpui/src/platform/test.rs
-index a327d8f..49b0724 100644
+index cffff5b..d829099 100644
 --- a/gpui/src/platform/test.rs
 +++ b/gpui/src/platform/test.rs
 @@ -1,3 +1,4 @@
@@ -171,7 +171,7 @@ index 0000000..cc214b0
 +    }
 +}
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index fe760cf..245124b 100644
+index de9c539..8da9b7b 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
 @@ -19,7 +19,6 @@ use std::{
@@ -209,7 +209,7 @@ index fe760cf..245124b 100644
          };
          Self(Rc::new(Mutex::new(TestWindowState {
 -            a11y_callbacks: None,
-             bounds: params.bounds,
+             bounds: params.window_bounds.get_bounds(),
              display,
              platform,
 @@ -176,6 +172,7 @@ impl TestWindow {

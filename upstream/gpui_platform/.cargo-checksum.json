@@ -1,19 +1,22 @@
 {
 "files": {
-"Cargo.lock": "4c450e77e083963632ef0b1a4154ef69e49094aeac1e624daca51fc8554e78a0",
-"Cargo.toml": "37efd1b8af4485c6ebd3472ef5501d0c693c9131d358dbcbdd83768e1c532344",
-"Cargo.toml.orig": "b57744215b673c77e68dac08a37a45a84800c83fc789df34173b81f671fb1439",
+"Cargo.lock": "681abe4ff78e1ca1e06aa53159e038c0caaf4e03789d829e57792ad31560d9d7",
+"Cargo.toml": "64860612cad27b434af14ca1c08b3dc8f921edd3f0171a1ed1a3fe8b7496bcbd",
+"Cargo.toml.orig": "5d1d2fa67e72556e911c3e99b4d8452202de5b7b949b8468300a7ff25b91cfa0",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "7965b6f4703c4052849233d8b1f4fde59553aacd420ec5d468abb90feac0c3c7",
+"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
 "benches/atlas_upload.rs": "a768880d85a8d33dc2034fbe9a989870e53096fea8eddea25573063afd5eace8",
 "benches/dashboard_table.rs": "bd4bc79532e671aefde86f4b87925be4b6077948ed143917998a974d13c80c60",
 "benches/focus_cleanup.rs": "e6b98a08fe04314d6d0c1a0068c8d8a7cef095588d8d79ffe788723b2d140ab4",
 "benches/inspector_render.rs": "fe2978276f855beec657e9eb5c39796d41387dac64a816049789d4d29c07f414",
-"benches/primitives.rs": "eaf4a8afc0c969ca40a2505d8d9b22250081d64b58aa16fe119ee50b99fe4406",
-"benches/randomized_element_tree.rs": "2774c30e1944ff6693ecb4a8f3c36fcd0df9553d103cf20df60d79a30b3af0b9",
+"benches/line_layout.rs": "82ae5271683c3b7d9237cb92ab246d68d294c31d96adec21db12557241b1f374",
+"benches/primitives.rs": "bd9c20e9ad95690346ee8cb511686f3324886e6532dd97d09e689bd367297bdf",
+"benches/randomized_element_tree.rs": "4f9edee5240728a44683d122652ea3864d3a9bb567142814e23eaa6cf3642e8b",
 "benches/realistic_ui.rs": "78c52d14518066e81d91a775fc37f8257029762fd012b5946991fc8c1eb6c1e1",
-"examples/platform_smoke.rs": "b760b0d121ab130c068ce897d6cb84e8424efc28afd5252931c1549b6accddf3",
-"src/gpui_platform.rs": "c68d78d7e8545392db37af6b14160a4699b540d59ddc00509cfaccabc8112242"
+"examples/platform_smoke.rs": "b143eb21735d98cbb77a4cee166d40f866a654bcd6ad80d8a1180f39f0983982",
+"src/gpui_platform.rs": "0ad22ecd9c603d5721804e699d6eab4d2bfb2bd45e02bd9ab8d07273e8ff4163",
+"tests/renderer.rs": "8d26a18a8a843c1403872171e7ec99ad87ed283fd7f0c5a2296ff72beb3287b7",
+"tests/text_system.rs": "f1805834bfa50571eb21a6c166a2176c0914d70dba7a231057ecc4d160a0c522"
 },
-"package": "491501fed50da9bcbc6ab260df57e51d14d9db5480a9a289a0e95cb0fec89d8a"
+"package": "0d0c35991fd2b8c28716fbaea32ca29be4c561205f153a758d674ab33e82761e"
 }

@@ -29,7 +29,7 @@ diagonal move before the horizontal drag's slop" now moves past kPanSlop. Run `s
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 1a6ec26..672cf3b 100644
+index e7b7b4c..4545f07 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -360,12 +360,15 @@ pub enum TouchDragStart {
@@ -135,7 +135,7 @@ index 1a6ec26..672cf3b 100644
              .then(|| dominant_axis(accumulated)),
          }
      }
-@@ -909,7 +932,12 @@ impl TouchGestureRecognizer {
+@@ -912,7 +935,12 @@ impl TouchGestureRecognizer {
                      // A competing drag sees the move before the pan does, as
                      // the deeper recognizer's route runs first in Flutter: on
                      // a move both accept, the drag wins.
@@ -149,7 +149,7 @@ index 1a6ec26..672cf3b 100644
                      let drag_won = match &mut touch_drag {
                          TouchDragOffer::Competing {
                              kind,
-@@ -918,7 +946,7 @@ impl TouchGestureRecognizer {
+@@ -921,7 +949,7 @@ impl TouchGestureRecognizer {
                              *global_distance_moved += kind.global_distance_moved(moved);
                              kind.has_sufficient_global_distance_to_accept(
                                  *global_distance_moved,
@@ -159,7 +159,7 @@ index 1a6ec26..672cf3b 100644
                              .then_some(*kind)
                          }
 diff --git a/gpui/src/gestures/recognizer_tests.rs b/gpui/src/gestures/recognizer_tests.rs
-index 733e360..51a9586 100644
+index 86c27a5..f61aa09 100644
 --- a/gpui/src/gestures/recognizer_tests.rs
 +++ b/gpui/src/gestures/recognizer_tests.rs
 @@ -1023,6 +1023,88 @@ fn flutter_recognizer_tests_pass(cx: &mut TestAppContext) {

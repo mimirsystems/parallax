@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui_platform_macos"
-version = "0.3.1-gpui.20261209.g322df1c"
+version = "0.3.1-gpui.20261214.gdbda355"
 build = false
 publish = true
 autolib = false
@@ -32,18 +32,19 @@ targets = ["aarch64-apple-darwin"]
 [features]
 bench-support = [
     "gpui/bench-support",
+    "headless-renderer",
     "gpui_platform_apple/bench-support",
 ]
 default = ["gpui/default"]
 font-kit = ["gpui_platform_apple/font-kit"]
-runtime_shaders = ["gpui_platform_apple/runtime_shaders"]
-screen-capture = [
-    "gpui/screen-capture",
-    "dep:objc2-core-media",
-    "dep:objc2-screen-capture-kit",
+headless-renderer = [
+    "gpui/headless-renderer",
+    "gpui_platform_apple/headless-renderer",
 ]
+runtime_shaders = ["gpui_platform_apple/runtime_shaders"]
 test-support = [
     "gpui/test-support",
+    "headless-renderer",
     "gpui_platform_apple/test-support",
 ]
 
@@ -53,15 +54,15 @@ path = "src/gpui_platform_macos.rs"
 doctest = false
 
 [dependencies.gpui]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 default-features = false
 
 [target.'cfg(target_os = "macos")'.dependencies.accesskit]
-version = "0.24.0"
+version = "0.25.2"
 features = ["enumn"]
 
 [target.'cfg(target_os = "macos")'.dependencies.accesskit_macos]
-version = "0.26.0"
+version = "0.27.3"
 
 [target.'cfg(target_os = "macos")'.dependencies.anyhow]
 version = "1.0.86"
@@ -97,13 +98,13 @@ version = "0.5"
 version = "0.3.34"
 
 [target.'cfg(target_os = "macos")'.dependencies.gpui_platform_apple]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(target_os = "macos")'.dependencies.gpui_scheduler]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(target_os = "macos")'.dependencies.gpui_util]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(target_os = "macos")'.dependencies.image]
 version = "0.25.1"
@@ -185,15 +186,6 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(target_os = "macos")'.dependencies.objc2-core-media]
-version = "=0.3.2"
-features = [
-    "CMSampleBuffer",
-    "objc2-core-video",
-]
-optional = true
-default-features = false
-
 [target.'cfg(target_os = "macos")'.dependencies.objc2-core-video]
 version = "=0.3.2"
 features = [
@@ -229,20 +221,6 @@ features = [
     "objc2-core-foundation",
     "std",
 ]
-default-features = false
-
-[target.'cfg(target_os = "macos")'.dependencies.objc2-screen-capture-kit]
-version = "=0.3.2"
-features = [
-    "block2",
-    "dispatch2",
-    "objc2-core-graphics",
-    "objc2-core-media",
-    "SCShareableContent",
-    "SCStream",
-    "std",
-]
-optional = true
 default-features = false
 
 [target.'cfg(target_os = "macos")'.dependencies.objc2-uniform-type-identifiers]
@@ -321,6 +299,9 @@ type_complexity = "allow"
 [lints.clippy.style]
 level = "allow"
 priority = -1
+
+[lints.rust]
+unreachable_pub = "warn"
 
 [lints.rust.unexpected_cfgs]
 level = "allow"

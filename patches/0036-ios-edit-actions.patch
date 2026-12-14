@@ -25,7 +25,7 @@ simulator with `scripts/ios-text-oracle.sh` in Parallax.
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index cb20cf7..6431d8d 100644
+index 2d840db..b36d435 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -4,12 +4,12 @@ use gpui::{
@@ -115,7 +115,7 @@ index cb20cf7..6431d8d 100644
      }
  
      unsafe impl UIKeyInput for TextInputView {
-@@ -632,6 +697,29 @@ impl TextInputView {
+@@ -633,6 +698,29 @@ impl TextInputView {
          self.with_handler(document_range).flatten()
      }
  
@@ -145,7 +145,7 @@ index cb20cf7..6431d8d 100644
      // Ported from flutter/flutter FlutterTextInputPlugin.mm `-[FlutterTokenizer lineEnclosingPosition:inDirection:]`
      // @ 3.50.1 (its iOS 17 branch). Copyright 2014 The Flutter Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
      fn line_enclosing_position(
-@@ -770,6 +858,16 @@ impl TextInputView {
+@@ -771,6 +859,16 @@ impl TextInputView {
      }
  }
  

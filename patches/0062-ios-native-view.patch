@@ -28,7 +28,7 @@ every frame.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 5865795..b895621 100644
+index d5736a9..5738553 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -10,6 +10,8 @@
@@ -40,7 +40,7 @@ index 5865795..b895621 100644
  use super::keyboard::{KeyResponder, Press, PressPhase, Primary};
  use super::keyboard_inset::{
      InsetSample, KeyboardInsetAction, KeyboardInsetManager, KeyboardNotification, KeyboardSpring,
-@@ -376,6 +378,8 @@ pub(crate) struct IosWindowState {
+@@ -375,6 +377,8 @@ pub(crate) struct IosWindowState {
      /// Fires the held key's repeats while `key_responder` has a key that repeats.
      key_repeat_timer: RefCell<Option<Retained<objc2_foundation::NSTimer>>>,
      renderer: Mutex<MetalRenderer>,
@@ -49,7 +49,7 @@ index 5865795..b895621 100644
  }
  
  impl IosWindow {
-@@ -545,6 +549,7 @@ impl IosWindow {
+@@ -544,6 +548,7 @@ impl IosWindow {
              key_responder: RefCell::default(),
              key_repeat_timer: RefCell::default(),
              renderer: Mutex::new(renderer),
@@ -57,7 +57,7 @@ index 5865795..b895621 100644
          };
  
          Ok(Self {
-@@ -1355,7 +1360,21 @@ impl PlatformWindow for IosWindow {
+@@ -1358,7 +1363,21 @@ impl PlatformWindow for IosWindow {
      }
  
      fn draw(&self, scene: &Scene) {
@@ -82,7 +82,7 @@ index 5865795..b895621 100644
      fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
 diff --git a/gpui_platform_ios/src/ios/window/native_views.rs b/gpui_platform_ios/src/ios/window/native_views.rs
 new file mode 100644
-index 0000000..795b40b
+index 0000000..bd5e14e
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/window/native_views.rs
 @@ -0,0 +1,227 @@

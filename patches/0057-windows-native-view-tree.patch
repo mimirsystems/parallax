@@ -38,7 +38,7 @@ reaches its element with positions in the view; 0 GPUI frames per second while o
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_windows/src/gpui_platform_windows.rs b/gpui_platform_windows/src/gpui_platform_windows.rs
-index 197c2be..56371e1 100644
+index 9dc8a0a..ab3314d 100644
 --- a/gpui_platform_windows/src/gpui_platform_windows.rs
 +++ b/gpui_platform_windows/src/gpui_platform_windows.rs
 @@ -12,6 +12,7 @@ mod events;
@@ -115,10 +115,10 @@ index 0000000..258b8f7
 +    }
 +}
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 5d3fddc..951887e 100644
+index 64c79d5..e853b35 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -1059,6 +1059,35 @@ impl PlatformWindow for WindowsWindow {
+@@ -1077,6 +1077,35 @@ impl PlatformWindow for WindowsWindow {
              .set(Some(callback));
      }
  
@@ -155,10 +155,10 @@ index 5d3fddc..951887e 100644
          self.inner
              .state
 diff --git a/gpui_renderer_d3d11/Cargo.toml b/gpui_renderer_d3d11/Cargo.toml
-index a6731bb..5280823 100644
+index afc9c09..d951fdb 100644
 --- a/gpui_renderer_d3d11/Cargo.toml
 +++ b/gpui_renderer_d3d11/Cargo.toml
-@@ -114,6 +114,9 @@ features = [
+@@ -118,6 +118,9 @@ features = [
      "Win32_Graphics_Dxgi_Common",
  ]
  
@@ -169,7 +169,7 @@ index a6731bb..5280823 100644
  version = "0.1.11"
  
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 9b74294..b701970 100644
+index 027810c..3199c09 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
 @@ -66,7 +66,7 @@ use windows::{
@@ -244,7 +244,7 @@ index 9b74294..b701970 100644
  
      /// Clear the render target to `clear_color` and encode every
 @@ -1163,19 +1173,26 @@ impl DirectComposition {
-     pub fn new(dxgi_device: &IDXGIDevice, hwnd: HWND) -> Result<Self> {
+     fn new(dxgi_device: &IDXGIDevice, hwnd: HWND) -> Result<Self> {
          let comp_device = get_comp_device(dxgi_device)?;
          let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, false) }?;
 +        let root_visual = unsafe { comp_device.CreateVisual() }?;
@@ -265,7 +265,7 @@ index 9b74294..b701970 100644
          })
      }
  
-     pub fn set_swap_chain(&self, swap_chain: &IDXGISwapChain1) -> Result<()> {
+     fn set_swap_chain(&self, swap_chain: &IDXGISwapChain1) -> Result<()> {
          unsafe {
              self.comp_visual.SetContent(swap_chain)?;
 -            self.comp_target.SetRoot(&self.comp_visual)?;
@@ -570,17 +570,17 @@ index c0dc423..48727f5 100644
          if scene.native_views.is_empty() {
              return Ok(());
 diff --git a/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs b/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
-index d17c597..7acd78e 100644
+index 3e6fa74..074f790 100644
 --- a/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
 +++ b/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
-@@ -3,6 +3,7 @@
- mod directx_atlas;
- mod directx_devices;
+@@ -5,6 +5,7 @@ mod directx_devices;
  mod directx_renderer;
-+mod native_views;
- #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
+ #[cfg(any(test, feature = "headless-renderer"))]
  mod headless;
++mod native_views;
  
+ use std::sync::{
+     Arc,
 diff --git a/gpui_renderer_d3d11/src/native_views.rs b/gpui_renderer_d3d11/src/native_views.rs
 new file mode 100644
 index 0000000..5c1ac59

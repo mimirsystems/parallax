@@ -20,10 +20,10 @@ draws exactly as before.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_linux/src/linux/wayland/window.rs b/gpui_platform_linux/src/linux/wayland/window.rs
-index 35da2f4..0fbf36d 100644
+index 358e96c..63acb52 100644
 --- a/gpui_platform_linux/src/linux/wayland/window.rs
 +++ b/gpui_platform_linux/src/linux/wayland/window.rs
-@@ -589,6 +589,7 @@ impl WaylandWindowState {
+@@ -633,6 +633,7 @@ impl WaylandWindowState {
                  transparent: true,
                  // Prefer Mailbox to avoid blocking. Falls back to FIFO if Mailbox is unsupported.
                  preferred_present_mode: Some(wgpu::PresentMode::Mailbox),
@@ -31,7 +31,7 @@ index 35da2f4..0fbf36d 100644
              };
              WgpuRenderer::new(gpu_context, &raw_window, config, compositor_gpu)?
          };
-@@ -2302,6 +2303,13 @@ impl PlatformWindow for WaylandWindow {
+@@ -2343,6 +2344,13 @@ impl PlatformWindow for WaylandWindow {
          self.borrow().renderer.as_ref()?.gpu_frame_time()
      }
  
@@ -46,10 +46,10 @@ index 35da2f4..0fbf36d 100644
          let state = self.borrow();
          let surface = if state.surface_state.toplevel().is_some() {
 diff --git a/gpui_platform_linux/src/linux/x11/window.rs b/gpui_platform_linux/src/linux/x11/window.rs
-index 945fdd6..2ac113e 100644
+index 7f9468e..8de13d6 100644
 --- a/gpui_platform_linux/src/linux/x11/window.rs
 +++ b/gpui_platform_linux/src/linux/x11/window.rs
-@@ -767,6 +767,7 @@ impl X11WindowState {
+@@ -776,6 +776,7 @@ impl X11WindowState {
                      // too
                      transparent: false,
                      preferred_present_mode: None,
@@ -57,7 +57,7 @@ index 945fdd6..2ac113e 100644
                  };
                  WgpuRenderer::new(gpu_context, &raw_window, config, compositor_gpu)?
              };
-@@ -2024,6 +2025,15 @@ impl PlatformWindow for X11Window {
+@@ -2032,6 +2033,15 @@ impl PlatformWindow for X11Window {
          self.0.state.borrow().renderer.as_ref()?.gpu_frame_time()
      }
  
@@ -74,7 +74,7 @@ index 945fdd6..2ac113e 100644
          // Volume 0% means don't increase or decrease from system volume
          let _ = self.0.xcb.bell(0);
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 969ac3b..41f2162 100644
+index 3e870d2..578dc53 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
 @@ -183,6 +183,7 @@ impl WebWindow {
@@ -99,10 +99,10 @@ index 969ac3b..41f2162 100644
      /// opens there (Flutter's `placeElement`). Not mid-composition (Flutter's
      /// `updateElementPlacement`: moving a composing element disturbs the IME),
 diff --git a/gpui_renderer_wgpu/src/shaders.wgsl b/gpui_renderer_wgpu/src/shaders.wgsl
-index 6ce8953..ad8aa72 100644
+index 2b3360e..9e1f963 100644
 --- a/gpui_renderer_wgpu/src/shaders.wgsl
 +++ b/gpui_renderer_wgpu/src/shaders.wgsl
-@@ -442,6 +442,22 @@ struct PreparedBackground {
+@@ -451,6 +451,22 @@ struct PreparedBackground {
      tag: u32,
  }
  
@@ -125,8 +125,8 @@ index 6ce8953..ad8aa72 100644
  fn prepare_background(background: Background) -> PreparedBackground {
      var result: PreparedBackground;
      result.tag = background.tag;
-@@ -452,9 +468,8 @@ fn prepare_background(background: Background) -> PreparedBackground {
-         // interpolation space once avoids converting at every stop evaluation.
+@@ -462,16 +478,15 @@ fn prepare_background(background: Background) -> PreparedBackground {
+         // stop evaluation.
          result.color0 = hsla_to_rgba(background.colors[0].color);
          result.color1 = hsla_to_rgba(background.colors[1].color);
 -        // The fill's brightness scales linear light (1 at SDR, an exact no-op).
@@ -134,10 +134,9 @@ index 6ce8953..ad8aa72 100644
 -        result.color1 = vec4<f32>(result.color1.rgb * background.brightness, result.color1.a);
 +        result.color0 = vec4<f32>(brighten(result.color0.rgb, background.brightness), result.color0.a);
 +        result.color1 = vec4<f32>(brighten(result.color1.rgb, background.brightness), result.color1.a);
-         if (background.color_space == 0u) {
-             result.color0 = linear_to_srgba(result.color0);
-             result.color1 = linear_to_srgba(result.color1);
-@@ -464,7 +479,7 @@ fn prepare_background(background: Background) -> PreparedBackground {
+         if (background.color_space == 1u) {
+             result.color0 = linear_srgb_to_oklab(srgba_to_linear(result.color0));
+             result.color1 = linear_srgb_to_oklab(srgba_to_linear(result.color1));
          }
      } else {
          let solid = hsla_to_rgba(background.solid);
@@ -185,10 +184,10 @@ index 0000000..1740c10
 +    return vec4<f32>(extended_srgb_to_linear(color.rgb), color.a);
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_context.rs b/gpui_renderer_wgpu/src/wgpu_context.rs
-index 18d3eee..a5ea39a 100644
+index 91fa9bd..3dfae8d 100644
 --- a/gpui_renderer_wgpu/src/wgpu_context.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_context.rs
-@@ -678,19 +678,9 @@ impl WgpuContext {
+@@ -743,19 +743,9 @@ impl WgpuContext {
          let (device, queue, dual_source_blending, color_atlas_texture_format) =
              Self::create_device(adapter).await?;
          // Test with the configuration the renderer will use, so that it doesn't need to
@@ -212,10 +211,10 @@ index 18d3eee..a5ea39a 100644
          Ok((
              device,
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index d83e1d0..1994596 100644
+index 41e8d24..388fbe7 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-@@ -20,6 +20,8 @@ use std::sync::Arc;
+@@ -19,6 +19,8 @@ use std::sync::Arc;
  mod backdrop;
  mod custom_material;
  mod gpu_timer;
@@ -224,7 +223,7 @@ index d83e1d0..1994596 100644
  mod native_view_hole;
  pub use native_view_hole::{NativeViewSupport, NativeViewsUnsupported};
  
-@@ -130,6 +132,8 @@ pub struct WgpuSurfaceConfig {
+@@ -129,6 +131,8 @@ pub struct WgpuSurfaceConfig {
      /// Mobile platforms may prefer `Mailbox` (triple-buffering) to avoid
      /// blocking in `get_current_texture()` during lifecycle transitions.
      pub preferred_present_mode: Option<wgpu::PresentMode>,
@@ -233,7 +232,7 @@ index d83e1d0..1994596 100644
  }
  
  struct WgpuPipelines {
-@@ -195,6 +199,9 @@ struct RenderTarget<'a> {
+@@ -194,6 +198,9 @@ struct RenderTarget<'a> {
      texture: &'a wgpu::Texture,
      view: &'a wgpu::TextureView,
      copyable: bool,
@@ -243,7 +242,7 @@ index d83e1d0..1994596 100644
  }
  
  struct WgpuBindGroupLayouts {
-@@ -251,6 +258,10 @@ struct WgpuRendererCore {
+@@ -250,6 +257,10 @@ struct WgpuRendererCore {
      dual_source_blending: bool,
      transient_attachments: bool,
      adapter_info: wgpu::AdapterInfo,
@@ -254,7 +253,7 @@ index d83e1d0..1994596 100644
      depth_texture: Option<DepthTexture>,
      /// How far each native view's hole is cut inside the view's bounds, so the platform's
      /// rounding of the view to whole logical pixels can't show a seam. See
-@@ -298,6 +309,11 @@ pub struct WgpuRenderer {
+@@ -293,6 +304,11 @@ pub struct WgpuRenderer {
      compositor_gpu: Option<CompositorGpuHint>,
      state: RendererState,
      surface_config: wgpu::SurfaceConfiguration,
@@ -266,7 +265,7 @@ index d83e1d0..1994596 100644
      atlas: Arc<WgpuAtlas>,
      transparent_alpha_mode: wgpu::CompositeAlphaMode,
      opaque_alpha_mode: wgpu::CompositeAlphaMode,
-@@ -430,7 +446,7 @@ impl WgpuRenderer {
+@@ -479,7 +495,7 @@ impl WgpuRenderer {
      }
  
      /// Returns the surface configuration for `config`, along with the transparent and
@@ -275,15 +274,15 @@ index d83e1d0..1994596 100644
      pub(crate) fn surface_configuration(
          surface: &wgpu::Surface<'_>,
          adapter: &wgpu::Adapter,
-@@ -440,6 +456,7 @@ impl WgpuRenderer {
+@@ -489,6 +505,7 @@ impl WgpuRenderer {
          wgpu::SurfaceConfiguration,
          wgpu::CompositeAlphaMode,
          wgpu::CompositeAlphaMode,
 +        SurfaceOutput,
      )> {
          let surface_caps = surface.get_capabilities(adapter);
-         let preferred_formats = [
-@@ -511,13 +528,19 @@ impl WgpuRenderer {
+         let view_formats_supported = adapter
+@@ -555,13 +572,19 @@ impl WgpuRenderer {
              );
          }
  
@@ -298,15 +297,23 @@ index d83e1d0..1994596 100644
              // where it doesn't (patch 0151).
              usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                  | (surface_caps.usages & wgpu::TextureUsages::COPY_SRC),
--            format: surface_format,
+-            format: formats.texture,
 -            color_space: wgpu::SurfaceColorSpace::Auto,
-+            format: output.format(surface_format),
++            format: output.format(formats.texture),
 +            color_space: output.color_space(),
              width: clamped_width.max(1),
              height: clamped_height.max(1),
              present_mode: config
-@@ -529,7 +552,53 @@ impl WgpuRenderer {
-             view_formats: vec![],
+@@ -570,10 +593,60 @@ impl WgpuRenderer {
+                 .unwrap_or(wgpu::PresentMode::Fifo),
+             desired_maximum_frame_latency: 2,
+             alpha_mode,
+-            view_formats: formats.view_formats(),
++            // A float surface is drawn into as it is.
++            view_formats: match output {
++                SurfaceOutput::Standard => formats.view_formats(),
++                _ => Vec::new(),
++            },
          };
  
 -        Ok((surface_config, transparent_alpha_mode, opaque_alpha_mode))
@@ -360,7 +367,7 @@ index d83e1d0..1994596 100644
      }
  
      fn new_internal(
-@@ -541,13 +610,31 @@ impl WgpuRenderer {
+@@ -585,13 +658,31 @@ impl WgpuRenderer {
          compositor_gpu: Option<CompositorGpuHint>,
          atlas: Arc<WgpuAtlas>,
      ) -> anyhow::Result<Self> {
@@ -397,9 +404,9 @@ index d83e1d0..1994596 100644
 +            chosen
 +        };
  
-         let surface_format = surface_config.format;
+         let surface_format = SurfaceFormats::of(&surface_config).view;
          let alpha_mode = surface_config.alpha_mode;
-@@ -559,6 +646,8 @@ impl WgpuRenderer {
+@@ -603,6 +694,8 @@ impl WgpuRenderer {
              compositor_gpu,
              state: RendererState::Ready { surface, core },
              surface_config,
@@ -408,7 +415,7 @@ index d83e1d0..1994596 100644
              atlas,
              transparent_alpha_mode,
              opaque_alpha_mode,
-@@ -1184,6 +1273,28 @@ impl WgpuRenderer {
+@@ -1234,6 +1327,28 @@ impl WgpuRenderer {
          self.core()?.gpu_timer.as_ref()?.take()
      }
  
@@ -437,20 +444,25 @@ index d83e1d0..1994596 100644
      pub fn gpu_specs(&self) -> Option<GpuSpecs> {
          let adapter_info = &self.core()?.adapter_info;
          Some(GpuSpecs {
-@@ -1289,8 +1400,11 @@ impl WgpuRenderer {
+@@ -1340,8 +1455,16 @@ impl WgpuRenderer {
                  .surface_config
                  .usage
                  .contains(wgpu::TextureUsages::COPY_SRC),
 +            decode_to: None,
          };
 -        if let Err(error) = core.render_frame(scene, target, size, wgpu::Color::TRANSPARENT, None) {
-+        if let Err(error) =
-+            core.render_output(scene, self.output, target, size, wgpu::Color::TRANSPARENT, None)
-+        {
++        if let Err(error) = core.render_output(
++            scene,
++            self.output,
++            target,
++            size,
++            wgpu::Color::TRANSPARENT,
++            None,
++        ) {
              log::error!("{error:#}");
              return false;
          }
-@@ -1430,6 +1544,8 @@ impl WgpuRendererCore {
+@@ -1481,6 +1604,8 @@ impl WgpuRendererCore {
              dual_source_blending,
              transient_attachments: context.supports_transient_attachments(),
              adapter_info: context.adapter.get_info(),
@@ -459,7 +471,7 @@ index d83e1d0..1994596 100644
              depth_texture: None,
              native_view_hole_inset: ScaledPixels(0.),
              backdrops: backdrop::BackdropRenderer::default(),
-@@ -1477,6 +1593,38 @@ impl WgpuRendererCore {
+@@ -1524,6 +1649,38 @@ impl WgpuRendererCore {
          &mut self.resources
      }
  
@@ -498,7 +510,7 @@ index d83e1d0..1994596 100644
      fn render_frame(
          &mut self,
          scene: &Scene,
-@@ -1810,6 +1958,9 @@ impl WgpuRendererCore {
+@@ -1859,6 +2016,9 @@ impl WgpuRendererCore {
              }
          }
          self.backdrops.blit(&mut encoder, target.view);
@@ -508,7 +520,7 @@ index d83e1d0..1994596 100644
          if let Some(timer) = &mut self.gpu_timer {
              timer.end(&mut encoder);
          }
-@@ -2476,6 +2627,7 @@ impl WgpuRenderer {
+@@ -2524,6 +2684,7 @@ impl WgpuRenderer {
              },
              transparent: self.surface_config.alpha_mode != wgpu::CompositeAlphaMode::Opaque,
              preferred_present_mode: Some(self.surface_config.present_mode),
@@ -516,7 +528,7 @@ index d83e1d0..1994596 100644
          };
  
          let surface = if needs_new_context {
-@@ -2565,6 +2717,8 @@ pub struct WgpuHeadlessRenderer {
+@@ -2603,6 +2764,8 @@ pub struct WgpuHeadlessRenderer {
      /// Whether backdrops copy from the render target, as from a copyable surface. Tests clear it to draw the
      /// frames off screen, as on a surface that can't be copied.
      copyable: bool,
@@ -525,8 +537,8 @@ index d83e1d0..1994596 100644
      /// `None` when the device supports neither timestamp nor pipeline statistics queries.
      #[cfg(feature = "bench-support")]
      gpu_frame_profiler: Option<GpuFrameProfiler>,
-@@ -2786,7 +2940,21 @@ impl QueryPool {
- ))]
+@@ -2821,7 +2984,21 @@ impl QueryPool {
+ #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
  impl WgpuHeadlessRenderer {
      pub fn new() -> anyhow::Result<Self> {
 -        let (context, target_format) = WgpuContext::new_headless()?;
@@ -548,7 +560,7 @@ index d83e1d0..1994596 100644
          // The device may be shared with earlier renderers; observe only errors raised from
          // here on, including any while this renderer builds its pipelines.
          let observed_error_generation = context.errors().current_generation();
-@@ -2796,7 +2964,7 @@ impl WgpuHeadlessRenderer {
+@@ -2831,7 +3008,7 @@ impl WgpuHeadlessRenderer {
          let core = WgpuRendererCore::new(
              &context,
              atlas,
@@ -557,7 +569,7 @@ index d83e1d0..1994596 100644
              wgpu::CompositeAlphaMode::Opaque,
          );
  
-@@ -2806,6 +2974,7 @@ impl WgpuHeadlessRenderer {
+@@ -2841,6 +3018,7 @@ impl WgpuHeadlessRenderer {
              render_target: None,
              observed_error_generation,
              copyable: true,
@@ -565,7 +577,7 @@ index d83e1d0..1994596 100644
              #[cfg(feature = "bench-support")]
              gpu_frame_profiler,
          })
-@@ -2890,6 +3059,7 @@ impl WgpuHeadlessRenderer {
+@@ -2925,6 +3103,7 @@ impl WgpuHeadlessRenderer {
              texture: &render_target.texture,
              view: &render_target.view,
              copyable: self.copyable,
@@ -573,16 +585,25 @@ index d83e1d0..1994596 100644
          };
          #[cfg(feature = "bench-support")]
          let recorded_frame = self.gpu_frame_profiler.is_some() && time_on_gpu;
-@@ -2909,7 +3079,7 @@ impl WgpuHeadlessRenderer {
+@@ -2942,9 +3121,14 @@ impl WgpuHeadlessRenderer {
+             _ = time_on_gpu;
+             None
          };
-         let result = self
-             .core
+-        let result = self
+-            .core
 -            .render_frame(scene, target, size, wgpu::Color::BLACK, queries);
-+            .render_output(scene, self.output, target, size, wgpu::Color::BLACK, queries);
++        let result = self.core.render_output(
++            scene,
++            self.output,
++            target,
++            size,
++            wgpu::Color::BLACK,
++            queries,
++        );
          #[cfg(feature = "bench-support")]
          if result.is_err() && recorded_frame {
              if let Some(profiler) = &mut self.gpu_frame_profiler {
-@@ -2923,14 +3093,63 @@ impl WgpuHeadlessRenderer {
+@@ -2958,14 +3142,64 @@ impl WgpuHeadlessRenderer {
      /// Copies the current render target back to the CPU. Dimensions come from the
      /// target texture itself, so the copy can never disagree with what was rendered.
      fn read_image(&mut self) -> anyhow::Result<image::RgbaImage> {
@@ -612,7 +633,8 @@ index d83e1d0..1994596 100644
 +            hdr_output::FLOAT_FORMAT => bytes
 +                .chunks_exact(8)
 +                .map(|texel| {
-+                    let channel = |i: usize| f16_to_f32(u16::from_le_bytes([texel[i], texel[i + 1]]));
++                    let channel =
++                        |i: usize| f16_to_f32(u16::from_le_bytes([texel[i], texel[i + 1]]));
 +                    [channel(0), channel(2), channel(4), channel(6)]
 +                })
 +                .collect(),
@@ -647,7 +669,7 @@ index d83e1d0..1994596 100644
              .ok_or_else(|| anyhow::anyhow!("Headless render target row size overflowed"))?;
          let padded_bytes_per_row = bytes_per_row
              .checked_next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-@@ -3020,15 +3239,25 @@ impl WgpuHeadlessRenderer {
+@@ -3055,15 +3289,25 @@ impl WgpuHeadlessRenderer {
          }
          drop(mapped_data);
          readback_buffer.unmap();
@@ -681,7 +703,7 @@ index d83e1d0..1994596 100644
      }
  }
  
-@@ -3195,6 +3424,7 @@ mod tests {
+@@ -3246,6 +3490,7 @@ mod tests {
  
      mod backdrop;
      mod custom_material;
@@ -689,7 +711,7 @@ index d83e1d0..1994596 100644
      mod native_view_hole;
      use gpui::{
          BorderStyle, ColorSpace, ContentMask, Corners, Edges, Hsla, MonochromeSprite, PathCurve,
-@@ -3573,7 +3803,8 @@ mod tests {
+@@ -3548,7 +3793,8 @@ mod tests {
                  19.0_f32.to_bits(),
                  20.0_f32.to_bits(),
                  21.0_f32.to_bits(),

@@ -15,10 +15,10 @@ Tests: `test_write_a11y_info_custom_actions`; parallax-widgets' list tests drive
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 9056b6e..565f832 100644
+index 06f9a51..09e4273 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -1673,6 +1673,29 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+@@ -1694,6 +1694,29 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -48,7 +48,7 @@ index 9056b6e..565f832 100644
      /// Set this element to focusable.
      fn focusable(mut self) -> Self {
          self.interactivity().focusable = true;
-@@ -2410,6 +2433,8 @@ pub(crate) struct AriaProperties {
+@@ -2455,6 +2478,8 @@ pub(crate) struct AriaProperties {
      pub(crate) live: Option<accesskit::Live>,
      pub(crate) form: crate::window::a11y::form::FormProperties,
      pub(crate) controls: SmallVec<[SharedString; 1]>,
@@ -57,7 +57,7 @@ index 9056b6e..565f832 100644
  }
  
  /// The interactivity struct. Powers all of the general-purpose
-@@ -4180,6 +4205,12 @@ impl Interactivity {
+@@ -4266,6 +4291,12 @@ impl Interactivity {
          for (action, _) in &self.a11y_action_listeners {
              node.add_action(*action);
          }
@@ -70,7 +70,7 @@ index 9056b6e..565f832 100644
      }
  }
  
-@@ -5960,6 +5991,24 @@ mod tests {
+@@ -6281,6 +6312,24 @@ mod tests {
          assert_eq!(node.position_in_set(), Some(0));
      }
  

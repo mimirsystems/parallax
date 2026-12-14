@@ -423,10 +423,10 @@ index 5a5f5bb..41b0528 100644
              assert_eq!(layout.placements, placements, "{name}");
              assert_eq!(layout.stacking, restacked, "{name}");
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 2185695..cfb9b76 100644
+index b3a2ea5..0c4c962 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -1432,6 +1432,10 @@ impl PlatformWindow for IosWindow {
+@@ -1438,6 +1438,10 @@ impl PlatformWindow for IosWindow {
          unsafe { native_views::attach(&self.state, id, view) }
      }
  
@@ -663,24 +663,25 @@ index 0e74139..33eb6c0 100644
                      container.setHidden(false);
                  }
                  None => container.setHidden(true),
-@@ -214,17 +309,27 @@ fn apply_layout(
+@@ -214,16 +309,26 @@ fn apply_layout(
              colour_host(host, background.filter(|_| window.rotation.get().shows_background()));
          }
      });
 -    UIView::performWithoutAnimation(&place, objc2::MainThreadMarker::from(gpui_view));
 -    if let (Some(containers), Some(superview)) = (stacking, &host) {
-+    UIView::performWithoutAnimation(&place, mtm);
-+    if let (Some((grouped, beneath, above)), Some(superview)) = (stacking, &host) {
-+        for (group, container) in grouped {
-+            group.bringSubviewToFront(&container);
-+        }
-         // Each one goes directly below GPUI's view, so the last inserted, which
+-        // Each one goes directly below GPUI's view, so the last inserted, which
 -        // was painted last, ends up in front.
 -        for container in containers {
 -            // SAFETY: Both views are live and in `superview`, on the main thread.
 -            let _: () = unsafe {
 -                msg_send![&**superview, insertSubview: &*container, belowSubview: gpui_view]
 -            };
++    UIView::performWithoutAnimation(&place, mtm);
++    if let (Some((grouped, beneath, above)), Some(superview)) = (stacking, &host) {
++        for (group, container) in grouped {
++            group.bringSubviewToFront(&container);
+         }
++        // Each one goes directly below GPUI's view, so the last inserted, which
 +        // was painted last, ends up in front. Directly above it, the first
 +        // inserted does.
 +        for (container, _) in beneath {
@@ -688,22 +689,21 @@ index 0e74139..33eb6c0 100644
 +        }
 +        for (container, _) in above.into_iter().rev() {
 +            superview.insertSubview_aboveSubview(&container, gpui_view);
-         }
-     }
++        }
++    }
 +    let empty: Vec<_> = (window.native_views.borrow_mut().groups)
 +        .extract_if(.., |group| group.clip.subviews().is_empty())
 +        .collect();
 +    for group in empty {
 +        group.clip.removeFromSuperview();
-+    }
+     }
  }
  
- /// Gives GPUI's host view the views' gap colour, or none.
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index f082c15..8fa59a4 100644
+index 74ac4b3..ea6f084 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
-@@ -2309,6 +2309,10 @@ impl PlatformWindow for MacWindow {
+@@ -2335,6 +2335,10 @@ impl PlatformWindow for MacWindow {
          unsafe { native_views::attach(&self.0, id, view) }
      }
  
@@ -983,14 +983,14 @@ index edf6a6e..9823bf4 100644
 +            let above = (back_to_front.iter())
 +                .filter(|(_, layer)| *layer == NativeViewStacking::AboveGpuiContent)
 +                .map(|(view, _)| Retained::as_ptr(view))
-+                .collect();
+                 .collect();
 +            let front_to_back = (back_to_front.iter().rev())
 +                .map(|(view, _)| Retained::as_ptr(view))
 +                .collect();
 +            let attached = (views.views.iter().map(|attached| &attached.container))
 +                .chain(views.groups.iter().map(|group| &group.clip))
 +                .map(Retained::as_ptr)
-                 .collect();
++                .collect();
 +            let superviews: Vec<_> = views.groups.iter().map(|group| group.clip.clone()).collect();
              lock.native_views.stacking = stacking;
 -            Stacking {

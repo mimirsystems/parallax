@@ -15,10 +15,10 @@ Test: `native_view_placement::tests` (one table per function).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index b7cf7ae..19bbc1e 100644
+index f436ae0..953a432 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -81,6 +81,7 @@ pub use a11y::A11ySubtreeBuilder;
+@@ -83,6 +83,7 @@ pub use a11y::A11ySubtreeBuilder;
  use native_view::NativeViewState;
  pub use native_view::{NativeView, NativeViewId};
  mod native_view_input;

@@ -40,7 +40,7 @@ index b382b62..0f89262 100644
  
  /// Makes the host for each window the platform opens.
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index db15683..8130f73 100644
+index cbc7c33..9cbb619 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -53,7 +53,7 @@ mod webgpu_canvas_probe;
@@ -126,10 +126,10 @@ index 514659d..b0d8769 100644
      fn report_native_view_focus(&self) {
          let focused = self.native_views.layer.borrow().as_ref().and_then(|layer| {
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index f9a0fe5..bda6bac 100644
+index 3189757..d123f1a 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -1192,6 +1192,12 @@ impl PlatformWindow for WebWindow {
+@@ -1200,6 +1200,12 @@ impl PlatformWindow for WebWindow {
          }
      }
  

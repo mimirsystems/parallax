@@ -28,7 +28,7 @@ them back through `WebMessageReceived`), and GPUI draws 0 frames per second whil
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index 526b861..a77e790 100644
+index f97cede..11e3734 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
 @@ -43,11 +43,12 @@ impl NativeViewId {
@@ -71,10 +71,10 @@ index 526b861..a77e790 100644
      /// made on the window's own `wl_display`, with no role, no `wp_viewport`
      /// and no subsurfaces of its own; GPUI makes it a subsurface of the window
 diff --git a/gpui_platform_windows/src/events.rs b/gpui_platform_windows/src/events.rs
-index af770b8..1a7087c 100644
+index 825cb31..ca26cd6 100644
 --- a/gpui_platform_windows/src/events.rs
 +++ b/gpui_platform_windows/src/events.rs
-@@ -1580,6 +1580,8 @@ impl WindowsWindowInner {
+@@ -1721,6 +1721,8 @@ impl WindowsWindowInner {
          if let Err(err) = graphics.recover_renderer(&mut self.state.renderer.borrow_mut()) {
              panic!("Device lost: {err}");
          }
@@ -84,7 +84,7 @@ index af770b8..1a7087c 100644
          // from the forced WM_GPUI_FORCE_UPDATE_WINDOW or a stray WM_PAINT in
          // between) is treated as a forced render so it both clears
 diff --git a/gpui_platform_windows/src/gpui_platform_windows.rs b/gpui_platform_windows/src/gpui_platform_windows.rs
-index 56371e1..6298c97 100644
+index ab3314d..7a78fc9 100644
 --- a/gpui_platform_windows/src/gpui_platform_windows.rs
 +++ b/gpui_platform_windows/src/gpui_platform_windows.rs
 @@ -13,6 +13,7 @@ mod graphics;
@@ -203,10 +203,10 @@ index 0000000..f11a2bd
 +    window_from_hwnd(HWND(handle.hwnd.get() as _))
 +}
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 951887e..4e3a77d 100644
+index e853b35..2f7ee74 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -1060,7 +1060,8 @@ impl PlatformWindow for WindowsWindow {
+@@ -1078,7 +1078,8 @@ impl PlatformWindow for WindowsWindow {
      }
  
      /// `view` is any COM object `IDCompositionVisual::SetContent` takes, usually a composition swap chain the app
@@ -217,7 +217,7 @@ index 951887e..4e3a77d 100644
          &self,
          id: NativeViewId,
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index c4001b6..43d8139 100644
+index 9382cdd..8ec21f0 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
 @@ -455,7 +455,7 @@ impl D3D11Renderer {

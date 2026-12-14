@@ -17,10 +17,10 @@ lines), gpui.rs module (2), prelude (1), div.rs two calls.
 
 Upstream could take it as is (no platform-specific behaviour). Upstream PR: not filed (filing paused, patch rule 14).
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 33ecdf8..38a21ea 100644
+index 09e4273..7090d8e 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -2756,7 +2756,8 @@ impl Interactivity {
+@@ -2768,7 +2768,8 @@ impl Interactivity {
                  }
  
                  window.with_text_style(style.text_style().cloned(), |window| {
@@ -30,7 +30,7 @@ index 33ecdf8..38a21ea 100644
                          style.overflow_mask(bounds, window.rem_size()),
                          |window| {
                              let hitbox = if self.should_insert_hitbox(&style, window, cx) {
-@@ -3001,7 +3002,8 @@ impl Interactivity {
+@@ -3015,7 +3016,8 @@ impl Interactivity {
                      tab_group = self.tab_index;
                  }
  
@@ -41,10 +41,10 @@ index 33ecdf8..38a21ea 100644
                          window.with_text_style(style.text_style().cloned(), |window| {
                              window.with_content_mask(
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index 2c643ce..d39ab3b 100644
+index beb9d9a..af443ab 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -62,6 +62,7 @@ mod shared_uri;
+@@ -69,6 +69,7 @@ mod shared_uri;
  mod spring;
  mod status_bar;
  mod style;
@@ -52,7 +52,7 @@ index 2c643ce..d39ab3b 100644
  mod styled;
  mod subscription;
  mod svg_renderer;
-@@ -169,6 +170,7 @@ pub use scene::*;
+@@ -161,6 +162,7 @@ pub use scene::*;
  pub use shared_uri::*;
  pub use spring::*;
  pub use style::*;
@@ -72,7 +72,7 @@ index b5185a2..c32250e 100644
 +    StyledTransform, TaskExt as _, VisualContext, util::FluentBuilder,
  };
 diff --git a/gpui/src/style.rs b/gpui/src/style.rs
-index a41b696..0a208f9 100644
+index 4bc8e52..58ef48c 100644
 --- a/gpui/src/style.rs
 +++ b/gpui/src/style.rs
 @@ -11,7 +11,7 @@ use crate::{
@@ -81,7 +81,7 @@ index a41b696..0a208f9 100644
  };
 -use crate::{Backdrop, CornerShape};
 +use crate::{Backdrop, CornerShape, StyleTransform, StyleTransformRefinement};
- use gpui_util::collections::FxHashSet;
+ use gpui_util::{canonical_float_bits, collections::FxHashSet};
  use refineable::Refineable;
  use schemars::JsonSchema;
 @@ -312,6 +312,10 @@ pub struct Style {
@@ -95,7 +95,7 @@ index a41b696..0a208f9 100644
      /// The grid columns of this element
      /// Roughly equivalent to the Tailwind `grid-cols-<number>`
      pub grid_cols: Option<GridTemplate>,
-@@ -835,6 +839,7 @@ impl Default for Style {
+@@ -856,6 +860,7 @@ impl Default for Style {
              text: TextStyleRefinement::default(),
              mouse_cursor: None,
              opacity: None,

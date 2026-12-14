@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui-macros"
-version = "0.3.1-gpui.20261209.g322df1c"
+version = "0.3.1-gpui.20261214.gdbda355"
 build = false
 publish = true
 autolib = false
@@ -86,6 +86,9 @@ type_complexity = "allow"
 [lints.clippy.style]
 level = "allow"
 priority = -1
+
+[lints.rust]
+unreachable_pub = "warn"
 
 [lints.rust.unexpected_cfgs]
 level = "allow"

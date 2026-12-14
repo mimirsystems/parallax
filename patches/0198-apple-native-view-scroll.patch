@@ -81,10 +81,10 @@ index 0000000..0e664a5
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 8c87db2..a2d56ec 100644
+index 65bf865..21bba85 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -1494,6 +1494,15 @@ impl PlatformWindow for IosWindow {
+@@ -1500,6 +1500,15 @@ impl PlatformWindow for IosWindow {
          self.hit_test_callback.set(callback);
      }
  
@@ -231,10 +231,10 @@ index f88a4e9..2999cfe 100644
      }
  }
 diff --git a/gpui_platform_macos/Cargo.toml b/gpui_platform_macos/Cargo.toml
-index dee2568..7eae678 100644
+index 3cb74db..66c1316 100644
 --- a/gpui_platform_macos/Cargo.toml
 +++ b/gpui_platform_macos/Cargo.toml
-@@ -147,6 +147,7 @@ features = [
+@@ -148,6 +148,7 @@ features = [
      "NSApplication",
      "NSButton",
      "NSCell",
@@ -242,7 +242,7 @@ index dee2568..7eae678 100644
      "NSColor",
      "NSControl",
      "NSCursor",
-@@ -165,6 +166,7 @@ features = [
+@@ -166,6 +167,7 @@ features = [
      "NSRunningApplication",
      "NSSavePanel",
      "NSScreen",
@@ -251,7 +251,7 @@ index dee2568..7eae678 100644
      "NSTrackingArea",
      "NSView",
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index 8fa59a4..1fec675 100644
+index ea6f084..6ee843c 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
 @@ -75,6 +75,7 @@ use std::{
@@ -262,7 +262,7 @@ index 8fa59a4..1fec675 100644
  mod native_views;
  mod prompt_buttons;
  mod touch;
-@@ -2324,6 +2325,19 @@ impl PlatformWindow for MacWindow {
+@@ -2350,6 +2351,19 @@ impl PlatformWindow for MacWindow {
          self.0.lock().native_views.hit_test_callback = Some(callback);
      }
  
@@ -284,7 +284,7 @@ index 8fa59a4..1fec675 100644
      }
 diff --git a/gpui_platform_macos/src/window/native_view_scroll.rs b/gpui_platform_macos/src/window/native_view_scroll.rs
 new file mode 100644
-index 0000000..0254059
+index 0000000..ce02162
 --- /dev/null
 +++ b/gpui_platform_macos/src/window/native_view_scroll.rs
 @@ -0,0 +1,173 @@
@@ -369,7 +369,7 @@ index 0000000..0254059
 +        // AppKit's copy of a finger's drag, which GPUI shares with the view as a touch (touch_recognizer.rs).
 +        _ if touching => None,
 +        Some(PlatformInput::Scroll(scroll)) => Some(WheelScrollStep {
-+            time_stamp: uptime_instant(native_event.timestamp()).unwrap_or_else(Instant::now),
++            timestamp: uptime_instant(native_event.timestamp()).unwrap_or_else(Instant::now),
 +            position: scroll.position,
 +            delta: scroll.delta.pixel_delta(px(1.)),
 +            modifiers: scroll.modifiers,

@@ -310,7 +310,7 @@ index 0000000..a679e63
 +    }
 +}
 diff --git a/gpui_platform_macos/src/window/native_views.rs b/gpui_platform_macos/src/window/native_views.rs
-index 0f551ca..bd5dbea 100644
+index ac7407c..0ad5f4b 100644
 --- a/gpui_platform_macos/src/window/native_views.rs
 +++ b/gpui_platform_macos/src/window/native_views.rs
 @@ -15,9 +15,10 @@ use super::{
@@ -326,7 +326,7 @@ index 0f551ca..bd5dbea 100644
  use objc2::{
      class, msg_send,
      rc::Retained,
-@@ -92,50 +93,6 @@ struct AttachedView {
+@@ -96,50 +97,6 @@ struct AttachedView {
      placement: Option<Placement>,
  }
  
@@ -377,7 +377,7 @@ index 0f551ca..bd5dbea 100644
  impl NativeViews {
      fn shown(&self, id: NativeViewId) -> Option<&AttachedView> {
          self.views
-@@ -335,12 +292,7 @@ pub(super) fn update_background(state: &mut MacWindowState, scene: &Scene) {
+@@ -345,12 +302,7 @@ pub(super) fn update_background(state: &mut MacWindowState, scene: &Scene) {
      if state.background_appearance != WindowBackgroundAppearance::Opaque {
          return;
      }
@@ -391,7 +391,7 @@ index 0f551ca..bd5dbea 100644
      if state.native_views.background == background {
          return;
      }
-@@ -360,62 +312,27 @@ fn background_color(color: Option<Rgba>) -> Retained<NSColor> {
+@@ -370,62 +322,27 @@ fn background_color(color: Option<Rgba>) -> Retained<NSColor> {
      NSColor::colorWithSRGBRed_green_blue_alpha(r as f64, g as f64, b as f64, 1.)
  }
  
@@ -469,7 +469,7 @@ index 0f551ca..bd5dbea 100644
  }
  
  /// Applies a planned layout. The window state must be unlocked, because AppKit
-@@ -1435,42 +1352,6 @@ extern "C" fn resign_first_responder(this: &AnyObject, _: Sel) -> Bool {
+@@ -1469,42 +1386,6 @@ extern "C" fn resign_first_responder(this: &AnyObject, _: Sel) -> Bool {
  #[cfg(test)]
  mod tests {
      use super::*;

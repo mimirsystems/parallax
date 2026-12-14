@@ -32,10 +32,10 @@ view on Linux (xuckless/parallax#1). The window's surface and frame commit are p
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_linux/src/linux/wayland/client.rs b/gpui_platform_linux/src/linux/wayland/client.rs
-index d372e4a..75c4c73 100644
+index b0b4f44..296ce14 100644
 --- a/gpui_platform_linux/src/linux/wayland/client.rs
 +++ b/gpui_platform_linux/src/linux/wayland/client.rs
-@@ -38,7 +38,7 @@ use wayland_client::{
+@@ -39,7 +39,7 @@ use wayland_client::{
      Connection, Dispatch, Proxy, QueueHandle, delegate_noop,
      protocol::{
          wl_buffer, wl_compositor, wl_keyboard, wl_pointer, wl_registry, wl_seat, wl_shm,
@@ -44,16 +44,16 @@ index d372e4a..75c4c73 100644
      },
  };
  use wayland_protocols::ext::background_effect::v1::client::{
-@@ -254,6 +254,8 @@ pub struct Globals {
-     pub shm: wl_shm::WlShm,
-     pub seat: wl_seat::WlSeat,
-     pub viewporter: Option<wp_viewporter::WpViewporter>,
+@@ -255,6 +255,8 @@ pub(crate) struct Globals {
+     pub(super) shm: wl_shm::WlShm,
+     pub(super) seat: wl_seat::WlSeat,
+     pub(super) viewporter: Option<wp_viewporter::WpViewporter>,
 +    /// Makes native views subsurfaces of their windows.
 +    pub subcompositor: Option<wl_subcompositor::WlSubcompositor>,
-     pub fractional_scale_manager:
+     pub(super) fractional_scale_manager:
          Option<wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1>,
-     pub decoration_manager: Option<zxdg_decoration_manager_v1::ZxdgDecorationManagerV1>,
-@@ -307,6 +309,7 @@ impl Globals {
+     pub(super) decoration_manager: Option<zxdg_decoration_manager_v1::ZxdgDecorationManagerV1>,
+@@ -308,6 +310,7 @@ impl Globals {
                  .bind(&qh, 1..=6, ())
                  .context("Wayland compositor does not provide xdg_wm_base")?,
              viewporter: globals.bind(&qh, 1..=1, ()).ok(),
@@ -61,7 +61,7 @@ index d372e4a..75c4c73 100644
              fractional_scale_manager: globals.bind(&qh, 1..=1, ()).ok(),
              decoration_manager: globals.bind(&qh, 1..=1, ()).ok(),
              layer_shell: globals.bind(&qh, 1..=5, ()).ok(),
-@@ -1718,6 +1721,8 @@ delegate_noop!(WaylandClientStatePtr: ignore zwp_text_input_manager_v3::ZwpTextI
+@@ -1706,6 +1709,8 @@ delegate_noop!(WaylandClientStatePtr: ignore zwp_text_input_manager_v3::ZwpTextI
  delegate_noop!(WaylandClientStatePtr: ignore org_kde_kwin_blur::OrgKdeKwinBlur);
  delegate_noop!(WaylandClientStatePtr: ignore wp_viewporter::WpViewporter);
  delegate_noop!(WaylandClientStatePtr: ignore wp_viewport::WpViewport);
@@ -71,10 +71,10 @@ index d372e4a..75c4c73 100644
  impl Dispatch<WlCallback, ObjectId> for WaylandClientStatePtr {
      fn event(
 diff --git a/gpui_platform_linux/src/linux/wayland/window.rs b/gpui_platform_linux/src/linux/wayland/window.rs
-index d9f79c7..e76706a 100644
+index 5ccc6ed..c1d0af7 100644
 --- a/gpui_platform_linux/src/linux/wayland/window.rs
 +++ b/gpui_platform_linux/src/linux/wayland/window.rs
-@@ -33,6 +33,8 @@ use wayland_protocols_plasma::blur::client::org_kde_kwin_blur;
+@@ -34,6 +34,8 @@ use wayland_protocols_plasma::blur::client::org_kde_kwin_blur;
  use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1;
  
  use crate::linux::wayland::{display::WaylandDisplay, serial::SerialKind};
@@ -83,15 +83,15 @@ index d9f79c7..e76706a 100644
  use crate::linux::{Globals, Output, PendingActivation, WaylandClientStatePtr, get_window};
  use gpui::{
      AnyWindowHandle, Bounds, Capslock, Corners, Decorations, DevicePixels, ExternalDragPayload,
-@@ -143,6 +145,7 @@ pub struct WaylandWindowState {
+@@ -144,6 +146,7 @@ pub(super) struct WaylandWindowState {
      client_inset: Option<Pixels>,
      client_corner_radii: Corners<Pixels>,
      accesskit_adapter: Option<accesskit_unix::Adapter>,
 +    native_views: native_view::NativeViews,
  }
  
- pub enum WaylandSurfaceState {
-@@ -644,6 +647,7 @@ impl WaylandWindowState {
+ pub(super) enum WaylandSurfaceState {
+@@ -688,6 +691,7 @@ impl WaylandWindowState {
              client_inset: None,
              client_corner_radii: Corners::default(),
              accesskit_adapter: None,
@@ -99,7 +99,7 @@ index d9f79c7..e76706a 100644
          })
      }
  
-@@ -2048,7 +2052,23 @@ impl PlatformWindow for WaylandWindow {
+@@ -2089,7 +2093,23 @@ impl PlatformWindow for WaylandWindow {
          self.0.callbacks.borrow_mut().button_layout_changed = Some(callback);
      }
  
@@ -123,7 +123,7 @@ index d9f79c7..e76706a 100644
          let mut state = self.borrow_mut();
          let state = &mut *state;
          let Some(renderer) = &mut state.renderer else {
-@@ -2083,16 +2103,18 @@ impl PlatformWindow for WaylandWindow {
+@@ -2124,16 +2144,18 @@ impl PlatformWindow for WaylandWindow {
              let callback = state.surface.frame(&state.globals.qh, state.surface.id());
              state.pending_frame_callback = Some(callback);
          }
@@ -147,7 +147,7 @@ index d9f79c7..e76706a 100644
          }
      }
  
-@@ -2494,6 +2516,7 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
+@@ -2470,6 +2492,7 @@ fn update_window(mut state: RefMut<WaylandWindowState>) {
              area.size.width,
              area.size.height,
          );

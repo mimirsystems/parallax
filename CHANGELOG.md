@@ -22,6 +22,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its
+  breaking changes reach apps that use those APIs: see Migration below.
 - `list` and `uniform_list` overscroll as `div` scroll containers do (a bounce on iOS and macOS, a stretch on Android),
   and only one of several nested scroll views moves with a pan ([overscroll-lists.md](docs/overscroll-lists.md)).
 
@@ -63,6 +65,26 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-inlay-pdf` (web): a page index cannot overflow its `#page=`; `parallax-inlay-video` (web): an empty
   title and artist clear the OS controls; `parallax-inlay-camera` (web): the barcode scanner stops with the
   camera.
+
+### Migration
+
+From GPUI `dbda355`; its [release notes](https://github.com/zed-industries/gpui/tree/dbda355/release_notes/breaking) have
+the full steps. An app that uses none of these changes nothing.
+
+| Before | After |
+|---|---|
+| `TouchEvent::time_stamp`, `.with_time_stamp(..)` (ours) | `TouchEvent::timestamp`, `.with_timestamp(..)` (GPUI's own field now) |
+| `FontFeatures(Arc::new(vec![("tnum".into(), 1)]))`, `.0` | `FontFeatures::new([(name.parse::<FontFeatureTag>()?, 1)])`, `.tag_value_list()` |
+| `let task: Task<()> = executor.timer(d)` | a `Timer`: `.await` as before, or `executor.spawn(executor.timer(d))` for a task |
+| `BackgroundExecutor::scoped`, `scoped_priority` | owned inputs in `spawn`ed tasks, awaited together |
+| `WindowParams::bounds` (an own backend) | `window_bounds`, applied before `open_window` returns |
+| `guess_compositor` (Linux) | `App::compositor_name` |
+| Font families `.ZedSans`, `.ZedMono`, `Zed Plex Sans`, `Zed Plex Mono` | `IBM Plex Sans`, `Lilex` |
+| Feature `screen-capture` and its APIs | a capture library of the app's own |
+| Feature `windows-manifest` on GPUI | the same feature on the Windows backend; on by default as before |
+| `Underline { pad, .. }` | `wave_thickness` |
+| A custom element that aligns its text only in paint | align in prepaint; `line_clamp` counts hard line breaks too |
+| `env_logger::init()` inside a `#[gpui::test]` | `try_init()`, or nothing: the macro installs one |
 
 ## [0.9.0] - 2026-12-12
 

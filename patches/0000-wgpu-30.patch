@@ -2,10 +2,10 @@ wgpu: stay on wgpu 30 (Parallax 0.7.0's) until the next breaking line.
 
 What: `gpui_renderer_wgpu` depends on wgpu 30.0.1 instead of 31.0.1. Its code follows: the wgpu 31 API upstream's
 bump took on (zed-industries/gpui 9de60b30, Zed #67966) is undone (the `texture_binding_view_dimension` field of
-five texture descriptors; `Queue::submit`'s `Result`, as wgpu 30 returns the `SubmissionIndex` itself, at the frame
+the texture descriptors; `Queue::submit`'s `Result`, as wgpu 30 returns the `SubmissionIndex` itself, at the frame
 query and headless readback submissions), and so is the newer wgpu API GPUI used before it, from a wgpu git revision,
-exactly as the gpui-pre 0.3.16 snapshot Parallax 0.7.0 shipped on adapted it (`default_queue` dropped from the two
-device descriptors; `TextureFormat::is_srgb` for `has_srgb_suffix`). Patches that add texture descriptors write them in
+exactly as the gpui-pre 0.3.16 snapshot Parallax 0.7.0 shipped on adapted it (`default_queue` dropped from the
+device descriptors; `TextureFormat::is_srgb` for `has_srgb_suffix`, in `SurfaceFormats` too). Patches that add texture descriptors write them in
 wgpu 30's form.
 
 Why: wgpu reaches apps. `gpui_renderer_wgpu` re-exports it (`pub use wgpu`), `parallax::android::gpu_backends()`
@@ -16,9 +16,10 @@ takes wgpu 31 with its fixes (Vulkan surface, WebGL resize, WebGPU transparency)
 Upstream: not for filing (it undoes an upstream change on purpose).
 
 diff --git a/gpui_renderer_wgpu/Cargo.toml b/gpui_renderer_wgpu/Cargo.toml
+index 44b9f6a..f3dc861 100644
 --- a/gpui_renderer_wgpu/Cargo.toml
 +++ b/gpui_renderer_wgpu/Cargo.toml
-@@ -134,7 +134,7 @@
+@@ -135,7 +135,7 @@ default-features = false
  version = "1.10"
  
  [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.wgpu]
@@ -27,7 +28,7 @@ diff --git a/gpui_renderer_wgpu/Cargo.toml b/gpui_renderer_wgpu/Cargo.toml
  features = [
      "std",
      "metal",
-@@ -146,7 +146,7 @@
+@@ -147,7 +147,7 @@ features = [
  default-features = false
  
  [target.'cfg(not(any(target_os = "linux", target_os = "freebsd")))'.dependencies.wgpu]
@@ -36,7 +37,7 @@ diff --git a/gpui_renderer_wgpu/Cargo.toml b/gpui_renderer_wgpu/Cargo.toml
  default-features = true
  
  [target.'cfg(target_family = "wasm")'.dependencies.js-sys]
-@@ -157,7 +157,7 @@
+@@ -158,7 +158,7 @@ version = "0.3"
  features = ["HtmlCanvasElement"]
  
  [target.'cfg(target_family = "wasm")'.dependencies.wgpu]
@@ -46,9 +47,10 @@ diff --git a/gpui_renderer_wgpu/Cargo.toml b/gpui_renderer_wgpu/Cargo.toml
  default-features = false
  
 diff --git a/gpui_renderer_wgpu/src/wgpu_atlas.rs b/gpui_renderer_wgpu/src/wgpu_atlas.rs
+index d0e6504..42c8ac5 100644
 --- a/gpui_renderer_wgpu/src/wgpu_atlas.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_atlas.rs
-@@ -461,7 +461,6 @@
+@@ -461,7 +461,6 @@ impl WgpuAtlasTextures {
              format,
              usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
              view_formats: &[],
@@ -56,7 +58,7 @@ diff --git a/gpui_renderer_wgpu/src/wgpu_atlas.rs b/gpui_renderer_wgpu/src/wgpu_
          });
  
          let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-@@ -702,7 +701,6 @@
+@@ -702,7 +701,6 @@ mod tests {
                      memory_hints: wgpu::MemoryHints::MemoryUsage,
                      trace: wgpu::Trace::Off,
                      experimental_features: wgpu::ExperimentalFeatures::disabled(),
@@ -65,9 +67,10 @@ diff --git a/gpui_renderer_wgpu/src/wgpu_atlas.rs b/gpui_renderer_wgpu/src/wgpu_
                  .await
                  .map_err(|error| anyhow::anyhow!("failed to request device: {error}"))?;
 diff --git a/gpui_renderer_wgpu/src/wgpu_context.rs b/gpui_renderer_wgpu/src/wgpu_context.rs
+index d4b7d5c..b420875 100644
 --- a/gpui_renderer_wgpu/src/wgpu_context.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_context.rs
-@@ -475,7 +475,6 @@
+@@ -466,7 +466,6 @@ impl WgpuContext {
                  memory_hints: wgpu::MemoryHints::MemoryUsage,
                  trace: wgpu::Trace::Off,
                  experimental_features: wgpu::ExperimentalFeatures::disabled(),
@@ -76,18 +79,28 @@ diff --git a/gpui_renderer_wgpu/src/wgpu_context.rs b/gpui_renderer_wgpu/src/wgp
              .await
              .map_err(|e| anyhow::anyhow!("Failed to create wgpu device: {e}"))?;
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+index 9e9c56c..2be7a32 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-@@ -410,7 +410,7 @@
-                 surface_caps
-                     .formats
+@@ -294,7 +294,7 @@ impl SurfaceFormats {
+                 available
                      .iter()
+                     .copied()
 -                    .find(|format| !format.has_srgb_suffix())
 +                    .find(|format| !format.is_srgb())
-                     .copied()
-             })
-             .or_else(|| surface_caps.formats.first().copied())
-@@ -709,7 +709,6 @@
+             });
+         if let Some(format) = non_srgb {
+             return Some(Self {
+@@ -465,7 +465,7 @@ impl WgpuRenderer {
+                     adapter.get_info().name
+                 )
+             })?;
+-        if formats.view.has_srgb_suffix() {
++        if formats.view.is_srgb() {
+             warn!(
+                 "Surface only supports sRGB formats and can't be drawn through a non-sRGB view; \
+                  colors will be too light"
+@@ -760,7 +760,6 @@ impl WgpuRendererCore {
              format: wgpu::TextureFormat::Rgba32Uint,
              usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
              view_formats: &[],
@@ -95,7 +108,7 @@ diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wg
          });
          let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
          let capacity = u64::from(width) * u64::from(height) * INSTANCE_TEXTURE_TEXEL_SIZE;
-@@ -1605,7 +1604,6 @@
+@@ -1654,7 +1653,6 @@ impl WgpuRendererCore {
                  format: DEPTH_FORMAT,
                  usage,
                  view_formats: &[],
@@ -103,7 +116,7 @@ diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wg
              });
          let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
          self.depth_texture = Some(DepthTexture { texture, view });
-@@ -2491,9 +2489,7 @@
+@@ -2530,9 +2528,7 @@ impl QueryPool {
              remaining -= queries;
          }
          encoder.copy_buffer_to_buffer(&resolve_buffer, 0, &readback_buffer, 0, size);
@@ -114,7 +127,7 @@ diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wg
          let (sender, receiver) = std::sync::mpsc::channel();
          readback_buffer
              .slice(..)
-@@ -2581,7 +2577,6 @@
+@@ -2617,7 +2613,6 @@ impl WgpuHeadlessRenderer {
                  format: self.core.target_format,
                  usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                  view_formats: &[],
@@ -122,7 +135,7 @@ diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wg
              });
          let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
          self.render_target = Some(HeadlessRenderTarget { texture, view });
-@@ -2711,8 +2706,7 @@
+@@ -2747,8 +2742,7 @@ impl WgpuHeadlessRenderer {
              .core
              .resources
              .queue

@@ -23,14 +23,14 @@ the crate's own (iOS).
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/src/ios/events.rs b/gpui_platform_ios/src/ios/events.rs
-index 7205282..8401097 100644
+index 4a5b9f3..62316cc 100644
 --- a/gpui_platform_ios/src/ios/events.rs
 +++ b/gpui_platform_ios/src/ios/events.rs
-@@ -75,8 +75,45 @@ pub fn touch_phase(touch: &UITouch) -> TouchPhase {
+@@ -78,8 +78,45 @@ pub(super) fn touch_phase(touch: &UITouch) -> TouchPhase {
      }
  }
  
--pub fn touch_id(touch: &UITouch) -> TouchId {
+-pub(super) fn touch_id(touch: &UITouch) -> TouchId {
 -    TouchId(touch as *const UITouch as usize as u64)
 +// Ported from flutter/flutter engine/src/flutter/lib/ui/window/pointer_data_packet_converter.cc
 +// (`UpdatePointerIdentifier`: each down takes `++pointer_`, kept until the device's up or cancel erases its state)
@@ -41,7 +41,7 @@ index 7205282..8401097 100644
 +/// finished touch's object, and so its address, for a later touch, so an address names a touch only while it is
 +/// live: each began touch takes the next id (from 0, wrapping) and gives it up when it ends or is cancelled.
 +#[derive(Debug, Default)]
-+pub struct TouchIds {
++pub(crate) struct TouchIds {
 +    next: u64,
 +    live: Vec<(usize, TouchId)>,
 +}
@@ -49,7 +49,7 @@ index 7205282..8401097 100644
 +impl TouchIds {
 +    /// The touches (id, phase) one UIKit sample makes. A move or end of an address with no live touch is dropped; a
 +    /// begin of one still live cancels that stale touch, then starts its own.
-+    pub fn track(&mut self, touch: usize, phase: TouchPhase) -> Vec<(TouchId, TouchPhase)> {
++    pub(crate) fn track(&mut self, touch: usize, phase: TouchPhase) -> Vec<(TouchId, TouchPhase)> {
 +        let index = self.live.iter().position(|(live, _)| *live == touch);
 +        match (index, phase) {
 +            (None, TouchPhase::Started) => vec![(self.start(touch), phase)],
@@ -74,7 +74,7 @@ index 7205282..8401097 100644
  }
  
  /// Converts one step of a trackpad or mouse-wheel scroll gesture.
-@@ -141,3 +178,49 @@ pub fn touch_device(touch: &UITouch) -> PointerDevice {
+@@ -158,3 +195,49 @@ pub(crate) fn touch_device(touch: &UITouch) -> PointerDevice {
          _ => PointerDevice::Touch,
      }
  }
@@ -125,10 +125,18 @@ index 7205282..8401097 100644
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 821462c..2546fd5 100644
+index 4ae62c1..bb69216 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -292,6 +292,8 @@ pub(crate) struct IosWindowState {
+@@ -24,7 +24,6 @@ use gpui::{
+ use gpui_platform_apple::{
+     main_thread_marker,
+     metal_renderer::{Context as MetalContext, MetalRenderer},
+-    process_info,
+ };
+ use objc2::rc::Retained;
+ use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
+@@ -292,6 +291,8 @@ pub(crate) struct IosWindowState {
      appearance_changed_callback: CallbackSlot<Box<dyn FnMut()>>,
      insets_changed_callback: CallbackSlot<Box<dyn FnMut(WindowInsets)>>,
      keyboard_dismiss_touch: Cell<Option<KeyboardDismissTouch>>,
@@ -137,7 +145,7 @@ index 821462c..2546fd5 100644
      /// Where the back gesture an element claimed started, while it runs.
      back_gesture_start: Cell<Option<Point<Pixels>>>,
      keyboard_height: Cell<f32>,
-@@ -453,6 +455,7 @@ impl IosWindow {
+@@ -453,6 +454,7 @@ impl IosWindow {
              appearance_changed_callback: CallbackSlot::default(),
              insets_changed_callback: CallbackSlot::default(),
              keyboard_dismiss_touch: Cell::new(None),
@@ -145,10 +153,10 @@ index 821462c..2546fd5 100644
              back_gesture_start: Cell::new(None),
              keyboard_height: Cell::new(0.),
              mouse_position: Cell::new(Point::default()),
-@@ -538,26 +541,26 @@ impl IosWindowState {
-     pub fn handle_touch(&self, touch: &UITouch, _event: Option<&UIEvent>) {
-         // Each touch carries UIKit's own time stamp. UIKit's historical coalesced
-         // samples are not replayed: one sample per touch callback, as Flutter's embedder.
+@@ -538,26 +540,26 @@ impl IosWindowState {
+     fn handle_touch(&self, touch: &UITouch, _event: Option<&UIEvent>) {
+         // Only the newest sample is delivered; UIKit's coalesced samples are
+         // not replayed.
 -        let id = touch_id(touch);
 -        self.handle_touch_sample(touch, id);
 -    }
@@ -167,8 +175,8 @@ index 821462c..2546fd5 100644
 -            position,
 -            predicted_position: None,
 -            force: touch_force(touch),
+-            timestamp: touch_sampled_at(touch),
 -            device: touch_device(touch),
--            time_stamp: process_info::uptime_instant(touch.timestamp()),
 -        };
 -        self.handle_keyboard_dismiss_touch(&event);
 -        self.input_callback
@@ -181,7 +189,7 @@ index 821462c..2546fd5 100644
 +                predicted_position: None,
 +                force: touch_force(touch),
 +                device: touch_device(touch),
-+                time_stamp: process_info::uptime_instant(touch.timestamp()),
++                timestamp: touch_sampled_at(touch),
 +            };
 +            self.handle_keyboard_dismiss_touch(&event);
 +            self.input_callback

@@ -17,7 +17,7 @@ constant, on the iOS simulator (`scripts/ios-text-oracle.sh` in Parallax).
 Upstream PR: not filed yet (needs 0005 upstream first).
 
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index 6431d8d..608859e 100644
+index b36d435..982b07f 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -1,7 +1,7 @@

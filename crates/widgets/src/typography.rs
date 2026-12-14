@@ -13,9 +13,9 @@ use std::panic::Location;
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, FontFeatures, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled, Window, div, prelude::FluentBuilder as _, px,
+    App, ElementId, FontFeatureTag, FontFeatures, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::theme_text::Typeset as _;
@@ -257,7 +257,7 @@ impl RenderOnce for Text {
             .text_color(color(&theme.colors_on(self.tier)))
             .when_some(mono, |this, family| this.font_family(family))
             .when(self.numerals == Numerals::Tabular, |this| {
-                this.font_features(FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
+                this.font_features(tabular_digits())
             })
             .refine_style(&self.style)
             .child(self.text);
@@ -270,6 +270,11 @@ impl RenderOnce for Text {
             None => text.into_any_element(),
         }
     }
+}
+
+/// Digits all as wide as each other (OpenType `tnum`), so a number does not jitter as it changes.
+pub(crate) fn tabular_digits() -> FontFeatures {
+    FontFeatures::new(FontFeatureTag::new(*b"tnum").map(|tag| (tag, 1)))
 }
 
 /// `id` made unique among this frame's headings under the same parent: the first keeps it, the n-th after it becomes

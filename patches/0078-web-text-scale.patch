@@ -18,7 +18,7 @@ GPUI's `on_text_scale_factor_change` observers run (docs/web-a11y.md, scripts/we
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 95a8602..db15683 100644
+index 4cc0f4b..cbc7c33 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -42,6 +42,8 @@ mod run_replacements;
@@ -31,10 +31,10 @@ index 95a8602..db15683 100644
  #[cfg(target_family = "wasm")]
  mod viewport;
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index 3b513f9..4580859 100644
+index 3b7a3df..4ca6323 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -55,6 +55,8 @@ pub struct WebPlatform {
+@@ -54,6 +54,8 @@ pub struct WebPlatform {
      accessibility_display_listeners: RefCell<Vec<EventListenerHandle>>,
      /// Makes each window's accessibility adapter (`set_a11y_host`); none until the app's platform installs one.
      a11y_host: RefCell<Option<crate::A11yHostFactory>>,
@@ -43,7 +43,7 @@ index 3b513f9..4580859 100644
  }
  
  /// The CSS media queries that carry the OS's settings: (reduce motion, reduce transparency). Browsers without
-@@ -229,6 +231,7 @@ impl WebPlatform {
+@@ -227,6 +229,7 @@ impl WebPlatform {
              callback: RefCell::new(None),
          });
          let lifecycle_listeners = lifecycle_listeners(&browser_window, &lifecycle);
@@ -51,7 +51,7 @@ index 3b513f9..4580859 100644
  
          Self {
              browser_window,
-@@ -251,6 +254,7 @@ impl WebPlatform {
+@@ -248,6 +251,7 @@ impl WebPlatform {
              _lifecycle_listeners: lifecycle_listeners,
              accessibility_display_listeners: RefCell::new(Vec::new()),
              a11y_host: RefCell::new(None),
@@ -59,7 +59,7 @@ index 3b513f9..4580859 100644
          }
      }
  
-@@ -577,6 +581,16 @@ impl Platform for WebPlatform {
+@@ -576,6 +580,16 @@ impl Platform for WebPlatform {
          self.callbacks.borrow_mut().reopen = Some(callback);
      }
  

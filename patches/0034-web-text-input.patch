@@ -35,7 +35,7 @@ BSD-3-Clause.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index 2f7074f..5eb7e86 100644
+index d8e7175..5687939 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
 @@ -144,6 +144,7 @@ features = [
@@ -47,7 +47,7 @@ index 2f7074f..5eb7e86 100644
      "IdleDeadline",
      "IdleRequestOptions",
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 8ded5cc..4123357 100644
+index a9599a8..a34502f 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
 @@ -750,7 +750,12 @@ impl WebWindowInner {
@@ -139,7 +139,7 @@ index 8ded5cc..4123357 100644
              });
              if applied != Some(true) {
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index c915084..3769038 100644
+index f74cc3d..ba753bb 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -30,6 +30,8 @@ mod platform;
@@ -706,7 +706,7 @@ index 5cb08b5..b828c76 100644
      // The element selection corresponds to the app selection end too?
 diff --git a/gpui_platform_web/src/text_editing.rs b/gpui_platform_web/src/text_editing.rs
 new file mode 100644
-index 0000000..34bfa5c
+index 0000000..7cc523e
 --- /dev/null
 +++ b/gpui_platform_web/src/text_editing.rs
 @@ -0,0 +1,519 @@
@@ -1230,10 +1230,10 @@ index 0000000..34bfa5c
 +    }
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 8ffc883..44b7082 100644
+index f512f1d..3cfd993 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -180,7 +180,11 @@ impl WebWindow {
+@@ -181,7 +181,11 @@ impl WebWindow {
              .ok()
              .flatten()
              .is_some_and(|query| query.matches());
@@ -1246,7 +1246,7 @@ index 8ffc883..44b7082 100644
          let mut viewport = WebViewport::new(&document)?;
          viewport.update(&browser_window, &canvas)?;
  
-@@ -785,7 +789,12 @@ impl PlatformWindow for WebWindow {
+@@ -787,7 +791,12 @@ impl PlatformWindow for WebWindow {
      }
  
      fn set_text_input_configuration(&mut self, configuration: TextInputConfiguration) {
@@ -1260,7 +1260,7 @@ index 8ffc883..44b7082 100644
      }
  
      fn show_soft_keyboard(&self) {
-@@ -1082,7 +1091,21 @@ impl PlatformWindow for WebWindow {
+@@ -1090,7 +1099,21 @@ impl PlatformWindow for WebWindow {
          self.inner.state.borrow().renderer.gpu_specs()
      }
  

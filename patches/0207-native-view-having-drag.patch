@@ -11,10 +11,10 @@ web backend (patch 0208) needs the answer then, and the rule and the app's own a
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index d8c8ce2..fb0c87c 100644
+index 14338e1..eaaf95d 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1485,6 +1485,17 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1402,6 +1402,17 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
          _callback: Box<dyn FnMut(&crate::wheel_scroll_decision::WheelScrollStep) -> Option<crate::NativeViewId>>,
      ) {
      }
@@ -33,10 +33,10 @@ index d8c8ce2..fb0c87c 100644
      /// `towards` that edge, where the platform can tell. The app may answer
      /// instead ([`NativeView::set_can_scroll_towards`](crate::NativeView::set_can_scroll_towards)).
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 224acc9..7f45baa 100644
+index fffe1ae..5f67953 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -2878,6 +2878,14 @@ impl Window {
+@@ -2916,6 +2916,14 @@ impl Window {
                      .flatten()
              })
          });
@@ -52,7 +52,7 @@ index 224acc9..7f45baa 100644
              let mut cx = cx.to_async();
              Box::new(move || {
 diff --git a/gpui/src/window/native_view_scroll.rs b/gpui/src/window/native_view_scroll.rs
-index a65e7fb..d37efa7 100644
+index f08e9b0..aaccfed 100644
 --- a/gpui/src/window/native_view_scroll.rs
 +++ b/gpui/src/window/native_view_scroll.rs
 @@ -89,7 +89,8 @@ impl NativeView {

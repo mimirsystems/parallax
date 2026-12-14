@@ -1,21 +1,21 @@
 {
 "files": {
-"Cargo.lock": "495f58d7f069017731bc614cbea9dda689e72322ae19d8d50a9638dcd81710ff",
-"Cargo.toml": "26b17b3d3a16b80bc45f863fdfab62ac74f27dc1caad000c07f2954c1d82e168",
-"Cargo.toml.orig": "d006b49ecc03b8a0cc9a806af55bc04be0a54dd334289cc9237373f23df34c2e",
+"Cargo.lock": "802abcaed56d2eeaf0871b1b392257ae7261aea1e94fb6a002a7433b8ecf8abb",
+"Cargo.toml": "4d56d948e2a6c033b130f1cf18117c2fa862016e227c1f51aad746ca0b2cdae5",
+"Cargo.toml.orig": "0c9509b44d9d5db3b795c7ed0dc83e2eaad8c274b81ebb8fd319c199c43cd933",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "7965b6f4703c4052849233d8b1f4fde59553aacd420ec5d468abb90feac0c3c7",
-"build.rs": "5fdd3f287ce33518a7ca6a7dea8f430d2526760138bc1fa297c8cc5e561e2c8b",
+"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
+"build.rs": "059447589136341bd3a9f47bcf863a5f44e8a20b3c3222ea0fe0f72bd2705693",
 "src/dispatcher.rs": "21ec54613d48cd3c419f2f694f75460d1019491c2406a7ed4dfa3374c84824cf",
 "src/display_link.rs": "f8baebea6e89f1081f2974e0494ef8ae9f373f0e32330a448ee944b30b01da0d",
 "src/gpui_platform_apple.rs": "699d1bb1676ad55b8edca5020896b00c31c3de901a677227a102cdfcb5960563",
 "src/keychain.rs": "636ce5b08fe6e939dfef73fafc3be719b21b35da356a7d7053afe4dbf4d6f71c",
-"src/metal_atlas.rs": "330902c95333c4d6d69264a16cfb3cf1ddbd40743fcc8c41041825be29333573",
-"src/metal_renderer.rs": "ecd821022594302219bf643340b323447d0be5e989d7b9716941457983e85a94",
-"src/open_type.rs": "bc827c157fdce50125b158adb595b665d82f38b62fc6b3a9693c65abae640453",
+"src/metal_atlas.rs": "eb3b2f354f634ff134e2013a12d44b1e011dcff8fa54f5d3e12187e8dcc48bda",
+"src/metal_renderer.rs": "67281343e6f15713e210abfb3a1cfbea6958f84c71f3bf9646f99835827c39a1",
+"src/open_type.rs": "203453a936021a18f29211b5bb6a9a67089b2465391f60e70f3d2eef713f2ec8",
 "src/process_info.rs": "533288f7707bfeaeea53f753d25c7af676235ebff57910bb79331f68492be139",
-"src/shaders.metal": "bb86d60f6e04c4ecf0994da41a9dfa4eb169679c6c93482b08fc956a28c292ec",
-"src/text_system.rs": "7058ecd653ad9e456b91ce0c06e5a4f3b57075b7b544d98cbd202ddb37746fde"
+"src/shaders.metal": "76ff15db79557322f5fb376d753af5e7a41eff59ce7a4446dec608c1cd932d20",
+"src/text_system.rs": "1291701356ef3faafd39627a11846a5ee1e5a6b069802d03a9c6b76802c6a548"
 },
-"package": "fedd50ea04899b14f763237e05bf6f1f361de29b486c5cf01aa50ef237b3cc73"
+"package": "0f109eaa61e0aa2e9daa5824ac41d223b4883a70f2864088c90b40cb19406afe"
 }

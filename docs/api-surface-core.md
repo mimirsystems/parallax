@@ -53,7 +53,7 @@ a next-line change, noted in that line's migration guide:
 
 | Type | Patches | Apps |
 |---|---|---|
-| `TouchEvent` (grew `device`, `time_stamp`) | 0003, 0020, 0126 | read; tests build it (`TouchEvent::new` + `with_*`) |
+| `TouchEvent` (grew `device`) | 0003, 0126 | read; tests build it (`TouchEvent::new` + `with_*`) |
 | `BackGestureEvent` (grew `source`) | 0008, 0126 | read; tests build it (`BackGestureEvent::new`) |
 | `AccessibilityDisplaySettings` | 0039 | read |
 | `PointerDevice`, `PointerSource` | 0003 | read, match |

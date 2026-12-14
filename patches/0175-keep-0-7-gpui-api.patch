@@ -17,9 +17,10 @@ against the fork 0.7.0 shipped (0.3.16-parallax.8). With them back the sync ship
 Upstream: not for filing (compatibility for Parallax's 0.7 line only).
 
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
+index acf509a..beb9d9a 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -93,6 +93,13 @@
+@@ -91,6 +91,13 @@ pub mod queue;
  #[cfg(any(test, feature = "bench-support"))]
  pub mod randomized_element_tree;
  
@@ -34,9 +35,10 @@ diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
  mod bench;
  #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
+index c2b9b37..88a788d 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -2060,8 +2060,11 @@
+@@ -1977,8 +1977,11 @@ pub trait PlatformAtlas {
      fn texture_bytes(&self, texture_id: AtlasTextureId) -> usize;
  
      /// Returns `true` if the atlas was cleared or any glyph tile was removed
@@ -50,7 +52,7 @@ diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
  
      #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
      fn contains(&self, _key: &AtlasKey) -> bool {
-@@ -2192,19 +2195,19 @@
+@@ -2109,19 +2112,19 @@ impl<Backend: AtlasBackend> AtlasState<Backend> {
  /// A sprite atlas for windows without a GPU. It hands out uniquely identified
  /// tiles without uploading any pixels, so glyph, SVG, and image painting can
  /// run to completion in tests and headless platforms.
@@ -78,7 +80,7 @@ diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
      }
  }
  
-@@ -2265,28 +2268,28 @@
+@@ -2182,28 +2185,28 @@ impl PlatformAtlas for HeadlessAtlas {
          key: AtlasKey,
          build: &mut dyn FnMut() -> Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
      ) -> Result<Option<AtlasTile>> {

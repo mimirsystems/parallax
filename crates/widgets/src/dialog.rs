@@ -2288,7 +2288,7 @@ impl LayerView {
                 })
                 .on_touch(move |event: &TouchEvent, window, cx| {
                     let now = event
-                        .time_stamp
+                        .timestamp
                         .unwrap_or_else(|| cx.background_executor().now());
                     let slop = window.gesture_tuning().touch_slop;
                     let (touch, at) = (event.id, event.position);

@@ -18,62 +18,11 @@ Android has none. No cfg: the setter is core and the same on every platform.
 
 Upstream PR: not filed yet.
 
-diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index d03b07b..0d44bd7 100644
---- a/gpui_platform_web/src/events.rs
-+++ b/gpui_platform_web/src/events.rs
-@@ -589,7 +589,7 @@ impl WebWindowInner {
-                 // pointerup handler.
-                 if let Some((pointer_id, start_position)) = this.touch_tap_candidate.get()
-                     && pointer_id == event.pointer_id()
--                    && (position - start_position).magnitude() > f64::from(this.touch_slop)
-+                    && (position - start_position).magnitude() > f64::from(this.touch_slop.get())
-                 {
-                     this.touch_tap_candidate.set(None);
-                 }
-diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 7f49e11..8ffc883 100644
---- a/gpui_platform_web/src/window.rs
-+++ b/gpui_platform_web/src/window.rs
-@@ -85,9 +85,10 @@ pub(crate) struct WebWindowInner {
-     /// flickers the keyboard and drags the caret around.
-     pub(crate) touch_tap_candidate: Cell<Option<(i32, Point<Pixels>)>>,
-     /// The gesture recognizer's touch slop for this window
--    /// (`WindowParams::gesture_tuning`), so the shadow above clears exactly
--    /// when gpui's recognizer stops treating the touch as a tap.
--    pub(crate) touch_slop: Pixels,
-+    /// (`WindowParams::gesture_tuning`, then `PlatformWindow::set_gesture_tuning`),
-+    /// so the shadow above clears exactly when gpui's recognizer stops treating
-+    /// the touch as a tap.
-+    pub(crate) touch_slop: Cell<Pixels>,
-     mql_handle: RefCell<Option<MqlHandle>>,
-     pending_physical_size: Cell<Option<(u32, u32)>>,
-     raf_id: Cell<Option<i32>>,
-@@ -227,7 +228,7 @@ impl WebWindow {
-             suppress_focus_status_events: Cell::new(false),
-             gesture_start_visual_viewport_height: Cell::new(0.0),
-             touch_tap_candidate: Cell::new(None),
--            touch_slop: params.gesture_tuning.touch_slop,
-+            touch_slop: Cell::new(params.gesture_tuning.touch_slop),
-             mql_handle: RefCell::new(None),
-             pending_physical_size: Cell::new(None),
-             raf_id: Cell::new(None),
-@@ -861,6 +862,10 @@ impl PlatformWindow for WebWindow {
-         }
-     }
- 
-+    fn set_gesture_tuning(&self, tuning: gpui::GestureTuning) {
-+        self.inner.touch_slop.set(tuning.touch_slop);
-+    }
-+
-     fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
-         self.inner.viewport.borrow().visible_bounds
-     }
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index b591a99..18bf459 100644
+index 40f820c..648c8cd 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -613,6 +613,12 @@ impl TouchGestureRecognizer {
+@@ -615,6 +615,12 @@ impl TouchGestureRecognizer {
          }
      }
  
@@ -87,10 +36,10 @@ index b591a99..18bf459 100644
      /// except the closing step of a fling this touch catches, which keeps the
      /// device of the touch that flung, like the momentum steps before it.
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 7f2e86f..130d9fe 100644
+index ddb64e5..d279457 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1537,6 +1537,13 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1458,6 +1458,13 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// The default plays nothing, as on desktops, where Flutter plays none.
      fn perform_haptic(&self, _haptic: crate::Haptic) {}
  
@@ -105,10 +54,10 @@ index 7f2e86f..130d9fe 100644
      fn a11y_init(&self, _callbacks: A11yCallbacks) {}
  
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index ca58f05..17bf50b 100644
+index 8f94ab8..53bcbee 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -3976,8 +3976,10 @@ impl Window {
+@@ -4389,8 +4389,10 @@ impl Window {
          self.long_press_capture == Some(entity.entity_id())
      }
  
@@ -121,7 +70,7 @@ index ca58f05..17bf50b 100644
          self.touch_gestures.tuning()
      }
  
-@@ -3996,11 +3998,16 @@ impl Window {
+@@ -4409,11 +4411,16 @@ impl Window {
          self.platform_window.perform_haptic(haptic);
      }
  
@@ -143,7 +92,7 @@ index ca58f05..17bf50b 100644
      }
  
      /// The current state of the keyboard's modifiers
-@@ -10928,6 +10935,52 @@ mod tests {
+@@ -11782,6 +11789,52 @@ mod tests {
          }
      }
  
@@ -196,3 +145,54 @@ index ca58f05..17bf50b 100644
      #[gpui::test]
      fn long_press_is_claimed_only_when_started_prevents_default(cx: &mut TestAppContext) {
          for response in [
+diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
+index e49f6d6..a9599a8 100644
+--- a/gpui_platform_web/src/events.rs
++++ b/gpui_platform_web/src/events.rs
+@@ -593,7 +593,7 @@ impl WebWindowInner {
+                 // pointerup handler.
+                 if let Some((pointer_id, start_position)) = this.touch_tap_candidate.get()
+                     && pointer_id == event.pointer_id()
+-                    && (position - start_position).magnitude() > f64::from(this.touch_slop)
++                    && (position - start_position).magnitude() > f64::from(this.touch_slop.get())
+                 {
+                     this.touch_tap_candidate.set(None);
+                 }
+diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
+index eaa8e59..f512f1d 100644
+--- a/gpui_platform_web/src/window.rs
++++ b/gpui_platform_web/src/window.rs
+@@ -86,9 +86,10 @@ pub(crate) struct WebWindowInner {
+     /// flickers the keyboard and drags the caret around.
+     pub(crate) touch_tap_candidate: Cell<Option<(i32, Point<Pixels>)>>,
+     /// The gesture recognizer's touch slop for this window
+-    /// (`WindowParams::gesture_tuning`), so the shadow above clears exactly
+-    /// when gpui's recognizer stops treating the touch as a tap.
+-    pub(crate) touch_slop: Pixels,
++    /// (`WindowParams::gesture_tuning`, then `PlatformWindow::set_gesture_tuning`),
++    /// so the shadow above clears exactly when gpui's recognizer stops treating
++    /// the touch as a tap.
++    pub(crate) touch_slop: Cell<Pixels>,
+     mql_handle: RefCell<Option<MqlHandle>>,
+     pending_physical_size: Cell<Option<(u32, u32)>>,
+     raf_id: Cell<Option<i32>>,
+@@ -229,7 +230,7 @@ impl WebWindow {
+             suppress_focus_status_events: Cell::new(false),
+             gesture_start_visual_viewport_height: Cell::new(0.0),
+             touch_tap_candidate: Cell::new(None),
+-            touch_slop: params.gesture_tuning.touch_slop,
++            touch_slop: Cell::new(params.gesture_tuning.touch_slop),
+             mql_handle: RefCell::new(None),
+             pending_physical_size: Cell::new(None),
+             raf_id: Cell::new(None),
+@@ -863,6 +864,10 @@ impl PlatformWindow for WebWindow {
+         }
+     }
+ 
++    fn set_gesture_tuning(&self, tuning: gpui::GestureTuning) {
++        self.inner.touch_slop.set(tuning.touch_slop);
++    }
++
+     fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
+         self.inner.viewport.borrow().visible_bounds
+     }

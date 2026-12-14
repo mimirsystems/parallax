@@ -1,11 +1,11 @@
 {
 "files": {
-"Cargo.lock": "d83e20fdba773222fd3ffaecfdf1a266d1a35b34ebb902aac45686011a0f3920",
-"Cargo.toml": "362ac57fc590da9f7cb96941f5e94aa33db2b9781b8f0e29b06c43ff8737d3b3",
-"Cargo.toml.orig": "7eb8e5f6c270b7c1acebe2c818b20496769c4d89fdf0fbd8cdf2889a9ece7ad1",
+"Cargo.lock": "44f41c39d643fc676f1653c764d8a20c1f3a58a6aab869dd3ce003c25ebcac60",
+"Cargo.toml": "cce4226e44304c34553f8cd918eacbb8c423f57289a66253a45a8b192416677b",
+"Cargo.toml.orig": "9c765d4d1d3ee5174ad2a2e74969ab329138ab8bd79d9915f3ed3fbaff95723f",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "7965b6f4703c4052849233d8b1f4fde59553aacd420ec5d468abb90feac0c3c7",
-"src/bench_metrics.rs": "4c7de67c7a24d3a1a634a3d20266148e0b5744ba6cb249c4f5df2a44d1efbed4"
+"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
+"src/bench_metrics.rs": "a4aa14547753adaa5e5f1987c3bb9021cdd4baa7acb611838ccd158efef701ab"
 },
-"package": "a026b777497b6b0a8ceab012a1c45a6d7faee1a2d8de6618f907f6d17fe0c3a6"
+"package": "e055cfde83519649ce7ed223659eadea515750bfa878b27c9b13a61e1e3c74b8"
 }

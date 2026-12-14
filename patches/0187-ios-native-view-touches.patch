@@ -20,7 +20,7 @@ Why a patch: GPUI's view, its touch methods and the containers are the backend's
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index a201626..59dde62 100644
+index b38a9f8..17abf6a 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
 @@ -141,6 +141,7 @@ features = [
@@ -32,15 +32,15 @@ index a201626..59dde62 100644
      "UICornerRadius",
      "UIDevice",
 diff --git a/gpui_platform_ios/src/ios/events.rs b/gpui_platform_ios/src/ios/events.rs
-index 8eb0d0a..ac47b2c 100644
+index 4bf3d72..9a9cf82 100644
 --- a/gpui_platform_ios/src/ios/events.rs
 +++ b/gpui_platform_ios/src/ios/events.rs
-@@ -108,6 +108,11 @@ impl TouchIds {
+@@ -111,6 +111,11 @@ impl TouchIds {
          }
      }
  
 +    /// Forgets every live touch, so the rest of their samples are dropped, and gives them to cancel.
-+    pub fn take(&mut self) -> Vec<TouchId> {
++    pub(crate) fn take(&mut self) -> Vec<TouchId> {
 +        self.live.drain(..).map(|(_, id)| id).collect()
 +    }
 +
@@ -48,7 +48,7 @@ index 8eb0d0a..ac47b2c 100644
          let id = TouchId(self.next);
          self.next = self.next.wrapping_add(1);
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index cfb9b76..551b284 100644
+index 0c4c962..0023d4d 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -15,6 +15,7 @@ mod a11y;
@@ -59,7 +59,7 @@ index cfb9b76..551b284 100644
  use super::keyboard::{KeyResponder, Press, PressPhase, Primary};
  use super::keyboard_inset::{
      InsetSample, KeyboardInsetAction, KeyboardInsetManager, KeyboardNotification, KeyboardSpring,
-@@ -259,23 +260,41 @@ define_class!(
+@@ -258,23 +259,41 @@ define_class!(
          }
  
          #[unsafe(method(touchesBegan:withEvent:))]
@@ -109,7 +109,7 @@ index cfb9b76..551b284 100644
          }
  
          #[unsafe(method(handleScroll:))]
-@@ -341,10 +360,10 @@ impl MetalView {
+@@ -340,10 +359,10 @@ impl MetalView {
          unsafe { msg_send![super(this), initWithFrame: frame] }
      }
  
@@ -122,7 +122,7 @@ index cfb9b76..551b284 100644
          }
      }
  }
-@@ -399,6 +418,8 @@ pub(crate) struct IosWindowState {
+@@ -398,6 +417,8 @@ pub(crate) struct IosWindowState {
      should_close_callback: CallbackSlot<Box<dyn FnMut() -> bool>>,
      /// Callback for hit test
      hit_test_callback: CallbackSlot<Box<dyn FnMut() -> Option<WindowControlArea>>>,
@@ -131,7 +131,7 @@ index cfb9b76..551b284 100644
      /// Callback for close
      close_callback: CallbackSlot<Box<dyn FnOnce()>>,
      /// Callback for appearance changes
-@@ -542,11 +563,14 @@ impl IosWindow {
+@@ -541,11 +562,14 @@ impl IosWindow {
              },
          );
          back_recognizer.setDelegate(Some(ProtocolObject::from_ref(&*view)));
@@ -147,7 +147,7 @@ index cfb9b76..551b284 100644
          window.setRootViewController(Some(&view_controller));
  
          // Make the window visible
-@@ -591,6 +615,7 @@ impl IosWindow {
+@@ -590,6 +614,7 @@ impl IosWindow {
              moved_callback: CallbackSlot::default(),
              should_close_callback: CallbackSlot::default(),
              hit_test_callback: CallbackSlot::default(),
@@ -155,20 +155,20 @@ index cfb9b76..551b284 100644
              close_callback: CallbackSlot::default(),
              appearance_changed_callback: CallbackSlot::default(),
              insets_changed_callback: CallbackSlot::default(),
-@@ -819,24 +844,40 @@ impl IosWindowState {
+@@ -821,24 +846,40 @@ impl IosWindowState {
      }
  
      /// Delivers a UIKit touch through GPUI's platform-neutral touch API.
--    pub fn handle_touch(&self, touch: &UITouch, _event: Option<&UIEvent>) {
+-    fn handle_touch(&self, touch: &UITouch, _event: Option<&UIEvent>) {
 +    /// `native_view` is the one that has the touch as well; returns whether GPUI took the touch from it.
-+    pub fn handle_touch(
++    pub(crate) fn handle_touch(
 +        &self,
 +        touch: &UITouch,
 +        phase: TouchPhase,
 +        native_view: Option<gpui::NativeViewId>,
 +    ) -> bool {
-         // Each touch carries UIKit's own time stamp. UIKit's historical coalesced
-         // samples are not replayed: one sample per touch callback, as Flutter's embedder.
+         // Only the newest sample is delivered; UIKit's coalesced samples are
+         // not replayed.
          let touches = self
              .touch_ids
              .borrow_mut()
@@ -181,7 +181,7 @@ index cfb9b76..551b284 100644
 -            let event = TouchEvent::new(id, phase, position)
 -                .with_force(touch_force(touch))
 -                .with_device(touch_device(touch))
--                .with_time_stamp(process_info::uptime_instant(touch.timestamp()));
+-                .with_timestamp(touch_sampled_at(touch));
 -            self.handle_keyboard_dismiss_touch(&event);
 -            self.input_callback
 -                .with(|callback| callback(PlatformInput::Touch(event)));
@@ -189,7 +189,7 @@ index cfb9b76..551b284 100644
 +                TouchEvent::new(id, phase, position)
 +                    .with_force(touch_force(touch))
 +                    .with_device(touch_device(touch))
-+                    .with_time_stamp(process_info::uptime_instant(touch.timestamp()))
++                    .with_timestamp(touch_sampled_at(touch))
 +                    .with_also_given_to_native_view(native_view),
 +            );
          }
@@ -205,7 +205,7 @@ index cfb9b76..551b284 100644
      }
  
      /// Delivers a hardware keyboard press as GPUI key events, returning whether UIKit gets it too (`super`, and so
-@@ -957,6 +998,17 @@ impl IosWindowState {
+@@ -959,6 +1000,17 @@ impl IosWindowState {
              .is_some_and(|result| result.default_prevented);
          self.back_gesture_start
              .set(claimed.then_some(start_position));
@@ -223,7 +223,7 @@ index cfb9b76..551b284 100644
          claimed
      }
  
-@@ -1410,6 +1462,13 @@ impl PlatformWindow for IosWindow {
+@@ -1416,6 +1468,13 @@ impl PlatformWindow for IosWindow {
          self.hit_test_callback.set(callback);
      }
  

@@ -13,10 +13,10 @@ scrollers once per gesture, also for a wheel that reports no phases. One rule fo
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index d39ab3b..24b9844 100644
+index af443ab..8b56277 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -24,6 +24,7 @@ pub mod colors;
+@@ -31,6 +31,7 @@ pub mod colors;
  pub mod overscroll;
  pub mod prelude;
  pub mod profiler;
@@ -26,7 +26,7 @@ index d39ab3b..24b9844 100644
  mod action;
 diff --git a/gpui/src/wheel_scroll_decision.rs b/gpui/src/wheel_scroll_decision.rs
 new file mode 100644
-index 0000000..a2262a3
+index 0000000..4f1e019
 --- /dev/null
 +++ b/gpui/src/wheel_scroll_decision.rs
 @@ -0,0 +1,313 @@
@@ -77,7 +77,7 @@ index 0000000..a2262a3
 +#[derive(Clone, Copy, Debug)]
 +pub struct WheelScrollStep {
 +    /// When it happened.
-+    pub time_stamp: Instant,
++    pub timestamp: Instant,
 +    /// Where the pointer was.
 +    pub position: Point<Pixels>,
 +    /// How far it scrolls. A step of zero decides nothing: it has no direction.
@@ -144,7 +144,7 @@ index 0000000..a2262a3
 +            WheelScrollPhase::Began | WheelScrollPhase::Changed | WheelScrollPhase::MomentumBegan => None,
 +            WheelScrollPhase::Finished => return Some(latched.winner),
 +        };
-+        latched.ends = waits.map(|waits| step.time_stamp + waits);
++        latched.ends = waits.map(|waits| step.timestamp + waits);
 +        self.latched = Some(latched);
 +        Some(latched.winner)
 +    }
@@ -166,7 +166,7 @@ index 0000000..a2262a3
 +impl<T> Latched<T> {
 +    /// Whether `step` belongs to this scroll.
 +    fn goes_on(&self, step: &WheelScrollStep) -> bool {
-+        let in_time = self.ends.is_none_or(|ends| step.time_stamp < ends);
++        let in_time = self.ends.is_none_or(|ends| step.timestamp < ends);
 +        in_time
 +            && match step.phase {
 +                // A new scrolling sequence has started.
@@ -310,7 +310,7 @@ index 0000000..a2262a3
 +                .iter()
 +                .map(|&(at_ms, phase, x, (dx, dy), scrolled)| {
 +                    let step = WheelScrollStep {
-+                        time_stamp: start + Duration::from_millis(at_ms),
++                        timestamp: start + Duration::from_millis(at_ms),
 +                        position: point(px(x), px(0.)),
 +                        delta: point(px(dx), px(dy)),
 +                        modifiers: Modifiers::default(),
@@ -332,7 +332,7 @@ index 0000000..a2262a3
 +    fn a_modifier_starts_another_scroll() {
 +        let now = Instant::now();
 +        let step = |modifiers| WheelScrollStep {
-+            time_stamp: now,
++            timestamp: now,
 +            position: Point::default(),
 +            delta: point(px(0.), px(1.)),
 +            modifiers,

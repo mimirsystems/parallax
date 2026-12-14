@@ -1322,7 +1322,7 @@ pub fn elastic_font(window: &Window, cx: &App) -> gpui::Font {
         font.family = family;
     }
     // Owner's Avoid #17: numbers in tabular digits, so the value does not jitter as it changes.
-    font.features = gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+    font.features = crate::typography::tabular_digits();
     font
 }
 

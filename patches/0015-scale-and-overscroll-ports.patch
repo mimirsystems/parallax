@@ -26,7 +26,7 @@ Copyright 2014 The Flutter Authors, BSD-3-Clause; each file names its source at 
 Upstream PR: not filed yet.
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 80748c7..aa3dab0 100644
+index 2ef68c7..b718805 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -36,6 +36,8 @@ use crate::{
@@ -40,7 +40,7 @@ index 80748c7..aa3dab0 100644
  fn dominant_axis(delta: Point<Pixels>) -> Axis {
 diff --git a/gpui/src/gestures/scale.rs b/gpui/src/gestures/scale.rs
 new file mode 100644
-index 0000000..bc672ae
+index 0000000..1e90c63
 --- /dev/null
 +++ b/gpui/src/gestures/scale.rs
 @@ -0,0 +1,667 @@
@@ -713,7 +713,7 @@ index 0000000..bc672ae
 +mod tests;
 diff --git a/gpui/src/gestures/scale_tests.rs b/gpui/src/gestures/scale_tests.rs
 new file mode 100644
-index 0000000..65429ca
+index 0000000..3d55b17
 --- /dev/null
 +++ b/gpui/src/gestures/scale_tests.rs
 @@ -0,0 +1,782 @@
@@ -1500,10 +1500,10 @@ index 0000000..65429ca
 +    );
 +}
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index a57aa9c..0444430 100644
+index 1291395..faaf0ae 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -21,6 +21,7 @@ pub extern crate subsecond;
+@@ -28,6 +28,7 @@ pub extern crate subsecond;
  extern crate self as gpui;
  
  pub mod colors;
@@ -1526,7 +1526,7 @@ index 0000000..35fc492
 +pub use overscroll_indicator::*;
 diff --git a/gpui/src/overscroll/overscroll_indicator.rs b/gpui/src/overscroll/overscroll_indicator.rs
 new file mode 100644
-index 0000000..6a312fd
+index 0000000..5e3f586
 --- /dev/null
 +++ b/gpui/src/overscroll/overscroll_indicator.rs
 @@ -0,0 +1,843 @@

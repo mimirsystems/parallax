@@ -18,7 +18,7 @@ A view that stops hard (`Overscroll::None`, the default outside iOS, macOS and A
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 06d1dd9..4ab6420 100644
+index 47a43bd..c56eeeb 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
 @@ -16,8 +16,8 @@
@@ -41,7 +41,7 @@ index 06d1dd9..4ab6420 100644
  use gpui_util::{ResultExt, collections::FxHashMap};
  use refineable::Refineable;
  use smallvec::SmallVec;
-@@ -1739,8 +1739,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+@@ -1745,8 +1745,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
      /// What this container does when a touch or trackpad drags or flings it
      /// past an edge, in place of the window's
      /// [`GestureTuning::overscroll`](crate::GestureTuning::overscroll);
@@ -51,7 +51,7 @@ index 06d1dd9..4ab6420 100644
      fn overscroll(mut self, overscroll: Overscroll) -> Self {
          self.interactivity().overscroll = Some(overscroll);
          self
-@@ -2406,21 +2405,8 @@ impl Element for Div {
+@@ -2415,21 +2414,8 @@ impl Element for Div {
                          child.paint(window, cx);
                      }
  
@@ -75,9 +75,9 @@ index 06d1dd9..4ab6420 100644
                      }
                  },
              )
-@@ -3920,7 +3906,15 @@ impl Interactivity {
-                 let offset = scroll_offset.clone();
-                 crate::note_vertical_scroll_room(&hitbox, move || (offset.borrow().y, max.y), window);
+@@ -3941,7 +3927,15 @@ impl Interactivity {
+                     window,
+                 );
              }
 +            let scroller = ScrollerId::of(&scroll_offset);
              window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
@@ -91,7 +91,7 @@ index 06d1dd9..4ab6420 100644
                  if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                      let mut scroll_offset = scroll_offset.borrow_mut();
                      let scroll_offset = &mut *scroll_offset;
-@@ -3967,64 +3961,47 @@ impl Interactivity {
+@@ -3994,64 +3988,47 @@ impl Interactivity {
                          .as_ref()
                          .filter(|_| overscroll != Overscroll::None);
                      let now = cx.background_executor().now();
@@ -176,7 +176,7 @@ index 06d1dd9..4ab6420 100644
                          // A wheel stops a drag or fling and never overscrolls,
                          // as in Flutter.
 diff --git a/gpui/src/elements/list.rs b/gpui/src/elements/list.rs
-index 79cab3f..8267bb3 100644
+index 7d47fa7..135f0f3 100644
 --- a/gpui/src/elements/list.rs
 +++ b/gpui/src/elements/list.rs
 @@ -10,13 +10,18 @@
@@ -238,16 +238,16 @@ index 79cab3f..8267bb3 100644
  }
  
  #[derive(Clone, Copy)]
-@@ -114,6 +130,8 @@ struct ScrollAnchor {
- enum PendingScroll {
+@@ -115,6 +131,8 @@ enum PendingScroll {
      Absolute(Pixels),
      Proportional(f32),
+     Reveal { space_above: Pixels },
 +    /// This far above the item's end, for one that scrolls in from above.
 +    FromEnd(Pixels),
  }
  
  enum ScrollAnchorMode {
-@@ -320,7 +338,7 @@ struct ListItemSummary {
+@@ -321,7 +339,7 @@ struct ListItemSummary {
      count: usize,
      height: Pixels,
      has_focus_handles: bool,
@@ -256,7 +256,7 @@ index 79cab3f..8267bb3 100644
  }
  
  #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-@@ -350,6 +368,7 @@ impl ListState {
+@@ -351,6 +369,7 @@ impl ListState {
              measuring_behavior: ListMeasuringBehavior::default(),
              item_measurement_ready: None,
              follow_state: FollowState::default(),
@@ -264,7 +264,7 @@ index 79cab3f..8267bb3 100644
          })))
      }
  
-@@ -410,7 +429,7 @@ impl ListState {
+@@ -411,7 +430,7 @@ impl ListState {
          let mut state = self.0.borrow_mut();
          state.reset = true;
          state.measuring_behavior.reset();
@@ -273,7 +273,7 @@ index 79cab3f..8267bb3 100644
          state.scrollbar_drag_start_height = None;
          state.items = Self::unmeasured_items(count, size_hint);
      }
-@@ -496,7 +515,7 @@ impl ListState {
+@@ -497,7 +516,7 @@ impl ListState {
          let state = self.0.borrow();
          let bounds = state.last_layout_bounds?;
          let summary = state.items.summary();
@@ -282,7 +282,7 @@ index 79cab3f..8267bb3 100644
              return None;
          }
          let padding = state.last_padding.unwrap_or_default();
-@@ -595,7 +614,7 @@ impl ListState {
+@@ -596,7 +615,7 @@ impl ListState {
              offset_in_item: new_pixel_offset - cursor.start().height,
          };
          drop(cursor);
@@ -291,7 +291,7 @@ index 79cab3f..8267bb3 100644
      }
  
      /// Scroll the list to the very end (past the last item).
-@@ -607,7 +626,7 @@ impl ListState {
+@@ -608,7 +627,7 @@ impl ListState {
      pub fn scroll_to_end(&self) {
          let state = &mut *self.0.borrow_mut();
          let item_count = state.items.summary().count;
@@ -300,7 +300,7 @@ index 79cab3f..8267bb3 100644
              item_ix: item_count,
              offset_in_item: px(0.),
          }));
-@@ -631,7 +650,7 @@ impl ListState {
+@@ -632,7 +651,7 @@ impl ListState {
                  state.follow_state = FollowState::Tail { is_following: true };
                  if matches!(mode, FollowMode::Tail) {
                      let item_count = state.items.summary().count;
@@ -309,7 +309,7 @@ index 79cab3f..8267bb3 100644
                          item_ix: item_count,
                          offset_in_item: px(0.),
                      }));
-@@ -688,7 +707,7 @@ impl ListState {
+@@ -689,7 +708,7 @@ impl ListState {
              state.follow_state.stop_following();
          }
  
@@ -317,17 +317,32 @@ index 79cab3f..8267bb3 100644
 +        state.scroll_by_app(Some(scroll_top));
      }
  
-     /// Scroll the list to the given item, such that the item is fully visible.
-@@ -720,7 +739,7 @@ impl ListState {
+     /// Scrolls until the item is fully visible, pausing tail-following away from the end.
+@@ -740,7 +759,7 @@ impl ListState {
+             cursor.seek(&Count(check_start), Bias::Right);
+             let span_summary = cursor.summary::<Count, ListItemSummary>(&Count(ix), Bias::Right);
+ 
+-            if !span_summary.has_unknown_height && item_size.is_some() {
++            if span_summary.unknown_heights == 0 && item_size.is_some() {
+                 let goal_offset = goal_top - start_item_top;
+                 position = scroll_top;
+                 if (start_ix, goal_offset) > (scroll_top.item_ix, scroll_top.offset_in_item) {
+@@ -750,12 +769,12 @@ impl ListState {
+                     };
+                 }
+                 space_above = None;
+-            } else if !span_summary.has_unknown_height {
++            } else if span_summary.unknown_heights == 0 {
+                 space_above = Some((item_top - state.scroll_top(&scroll_top)).max(px(0.)));
              }
          }
  
--        state.set_scroll_anchor(Some(scroll_top));
-+        state.scroll_by_app(Some(scroll_top));
-     }
- 
-     /// Get the bounds for the given item in window coordinates, if it's
-@@ -745,6 +764,7 @@ impl ListState {
+-        state.set_scroll_anchor(Some(position));
++        state.scroll_by_app(Some(position));
+         if let Some(space_above) = space_above
+             && let Some(anchor) = &mut state.scroll_anchor
+         {
+@@ -785,6 +804,7 @@ impl ListState {
              && cursor.start().count == ix
          {
              let top = bounds.top() + cursor.start().height - scroll_top;
@@ -335,7 +350,7 @@ index 79cab3f..8267bb3 100644
              return Some(Bounds::from_corners(
                  point(bounds.left() + padding.left, top),
                  point(bounds.right() - padding.right, top + size.height),
-@@ -922,6 +942,21 @@ impl StateInner {
+@@ -962,6 +982,21 @@ impl StateInner {
              self.follow_state.stop_following();
          }
  
@@ -357,7 +372,7 @@ index 79cab3f..8267bb3 100644
          if let Some(handler) = self.scroll_handler.as_mut() {
              let visible_range = Self::visible_range(&self.items, height, scroll_top);
              handler(
-@@ -938,12 +973,6 @@ impl StateInner {
+@@ -978,12 +1013,6 @@ impl StateInner {
                  cx,
              );
          }
@@ -370,7 +385,7 @@ index 79cab3f..8267bb3 100644
      }
  
      fn logical_scroll_top(&self) -> ListOffset {
-@@ -990,6 +1019,12 @@ impl StateInner {
+@@ -1030,6 +1059,12 @@ impl StateInner {
          self.scroll_anchor.is_some_and(|anchor| anchor.provisional)
      }
  
@@ -383,26 +398,27 @@ index 79cab3f..8267bb3 100644
      fn set_scroll_anchor(&mut self, position: Option<ListOffset>) {
          let Some(position) = position else {
              self.scroll_anchor = None;
-@@ -1000,7 +1035,7 @@ impl StateInner {
-             .and_then(|anchor| anchor.pending)
+@@ -1041,7 +1076,8 @@ impl StateInner {
              .filter(|_| position.item_ix < self.items.summary().count)
              .and_then(|pending| match (pending, self.is_provisional()) {
--                (PendingScroll::Absolute(_), _) | (_, true) => {
-+                (PendingScroll::Absolute(_) | PendingScroll::FromEnd(_), _) | (_, true) => {
+                 (PendingScroll::Reveal { .. }, _) => None,
+-                (PendingScroll::Absolute(_), _) | (PendingScroll::Proportional(_), true) => {
++                (PendingScroll::Absolute(_) | PendingScroll::FromEnd(_), _)
++                | (PendingScroll::Proportional(_), true) => {
                      Some(PendingScroll::Absolute(position.offset_in_item))
                  }
                  (PendingScroll::Proportional(_), false) => {
-@@ -1131,6 +1166,9 @@ impl StateInner {
-                     scroll_top.offset_in_item = match pending {
-                         PendingScroll::Absolute(offset) => offset.min(element_size.height),
-                         PendingScroll::Proportional(fraction) => element_size.height * fraction,
+@@ -1182,6 +1218,9 @@ impl StateInner {
+                             reveal_space = (-offset).max(px(0.)).min(space_above);
+                             offset.max(px(0.))
+                         }
 +                        PendingScroll::FromEnd(distance) => {
 +                            (element_size.height - distance).max(px(0.))
 +                        }
                      };
                      anchor.position = scroll_top;
                  }
-@@ -1328,8 +1366,11 @@ impl StateInner {
+@@ -1379,8 +1418,11 @@ impl StateInner {
                  let mut item_origin = bounds.origin + Point::new(padding.left, padding.top);
                  item_origin.y -= layout_response.scroll_top.offset_in_item;
                  for item in &mut layout_response.item_layouts {
@@ -415,7 +431,7 @@ index 79cab3f..8267bb3 100644
                      });
  
                      if let Some(autoscroll_bounds) = window.take_autoscroll()
-@@ -1337,7 +1378,7 @@ impl StateInner {
+@@ -1388,7 +1430,7 @@ impl StateInner {
                      {
                          if autoscroll_bounds.top() < bounds.top() {
                              let mut item_ix = item.index;
@@ -424,7 +440,7 @@ index 79cab3f..8267bb3 100644
  
                              // The requested top can sit above this item's own
                              // top. Walk into earlier items so the offset stays
-@@ -1373,7 +1414,7 @@ impl StateInner {
+@@ -1424,7 +1466,7 @@ impl StateInner {
                              let mut height = bounds.size.height - padding.top - padding.bottom;
  
                              // Account for the height of the element down until the autoscroll bottom.
@@ -433,7 +449,7 @@ index 79cab3f..8267bb3 100644
  
                              // Keep decreasing the scroll top until we fill all the available space.
                              while height > Pixels::ZERO {
-@@ -1434,7 +1475,7 @@ impl StateInner {
+@@ -1485,7 +1527,7 @@ impl StateInner {
          if dragged_to_end && matches!(self.follow_state, FollowState::Tail { .. }) {
              self.follow_state = FollowState::Tail { is_following: true };
              let item_count = self.items.summary().count;
@@ -442,7 +458,7 @@ index 79cab3f..8267bb3 100644
                  item_ix: item_count,
                  offset_in_item: px(0.),
              }));
-@@ -1444,9 +1485,9 @@ impl StateInner {
+@@ -1495,9 +1537,9 @@ impl StateInner {
          self.follow_state.stop_following();
  
          if self.alignment == ListAlignment::Bottom && new_scroll_top == scroll_max {
@@ -454,7 +470,7 @@ index 79cab3f..8267bb3 100644
          }
      }
  }
-@@ -1612,6 +1653,11 @@ impl Element for List {
+@@ -1663,6 +1705,11 @@ impl Element for List {
              state.measuring_behavior.reset();
          }
  
@@ -466,7 +482,7 @@ index 79cab3f..8267bb3 100644
          let mut autoscroll = true;
          let layout = loop {
              match state.prepaint_items(
-@@ -1624,7 +1670,8 @@ impl Element for List {
+@@ -1675,7 +1722,8 @@ impl Element for List {
              ) {
                  Ok(layout) => break layout,
                  Err(autoscroll_request) => {
@@ -476,7 +492,7 @@ index 79cab3f..8267bb3 100644
                      autoscroll = false;
                  }
              }
-@@ -1632,7 +1679,14 @@ impl Element for List {
+@@ -1683,7 +1731,14 @@ impl Element for List {
  
          state.last_layout_bounds = Some(bounds);
          state.last_padding = Some(padding);
@@ -491,7 +507,7 @@ index 79cab3f..8267bb3 100644
          if let Some(id) = id {
              let scale = window.scale_factor();
              window.a11y.report_scroll(
-@@ -1675,12 +1729,17 @@ impl Element for List {
+@@ -1726,12 +1781,17 @@ impl Element for List {
          // horizontal drag competing in a row can win
          // (`Window::scroll_container_under_touch`).
          let hitbox = prepaint.hitbox.clone();
@@ -509,7 +525,7 @@ index 79cab3f..8267bb3 100644
                  window.scroll_container_under_touch(event.id, false, true);
              }
          });
-@@ -1693,8 +1752,40 @@ impl Element for List {
+@@ -1744,8 +1804,40 @@ impl Element for List {
              },
              window,
          );
@@ -550,7 +566,7 @@ index 79cab3f..8267bb3 100644
                  accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
                  let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
                  let moved = list_state.0.borrow_mut().scroll(
-@@ -1716,6 +1807,7 @@ impl Element for List {
+@@ -1767,6 +1859,7 @@ impl Element for List {
              for item in &mut prepaint.layout.item_layouts {
                  item.element.paint(window, cx);
              }
@@ -558,7 +574,7 @@ index 79cab3f..8267bb3 100644
          });
      }
  }
-@@ -1749,7 +1841,7 @@ impl sum_tree::Item for ListItem {
+@@ -1806,7 +1899,7 @@ impl sum_tree::Item for ListItem {
                      px(0.)
                  },
                  has_focus_handles: focus_handle.is_some(),
@@ -567,7 +583,7 @@ index 79cab3f..8267bb3 100644
              },
              ListItem::Measured {
                  size, focus_handle, ..
-@@ -1757,7 +1849,7 @@ impl sum_tree::Item for ListItem {
+@@ -1814,7 +1907,7 @@ impl sum_tree::Item for ListItem {
                  count: 1,
                  height: size.height,
                  has_focus_handles: focus_handle.is_some(),
@@ -576,7 +592,7 @@ index 79cab3f..8267bb3 100644
              },
          }
      }
-@@ -1772,7 +1864,7 @@ impl sum_tree::ContextLessSummary for ListItemSummary {
+@@ -1829,7 +1922,7 @@ impl sum_tree::ContextLessSummary for ListItemSummary {
          self.count += summary.count;
          self.height += summary.height;
          self.has_focus_handles |= summary.has_focus_handles;
@@ -848,7 +864,7 @@ index 0000000..f1aef94
 +    }
 +}
 diff --git a/gpui/src/elements/uniform_list.rs b/gpui/src/elements/uniform_list.rs
-index 50ce941..ee2f414 100644
+index 11b6fbf..6517e83 100644
 --- a/gpui/src/elements/uniform_list.rs
 +++ b/gpui/src/elements/uniform_list.rs
 @@ -7,13 +7,14 @@
@@ -878,7 +894,7 @@ index 50ce941..ee2f414 100644
              ..Interactivity::new()
          },
          scroll_handle: None,
-@@ -393,6 +391,7 @@ impl Element for UniformList {
+@@ -438,6 +436,7 @@ impl Element for UniformList {
              handle.deferred_scroll_to_item.take()
          });
  
@@ -886,7 +902,7 @@ index 50ce941..ee2f414 100644
          self.interactivity.prepaint(
              global_id,
              inspector_id,
-@@ -411,22 +410,6 @@ impl Element for UniformList {
+@@ -449,22 +448,6 @@ impl Element for UniformList {
                  if self.item_count > 0 {
                      let content_height = item_height * self.item_count;
  
@@ -909,7 +925,7 @@ index 50ce941..ee2f414 100644
                      if let Some(DeferredScrollToItem {
                          mut item_index,
                          mut strategy,
-@@ -485,6 +468,18 @@ impl Element for UniformList {
+@@ -529,6 +512,18 @@ impl Element for UniformList {
                          scroll_offset = *updated_scroll_offset
                      }
  
@@ -927,8 +943,8 @@ index 50ce941..ee2f414 100644
 +
                      let scroll_top = -scroll_offset.y.to_f64();
                      let item_height_f64 = item_height.to_f64();
-                     let first_visible_element_ix =
-@@ -512,7 +507,15 @@ impl Element for UniformList {
+                     let visible_range = children.visible_rows(scroll_offset.y);
+@@ -548,7 +543,15 @@ impl Element for UniformList {
                          for (mut item, ix) in items.into_iter().zip(visible_range.clone()) {
                              let item_top = item_height_f64 * ix as f64 - scroll_top;
                              let item_origin = padded_bounds.origin
@@ -945,7 +961,7 @@ index 50ce941..ee2f414 100644
  
                              let available_width = if can_scroll_horizontally {
                                  padded_bounds.size.width + scroll_offset.x.abs()
-@@ -545,7 +548,7 @@ impl Element for UniformList {
+@@ -581,7 +584,7 @@ impl Element for UniformList {
                                  AvailableSpace::Definite(bounds.size.height),
                              );
                              decoration.layout_as_root(available_space, window, cx);
@@ -954,7 +970,7 @@ index 50ce941..ee2f414 100644
                              frame_state.decorations.push(decoration);
                          }
                      });
-@@ -566,6 +569,7 @@ impl Element for UniformList {
+@@ -602,6 +605,7 @@ impl Element for UniformList {
          window: &mut Window,
          cx: &mut App,
      ) {
@@ -962,7 +978,7 @@ index 50ce941..ee2f414 100644
          self.interactivity.paint(
              global_id,
              inspector_id,
-@@ -580,6 +584,9 @@ impl Element for UniformList {
+@@ -616,6 +620,9 @@ impl Element for UniformList {
                  for decoration in &mut request_layout.decorations {
                      decoration.paint(window, cx);
                  }
@@ -1209,7 +1225,7 @@ index fc41b71..e8a9541 100644
          let edges = [
              (self.y.glow().map(|glow| &glow.leading), false, false),
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index ec3dd0d..a6aa52b 100644
+index fad7ec7..a308537 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
 @@ -107,6 +107,9 @@ use native_view_scroll::WheelScrollOwner;
@@ -1222,7 +1238,7 @@ index ec3dd0d..a6aa52b 100644
  pub use native_view_style::{
      DragAxes, NativeViewPointerInput, NativeViewScrollGroup, NativeViewStacking, NativeViewStyle, PaintNativeViewStyle,
  };
-@@ -1740,6 +1743,7 @@ pub struct Window {
+@@ -1778,6 +1781,7 @@ pub struct Window {
      /// The touches shared with a native view, each from its start to its end.
      native_view_touches: NativeViewTouches,
      wheel_scroll: WheelScrollOwner,
@@ -1230,7 +1246,7 @@ index ec3dd0d..a6aa52b 100644
      /// Which touches the element pinching now has (Flutter's arena for its scale recognizer).
      pinch: PinchArena,
      long_press_timer: Option<Task<()>>,
-@@ -3080,6 +3084,7 @@ impl Window {
+@@ -3119,6 +3123,7 @@ impl Window {
              touch_routes: FxHashMap::default(),
              native_view_touches: NativeViewTouches::default(),
              wheel_scroll: WheelScrollOwner::default(),
@@ -1239,7 +1255,7 @@ index ec3dd0d..a6aa52b 100644
              long_press_timer: None,
              long_press_capture: None,
 diff --git a/gpui/src/window/native_view_scroll.rs b/gpui/src/window/native_view_scroll.rs
-index 0cbb8eb..d81951e 100644
+index aaccfed..2161509 100644
 --- a/gpui/src/window/native_view_scroll.rs
 +++ b/gpui/src/window/native_view_scroll.rs
 @@ -134,7 +134,10 @@ impl Window {

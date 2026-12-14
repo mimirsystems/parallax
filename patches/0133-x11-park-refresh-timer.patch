@@ -19,9 +19,10 @@ rest: idle, the timer parks; a click, a spinner and an animation still draw.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_linux/src/linux/x11.rs b/gpui_platform_linux/src/linux/x11.rs
+index f9b9727..9fa1d47 100644
 --- a/gpui_platform_linux/src/linux/x11.rs
 +++ b/gpui_platform_linux/src/linux/x11.rs
-@@ -2,6 +2,7 @@
+@@ -2,6 +2,7 @@ mod client;
  mod clipboard;
  mod display;
  mod event;
@@ -29,7 +30,7 @@ diff --git a/gpui_platform_linux/src/linux/x11.rs b/gpui_platform_linux/src/linu
  mod window;
  mod xim_handler;
  
-@@ -9,5 +10,6 @@
+@@ -9,5 +10,6 @@ pub(crate) use client::*;
  pub(crate) use clipboard::wait_for_clipboard_handovers;
  pub(crate) use display::*;
  pub(crate) use event::*;
@@ -37,9 +38,10 @@ diff --git a/gpui_platform_linux/src/linux/x11.rs b/gpui_platform_linux/src/linu
  pub(crate) use window::*;
  pub(crate) use xim_handler::*;
 diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/src/linux/x11/client.rs
+index 480d27d..b49cd5a 100644
 --- a/gpui_platform_linux/src/linux/x11/client.rs
 +++ b/gpui_platform_linux/src/linux/x11/client.rs
-@@ -3,6 +3,7 @@
+@@ -3,6 +3,7 @@ use ashpd::WindowIdentifier;
  use calloop::{
      LoopHandle, RegistrationToken,
      generic::{FdWrapper, Generic},
@@ -47,7 +49,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
  };
  use core::str;
  use gpui::{Capslock, GraphicalEnvironment};
-@@ -45,8 +46,8 @@
+@@ -45,8 +46,8 @@ use xkbcommon::xkb::{self as xkbc, STATE_LAYOUT_EFFECTIVE};
  use crate::linux::clock::Clock;
  
  use super::{
@@ -58,7 +60,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
      clipboard::{self, Clipboard},
      get_reply, get_valuator_axis_index, handle_connection_error, is_pointer_emulated,
      modifiers_from_state, pressed_button_from_mask, touch_from_xinput, xcb_flush,
-@@ -123,6 +124,11 @@
+@@ -123,6 +124,11 @@ enum RefreshState {
          refresh_rate: Duration,
          event_loop_token: RegistrationToken,
      },
@@ -70,7 +72,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
  }
  
  #[derive(Debug)]
-@@ -190,6 +196,8 @@
+@@ -190,6 +196,8 @@ pub(crate) struct X11ClientState {
      /// Long-lived sources this client registered on the loop, removed when its
      /// [`X11Connection`] drops.
      registrations: Vec<RegistrationToken>,
@@ -79,13 +81,13 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
      /// The environment this connection was made in, without its activation token.
      graphical_environment: GraphicalEnvironment,
  
-@@ -502,11 +510,14 @@
+@@ -502,11 +510,14 @@ impl X11Connection {
              None
          };
  
 +        let (refresh_ping, refresh_ping_source) =
 +            calloop::ping::make_ping().context("Failed to create the X11 refresh ping")?;
-         let background_executor = common.borrow().background_executor.clone();
+         let background_executor = common.borrow().foreground_executor.background_executor();
          let connection = X11Connection(X11Client(Rc::new_cyclic(|this| {
              RefCell::new(X11ClientState {
                  this: X11ClientStatePtr(this.clone()),
@@ -94,7 +96,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
                  graphical_environment: GraphicalEnvironment {
                      activation_token: None,
                      ..environment.clone()
-@@ -562,7 +573,7 @@
+@@ -562,7 +573,7 @@ impl X11Connection {
              })
          })));
          // From here on, `Drop` removes whatever was registered if a later step fails.
@@ -103,7 +105,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
          let xcb_connection = connection.0.0.borrow().xcb_connection.clone();
          xcb_flush(&xcb_connection);
          Ok(connection)
-@@ -577,8 +588,20 @@
+@@ -577,8 +588,20 @@ impl X11Client {
          &self,
          handle: &LoopHandle<'static, ()>,
          background_executor: gpui::BackgroundExecutor,
@@ -124,7 +126,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
          let xcb_connection = self.0.borrow().xcb_connection.clone();
  
          // Safety: Safe if xcb::Connection always returns a valid fd
-@@ -1751,6 +1774,7 @@
+@@ -1734,6 +1757,7 @@ impl X11Client {
              parent_window,
              xinput_version,
              is_bgr,
@@ -132,7 +134,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
          )?;
          check_reply(
              || "Failed to set XdndAware property",
-@@ -1997,9 +2021,14 @@
+@@ -1980,9 +2004,14 @@ impl X11ClientState {
          match (is_visible, window_ref.refresh_state.take()) {
              (false, refresh_state @ Some(RefreshState::Hidden { .. }))
              | (false, refresh_state @ None)
@@ -148,7 +150,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
              (
                  false,
                  Some(RefreshState::PeriodicRefresh {
-@@ -2088,6 +2117,7 @@
+@@ -2071,6 +2100,7 @@ impl X11ClientState {
                          if let Some(window) = state.windows.get_mut(&x_window) {
                              let window = window.window.clone();
                              drop(state);
@@ -156,7 +158,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
                              window.refresh(RequestFrameOptions {
                                  require_presentation: false,
                                  force_render: false,
-@@ -2098,6 +2128,9 @@
+@@ -2081,6 +2111,9 @@ impl X11ClientState {
                          xcb_connection
                      };
                      client.process_x11_events(&xcb_connection).log_err();
@@ -166,7 +168,7 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
  
                      // Take into account that some frames have been skipped
                      let now = Instant::now();
-@@ -2110,6 +2143,50 @@
+@@ -2093,6 +2126,50 @@ impl X11ClientState {
              .expect("Failed to initialize window refresh timer")
      }
  
@@ -217,69 +219,9 @@ diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/s
      fn get_cursor_icon(&mut self, style: CursorStyle) -> Option<xproto::Cursor> {
          if let Some(cursor) = self.cursor_cache.get(&style) {
              return *cursor;
-diff --git a/gpui_platform_linux/src/linux/x11/window.rs b/gpui_platform_linux/src/linux/x11/window.rs
---- a/gpui_platform_linux/src/linux/x11/window.rs
-+++ b/gpui_platform_linux/src/linux/x11/window.rs
-@@ -32,7 +32,7 @@
-     cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc, sync::Arc,
- };
- 
--use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES, XinputVersion};
-+use super::{FrameDemand, X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES, XinputVersion};
- 
- x11rb::atom_manager! {
-     pub XcbAtoms: AtomsCookie {
-@@ -317,6 +317,8 @@
-     pub(crate) callbacks: Rc<RefCell<Callbacks>>,
-     xcb: Rc<XCBConnection>,
-     pub(crate) x_window: xproto::Window,
-+    /// Whether the client's refresh timer for this window keeps ticking (patch 0133).
-+    pub(crate) frames: Rc<FrameDemand>,
- }
- 
- impl rwh::HasWindowHandle for RawWindow {
-@@ -925,6 +927,7 @@
-         parent_window: Option<X11WindowStatePtr>,
-         xinput_version: XinputVersion,
-         is_bgr: bool,
-+        frames: Rc<FrameDemand>,
-     ) -> anyhow::Result<Self> {
-         let ptr = X11WindowStatePtr {
-             state: Rc::new(RefCell::new(X11WindowState::new(
-@@ -948,6 +951,7 @@
-             callbacks: Rc::new(RefCell::new(Callbacks::default())),
-             xcb: xcb.clone(),
-             x_window,
-+            frames,
-         };
- 
-         let state = ptr.state.borrow_mut();
-@@ -1766,6 +1770,7 @@
-     }
- 
-     fn draw(&self, scene: &Scene) {
-+        self.0.frames.did_present();
-         let mut inner = self.0.state.borrow_mut();
-         let inner = &mut *inner;
-         let Some(renderer) = &mut inner.renderer else {
-@@ -1799,6 +1804,15 @@
-         }
-     }
- 
-+    fn schedule_frame(&self) {
-+        self.0.frames.wake();
-+    }
-+
-+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
-+        let frames = self.0.frames.clone();
-+        Some(Rc::new(move || frames.wake()))
-+    }
-+
-     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
-         self.0
-             .state
 diff --git a/gpui_platform_linux/src/linux/x11/frame_demand.rs b/gpui_platform_linux/src/linux/x11/frame_demand.rs
 new file mode 100644
+index 0000000..97ecdde
 --- /dev/null
 +++ b/gpui_platform_linux/src/linux/x11/frame_demand.rs
 @@ -0,0 +1,148 @@
@@ -431,3 +373,65 @@ new file mode 100644
 +        }
 +    }
 +}
+diff --git a/gpui_platform_linux/src/linux/x11/window.rs b/gpui_platform_linux/src/linux/x11/window.rs
+index 0b9c33f..709f679 100644
+--- a/gpui_platform_linux/src/linux/x11/window.rs
++++ b/gpui_platform_linux/src/linux/x11/window.rs
+@@ -32,7 +32,7 @@ use std::{
+     cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc, sync::Arc,
+ };
+ 
+-use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES, XinputVersion};
++use super::{FrameDemand, X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES, XinputVersion};
+ 
+ x11rb::atom_manager! {
+     pub XcbAtoms: AtomsCookie {
+@@ -323,6 +323,8 @@ pub(crate) struct X11WindowStatePtr {
+     pub(crate) callbacks: Rc<RefCell<Callbacks>>,
+     xcb: Rc<XCBConnection>,
+     pub(crate) x_window: xproto::Window,
++    /// Whether the client's refresh timer for this window keeps ticking (patch 0133).
++    pub(crate) frames: Rc<FrameDemand>,
+ }
+ 
+ impl rwh::HasWindowHandle for RawWindow {
+@@ -933,6 +935,7 @@ impl X11Window {
+         parent_window: Option<X11WindowStatePtr>,
+         xinput_version: XinputVersion,
+         is_bgr: bool,
++        frames: Rc<FrameDemand>,
+     ) -> anyhow::Result<Self> {
+         let ptr = X11WindowStatePtr {
+             state: Rc::new(RefCell::new(X11WindowState::new(
+@@ -956,6 +959,7 @@ impl X11Window {
+             callbacks: Rc::new(RefCell::new(Callbacks::default())),
+             xcb: xcb.clone(),
+             x_window,
++            frames,
+         };
+ 
+         let state = ptr.state.borrow_mut();
+@@ -1774,6 +1778,7 @@ impl PlatformWindow for X11Window {
+     }
+ 
+     fn draw(&self, scene: &Scene) {
++        self.0.frames.did_present();
+         let mut inner = self.0.state.borrow_mut();
+         let inner = &mut *inner;
+         let Some(renderer) = &mut inner.renderer else {
+@@ -1807,6 +1812,15 @@ impl PlatformWindow for X11Window {
+         }
+     }
+ 
++    fn schedule_frame(&self) {
++        self.0.frames.wake();
++    }
++
++    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
++        let frames = self.0.frames.clone();
++        Some(Rc::new(move || frames.wake()))
++    }
++
+     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+         self.0
+             .state

@@ -18,10 +18,10 @@ A canvas that shares needs `touch-action: pan-y pinch-zoom` from the page's CSS 
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index 09a560d..190257d 100644
+index c8ec704..a8c8972 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
-@@ -175,6 +175,9 @@ features = [
+@@ -176,6 +176,9 @@ features = [
      "Screen",
      "Storage",
      "TextMetrics",
@@ -32,10 +32,10 @@ index 09a560d..190257d 100644
      "Headers",
      "Request",
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 6f41d52..73d37f0 100644
+index 24ec555..bf1991d 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -186,6 +186,7 @@ impl WebWindowInner {
+@@ -185,6 +185,7 @@ impl WebWindowInner {
              self.register_pointer_up(),
              self.register_pointer_cancel(),
              self.register_touch_end(),
@@ -43,7 +43,7 @@ index 6f41d52..73d37f0 100644
              self.register_pointer_move(),
              self.register_pointer_leave(),
              self.register_wheel(),
-@@ -247,7 +248,7 @@ impl WebWindowInner {
+@@ -246,7 +247,7 @@ impl WebWindowInner {
          EventListenerHandle::add(self.ime_mirror.event_target(), event_name, handler)
      }
  
@@ -52,7 +52,7 @@ index 6f41d52..73d37f0 100644
          self: &Rc<Self>,
          event_name: &'static str,
          handler: impl FnMut(JsValue) + 'static,
-@@ -255,7 +256,7 @@ impl WebWindowInner {
+@@ -254,7 +255,7 @@ impl WebWindowInner {
          EventListenerHandle::add_non_passive(self.canvas.as_ref(), event_name, handler)
      }
  
@@ -61,15 +61,15 @@ index 6f41d52..73d37f0 100644
          self.with_callback(|callbacks| &mut callbacks.input, |callback| callback(input))
      }
  
-@@ -308,6 +309,7 @@ impl WebWindowInner {
+@@ -307,6 +308,7 @@ impl WebWindowInner {
                      TouchEvent::new(touch_id, TouchPhase::Started, position)
-                         .with_time_stamp(event_time_stamp(&event)),
+                         .with_timestamp(event_sampled_at(&event)),
                  ));
 +                this.share_finger(&event);
                  // Keyboard and IME focus intentionally do not change here:
                  // whether this touch is a tap or a pan is only known at
                  // release, and only a tap may affect them (see
-@@ -682,7 +684,6 @@ impl WebWindowInner {
+@@ -681,7 +683,6 @@ impl WebWindowInner {
          let this = Rc::clone(self);
          self.listen_non_passive("wheel", move |event: JsValue| {
              let event: web_sys::WheelEvent = event.unchecked_into();
@@ -77,7 +77,7 @@ index 6f41d52..73d37f0 100644
  
              let mouse_event: &web_sys::MouseEvent = event.as_ref();
              let position = mouse_position_in_element(mouse_event);
-@@ -703,13 +704,16 @@ impl WebWindowInner {
+@@ -702,13 +703,16 @@ impl WebWindowInner {
                  current_state.modifiers = modifiers;
              }
  
@@ -101,15 +101,15 @@ index 6f41d52..73d37f0 100644
          })
      }
  
-@@ -1430,7 +1434,7 @@ extern "C" {
- /// When the browser says `event` happened (`Event.timeStamp`, Flutter's
- /// `PointerEvent.timeStamp` on the web), on GPUI's clock: `Instant` here is
- /// `performance.now()`, so the event's age is taken off the current instant.
--fn event_time_stamp(event: &web_sys::Event) -> Option<Instant> {
-+pub(crate) fn event_time_stamp(event: &web_sys::Event) -> Option<Instant> {
-     let time_stamp = event.time_stamp();
-     if !time_stamp.is_finite() {
-         return None;
+@@ -1484,7 +1488,7 @@ fn predicted_pointer_position(
+ /// An event's `timeStamp` and `performance.now()` count from the same time
+ /// origin, so their difference is the sample's age, which is taken off
+ /// [`Instant::now`].
+-fn event_sampled_at(event: &web_sys::Event) -> Option<Instant> {
++pub(crate) fn event_sampled_at(event: &web_sys::Event) -> Option<Instant> {
+     let performance = web_sys::window()?.performance()?;
+     let age_ms = (performance.now() - event.time_stamp()).max(0.);
+     let age = Duration::try_from_secs_f64(age_ms / 1000.).ok()?;
 diff --git a/gpui_platform_web/src/finger_shared_with_page.rs b/gpui_platform_web/src/finger_shared_with_page.rs
 new file mode 100644
 index 0000000..9ee4bcb
@@ -201,7 +201,7 @@ index 0000000..9ee4bcb
 +}
 diff --git a/gpui_platform_web/src/gestures_shared_with_page.rs b/gpui_platform_web/src/gestures_shared_with_page.rs
 new file mode 100644
-index 0000000..4befd86
+index 0000000..906afc5
 --- /dev/null
 +++ b/gpui_platform_web/src/gestures_shared_with_page.rs
 @@ -0,0 +1,174 @@
@@ -225,7 +225,7 @@ index 0000000..4befd86
 +use wasm_bindgen::prelude::*;
 +use web_time::Instant;
 +
-+use crate::events::{EventListenerHandle, event_time_stamp};
++use crate::events::{EventListenerHandle, event_sampled_at};
 +use crate::finger_shared_with_page::Finger;
 +use crate::window::WebWindowInner;
 +
@@ -297,7 +297,7 @@ index 0000000..4befd86
 +            }
 +            PointerInput::SharedWithPage => {
 +                let step = WheelScrollStep {
-+                    time_stamp: event_time_stamp(event).unwrap_or_else(Instant::now),
++                    timestamp: event_sampled_at(event).unwrap_or_else(Instant::now),
 +                    position: scroll.position,
 +                    // Only its direction counts.
 +                    delta: scroll.delta.pixel_delta(px(1.)),
@@ -380,22 +380,20 @@ index 0000000..4befd86
 +    }
 +}
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 18afd10..df8e0e9 100644
+index 18afd10..ec9a6e6 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -21,7 +21,11 @@ mod display;
+@@ -21,6 +21,10 @@ mod display;
  mod events;
  #[cfg(target_family = "wasm")]
  mod focus_registry;
--#[cfg(any(target_family = "wasm", test))]
 +#[cfg(target_family = "wasm")]
 +mod finger_shared_with_page;
 +#[cfg(target_family = "wasm")]
 +mod gestures_shared_with_page;
-+#[cfg(any(target_family = "wasm", test))]
+ #[cfg(any(target_family = "wasm", test))]
  mod glyph_cache;
  #[cfg(target_family = "wasm")]
- mod http_client;
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
 index 4c8a352..ab56026 100644
 --- a/gpui_platform_web/src/window.rs

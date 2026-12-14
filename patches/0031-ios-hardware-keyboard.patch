@@ -40,10 +40,10 @@ an extension trait can add them. cfg: the crate's own (iOS).
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 14c1888..a6e2e68 100644
+index 12fd558..258cf22 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -111,6 +111,7 @@ features = [
+@@ -107,6 +107,7 @@ features = [
      "objc2-core-foundation",
      "std",
      "NSThread",
@@ -51,7 +51,7 @@ index 14c1888..a6e2e68 100644
      "NSOperation",
      "NSUserActivity",
      "block2",
-@@ -150,8 +151,12 @@ features = [
+@@ -146,8 +147,12 @@ features = [
      "UIPanGestureRecognizer",
      "UIScreenEdgePanGestureRecognizer",
      "UIInterface",
@@ -78,7 +78,7 @@ index 350a36d..7de9471 100644
  mod window;
 diff --git a/gpui_platform_ios/src/ios/keyboard.rs b/gpui_platform_ios/src/ios/keyboard.rs
 new file mode 100644
-index 0000000..9e15042
+index 0000000..84ea87f
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/keyboard.rs
 @@ -0,0 +1,1069 @@
@@ -250,7 +250,7 @@ index 0000000..9e15042
 +
 +/// A `UIPress`'s phase.
 +#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-+pub enum PressPhase {
++pub(crate) enum PressPhase {
 +    Began,
 +    Changed,
 +    Stationary,
@@ -260,7 +260,7 @@ index 0000000..9e15042
 +
 +/// One keyboard `UIPress` as plain values (Flutter's `FlutterUIPressProxy`).
 +#[derive(Clone, Copy, Debug)]
-+pub struct Press<'a> {
++pub(crate) struct Press<'a> {
 +    pub phase: PressPhase,
 +    /// `UIKey.keyCode`, a HID usage.
 +    pub key_code: u32,
@@ -274,7 +274,7 @@ index 0000000..9e15042
 +
 +/// What a press is for GPUI and UIKit, after any `ModifiersChanged` it caused.
 +#[derive(Debug)]
-+pub enum Primary {
++pub(crate) enum Primary {
 +    /// A down GPUI may take: UIKit's default handling (the text system typing it) runs only if GPUI leaves it
 +    /// unhandled. Report GPUI's answer with `KeyResponder::offered`.
 +    Offer(PlatformInput),
@@ -290,7 +290,7 @@ index 0000000..9e15042
 +
 +/// The GPUI events one press makes.
 +#[derive(Debug)]
-+pub struct PressEvents {
++pub(crate) struct PressEvents {
 +    /// Sent first, unanswered (Flutter's synthesized events): iOS's flags show a modifier changed with no press.
 +    pub modifiers_changed: Option<ModifiersChangedEvent>,
 +    pub primary: Primary,
@@ -300,13 +300,13 @@ index 0000000..9e15042
 +/// presses (Flutter's iOS embedder has none either). The wait before the first repeat, then between repeats. To
 +/// retune: change the values; iPadOS's own pace (Settings > Accessibility > Keyboards > Key Repeat) is not readable
 +/// by apps.
-+pub const KEY_REPEAT_DELAY: Duration = Duration::from_millis(500);
-+pub const KEY_REPEAT_INTERVAL: Duration = Duration::from_millis(100);
++pub(crate) const KEY_REPEAT_DELAY: Duration = Duration::from_millis(500);
++pub(crate) const KEY_REPEAT_INTERVAL: Duration = Duration::from_millis(100);
 +
 +/// Flutter's `FlutterEmbedderKeyResponder`: the keys down and the modifier state GPUI was last told; added for
 +/// UIKit, the keys UIKit has down and the key GPUI repeats.
 +#[derive(Debug, Default)]
-+pub struct KeyResponder {
++pub(crate) struct KeyResponder {
 +    /// Flutter's `pressingRecords`: each key down GPUI was told of (HID usage) and the GPUI key its down carried
 +    /// (`None`: GPUI has no name for it).
 +    pressing_records: Vec<(u32, Option<String>)>,
@@ -323,7 +323,7 @@ index 0000000..9e15042
 +
 +impl KeyResponder {
 +    /// The modifier state GPUI was last told.
-+    pub fn modifiers(&self) -> Modifiers {
++    pub(crate) fn modifiers(&self) -> Modifiers {
 +        let flags = self.last_modifier_flags_of_interest;
 +        Modifiers {
 +            control: flags & MODIFIER_FLAG_CONTROL_ANY != 0,
@@ -334,7 +334,7 @@ index 0000000..9e15042
 +        }
 +    }
 +
-+    pub fn capslock(&self) -> Capslock {
++    pub(crate) fn capslock(&self) -> Capslock {
 +        Capslock { on: self.caps_lock }
 +    }
 +
@@ -344,7 +344,7 @@ index 0000000..9e15042
 +    /// where their down went, as Flutter's keyboard manager passes them on. A cancelled press is a release
 +    /// (Flutter's TODO there: "Handle cancelled events as synthesized up events"), so a key UIKit cancels is not
 +    /// left down.
-+    pub fn handle_press(&mut self, press: &Press, composing: bool) -> PressEvents {
++    pub(crate) fn handle_press(&mut self, press: &Press, composing: bool) -> PressEvents {
 +        let key_down = match press.phase {
 +            PressPhase::Began => true,
 +            PressPhase::Ended | PressPhase::Cancelled => false,
@@ -421,7 +421,7 @@ index 0000000..9e15042
 +
 +    /// GPUI's answer to an `Offer`ed down: one it left unhandled went on to UIKit, so its up goes there too; a key
 +    /// GPUI took repeats while held.
-+    pub fn offered(&mut self, key_code: u32, event: &PlatformInput, handled: bool) {
++    pub(crate) fn offered(&mut self, key_code: u32, event: &PlatformInput, handled: bool) {
 +        match (handled, event) {
 +            (false, _) => self.uikit_pressing.push(key_code),
 +            (true, PlatformInput::KeyDown(down)) => {
@@ -432,12 +432,12 @@ index 0000000..9e15042
 +    }
 +
 +    /// The held key GPUI repeats, by HID usage.
-+    pub fn repeating_key(&self) -> Option<u32> {
++    pub(crate) fn repeating_key(&self) -> Option<u32> {
 +        self.repeating.as_ref().map(|(key, _)| *key)
 +    }
 +
 +    /// One repeat of the held key: its down again, `is_held`.
-+    pub fn repeat(&self) -> Option<PlatformInput> {
++    pub(crate) fn repeat(&self) -> Option<PlatformInput> {
 +        self.repeating.as_ref().map(|(_, keystroke)| {
 +            PlatformInput::KeyDown(KeyDownEvent {
 +                keystroke: keystroke.clone(),
@@ -448,7 +448,7 @@ index 0000000..9e15042
 +    }
 +
 +    /// Ends the repeat with no press: the window resigned active, so the key's up may never come.
-+    pub fn stop_repeat(&mut self) {
++    pub(crate) fn stop_repeat(&mut self) {
 +        self.repeating = None;
 +    }
 +
@@ -1152,7 +1152,7 @@ index 0000000..9e15042
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 2546fd5..3ab94f6 100644
+index bb69216..4ebd54a 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -10,6 +10,7 @@
@@ -1163,7 +1163,7 @@ index 2546fd5..3ab94f6 100644
  use super::text_input::TextInputView;
  use super::{CallbackSlot, IosDisplay, platform::IosPlatformState};
  use gpui::{
-@@ -42,10 +43,10 @@ use objc2_ui_kit::{
+@@ -41,10 +42,10 @@ use objc2_ui_kit::{
  };
  use objc2_ui_kit::{
      UICornerConfiguration, UICornerRadius, UIEvent, UIGestureRecognizer,
@@ -1178,7 +1178,7 @@ index 2546fd5..3ab94f6 100644
  };
  use parking_lot::Mutex;
  use raw_window_handle::{HasDisplayHandle, HasWindowHandle, UiKitDisplayHandle, UiKitWindowHandle};
-@@ -116,6 +117,46 @@ define_class!(
+@@ -115,6 +116,46 @@ define_class!(
              }
              self.ivars().with_window(IosWindowState::handle_layout_change);
          }
@@ -1225,7 +1225,7 @@ index 2546fd5..3ab94f6 100644
      }
  );
  
-@@ -124,6 +165,21 @@ impl ViewController {
+@@ -123,6 +164,21 @@ impl ViewController {
          let this = Self::alloc(main_thread).set_ivars(WindowReference::default());
          unsafe { msg_send![super(this), init] }
      }
@@ -1247,7 +1247,7 @@ index 2546fd5..3ab94f6 100644
  }
  
  /// Set the iOS status bar content style (light or dark text/icons).
-@@ -301,6 +357,10 @@ pub(crate) struct IosWindowState {
+@@ -300,6 +356,10 @@ pub(crate) struct IosWindowState {
      mouse_position: Cell<Point<Pixels>>,
      /// Current modifiers
      modifiers: Cell<Modifiers>,
@@ -1258,7 +1258,7 @@ index 2546fd5..3ab94f6 100644
      renderer: Mutex<MetalRenderer>,
  }
  
-@@ -460,6 +520,8 @@ impl IosWindow {
+@@ -459,6 +519,8 @@ impl IosWindow {
              keyboard_height: Cell::new(0.),
              mouse_position: Cell::new(Point::default()),
              modifiers: Cell::new(Modifiers::default()),
@@ -1267,7 +1267,7 @@ index 2546fd5..3ab94f6 100644
              renderer: Mutex::new(renderer),
          };
  
-@@ -563,6 +625,95 @@ impl IosWindowState {
+@@ -562,6 +624,95 @@ impl IosWindowState {
          }
      }
  
@@ -1363,8 +1363,8 @@ index 2546fd5..3ab94f6 100644
      /// Delivers one step of a trackpad or mouse-wheel scroll gesture.
      fn handle_scroll(&self, recognizer: &UIPanGestureRecognizer) {
          let Some(event) = scroll_event(recognizer, &self.view) else {
-@@ -748,6 +899,11 @@ impl IosWindowState {
-     pub fn notify_active_status_change(&self, is_active: bool) {
+@@ -747,6 +898,11 @@ impl IosWindowState {
+     pub(super) fn notify_active_status_change(&self, is_active: bool) {
          log::info!("GPUI iOS: Window active status changed to: {}", is_active);
  
 +        if !is_active && self.key_responder.borrow().repeating_key().is_some() {
@@ -1375,7 +1375,7 @@ index 2546fd5..3ab94f6 100644
          self.active_status_callback
              .with(|callback| callback(is_active));
      }
-@@ -811,6 +967,19 @@ impl IosWindowState {
+@@ -810,6 +966,19 @@ impl IosWindowState {
      }
  }
  
@@ -1395,7 +1395,7 @@ index 2546fd5..3ab94f6 100644
  /// Whether UIKit can resolve corner configurations, which arrived in iOS 26.
  fn reports_corner_radii(view: &UIView) -> bool {
      view.respondsToSelector(sel!(effectiveRadiusForCorner:))
-@@ -904,8 +1073,7 @@ impl PlatformWindow for IosWindow {
+@@ -903,8 +1072,7 @@ impl PlatformWindow for IosWindow {
      }
  
      fn capslock(&self) -> Capslock {

@@ -11,30 +11,30 @@ neither. The platform's listeners are private to gpui_web.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index dcd9d4f..0b73d24 100644
+index 3f95867..946c5cd 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
 @@ -10,12 +10,13 @@ use crate::window::WebWindow;
  use anyhow::Result;
  use futures::channel::oneshot;
  use gpui::{
--    Action, ActivityGuard, AnyWindowHandle, AppLifecyclePhase, BackgroundExecutor, ClipboardEntry,
--    ClipboardItem, ClipboardReadError, ClipboardString, CursorStyle, DummyKeyboardMapper,
--    ForegroundExecutor, GestureTuning, Image, ImageFormat, Keymap, Menu, MenuItem,
--    PathPromptOptions, Platform, PlatformDisplay, PlatformGestures, PlatformKeyboardLayout,
--    PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, ScrollPhysics, Task, ThermalState,
--    WindowAppearance, WindowKind, WindowParams, popup::PopupNotSupportedError,
+-    Action, ActivityGuard, AnyWindowHandle, AppLifecyclePhase, ClipboardEntry, ClipboardItem,
+-    ClipboardReadError, ClipboardString, CursorStyle, DummyKeyboardMapper, ForegroundExecutor,
+-    GestureTuning, Image, ImageFormat, Keymap, Menu, MenuItem, PathPromptOptions, Platform,
+-    PlatformDisplay, PlatformGestures, PlatformKeyboardLayout, PlatformKeyboardMapper,
+-    PlatformTextSystem, PlatformWindow, ScrollPhysics, Task, ThermalState, WindowAppearance,
+-    WindowKind, WindowParams, popup::PopupNotSupportedError,
 +    AccessibilityDisplaySettings, Action, ActivityGuard, AnyWindowHandle, AppLifecyclePhase,
-+    BackgroundExecutor, ClipboardEntry, ClipboardItem, ClipboardReadError, ClipboardString,
-+    CursorStyle, DummyKeyboardMapper, ForegroundExecutor, GestureTuning, Image, ImageFormat,
-+    Keymap, Menu, MenuItem, PathPromptOptions, Platform, PlatformDisplay, PlatformGestures,
++    ClipboardEntry, ClipboardItem, ClipboardReadError, ClipboardString, CursorStyle,
++    DummyKeyboardMapper, ForegroundExecutor, GestureTuning, Image, ImageFormat, Keymap, Menu,
++    MenuItem, PathPromptOptions, Platform, PlatformDisplay, PlatformGestures,
 +    PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow,
 +    ScrollPhysics, Task, ThermalState, WindowAppearance, WindowKind, WindowParams,
 +    popup::PopupNotSupportedError,
  };
  use gpui_renderer_wgpu::{PreparedWebGraphics, WebBackendPreference, WgpuContext, wgpu};
  use std::{
-@@ -49,6 +50,31 @@ pub struct WebPlatform {
+@@ -48,6 +49,31 @@ pub struct WebPlatform {
      _cursor_restore_listeners: Vec<EventListenerHandle>,
      lifecycle: Rc<WebLifecycle>,
      _lifecycle_listeners: Vec<EventListenerHandle>,
@@ -66,7 +66,7 @@ index dcd9d4f..0b73d24 100644
  }
  
  /// Gesture feel for the browser, chosen so touch scrolling matches the host
-@@ -220,6 +246,7 @@ impl WebPlatform {
+@@ -217,6 +243,7 @@ impl WebPlatform {
              _cursor_restore_listeners: cursor_restore_listeners,
              lifecycle,
              _lifecycle_listeners: lifecycle_listeners,
@@ -74,7 +74,7 @@ index dcd9d4f..0b73d24 100644
          }
      }
  
-@@ -527,6 +554,29 @@ impl Platform for WebPlatform {
+@@ -526,6 +553,29 @@ impl Platform for WebPlatform {
          self.callbacks.borrow_mut().reopen = Some(callback);
      }
  

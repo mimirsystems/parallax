@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui_platform"
-version = "0.3.1-gpui.20261209.g322df1c"
+version = "0.3.1-gpui.20261214.gdbda355"
 build = false
 publish = true
 autolib = false
@@ -32,27 +32,34 @@ bench-support = [
     "gpui_platform_macos/bench-support",
     "gpui_platform_windows/bench-support",
     "gpui_renderer_wgpu/bench-support",
-    "font-kit",
+    "headless-renderer",
+    "text-system",
 ]
 default = ["multithreaded"]
 font-kit = ["gpui_platform_macos/font-kit"]
+headless-renderer = [
+    "gpui/headless-renderer",
+    "gpui_platform_macos/headless-renderer",
+    "gpui_platform_windows/headless-renderer",
+    "gpui_renderer_wgpu/headless-renderer",
+]
 inspector = ["gpui/inspector"]
 multithreaded = ["gpui_platform_web/multithreaded"]
 runtime_shaders = [
     "gpui_platform_macos/runtime_shaders",
     "gpui_platform_ios/runtime_shaders",
 ]
-screen-capture = [
-    "gpui/screen-capture",
-    "gpui_platform_macos/screen-capture",
-    "gpui_platform_windows/screen-capture",
-    "gpui_platform_linux/screen-capture",
-]
 test-support = [
     "gpui/test-support",
     "gpui_platform_macos/test-support",
     "gpui_platform_windows/test-support",
     "gpui_renderer_wgpu/test-support",
+    "headless-renderer",
+    "text-system",
+]
+text-system = [
+    "font-kit",
+    "gpui_renderer_wgpu",
 ]
 wayland = ["gpui_platform_linux/wayland"]
 x11 = ["gpui_platform_linux/x11"]
@@ -60,11 +67,20 @@ x11 = ["gpui_platform_linux/x11"]
 [lib]
 name = "gpui_platform"
 path = "src/gpui_platform.rs"
+test = false
 doctest = false
 
 [[example]]
 name = "platform_smoke"
 path = "examples/platform_smoke.rs"
+
+[[test]]
+name = "renderer"
+path = "tests/renderer.rs"
+
+[[test]]
+name = "text_system"
+path = "tests/text_system.rs"
 
 [[bench]]
 name = "atlas_upload"
@@ -91,6 +107,12 @@ harness = false
 required-features = ["bench-support"]
 
 [[bench]]
+name = "line_layout"
+path = "benches/line_layout.rs"
+harness = false
+required-features = ["bench-support"]
+
+[[bench]]
 name = "primitives"
 path = "benches/primitives.rs"
 harness = false
@@ -112,38 +134,33 @@ required-features = ["bench-support"]
 version = "1.0.86"
 
 [dependencies.gpui]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 default-features = false
 
 [target.'cfg(all(any(target_os = "linux", target_os = "freebsd"), not(target_env = "ohos")))'.dependencies.gpui_platform_linux]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 default-features = false
 
 [target.'cfg(target_family = "wasm")'.dependencies.console_error_panic_hook]
 version = "0.1.7"
 
 [target.'cfg(target_family = "wasm")'.dependencies.gpui_platform_web]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 default-features = false
 
 [target.'cfg(target_os = "ios")'.dependencies.gpui_platform_ios]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(target_os = "linux")'.dependencies.gpui_renderer_wgpu]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 optional = true
 
 [target.'cfg(target_os = "macos")'.dependencies.gpui_platform_macos]
-version = "=0.3.1-gpui.20261209.g322df1c"
-default-features = false
-
-[target.'cfg(target_os = "windows")'.dependencies.gpui]
-version = "=0.3.1-gpui.20261209.g322df1c"
-features = ["windows-manifest"]
+version = "=0.3.1-gpui.20261214.gdbda355"
 default-features = false
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui_platform_windows]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [lints.cargo]
 unused_dependencies = "allow"
@@ -164,6 +181,9 @@ type_complexity = "allow"
 [lints.clippy.style]
 level = "allow"
 priority = -1
+
+[lints.rust]
+unreachable_pub = "warn"
 
 [lints.rust.unexpected_cfgs]
 level = "allow"

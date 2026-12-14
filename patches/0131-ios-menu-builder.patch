@@ -40,10 +40,10 @@ Simulator (iPad): the menu bar shows `set_menus`' items (docs/os-dialogs.md).
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 7c2a179..231cd58 100644
+index d592952..b5bbfd1 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -155,13 +155,19 @@ features = [
+@@ -151,13 +151,19 @@ features = [
      "UINotificationFeedbackGenerator",
      "UISelectionFeedbackGenerator",
      "UIGeometry",
@@ -817,7 +817,7 @@ index 0000000..c51f8e7
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/application.rs b/gpui_platform_ios/src/ios/application.rs
-index e557131..af69916 100644
+index 76c7be3..a2e4f53 100644
 --- a/gpui_platform_ios/src/ios/application.rs
 +++ b/gpui_platform_ios/src/ios/application.rs
 @@ -5,16 +5,16 @@ use objc2::{
@@ -887,27 +887,38 @@ index e557131..af69916 100644
  
      unsafe impl UIApplicationDelegate for AppDelegate {
 diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
-index 9544f7a..d282684 100644
+index b376594..4a0b5ab 100644
 --- a/gpui_platform_ios/src/ios/platform.rs
 +++ b/gpui_platform_ios/src/ios/platform.rs
-@@ -19,6 +19,7 @@ use futures::{
+@@ -18,10 +18,10 @@ use futures::{
+ };
  use gpui::{
-     AccessibilityDisplaySettings, Action, AnyWindowHandle, AppLifecyclePhase, BackgroundExecutor,
-     ClipboardItem, CursorStyle, DummyKeyboardMapper, ForegroundExecutor, Keymap, Menu, MenuItem,
-+    OwnedMenu,
-     PathFilter, PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper,
-     PlatformTextSystem, PlatformWindow, PowerMode, Result, Task, ThermalState, WindowAppearance,
-     WindowParams,
-@@ -35,7 +36,7 @@ use objc2_ui_kit::{
+     AccessibilityDisplaySettings, Action, AnyWindowHandle, AppLifecyclePhase, ClipboardItem,
+-    CursorStyle, DummyKeyboardMapper, ForegroundExecutor, Keymap, Menu, MenuItem, PathFilter,
+-    PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper,
+-    PlatformTextSystem, PlatformWindow, PowerMode, Result, Task, ThermalState, WindowAppearance,
+-    WindowParams,
++    CursorStyle, DummyKeyboardMapper, ForegroundExecutor, Keymap, Menu, MenuItem, OwnedMenu,
++    PathFilter, PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout,
++    PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, PowerMode, Result, Task,
++    ThermalState, WindowAppearance, WindowParams,
+ };
+ use gpui_platform_apple::{
+     AppleDispatcher, keychain, main_thread_marker,
+@@ -35,9 +35,9 @@ use objc2_ui_kit::{
      UIAccessibilityIsReduceMotionEnabled, UIAccessibilityIsReduceTransparencyEnabled,
      UIAccessibilityReduceMotionStatusDidChangeNotification,
      UIAccessibilityReduceTransparencyStatusDidChangeNotification, UIApplication,
--    UIContentSizeCategoryDidChangeNotification, UIPasteboard,
+-    UIContentSizeCategoryDidChangeNotification, UIPasteboard, UIScreenModeDidChangeNotification,
+-    UITextInputCurrentInputModeDidChangeNotification, UITraitEnvironment, UIUserInterfaceStyle,
+-    UIViewController,
 +    UIContentSizeCategoryDidChangeNotification, UIMenuSystem, UIPasteboard,
-     UIScreenModeDidChangeNotification, UITextInputCurrentInputModeDidChangeNotification,
-     UITraitEnvironment, UIUserInterfaceStyle, UIViewController,
++    UIScreenModeDidChangeNotification, UITextInputCurrentInputModeDidChangeNotification,
++    UITraitEnvironment, UIUserInterfaceStyle, UIViewController,
  };
-@@ -71,6 +72,9 @@ pub(crate) struct IosPlatformState {
+ #[allow(deprecated)]
+ // Match UIScreen enumeration, including displays without a connected scene.
+@@ -70,6 +70,9 @@ pub(crate) struct IosPlatformState {
      pub(super) a11y_host: RefCell<Option<super::A11yHostFactory>>,
      /// The last document picker's delegate, kept alive here as UIKit holds it weakly (document_picker.rs).
      document_picker: RefCell<Option<Retained<super::document_picker::DocumentPickerDelegate>>>,
@@ -917,7 +928,7 @@ index 9544f7a..d282684 100644
  }
  
  impl Default for IosPlatform {
-@@ -100,6 +104,8 @@ impl IosPlatform {
+@@ -99,6 +102,8 @@ impl IosPlatform {
              text_scale_observer: RefCell::new(None),
              a11y_host: RefCell::new(None),
              document_picker: RefCell::new(None),
@@ -926,7 +937,7 @@ index 9544f7a..d282684 100644
          });
          let (sender, mut receiver) = mpsc::unbounded();
          let block = RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
-@@ -440,17 +446,23 @@ impl Platform for IosPlatform {
+@@ -440,17 +445,23 @@ impl Platform for IosPlatform {
          self.0.application.memory_warning.set(callback);
      }
  

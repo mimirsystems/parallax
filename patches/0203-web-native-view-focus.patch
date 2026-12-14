@@ -11,7 +11,7 @@ in use. The slots, the window focus table and the input element are the backend'
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index 88c541b..09a560d 100644
+index 06e7cd7..c8ec704 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
 @@ -159,6 +159,7 @@ features = [
@@ -21,7 +21,7 @@ index 88c541b..09a560d 100644
 +    "NodeList",
      "OffscreenCanvas",
      "OffscreenCanvasRenderingContext2d",
-     "PointerEvent",
+     "Performance",
 diff --git a/gpui_platform_web/src/focus_registry.rs b/gpui_platform_web/src/focus_registry.rs
 index 398a0f2..5f13d7b 100644
 --- a/gpui_platform_web/src/focus_registry.rs

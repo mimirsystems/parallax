@@ -1,6 +1,6 @@
 # Touch traces: record and replay
 
-The rule (Gate 2): the same gestures recorded on the Android emulator, a browser
+The rule: the same gestures recorded on the Android emulator, a browser
 and the iOS simulator replay to the same gestures and scroll everywhere ([AGENTS.md](../AGENTS.md), Decisions
 "Gesture parity"). Three parts: hello's trace pad records, [record-traces.sh](../scripts/record-traces.sh) drives
 each platform, [trace_replay.rs](../crates/platform/tests/trace_replay.rs) replays.
@@ -11,7 +11,7 @@ hello's purple "Record touches" button swaps the window for a trace pad ([lib.rs
 `trace_pad`). It takes every touch raw with `on_touch` (so nothing is turned into taps or scrolls) and logs one line
 per `TouchEvent` GPUI receives, in the [trace format](gesture-recognizers.md#trace-format):
 `trace: touch(at_ms, id, phase, x, y, device)` (device `Touch` or `Pen`), ms since the pad's first touch by the platform's event time
-(`TouchEvent::time_stamp`, [touch-time-stamps.md](touch-time-stamps.md)), window logical px, then ` force <f>` when
+(`TouchEvent::timestamp`, [touch-time-stamps.md](touch-time-stamps.md)), window logical px, then ` force <f>` when
 the touch has one. Mouse presses and moves log `trace: mouse_down(…)` / `trace: mouse_move(…)` (touches never become
 mouse events on the pad). Only a relaunch leaves the pad. It logs no text.
 
@@ -58,11 +58,11 @@ element sees (last scale and focal point, [pinch.md](pinch.md)), then checks:
   compared at the script's speed (`at_scripted_speed` stretches a trace so its last move comes 150 ms after its
   first touch): momentum grows with the finger's speed, and idb swipes slower than asked. `slow-drag` moves at
   40 px/s, under every row's minimum fling velocity, so how long a driver waits before lifting cannot make it fling.
-- **No known differences:** every platform's outcome is compared; flings agree within 5 % under every row. Before time stamps (patch 0020) the web's came out ~40 % short; before the
+- **No known differences:** every platform's outcome is compared; flings agree within 5 % under every row. Before time stamps (2026-11) the web's came out ~40 % short; before the
   web driver stamped each move when its fingers were there, its last move, clamped to the end point a frame late,
   read as the finger slowing (~35 % short).
 
-## Desktop fixtures (Gate 3)
+## Desktop fixtures
 
 The replay also reads the `windows`, `wayland` and `x11` folders; what their harnesses must write:
 [traces-desktop.md](traces-desktop.md).

@@ -623,7 +623,7 @@ impl ActivityWindow {
     pub(crate) fn native_view_having_scroll(&self, x: f32, y: f32, delta: Point<Pixels>) -> i32 {
         let density = self.metrics.get().density;
         let step = WheelScrollStep {
-            time_stamp: Instant::now(),
+            timestamp: Instant::now(),
             position: point(px(x / density), px(y / density)),
             delta,
             modifiers: self.keyboard.borrow().modifiers(),

@@ -1,6 +1,6 @@
 # Android backend
 
-[`parallax-android`](../crates/android/src/lib.rs) runs GPUI on Android (started as Phase 1's skeleton in 0.1.1). Rules: [AGENTS.md](../AGENTS.md) (Android glue, Android threading, Renderer).
+[`parallax-android`](../crates/android/src/lib.rs) runs GPUI on Android. Rules: [AGENTS.md](../AGENTS.md) (Android glue, Android threading, Renderer).
 
 ## How it fits together
 
@@ -18,8 +18,8 @@
   one thread-local, `MainThreadHost` in `host.rs` (why: static JNI methods carry no user pointer), and each
   Activity's window by the id Java tags every call with.
 - **Looper dispatcher.** [dispatcher.rs](../crates/android/src/dispatcher.rs): main-thread runnables go into GPUI's
-  priority queue (`PriorityQueueSender`/`Receiver`, exported on Android by
-  [patch 0001](../patches/0001-export-priority-queue-android.patch)); an eventfd registered with `ALooper_addFd` wakes the Looper, which drains it. Workers and one timer thread as on Linux.
+  priority queue (`PriorityQueueSender`/`Receiver`, which GPUI
+  exports on Android too); an eventfd registered with `ALooper_addFd` wakes the Looper, which drains it. Workers and one timer thread as on Linux.
 - **Frames.** `Choreographer` calls `nativeFrame` every vsync between `onResume` and `onPause`; GPUI draws if dirty,
   then Java pulls GPUI's framework calls (`nativeFrameworkCalls`: text input, [android-text-input.md](android-text-input.md), and haptics, [haptics.md](haptics.md)) and runs them.
 - **Surface state machine** (one per Activity's window). [surface.rs](../crates/android/src/surface.rs): `Surface::{None, Ready(window), Recovering, Lost}`,

@@ -6,7 +6,7 @@ subclass overriding `touches{Began,Moved,Ended,Cancelled}WithEvent:` and `reset`
 `allowedTouchTypes` Direct. Each callback (one handler per `NSTouchPhase`, `handle_touches::<PHASE>`) reads the
 event's changed touches (`touchesMatchingPhase:inView:` on the view) and turns those in its own phase into
 `TouchEvent`s through 0025's `TouchIds::track_callback` (position from `locationInView:`, y flipped as
-for mouse events; device `Touch`; `time_stamp` from `NSEvent.timestamp` by 0024's `uptime_instant`), hands them to
+for mouse events; device `Touch`; `timestamp` from `NSEvent.timestamp` by 0024's `uptime_instant`), hands them to
 GPUI through 0025's `TouchQueue`, and sets its state by 0025's `next_state`. Its `reset` calls super, then cancels
 every touch still live (where it last was) and forgets them. `window.rs`: the class is registered in
 `build_classes`, `MacWindowState` holds the window's `TouchIds` and `TouchQueue`, the recognizer is added where the
@@ -22,7 +22,7 @@ trait can add one. cfg: the crate's own (macOS); before macOS 27 no recognizer i
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_macos/src/events.rs b/gpui_platform_macos/src/events.rs
-index f443131..b6d2ced 100644
+index a941890..24a3911 100644
 --- a/gpui_platform_macos/src/events.rs
 +++ b/gpui_platform_macos/src/events.rs
 @@ -27,6 +27,10 @@ use objc2_app_kit::{
@@ -49,7 +49,7 @@ index f443131..b6d2ced 100644
                      0 => MouseButton::Left,
                      1 => MouseButton::Right,
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index 8f8ec2d..0cbf64f 100644
+index a229f0f..1ad2595 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
 @@ -1,6 +1,7 @@
@@ -59,9 +59,9 @@ index 8f8ec2d..0cbf64f 100644
 +    TISGetInputSourceProperty, WindowFrameSource,
 +    events::{MOUSE_CANCELLED, platform_input_from_native},
      kTISPropertyInputSourceIsASCIICapable, kTISPropertyInputSourceType, kTISTypeKeyboardInputMode,
-     ns_string, renderer,
+     main_thread_marker, ns_string, renderer,
  };
-@@ -75,6 +76,7 @@ use std::{
+@@ -76,6 +77,7 @@ use std::{
  
  mod native_views;
  mod touch;
@@ -69,7 +69,7 @@ index 8f8ec2d..0cbf64f 100644
  
  const WINDOW_STATE_IVAR: &CStr = c"windowState";
  
-@@ -104,6 +106,7 @@ pub enum UserTabbingPreference {
+@@ -105,6 +107,7 @@ pub(crate) enum UserTabbingPreference {
  #[ctor(unsafe)]
  unsafe fn build_classes() {
      unsafe {
@@ -77,7 +77,7 @@ index 8f8ec2d..0cbf64f 100644
          WINDOW_CLASS = build_window_class(c"GPUIWindow", class!(NSWindow));
          PANEL_CLASS = build_window_class(c"GPUIPanel", class!(NSPanel));
          VIEW_CLASS = {
-@@ -163,6 +166,12 @@ unsafe fn build_classes() {
+@@ -164,6 +167,12 @@ unsafe fn build_classes() {
                  sel!(mouseExited:),
                  handle_view_event as extern "C" fn(_, Sel, *mut AnyObject),
              );
@@ -90,7 +90,7 @@ index 8f8ec2d..0cbf64f 100644
              decl.add_method(
                  sel!(magnifyWithEvent:),
                  handle_view_event as extern "C" fn(_, Sel, *mut AnyObject),
-@@ -670,6 +679,9 @@ struct MacWindowState {
+@@ -676,6 +685,9 @@ struct MacWindowState {
      renderer: renderer::Renderer,
      request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
      event_callback: Option<Box<dyn FnMut(PlatformInput) -> gpui::DispatchEventResult>>,
@@ -100,7 +100,7 @@ index 8f8ec2d..0cbf64f 100644
      activate_callback: Option<Box<dyn FnMut(bool)>>,
      visibility_callback: Option<Box<dyn FnMut(WindowVisibility)>>,
      // `None` until a callback is registered, so notifications during
-@@ -1187,6 +1199,8 @@ impl MacWindow {
+@@ -1197,6 +1209,8 @@ impl MacWindow {
                      renderer,
                      request_frame_callback: None,
                      event_callback: None,
@@ -109,15 +109,15 @@ index 8f8ec2d..0cbf64f 100644
                      activate_callback: None,
                      visibility_callback: None,
                      last_visibility: None,
-@@ -1282,6 +1296,7 @@ impl MacWindow {
+@@ -1300,6 +1314,7 @@ impl MacWindow {
              native_view,
-             setLayerContentsRedrawPolicy: NSViewLayerContentsRedrawPolicy::DuringViewResize
+             setLayerContentsPlacement: NSViewLayerContentsPlacement::TopLeft
              ];
 +            touch_recognizer::add_touch_recognizer(native_view);
  
              let native_view: *mut AnyObject = msg_send![native_view, autorelease];
              let _: () = msg_send![content_view, addSubview: native_view];
-@@ -3093,13 +3108,20 @@ extern "C" fn handle_view_event(this: &AnyObject, _: Sel, native_event: *mut Any
+@@ -3174,13 +3189,20 @@ extern "C" fn handle_view_event(this: &AnyObject, _: Sel, native_event: *mut Any
      let mut lock = window_state.as_ref().lock();
      let window_height = lock.content_size().height;
      let native_event_type: NSEventType = unsafe { msg_send![native_event, type] };
@@ -141,7 +141,7 @@ index 8f8ec2d..0cbf64f 100644
          _ => {}
 diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
 new file mode 100644
-index 0000000..96ea145
+index 0000000..5bd3b12
 --- /dev/null
 +++ b/gpui_platform_macos/src/window/touch_recognizer.rs
 @@ -0,0 +1,208 @@
@@ -260,7 +260,7 @@ index 0000000..96ea145
 +
 +fn touch_event(
 +    (id, phase, position): (gpui::TouchId, TouchPhase, gpui::Point<gpui::Pixels>),
-+    time_stamp: Option<Instant>,
++    timestamp: Option<Instant>,
 +) -> TouchEvent {
 +    TouchEvent {
 +        id,
@@ -269,7 +269,7 @@ index 0000000..96ea145
 +        predicted_position: None,
 +        force: None,
 +        device: PointerDevice::Touch,
-+        time_stamp,
++        timestamp,
 +    }
 +}
 +

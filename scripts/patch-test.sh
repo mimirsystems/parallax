@@ -4,7 +4,7 @@
 # The crate can't run them as shipped, so this tests a scratch copy of build/parallax-gpui/ in build/patch-tests/
 # (generated, git-ignored, rebuilt every run) with three test-only changes, and never touches build/parallax-gpui/:
 #   - stand-in fonts at the paths svg_renderer.rs and gpui_renderer_wgpu's cosmic_text_system.rs include from
-#     GPUI's assets/, which is not vendored;
+#     GPUI's assets/ and gpui_visual_tests, which are not vendored;
 #   - the dev-dependencies upstream tests use (naga, async-io; `dev_deps` below), which vendoring drops;
 #   - a crates/gpui link to parallax-gpui, the path gpui_renderer_wgpu's tests include gpui's test_fonts/ by.
 # Then it tests the pure modules of gpui_platform_windows, gpui_renderer_d3d11, gpui_platform_ios and others
@@ -34,12 +34,30 @@ for i in 0 1 2; do
     mkdir -p "$(dirname "$out/assets/fonts/${included[$i]}")"
     cp "${fonts[$i]}" "$out/assets/fonts/${included[$i]}"
 done
+# Its tests also include a font of gpui_visual_tests, which is not vendored.
+mkdir -p "$out/crates/gpui_visual_tests/fonts/noto"
+cp "${fonts[0]}" "$out/crates/gpui_visual_tests/fonts/noto/NotoSansArabic-Regular.ttf"
 # gpui_renderer_wgpu's cosmic_text_system.rs tests include "../../gpui/test_fonts/GpuiTestColor.ttf"; in the fork workspace
 # the crate directory is parallax-gpui/.
 ln -s parallax-gpui "$out/crates/gpui"
 # The renderers' backdrop golden rows read goldens/ from "../../goldens/" of their crate (patch 0151); a link, so a
 # new row's golden is written into the repository for review.
 ln -s ../../goldens "$out/goldens"
+
+# Dev-dependencies the crates' own tests use, which vendoring drops (sync-upstream.sh); the scratch copies get them
+# back. One row per crate: "fork crate|dependency line", as GPUI's manifest has it. Add a row when an upstream test
+# needs another.
+dev_deps=(
+    'parallax-gpui|static_assertions = "1.1"'                                # executor.rs's Send and Sync checks
+    'parallax-gpui-wgpu|naga = { version = "30", features = ["wgsl-in"] }'   # shader tests (wgpu 30's Naga, 0000-wgpu-30)
+    'parallax-gpui-linux|async-io = "2.6"'                                   # power.rs's logind test
+)
+for row in "${dev_deps[@]}"; do
+    IFS='|' read -r crate dep <<<"$row"
+    manifest="$out/crates/$crate/Cargo.toml"
+    grep -q '^\[dev-dependencies\]' "$manifest" && die "$crate has dev-dependencies now: update this script"
+    printf '\n[dev-dependencies]\n%s\n' "$dep" >> "$manifest"
+done
 
 # Tests skipped by full name, one row each with the reason. Add a row only for a test this setup can't run, never
 # for a test a patch broke.
@@ -114,20 +132,6 @@ done
 host_backends=()
 [[ $(uname -s) == Linux ]] && host_backends+=(parallax-gpui-linux)   # 0022's Wayland and 0023's X11 touch tables
 [[ $(uname -s) == Linux ]] && host_backends+=(parallax-gpui-wgpu)    # 0047's native view hole (headless renderer)
-
-# Dev-dependencies the backends' own tests use, which vendoring drops (sync-upstream.sh); the scratch copies get them
-# back. One row per crate: "fork crate|dependency line", as GPUI's manifest has it. Add a row when an upstream test
-# needs another.
-dev_deps=(
-    'parallax-gpui-wgpu|naga = { version = "30", features = ["wgsl-in"] }'   # shader tests (wgpu 30's Naga, 0000-wgpu-30)
-    'parallax-gpui-linux|async-io = "2.6"'                                   # power.rs's logind test
-)
-for row in "${dev_deps[@]}"; do
-    IFS='|' read -r crate dep <<<"$row"
-    manifest="$out/crates/$crate/Cargo.toml"
-    grep -q '^\[dev-dependencies\]' "$manifest" && die "$crate has dev-dependencies now: update this script"
-    printf '\n[dev-dependencies]\n%s\n' "$dep" >> "$manifest"
-done
 
 # Backend tests skipped, one row each with the reason, as `skips` above. A row may name a whole test module.
 backend_skips=(

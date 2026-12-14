@@ -13,28 +13,28 @@ desktop through an opaque window.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_linux/src/linux/wayland/client.rs b/gpui_platform_linux/src/linux/wayland/client.rs
-index 75c4c73..15efc67 100644
+index 296ce14..2b5f207 100644
 --- a/gpui_platform_linux/src/linux/wayland/client.rs
 +++ b/gpui_platform_linux/src/linux/wayland/client.rs
-@@ -60,6 +60,7 @@ use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::{
- use wayland_protocols::wp::text_input::zv3::client::{
-     zwp_text_input_manager_v3, zwp_text_input_v3,
+@@ -55,6 +55,7 @@ use wayland_protocols::wp::primary_selection::zv1::client::{
+     zwp_primary_selection_device_manager_v1, zwp_primary_selection_device_v1,
+     zwp_primary_selection_source_v1,
  };
 +use wayland_protocols::wp::single_pixel_buffer::v1::client::wp_single_pixel_buffer_manager_v1;
- use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
- use wayland_protocols::xdg::activation::v1::client::{xdg_activation_token_v1, xdg_activation_v1};
- use wayland_protocols::xdg::decoration::zv1::client::{
-@@ -256,6 +257,9 @@ pub struct Globals {
-     pub viewporter: Option<wp_viewporter::WpViewporter>,
+ use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::{
+     ContentHint, ContentPurpose,
+ };
+@@ -257,6 +258,9 @@ pub(crate) struct Globals {
+     pub(super) viewporter: Option<wp_viewporter::WpViewporter>,
      /// Makes native views subsurfaces of their windows.
      pub subcompositor: Option<wl_subcompositor::WlSubcompositor>,
 +    /// Fills the colour under a window's native views, where offered (else a 1×1 shm buffer).
 +    pub single_pixel_buffer_manager:
 +        Option<wp_single_pixel_buffer_manager_v1::WpSinglePixelBufferManagerV1>,
-     pub fractional_scale_manager:
+     pub(super) fractional_scale_manager:
          Option<wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1>,
-     pub decoration_manager: Option<zxdg_decoration_manager_v1::ZxdgDecorationManagerV1>,
-@@ -310,6 +314,7 @@ impl Globals {
+     pub(super) decoration_manager: Option<zxdg_decoration_manager_v1::ZxdgDecorationManagerV1>,
+@@ -311,6 +315,7 @@ impl Globals {
                  .context("Wayland compositor does not provide xdg_wm_base")?,
              viewporter: globals.bind(&qh, 1..=1, ()).ok(),
              subcompositor: globals.bind(&qh, 1..=1, ()).ok(),
@@ -42,7 +42,7 @@ index 75c4c73..15efc67 100644
              fractional_scale_manager: globals.bind(&qh, 1..=1, ()).ok(),
              decoration_manager: globals.bind(&qh, 1..=1, ()).ok(),
              layer_shell: globals.bind(&qh, 1..=5, ()).ok(),
-@@ -1723,6 +1728,9 @@ delegate_noop!(WaylandClientStatePtr: ignore wp_viewporter::WpViewporter);
+@@ -1711,6 +1716,9 @@ delegate_noop!(WaylandClientStatePtr: ignore wp_viewporter::WpViewporter);
  delegate_noop!(WaylandClientStatePtr: ignore wp_viewport::WpViewport);
  delegate_noop!(WaylandClientStatePtr: ignore wl_subcompositor::WlSubcompositor);
  delegate_noop!(WaylandClientStatePtr: ignore wl_subsurface::WlSubsurface);

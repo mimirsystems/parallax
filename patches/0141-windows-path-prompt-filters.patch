@@ -17,10 +17,10 @@ in the native-ui example (docs/os-dialogs.md).
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_windows/src/platform.rs b/gpui_platform_windows/src/platform.rs
-index 41f4ed0..90f3688 100644
+index 7282b8e..4f89663 100644
 --- a/gpui_platform_windows/src/platform.rs
 +++ b/gpui_platform_windows/src/platform.rs
-@@ -805,13 +805,21 @@ impl Platform for WindowsPlatform {
+@@ -804,13 +804,21 @@ impl Platform for WindowsPlatform {
      fn prompt_for_paths(
          &self,
          options: PathPromptOptions,
@@ -43,7 +43,7 @@ index 41f4ed0..90f3688 100644
          })
      }
  
-@@ -819,6 +827,15 @@ impl Platform for WindowsPlatform {
+@@ -818,6 +826,15 @@ impl Platform for WindowsPlatform {
          &self,
          directory: &Path,
          suggested_name: Option<&str>,
@@ -59,7 +59,7 @@ index 41f4ed0..90f3688 100644
      ) -> Receiver<Result<Option<PathBuf>>> {
          let directory = directory.to_owned();
          let suggested_name = suggested_name.map(|s| s.to_owned());
-@@ -827,7 +844,7 @@ impl Platform for WindowsPlatform {
+@@ -826,7 +843,7 @@ impl Platform for WindowsPlatform {
              .and_then(|hwnd| self.window_from_hwnd(hwnd))
              .map(|window| window.dialog_owner.clone());
          crate::dialog::show_dialog(owner, &self.foreground_executor, move |window| {
@@ -68,7 +68,7 @@ index 41f4ed0..90f3688 100644
          })
      }
  
-@@ -1649,6 +1666,7 @@ fn open_target_in_explorer(target: &Path) -> Result<()> {
+@@ -1660,6 +1677,7 @@ fn open_target_in_explorer(target: &Path) -> Result<()> {
  
  fn file_open_dialog(
      options: PathPromptOptions,
@@ -76,7 +76,7 @@ index 41f4ed0..90f3688 100644
      window: Option<HWND>,
  ) -> Result<Option<Vec<PathBuf>>> {
      let folder_dialog: IFileOpenDialog =
-@@ -1662,6 +1680,10 @@ fn file_open_dialog(
+@@ -1673,6 +1691,10 @@ fn file_open_dialog(
          dialog_options |= FOS_PICKFOLDERS;
      }
  
@@ -87,7 +87,7 @@ index 41f4ed0..90f3688 100644
      unsafe {
          folder_dialog.SetOptions(dialog_options)?;
  
-@@ -1714,9 +1736,42 @@ fn read_accessibility_display_settings() -> AccessibilityDisplaySettings {
+@@ -1725,9 +1747,42 @@ fn read_accessibility_display_settings() -> AccessibilityDisplaySettings {
      accessibility_display::settings(animation, transparency)
  }
  
@@ -130,7 +130,7 @@ index 41f4ed0..90f3688 100644
      window: Option<HWND>,
  ) -> Result<Option<PathBuf>> {
      let dialog: IFileSaveDialog = unsafe { CoCreateInstance(&FileSaveDialog, None, CLSCTX_ALL)? };
-@@ -1747,11 +1802,8 @@ fn file_save_dialog(
+@@ -1758,11 +1813,8 @@ fn file_save_dialog(
          };
      }
  

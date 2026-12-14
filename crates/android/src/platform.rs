@@ -55,10 +55,11 @@ impl AndroidPlatform {
             Some(fonts) => fonts,
             None => Arc::new(CosmicTextSystem::new_without_system_fonts("sans-serif")),
         };
+        let foreground_executor = ForegroundExecutor::new(dispatcher);
         Ok(Self {
             shell,
-            background_executor: BackgroundExecutor::new(dispatcher.clone()),
-            foreground_executor: ForegroundExecutor::new(dispatcher),
+            background_executor: foreground_executor.background_executor(),
+            foreground_executor,
             text_system,
         })
     }

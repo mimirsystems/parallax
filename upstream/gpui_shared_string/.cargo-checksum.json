@@ -1,11 +1,11 @@
 {
 "files": {
-"Cargo.lock": "0d1af3ca81707bc946168ab057ce92ea54f13a0639a129ef0c18fa5343396d93",
-"Cargo.toml": "5c500da7d04b1cd2c13a9622d494c1e97e60bfa7009682b0d1f697f863df174e",
+"Cargo.lock": "284ef61f88125e36a474a117a75d507f7de3564b9e1b4f420d50e8cd492b0222",
+"Cargo.toml": "ebbae7e8ac39749cccb52ffecd6baaf49aee394e95f0d59684ef74e4e24221e4",
 "Cargo.toml.orig": "55da94cd284b610bd89753a57da062245c9debedb066fb6018625e53ea4fce40",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "7965b6f4703c4052849233d8b1f4fde59553aacd420ec5d468abb90feac0c3c7",
+"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
 "gpui_shared_string.rs": "6074fdfb10fd31305efcb5514ac29e12adb417090041dcdec88b89ec789ba339"
 },
-"package": "525b985b77604b99085ed18deb813886db19adca68db7b43af58862eb86e331d"
+"package": "82bda588cbf4e54e6a25632d6c782fc92f8eca912d4206f982904eefc42bc231"
 }

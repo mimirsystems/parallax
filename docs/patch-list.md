@@ -6,9 +6,7 @@ accessibility (0047–0095): [patch-list-native-a11y.md](patch-list-native-a11y.
 
 | Patch | Concern |
 |---|---|
-| [0000-accesskit-0.25](../patches/0000-accesskit-0.25.patch) | keep AccessKit 0.25 (Parallax 0.7's line; official GPUI is on 0.24), adapters on their 0.25-line releases ([accesskit-fork-crates.md](accesskit-fork-crates.md)) |
 | [0000-wgpu-30](../patches/0000-wgpu-30.patch) | keep wgpu 30 (Parallax 0.7's; official GPUI is on 31): wgpu reaches apps, so 31 waits for the next breaking line |
-| [0001](../patches/0001-export-priority-queue-android.patch) | export `PriorityQueueSender`/`Receiver` on Android |
 | [0002](../patches/0002-cosmic-text-system-with-font-system.patch) | `CosmicTextSystem::new_with_font_system` |
 | [0003](../patches/0003-pointer-source.patch) | `TouchEvent::device`, `Window::pointer_source()` ([core-patches.md](core-patches.md)) |
 | [0004](../patches/0004-touch-opt-out.patch) | `on_touch` opts an element out of touch → mouse, `Window::leave_touch_to_gestures`; taps click as `ClickEvent::Touch` ([core-patches.md](core-patches.md)) |
@@ -27,7 +25,6 @@ accessibility (0047–0095): [patch-list-native-a11y.md](patch-list-native-a11y.
 | [0017](../patches/0017-overscroll-in-scroll-containers.patch) | overscroll (bounce, stretch, glow) in `div` scroll containers for touches and trackpads, holds, jumps and resizes, `GestureTuning::overscroll`, `.overscroll(..)` ([overscroll.md](overscroll.md)) |
 | [0018](../patches/0018-haptic-feedback.patch) | `gpui::Haptic`, `PlatformWindow::perform_haptic` / `Window::perform_haptic`, `GestureTuning::long_press_haptic` on a claimed long press; iOS and web backends ([haptics.md](haptics.md)) |
 | [0019](../patches/0019-window-set-gesture-tuning.patch) | `Window::set_gesture_tuning` / `gesture_tuning` retune an open window and its backend (`PlatformWindow::set_gesture_tuning`), for Android's device touch slop ([gesture-tuning.md](gesture-tuning.md#0019-retune-an-open-window)) |
-| [0020](../patches/0020-touch-event-timestamp.patch) | `TouchEvent::time_stamp`, the platform's event time on GPUI's clock, filled by iOS and the web, read by velocity tracking ([touch-time-stamps.md](touch-time-stamps.md)) |
 | [0021](../patches/0021-touch-windows.patch) | Windows touch and pen from `WM_POINTER` (winit's handling) as `TouchEvent`s, the mouse messages Windows makes from them dropped ([desktop-touch-windows.md](desktop-touch-windows.md)) |
 | [0022](../patches/0022-touch-wayland.patch) | Wayland `wl_touch` → `TouchEvent` in `gpui_platform_linux`, ported from winit ([desktop-touch-linux.md](desktop-touch-linux.md#wayland)) |
 | [0023](../patches/0023-touch-x11.patch) | X11 XInput 2 touch → `TouchEvent` in gpui_platform_linux, emulated pointer events dropped, from winit ([desktop-touch-linux.md](desktop-touch-linux.md#x11)) |

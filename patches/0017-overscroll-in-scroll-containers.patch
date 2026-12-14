@@ -54,22 +54,8 @@ and the position state are one concern (what a container does past its edge). Co
 
 Upstream PR: not filed yet.
 
-diff --git a/gpui_platform_macos/src/events.rs b/gpui_platform_macos/src/events.rs
-index a7ea4ba..a941890 100644
---- a/gpui_platform_macos/src/events.rs
-+++ b/gpui_platform_macos/src/events.rs
-@@ -270,6 +270,9 @@ pub(crate) unsafe fn platform_input_from_native(
-                 let phase = match native_event.phase() {
-                     NSEventPhase::MayBegin | NSEventPhase::Began => TouchPhase::Started,
-                     NSEventPhase::Ended => TouchPhase::Ended,
-+                    // Fingers rested on the trackpad (MayBegin) and lifted without
-+                    // scrolling: the pan that started ends, as Flutter's kPanZoomEnd.
-+                    NSEventPhase::Cancelled => TouchPhase::Cancelled,
-                     _ => TouchPhase::Moved,
-                 };
- 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 14f8640..d60d462 100644
+index b9b0f1b..5c55717 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
 @@ -15,6 +15,10 @@
@@ -91,7 +77,7 @@ index 14f8640..d60d462 100644
  use gpui_util::{ResultExt, collections::FxHashMap};
  use refineable::Refineable;
  use smallvec::SmallVec;
-@@ -1608,6 +1613,16 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+@@ -1621,6 +1626,16 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -108,7 +94,7 @@ index 14f8640..d60d462 100644
      /// Restrict scrolling of this element to the axis of the input gesture.
      ///
      /// See [`Style::restrict_scroll_to_axis`](crate::Style::restrict_scroll_to_axis) for details.
-@@ -2149,6 +2164,8 @@ impl Element for Div {
+@@ -2165,6 +2180,8 @@ impl Element for Div {
              (child_max - child_min).into()
          };
  
@@ -117,7 +103,7 @@ index 14f8640..d60d462 100644
          self.interactivity.prepaint(
              global_id,
              inspector_id,
-@@ -2162,18 +2179,48 @@ impl Element for Div {
+@@ -2178,18 +2195,48 @@ impl Element for Div {
                      return hitbox;
                  }
  
@@ -173,7 +159,7 @@ index 14f8640..d60d462 100644
                              }
                          }
                      });
-@@ -2204,6 +2251,7 @@ impl Element for Div {
+@@ -2220,6 +2267,7 @@ impl Element for Div {
              .as_mut()
              .map(|provider| provider.provide(window, cx));
  
@@ -181,7 +167,7 @@ index 14f8640..d60d462 100644
          window.with_image_cache(image_cache, |window| {
              self.interactivity.paint(
                  global_id,
-@@ -2221,6 +2269,23 @@ impl Element for Div {
+@@ -2237,6 +2285,23 @@ impl Element for Div {
                      for child in &mut self.children {
                          child.paint(window, cx);
                      }
@@ -205,9 +191,9 @@ index 14f8640..d60d462 100644
                  },
              )
          });
-@@ -2272,6 +2337,9 @@ pub struct Interactivity {
-     pub(crate) scroll_anchor: Option<ScrollAnchor>,
-     pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
+@@ -2291,6 +2356,9 @@ pub struct Interactivity {
+     /// How far the content can scroll, as of this frame's prepaint.
+     pub(crate) scroll_max: Point<Pixels>,
      pub(crate) ongoing_scroll: Option<Rc<RefCell<OngoingScroll>>>,
 +    /// This container's overscroll; `None` takes the window's gesture tuning.
 +    pub(crate) overscroll: Option<Overscroll>,
@@ -215,7 +201,7 @@ index 14f8640..d60d462 100644
      pub(crate) group: Option<SharedString>,
      /// The base style of the element, before any modifications are applied
      /// by focus, active, etc.
-@@ -2400,6 +2468,8 @@ impl Interactivity {
+@@ -2419,6 +2487,8 @@ impl Interactivity {
                      let scroll_handle_state = scroll_handle.0.borrow();
                      self.scroll_offset = Some(scroll_handle_state.offset.clone());
                      self.ongoing_scroll = Some(scroll_handle_state.ongoing_scroll.clone());
@@ -224,7 +210,7 @@ index 14f8640..d60d462 100644
                  } else if (self.base_style.overflow.x == Some(Overflow::Scroll)
                      || self.base_style.overflow.y == Some(Overflow::Scroll))
                      && let Some(element_state) = element_state.as_mut()
-@@ -2416,6 +2486,12 @@ impl Interactivity {
+@@ -2435,6 +2505,12 @@ impl Interactivity {
                              .get_or_insert_with(|| Rc::new(RefCell::new(OngoingScroll::default())))
                              .clone(),
                      );
@@ -237,7 +223,7 @@ index 14f8640..d60d462 100644
                  }
  
                  let style = self.compute_style_internal(None, element_state.as_mut(), window, cx);
-@@ -2580,7 +2656,7 @@ impl Interactivity {
+@@ -2599,7 +2675,7 @@ impl Interactivity {
          bounds: Bounds<Pixels>,
          style: &Style,
          window: &mut Window,
@@ -246,14 +232,13 @@ index 14f8640..d60d462 100644
      ) -> Point<Pixels> {
          fn round_to_two_decimals(pixels: Pixels) -> Pixels {
              const ROUNDING_FACTOR: f32 = 100.0;
-@@ -2629,11 +2705,57 @@ impl Interactivity {
+@@ -2648,11 +2724,57 @@ impl Interactivity {
              // Clamp scroll offset in case scroll max is smaller now (e.g., if children
              // were removed or the bounds became larger).
              let mut scroll_offset = scroll_offset.borrow_mut();
--
--            scroll_offset.x = scroll_offset.x.clamp(-scroll_max.x, px(0.));
 +            let scroll_offset = &mut *scroll_offset;
-+
+ 
+-            scroll_offset.x = scroll_offset.x.clamp(-scroll_max.x, px(0.));
 +            // While a touch drags or flings an axis, the overscroll physics
 +            // owns it and may leave it past the edge; it springs back itself.
 +            let mut moving = Point::<bool>::default();
@@ -307,7 +292,7 @@ index 14f8640..d60d462 100644
                  scroll_offset.y = scroll_offset.y.clamp(-scroll_max.y, px(0.));
              }
  
-@@ -2947,6 +3069,7 @@ impl Interactivity {
+@@ -2968,6 +3090,7 @@ impl Interactivity {
              })
          } else if handles_gestures || pinch_owner.is_some() {
              let (hitbox, pinch_owner) = (hitbox.clone(), pinch_owner.clone());
@@ -315,7 +300,7 @@ index 14f8640..d60d462 100644
              window.on_mouse_event(move |event: &TouchEvent, phase, window, _| {
                  if phase == DispatchPhase::Bubble
                      && event.phase == TouchPhase::Started
-@@ -2956,6 +3079,12 @@ impl Interactivity {
+@@ -2977,6 +3100,12 @@ impl Interactivity {
                          Some(owner) => window.join_pinch(event.id, owner),
                          None => window.leave_touch_to_gestures(event.id),
                      }
@@ -328,7 +313,7 @@ index 14f8640..d60d462 100644
                  }
              })
          }
-@@ -3563,6 +3692,8 @@ impl Interactivity {
+@@ -3586,6 +3715,8 @@ impl Interactivity {
      ) {
          if let Some(scroll_offset) = self.scroll_offset.clone() {
              let ongoing_scroll = self.ongoing_scroll.clone();
@@ -337,7 +322,7 @@ index 14f8640..d60d462 100644
              let overflow = style.overflow;
              let allow_concurrent_scroll = style.allow_concurrent_scroll;
              let restrict_scroll_to_axis = style.restrict_scroll_to_axis;
-@@ -3572,6 +3703,7 @@ impl Interactivity {
+@@ -3596,6 +3727,7 @@ impl Interactivity {
              window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                  if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                      let mut scroll_offset = scroll_offset.borrow_mut();
@@ -345,12 +330,16 @@ index 14f8640..d60d462 100644
                      let old_scroll_offset = *scroll_offset;
                      let mut delta = event.delta.pixel_delta(line_height);
  
-@@ -3609,8 +3741,81 @@ impl Interactivity {
+@@ -3639,12 +3771,87 @@ impl Interactivity {
                              delta_x = Pixels::ZERO;
                          }
                      }
--                    scroll_offset.y += delta_y;
--                    scroll_offset.x += delta_x;
+-                    // A stationary axis may have a programmatic offset for the next layout.
+-                    if !delta_y.is_zero() {
+-                        scroll_offset.y = (scroll_offset.y + delta_y).clamp(-scroll_max.y, px(0.));
+-                    }
+-                    if !delta_x.is_zero() {
+-                        scroll_offset.x = (scroll_offset.x + delta_x).clamp(-scroll_max.x, px(0.));
 +                    let tuning = window.gesture_tuning();
 +                    let overscroll = overscroll.unwrap_or(tuning.overscroll);
 +                    let overscrolling = overscroll_position
@@ -423,13 +412,19 @@ index 14f8640..d60d462 100644
 +                            x.stop(scroll_offset.x, now);
 +                            y.stop(scroll_offset.y, now);
 +                        }
-+                        scroll_offset.y += delta_y;
-+                        scroll_offset.x += delta_x;
-+                    }
++                        // A stationary axis may have a programmatic offset for the next layout.
++                        if !delta_y.is_zero() {
++                            scroll_offset.y =
++                                (scroll_offset.y + delta_y).clamp(-scroll_max.y, px(0.));
++                        }
++                        if !delta_x.is_zero() {
++                            scroll_offset.x =
++                                (scroll_offset.x + delta_x).clamp(-scroll_max.x, px(0.));
++                        }
+                     }
                      if *scroll_offset != old_scroll_offset {
                          cx.notify(current_view);
-                     }
-@@ -3855,6 +4060,7 @@ pub struct InteractiveElementState {
+@@ -3893,6 +4100,7 @@ pub struct InteractiveElementState {
      pub(crate) pending_keyboard_down: Option<Rc<RefCell<Option<u64>>>>,
      pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
      ongoing_scroll: Option<Rc<RefCell<OngoingScroll>>>,
@@ -437,16 +432,26 @@ index 14f8640..d60d462 100644
      pub(crate) active_tooltip: Option<Rc<RefCell<Option<ActiveTooltip>>>>,
      /// The bounds of the element's hitbox in the latest prepaint, used to check whether a pending
      /// or visible tooltip is still hovered after the element has moved.
-@@ -4458,6 +4664,7 @@ impl ScrollAnchor {
+@@ -4496,6 +4704,7 @@ impl ScrollAnchor {
  struct ScrollHandleState {
      offset: Rc<RefCell<Point<Pixels>>>,
      ongoing_scroll: Rc<RefCell<OngoingScroll>>,
 +    overscroll_position: Rc<RefCell<OverscrollPosition>>,
      bounds: Bounds<Pixels>,
      max_offset: Point<Pixels>,
-     child_bounds: Vec<Bounds<Pixels>>,
+     child_bounds: ChildBounds,
+@@ -4765,7 +4974,8 @@ mod tests {
+     use super::*;
+     use crate::{
+         AnyWindowHandle, AppContext as _, Context, GestureTuning, InputEvent, IntoElement,
+-        Keystroke, Modifiers, MouseMoveEvent, ScrollDelta, TestAppContext, TouchEvent, TouchId, WindowHandle, canvas, util::FluentBuilder as _, PointerDevice,
++        Keystroke, Modifiers, MouseMoveEvent, PointerDevice, ScrollDelta, TestAppContext,
++        TouchEvent, TouchId, WindowHandle, canvas, util::FluentBuilder as _,
+     };
+     use std::{cell::Cell, rc::Weak};
+ 
 diff --git a/gpui/src/elements/uniform_list.rs b/gpui/src/elements/uniform_list.rs
-index e1967b0..d94ebd1 100644
+index a611701..86b54ee 100644
 --- a/gpui/src/elements/uniform_list.rs
 +++ b/gpui/src/elements/uniform_list.rs
 @@ -46,6 +46,9 @@ where
@@ -460,7 +465,7 @@ index e1967b0..d94ebd1 100644
          },
          scroll_handle: None,
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 17c4193..c9c6ac5 100644
+index f4d3ef2..f053fd6 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -21,8 +21,9 @@ use constants::{
@@ -518,7 +523,7 @@ index 17c4193..c9c6ac5 100644
  /// How far a pointer travels before it stops being a tap (`hit`), starts a
  /// pan (`pan`) or a scale (`scale`), in logical pixels.
  #[derive(Clone, Copy, Debug, PartialEq)]
-@@ -829,11 +847,7 @@ impl TouchGestureRecognizer {
+@@ -845,11 +863,7 @@ impl TouchGestureRecognizer {
                      let distance = (offset.x.powi(2) + offset.y.powi(2)).sqrt();
                      let mut release_delta = event.position - touch.emitted_position;
                      lock_delta_to_axis(&mut release_delta, axis);
@@ -531,7 +536,7 @@ index 17c4193..c9c6ac5 100644
                          let direction = point(velocity.x / speed, velocity.y / speed);
                          let speed = speed.min(self.tuning.max_fling_velocity);
                          if let Some(simulation) =
-@@ -974,6 +988,25 @@ impl TouchGestureRecognizer {
+@@ -1005,6 +1019,25 @@ impl TouchGestureRecognizer {
          };
      }
  
@@ -557,7 +562,7 @@ index 17c4193..c9c6ac5 100644
      pub(crate) fn offer_touch_drag(&mut self, id: TouchId) -> Option<RecognizedTouchGesture> {
          let TouchGestureState::Pending {
              touch,
-@@ -1013,6 +1046,19 @@ impl TouchGestureRecognizer {
+@@ -1049,6 +1082,19 @@ impl TouchGestureRecognizer {
          self.momentum.is_some()
      }
  
@@ -577,7 +582,7 @@ index 17c4193..c9c6ac5 100644
      /// Advances post-fling momentum by one frame, returning the scroll step
      /// to dispatch, or `None` when no momentum is in progress. The final step
      /// carries [`TouchPhase::Ended`] to close the synthetic scroll stream.
-@@ -1070,7 +1116,7 @@ fn scroll_event(
+@@ -1106,7 +1152,7 @@ fn scroll_event(
  }
  
  #[cfg(test)]
@@ -610,7 +615,7 @@ index 35fc492..8e6c1bd 100644
 +};
 diff --git a/gpui/src/overscroll/scroll_position.rs b/gpui/src/overscroll/scroll_position.rs
 new file mode 100644
-index 0000000..3324609
+index 0000000..fc41b71
 --- /dev/null
 +++ b/gpui/src/overscroll/scroll_position.rs
 @@ -0,0 +1,621 @@
@@ -1885,10 +1890,10 @@ index 0000000..fef8580
 +    }
 +}
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 26d8309..0343670 100644
+index b76facc..5312bee 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -1878,9 +1878,11 @@ enum TouchRoute {
+@@ -1983,9 +1983,11 @@ enum TouchRoute {
      Deciding,
      /// The gesture recognizer, which turns it into mouse and scroll events,
      /// and the pinches of the elements that joined it, deepest first
@@ -1901,7 +1906,7 @@ index 26d8309..0343670 100644
      },
      /// The element that claimed it: every later phase goes to its touch
      /// listeners wherever it is drawn now, and no events are synthesized.
-@@ -4155,10 +4157,22 @@ impl Window {
+@@ -4317,10 +4319,22 @@ impl Window {
              touch,
              TouchRoute::Gestures {
                  pinch: SmallVec::new(),
@@ -1924,7 +1929,7 @@ index 26d8309..0343670 100644
      /// Adds a touch to `owner`'s pinch while the touch's
      /// [`TouchPhase::Started`] is dispatched, and leaves its taps and pans to
      /// the gesture recognizer as [`Window::leave_touch_to_gestures`] does,
-@@ -4174,6 +4188,7 @@ impl Window {
+@@ -4336,6 +4350,7 @@ impl Window {
              touch,
              TouchRoute::Gestures {
                  pinch: smallvec::smallvec![owner.clone()],
@@ -1932,7 +1937,7 @@ index 26d8309..0343670 100644
              },
          );
      }
-@@ -4187,9 +4202,13 @@ impl Window {
+@@ -4349,9 +4364,13 @@ impl Window {
          };
          match (route, decided) {
              (route @ TouchRoute::Deciding, decided) => *route = decided,
@@ -1949,7 +1954,7 @@ index 26d8309..0343670 100644
              (TouchRoute::Gestures { .. } | TouchRoute::Claimed(_), _) => {}
          }
      }
-@@ -4208,6 +4227,18 @@ impl Window {
+@@ -4370,6 +4389,18 @@ impl Window {
          self.long_press_capture == Some(entity.entity_id())
      }
  
@@ -1968,7 +1973,7 @@ index 26d8309..0343670 100644
      /// Restarts touch recognition with the tuning a test passes, in place of
      /// the platform's.
      #[cfg(test)]
-@@ -6920,10 +6951,13 @@ impl Window {
+@@ -7148,10 +7179,13 @@ impl Window {
              self.mouse_position = mouse_position;
              self.leave_touch_to_gestures(event.id);
          }
@@ -1986,7 +1991,7 @@ index 26d8309..0343670 100644
          };
          if claimed && event.phase != TouchPhase::Started {
              self.dispatch_mouse_event(event, cx);
-@@ -6969,9 +7003,15 @@ impl Window {
+@@ -7197,9 +7231,15 @@ impl Window {
                  .find(|hitbox| hitbox.id == *id)
                  .map(|hitbox| hitbox.bounds)
          });
@@ -2003,3 +2008,17 @@ index 26d8309..0343670 100644
          if event.phase == crate::TouchPhase::Started
              && let Some(touch_drag) = self.touch_gestures.offer_touch_drag(event.id)
          {
+diff --git a/gpui_platform_macos/src/events.rs b/gpui_platform_macos/src/events.rs
+index a7ea4ba..a941890 100644
+--- a/gpui_platform_macos/src/events.rs
++++ b/gpui_platform_macos/src/events.rs
+@@ -270,6 +270,9 @@ pub(crate) unsafe fn platform_input_from_native(
+                 let phase = match native_event.phase() {
+                     NSEventPhase::MayBegin | NSEventPhase::Began => TouchPhase::Started,
+                     NSEventPhase::Ended => TouchPhase::Ended,
++                    // Fingers rested on the trackpad (MayBegin) and lifted without
++                    // scrolling: the pan that started ends, as Flutter's kPanZoomEnd.
++                    NSEventPhase::Cancelled => TouchPhase::Cancelled,
+                     _ => TouchPhase::Moved,
+                 };
+ 

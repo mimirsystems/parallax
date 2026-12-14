@@ -1,12 +1,12 @@
 Add the ARIA property setters GPUI lacks: `aria_has_popup`, `aria_autocomplete`, `aria_invalid`, `aria_required`,
-`aria_disabled`, `aria_busy`, `aria_modal`, `aria_hidden`.
+`aria_busy`, `aria_modal`, `aria_hidden`.
 
 What:
 - `StatefulInteractiveElement::aria_has_popup(accesskit::HasPopup)` (`aria-haspopup`: menu, listbox, tree, grid,
   dialog), `aria_autocomplete(accesskit::AutoComplete)` (`aria-autocomplete`: list, inline, both),
   `aria_invalid(bool)` (`aria-invalid="true"`, AccessKit `Invalid::True`) and `aria_required(bool)`
-  (`aria-required`), and the states `aria_disabled(bool)`, `aria_busy(bool)`, `aria_modal(bool)`,
-  `aria_hidden(bool)` (AccessKit's `disabled`, `busy`, `modal`, `hidden` flags). They are kept in
+  (`aria-required`), and the states `aria_busy(bool)`, `aria_modal(bool)`,
+  `aria_hidden(bool)` (AccessKit's `busy`, `modal`, `hidden` flags). They are kept in
   `window/a11y/form.rs` (new: `FormProperties`, one table row per flag), so div.rs gets one `AriaProperties` field
   and one `write` call in `write_a11y_info` beside the setters.
 - `aria_invalid` takes a bool: AccessKit's `Grammar` / `Spelling` belong to text ranges a spell checker marks,
@@ -17,8 +17,8 @@ one row per setter); scripts/patch-test.sh. What each adapter shows: docs/widget
 
 Why: Parallax's widgets need them (WAI-ARIA APG): a menu button and a select say which popup they open, a combobox
 says it filters a list, a form field says it is required or invalid, a loading list is busy, a dialog modal, a
-closing popover hidden, a disabled control disabled (parallax-widgets wrapped elements to set `disabled` and wrote
-`modal` through `a11y_synthetic_children`). AccessKit 0.24 has every property and Windows, macOS and AT-SPI map
+closing popover hidden (parallax-widgets wrote `modal` through `a11y_synthetic_children`). `aria_disabled`, once
+here too, is GPUI's own since dbda355. AccessKit has every property and Windows, macOS and AT-SPI map
 some of them already, but GPUI's builder sets none. Not an extension trait: the public ways to write a node are
 `a11y_synthetic_children`, one closure per element that text fields already use for their text runs, and a wrapper
 element per property (parallax-widgets' `A11yDisabled`), which a combobox field would stack four deep.
@@ -26,10 +26,10 @@ element per property (parallax-widgets' `A11yDisabled`), which a combobox field 
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 31f78cd..3ff932b 100644
+index 245f520..e0aea91 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -1573,6 +1573,61 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+@@ -1585,6 +1585,54 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -60,13 +60,6 @@ index 31f78cd..3ff932b 100644
 +        self
 +    }
 +
-+    /// Mark this control as disabled (`aria-disabled`): assistive technology reads it as unavailable and offers no
-+    /// action on it.
-+    fn aria_disabled(mut self, disabled: bool) -> Self {
-+        self.interactivity().aria.form.disabled = disabled;
-+        self
-+    }
-+
 +    /// Mark this element as busy (`aria-busy`): its content is loading or changing, so assistive technology waits
 +    /// before reading it (a list fetching its rows).
 +    fn aria_busy(mut self, busy: bool) -> Self {
@@ -91,7 +84,7 @@ index 31f78cd..3ff932b 100644
      /// Make this element a live region: assistive technology reads its label (or value) out whenever it
      /// changes, without moving focus there (`aria-live`). Descendants inherit it; `Live::Off` stops that.
      /// For a one-off message, use [`Window::announce`](crate::Window::announce).
-@@ -2326,6 +2381,7 @@ pub(crate) struct AriaProperties {
+@@ -2342,6 +2390,7 @@ pub(crate) struct AriaProperties {
      pub(crate) row_count: Option<usize>,
      pub(crate) column_count: Option<usize>,
      pub(crate) live: Option<accesskit::Live>,
@@ -99,7 +92,7 @@ index 31f78cd..3ff932b 100644
  }
  
  /// The interactivity struct. Powers all of the general-purpose
-@@ -4055,6 +4111,7 @@ impl Interactivity {
+@@ -4110,6 +4159,7 @@ impl Interactivity {
          if let Some(live) = self.aria.live {
              node.set_live(live);
          }
@@ -108,10 +101,10 @@ index 31f78cd..3ff932b 100644
              node.add_action(accesskit::Action::Click);
          }
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index 28f95af..7b50e82 100644
+index 7004a9b..af7dfad 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -103,6 +103,9 @@ use crate::*;
+@@ -105,6 +105,9 @@ use crate::*;
  pub(crate) mod activation;
  pub(crate) mod announce;
  mod aria_sets;
@@ -123,12 +116,12 @@ index 28f95af..7b50e82 100644
  pub use password::PASSWORD_MASKING_CHARACTER;
 diff --git a/gpui/src/window/a11y/form.rs b/gpui/src/window/a11y/form.rs
 new file mode 100644
-index 0000000..b89ad08
+index 0000000..d4da8ba
 --- /dev/null
 +++ b/gpui/src/window/a11y/form.rs
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,45 @@
 +//! The form and state properties GPUI's builder lacked (`aria_has_popup`, `aria_autocomplete`, `aria_invalid`,
-+//! `aria_required`, `aria_disabled`, `aria_busy`, `aria_modal`, `aria_hidden`): what an element set, and how it
++//! `aria_required`, `aria_busy`, `aria_modal`, `aria_hidden`): what an element set, and how it
 +//! reaches its AccessKit node. Kept out of div.rs so the hook there stays one field and one call.
 +
 +use accesskit::{AutoComplete, HasPopup, Invalid, Node};
@@ -140,7 +133,6 @@ index 0000000..b89ad08
 +    pub(crate) auto_complete: Option<AutoComplete>,
 +    pub(crate) invalid: bool,
 +    pub(crate) required: bool,
-+    pub(crate) disabled: bool,
 +    pub(crate) busy: bool,
 +    pub(crate) modal: bool,
 +    pub(crate) hidden: bool,
@@ -149,9 +141,8 @@ index 0000000..b89ad08
 +type Flag = (fn(&FormProperties) -> bool, fn(&mut Node));
 +
 +/// (is it set, the node's setter) for each on/off property. To add one, add a field and a row.
-+const FLAGS: [Flag; 6] = [
++const FLAGS: [Flag; 5] = [
 +    (|p| p.required, Node::set_required),
-+    (|p| p.disabled, Node::set_disabled),
 +    (|p| p.busy, Node::set_busy),
 +    (|p| p.modal, Node::set_modal),
 +    (|p| p.hidden, Node::set_hidden),

@@ -35,9 +35,10 @@ Why a patch: relations need node ids that only the window's tree builder knows a
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
+index e0aea91..ad075a7 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -1449,6 +1449,42 @@
+@@ -1453,6 +1453,42 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -80,7 +81,7 @@ diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
      /// Contribute synthetic accessibility nodes — nodes that don't correspond
      /// to any element — as children of this element's a11y node. For example,
      /// text runs describing an editor's text content.
-@@ -2356,6 +2392,18 @@
+@@ -2365,6 +2401,18 @@ impl Element for Div {
      }
  }
  
@@ -99,7 +100,7 @@ diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
  #[derive(Default)]
  pub(crate) struct AriaProperties {
      pub(crate) author_id: Option<SharedString>,
-@@ -2379,8 +2427,11 @@
+@@ -2389,8 +2437,11 @@ pub(crate) struct AriaProperties {
      pub(crate) column_index: Option<usize>,
      pub(crate) row_count: Option<usize>,
      pub(crate) column_count: Option<usize>,
@@ -111,7 +112,7 @@ diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
  }
  
  /// The interactivity struct. Powers all of the general-purpose
-@@ -2455,6 +2506,7 @@
+@@ -2467,6 +2518,7 @@ pub struct Interactivity {
          Vec<(accesskit::Action, crate::window::a11y::A11yActionListener)>,
      pub(crate) a11y_synthetic_children: Option<Box<dyn FnOnce(&mut crate::A11ySubtreeBuilder)>>,
      pub(crate) report_active_descendant_focus: bool,
@@ -119,7 +120,7 @@ diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
      pub(crate) override_role: Option<accesskit::Role>,
      pub(crate) aria: AriaProperties,
  
-@@ -2620,6 +2672,19 @@
+@@ -2632,6 +2684,19 @@ impl Interactivity {
                      .set_active_descendant(global_id.accesskit_node_id());
              }
          }
@@ -140,9 +141,10 @@ diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
              global_id,
              |element_state, window| {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
+index af7dfad..9d0a051 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -107,6 +107,7 @@
+@@ -109,6 +109,7 @@ pub(crate) mod form;
  #[cfg(test)]
  mod form_tests;
  pub(crate) mod password;
@@ -150,7 +152,7 @@ diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
  mod set_value;
  pub use password::PASSWORD_MASKING_CHARACTER;
  pub(crate) mod debug;
-@@ -424,6 +425,8 @@
+@@ -426,6 +427,8 @@ pub(crate) struct A11yNodeBuilder {
      /// pattern, which allows a focused container to act as if a descendant is
      /// focused.
      active_descendant: Option<NodeId>,
@@ -159,7 +161,7 @@ diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
      #[cfg(debug_assertions)]
      node_info: FxHashMap<NodeId, debug::NodeDebugInfo>,
  }
-@@ -439,6 +442,7 @@
+@@ -441,6 +444,7 @@ impl A11yNodeBuilder {
              numeric_values: FxHashMap::default(),
              focus: None,
              active_descendant: None,
@@ -167,7 +169,7 @@ diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
              #[cfg(debug_assertions)]
              node_info: FxHashMap::default(),
          }
-@@ -470,6 +474,7 @@
+@@ -472,6 +476,7 @@ impl A11yNodeBuilder {
      fn on_add(&mut self, id: NodeId, node: &mut accesskit::Node) {
          self.lift_set_size(node);
          self.note_numeric_value(id, node);
@@ -175,7 +177,7 @@ diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
          if let Some(parent) = self.ids_stack.last() {
              self.parents.insert(id, *parent);
          }
-@@ -537,6 +542,7 @@
+@@ -539,6 +544,7 @@ impl A11yNodeBuilder {
          self.seen_ids.clear();
          self.parents.clear();
          self.numeric_values.clear();
@@ -183,7 +185,7 @@ diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
          #[cfg(debug_assertions)]
          self.node_info.clear();
          let mut root_node = accesskit::Node::new(accesskit::Role::Window);
-@@ -643,6 +649,7 @@
+@@ -645,6 +651,7 @@ impl A11yNodeBuilder {
              tree_id: accesskit::TreeId::ROOT,
              focus,
          };
@@ -193,6 +195,7 @@ diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
  
 diff --git a/gpui/src/window/a11y/relations.rs b/gpui/src/window/a11y/relations.rs
 new file mode 100644
+index 0000000..d528e68
 --- /dev/null
 +++ b/gpui/src/window/a11y/relations.rs
 @@ -0,0 +1,306 @@

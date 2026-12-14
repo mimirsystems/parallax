@@ -35,10 +35,10 @@ the crate's own (macOS).
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index e0750b2..8f8ec2d 100644
+index 64c01be..a229f0f 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
-@@ -74,6 +74,7 @@ use std::{
+@@ -75,6 +75,7 @@ use std::{
  };
  
  mod native_views;

@@ -31,8 +31,36 @@ private to gpui_web.
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
+diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
+index b2d109c..ac2b47c 100644
+--- a/gpui/src/window/native_view.rs
++++ b/gpui/src/window/native_view.rs
+@@ -42,9 +42,9 @@ impl NativeViewId {
+ /// A view owned by the platform's UI toolkit, shown inside a GPUI window.
+ ///
+ /// macOS shows an `NSView`, iOS a `UIView`, Windows DirectComposition
+-/// content (usually a composition swap chain), and Wayland a `wl_surface` the
+-/// app created on GPUI's own connection. [`NativeView::new`] fails on every
+-/// other platform.
++/// content (usually a composition swap chain), Wayland a `wl_surface` the
++/// app created on GPUI's own connection, and the web a DOM element under the
++/// canvas. [`NativeView::new`] fails on every other platform.
+ ///
+ /// On a platform whose native views take no input of their own
+ /// ([`crate::NativeViewInput::Window`]: iOS, Windows, Wayland), pointer input
+@@ -137,7 +137,9 @@ impl NativeView {
+     /// and places it, and the app commits every buffer through
+     /// `gpui_platform_linux::NativeViewBuffers`, from a thread it stops and joins before
+     /// GPUI's connection closes (in `cx.on_app_quit`, or when the window
+-    /// closes).
++    /// closes). On the web
++    /// it is a `web_sys::HtmlElement`, which GPUI moves into a slot under the
++    /// canvas (moving an `<iframe>` already in the document reloads it).
+     ///
+     /// GPUI retains the view and puts it inside a view of its own, until the
+     /// last clone of the returned handle is dropped. Until then GPUI decides the
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 82157d4..351d342 100644
+index 0699c0b..6b45e54 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -28,6 +28,10 @@ mod keyboard_inset;
@@ -461,7 +489,7 @@ index 0000000..9b48c13
 +    }
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 9fe1092..cc5553c 100644
+index 30f5113..e201e80 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
 @@ -1,6 +1,7 @@
@@ -472,7 +500,7 @@ index 9fe1092..cc5553c 100644
  use crate::platform::WebWindowLifecycle;
  use crate::viewport::WebViewport;
  use std::sync::Arc;
-@@ -92,6 +93,8 @@ pub(crate) struct WebWindowInner {
+@@ -93,6 +94,8 @@ pub(crate) struct WebWindowInner {
      /// so the shadow above clears exactly when gpui's recognizer stops treating
      /// the touch as a tap.
      pub(crate) touch_slop: Cell<Pixels>,
@@ -481,7 +509,7 @@ index 9fe1092..cc5553c 100644
      mql_handle: RefCell<Option<MqlHandle>>,
      pending_physical_size: Cell<Option<(u32, u32)>>,
      raf_id: Cell<Option<i32>>,
-@@ -237,6 +240,7 @@ impl WebWindow {
+@@ -239,6 +242,7 @@ impl WebWindow {
              gesture_start_visual_viewport_height: Cell::new(0.0),
              touch_tap_candidate: Cell::new(None),
              touch_slop: Cell::new(params.gesture_tuning.touch_slop),
@@ -489,7 +517,7 @@ index 9fe1092..cc5553c 100644
              mql_handle: RefCell::new(None),
              pending_physical_size: Cell::new(None),
              raf_id: Cell::new(None),
-@@ -1096,9 +1100,20 @@ impl PlatformWindow for WebWindow {
+@@ -1104,9 +1108,20 @@ impl PlatformWindow for WebWindow {
              drop(state);
          }
  
@@ -510,31 +538,3 @@ index 9fe1092..cc5553c 100644
      fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
          self.inner.state.borrow().renderer.sprite_atlas().clone()
      }
-diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index ae1bcfa..36e82ca 100644
---- a/gpui/src/window/native_view.rs
-+++ b/gpui/src/window/native_view.rs
-@@ -41,9 +41,9 @@ impl NativeViewId {
- /// A view owned by the platform's UI toolkit, shown inside a GPUI window.
- ///
- /// macOS shows an `NSView`, iOS a `UIView`, Windows DirectComposition
--/// content (usually a composition swap chain), and Wayland a `wl_surface` the
--/// app created on GPUI's own connection. [`NativeView::new`] fails on every
--/// other platform.
-+/// content (usually a composition swap chain), Wayland a `wl_surface` the
-+/// app created on GPUI's own connection, and the web a DOM element under the
-+/// canvas. [`NativeView::new`] fails on every other platform.
- ///
- /// On a platform whose native views take no input of their own
- /// ([`crate::NativeViewInput::Window`]: iOS, Windows, Wayland), pointer input
-@@ -128,7 +128,9 @@ impl NativeView {
-     /// and places it, and the app commits every buffer through
-     /// `gpui_platform_linux::NativeViewBuffers`, from a thread it stops and joins before
-     /// GPUI's connection closes (in `cx.on_app_quit`, or when the window
--    /// closes).
-+    /// closes). On the web
-+    /// it is a `web_sys::HtmlElement`, which GPUI moves into a slot under the
-+    /// canvas (moving an `<iframe>` already in the document reloads it).
-     ///
-     /// GPUI retains the view and puts it inside a view of its own, until the
-     /// last clone of the returned handle is dropped. Until then GPUI decides the

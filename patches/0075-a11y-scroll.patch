@@ -29,10 +29,10 @@ scrolled row.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index c048d94..6f25e9b 100644
+index 7d7131c..5a873ef 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -2619,7 +2619,7 @@ impl Interactivity {
+@@ -2638,7 +2638,7 @@ impl Interactivity {
                              }
  
                              let scroll_offset =
@@ -41,17 +41,17 @@ index c048d94..6f25e9b 100644
                              let result = window.with_element_opacity(style.opacity, |window| {
                                  f(&style, scroll_offset, hitbox, window, cx)
                              });
-@@ -2662,6 +2662,7 @@ impl Interactivity {
+@@ -2681,6 +2681,7 @@ impl Interactivity {
  
      fn clamp_scroll_position(
-         &self,
+         &mut self,
 +        global_id: Option<&GlobalElementId>,
          bounds: Bounds<Pixels>,
          style: &Style,
          window: &mut Window,
-@@ -2773,6 +2774,22 @@ impl Interactivity {
-                 scroll_handle_state.bounds = bounds;
-             }
+@@ -2794,6 +2795,22 @@ impl Interactivity {
+             let scroll_offset = *scroll_offset;
+             self.scroll_max = scroll_max;
  
 +            if let Some(global_id) = global_id {
 +                let axes = style.overflow.map(|overflow| overflow == Overflow::Scroll);
@@ -62,18 +62,33 @@ index c048d94..6f25e9b 100644
 +                        self.scroll_offset.clone().unwrap_or_default(),
 +                    ),
 +                    bounds,
-+                    -*scroll_offset,
++                    -scroll_offset,
 +                    scroll_max,
 +                    axes,
 +                    scale,
 +                );
 +            }
 +
-             *scroll_offset
+             scroll_offset
          } else {
              Point::default()
+@@ -3103,10 +3120,10 @@ impl Interactivity {
+             let (hitbox, pinch_owner) = (hitbox.clone(), pinch_owner.clone());
+             let overscroll_position = self.overscroll_position.clone();
+             // A scroll container's axes: its pan accepts only on them.
+-            let scroll_axes = self
+-                .scroll_offset
+-                .is_some()
+-                .then_some((overflow.x == Overflow::Scroll, overflow.y == Overflow::Scroll));
++            let scroll_axes = self.scroll_offset.is_some().then_some((
++                overflow.x == Overflow::Scroll,
++                overflow.y == Overflow::Scroll,
++            ));
+             window.on_mouse_event(move |event: &TouchEvent, phase, window, _| {
+                 if phase == DispatchPhase::Bubble
+                     && event.phase == TouchPhase::Started
 diff --git a/gpui/src/elements/list.rs b/gpui/src/elements/list.rs
-index 0f2f21b..dd3e7a1 100644
+index e7cfb12..98f266a 100644
 --- a/gpui/src/elements/list.rs
 +++ b/gpui/src/elements/list.rs
 @@ -29,6 +29,7 @@ pub fn list(
@@ -126,7 +141,7 @@ index 0f2f21b..dd3e7a1 100644
  }
  
  /// The list state that views must hold on behalf of the list element.
-@@ -1456,13 +1485,23 @@ impl Element for List {
+@@ -1488,13 +1517,23 @@ impl Element for List {
      type PrepaintState = ListPrepaintState;
  
      fn id(&self) -> Option<crate::ElementId> {
@@ -151,7 +166,7 @@ index 0f2f21b..dd3e7a1 100644
      fn request_layout(
          &mut self,
          _id: Option<&GlobalElementId>,
-@@ -1541,14 +1580,15 @@ impl Element for List {
+@@ -1573,14 +1612,15 @@ impl Element for List {
  
      fn prepaint(
          &mut self,
@@ -169,7 +184,7 @@ index 0f2f21b..dd3e7a1 100644
          state.reset = false;
  
          let mut style = Style::default();
-@@ -1602,6 +1642,19 @@ impl Element for List {
+@@ -1634,6 +1674,19 @@ impl Element for List {
  
          state.last_layout_bounds = Some(bounds);
          state.last_padding = Some(padding);
@@ -190,10 +205,10 @@ index 0f2f21b..dd3e7a1 100644
      }
  
 diff --git a/gpui/src/elements/uniform_list.rs b/gpui/src/elements/uniform_list.rs
-index d94ebd1..50ce941 100644
+index 86b54ee..11b6fbf 100644
 --- a/gpui/src/elements/uniform_list.rs
 +++ b/gpui/src/elements/uniform_list.rs
-@@ -275,6 +275,17 @@ impl Element for UniformList {
+@@ -308,6 +308,17 @@ impl Element for UniformList {
          None
      }
  
@@ -211,7 +226,7 @@ index d94ebd1..50ce941 100644
      fn request_layout(
          &mut self,
          global_id: Option<&GlobalElementId>,
-@@ -716,6 +727,8 @@ impl InteractiveElement for UniformList {
+@@ -752,6 +763,8 @@ impl InteractiveElement for UniformList {
      }
  }
  
@@ -219,12 +234,12 @@ index d94ebd1..50ce941 100644
 +
  #[cfg(test)]
  mod test {
-     use crate::TestAppContext;
+     use crate::{
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 2a654b9..ee6dbb3 100644
+index 4035b02..c5e077b 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -8515,6 +8515,20 @@ impl Window {
+@@ -8741,6 +8741,20 @@ impl Window {
              accesskit::Action::Blur => {
                  self.blur(cx);
              }
@@ -246,10 +261,10 @@ index 2a654b9..ee6dbb3 100644
                  log::debug!(
                      "Unhandled a11y action: {:?} on {:?}",
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index 0759595..920cf90 100644
+index 3908e89..11557f3 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -102,6 +102,7 @@ use crate::*;
+@@ -104,6 +104,7 @@ use crate::*;
  
  pub(crate) mod announce;
  pub(crate) mod debug;
@@ -257,7 +272,7 @@ index 0759595..920cf90 100644
  
  use crate::{App, Bounds, FocusId, Pixels, SharedString, Window};
  use accesskit::{Action, NodeId, TreeUpdate};
-@@ -150,6 +151,8 @@ pub(crate) struct A11y {
+@@ -152,6 +153,8 @@ pub(crate) struct A11y {
      pub(crate) focus_ids: FxHashMap<NodeId, FocusId>,
      pub(crate) node_bounds: FxHashMap<NodeId, Bounds<Pixels>>,
      pub(crate) action_listeners: FxHashMap<NodeId, Vec<(Action, A11yActionListener)>>,
@@ -266,7 +281,7 @@ index 0759595..920cf90 100644
      /// The window's title, used to label the root node so assistive
      /// technology can tell windows apart.
      window_title: Option<SharedString>,
-@@ -180,6 +183,7 @@ impl A11y {
+@@ -182,6 +185,7 @@ impl A11y {
              focus_ids: FxHashMap::default(),
              node_bounds: FxHashMap::default(),
              action_listeners: FxHashMap::default(),
@@ -274,7 +289,7 @@ index 0759595..920cf90 100644
              window_title,
              last_focus_without_node: None,
              debug: debug::A11yDebug::default(),
-@@ -280,6 +284,7 @@ impl A11y {
+@@ -282,6 +286,7 @@ impl A11y {
          self.focus_ids.clear();
          self.node_bounds.clear();
          self.action_listeners.clear();
@@ -282,7 +297,7 @@ index 0759595..920cf90 100644
          self.nodes.begin_frame(self.window_title.as_ref());
      }
  
-@@ -380,6 +385,8 @@ pub(crate) struct A11yNodeBuilder {
+@@ -382,6 +387,8 @@ pub(crate) struct A11yNodeBuilder {
      /// `FxHashMap<NodeId, Node>` to remove the need for `seen_ids`
      all_nodes: Vec<(NodeId, accesskit::Node)>,
      seen_ids: FxHashSet<NodeId>,
@@ -291,7 +306,7 @@ index 0759595..920cf90 100644
      /// The node that GPUI considers focused. Note that this may be different to
      /// what is reported to accesskit - see [`Self::active_descendant`]
      focus: Option<NodeId>,
-@@ -399,6 +406,7 @@ impl A11yNodeBuilder {
+@@ -401,6 +408,7 @@ impl A11yNodeBuilder {
              nodes_stack: SmallVec::new(),
              all_nodes: Vec::new(),
              seen_ids: FxHashSet::default(),
@@ -299,7 +314,7 @@ index 0759595..920cf90 100644
              focus: None,
              active_descendant: None,
              #[cfg(debug_assertions)]
-@@ -427,14 +435,23 @@ impl A11yNodeBuilder {
+@@ -429,14 +437,23 @@ impl A11yNodeBuilder {
          true
      }
  
@@ -324,7 +339,7 @@ index 0759595..920cf90 100644
  
          if let Some(parent) = self.nodes_stack.last_mut() {
              parent.push_child(id);
-@@ -449,10 +466,11 @@ impl A11yNodeBuilder {
+@@ -451,10 +468,11 @@ impl A11yNodeBuilder {
      /// followed by a [`Self::pop`].
      ///
      /// Returns `true` if the node was successfully pushed.
@@ -337,7 +352,7 @@ index 0759595..920cf90 100644
  
          if let Some(parent) = self.nodes_stack.last_mut() {
              parent.push_child(id);
-@@ -481,6 +499,7 @@ impl A11yNodeBuilder {
+@@ -483,6 +501,7 @@ impl A11yNodeBuilder {
          self.ids_stack.clear();
          self.nodes_stack.clear();
          self.seen_ids.clear();
@@ -346,10 +361,10 @@ index 0759595..920cf90 100644
          self.node_info.clear();
          let mut root_node = accesskit::Node::new(accesskit::Role::Window);
 diff --git a/gpui/src/window/a11y/debug.rs b/gpui/src/window/a11y/debug.rs
-index 606bd76..bde0d27 100644
+index 5195440..0d50f9d 100644
 --- a/gpui/src/window/a11y/debug.rs
 +++ b/gpui/src/window/a11y/debug.rs
-@@ -277,6 +277,21 @@ fn node_to_json(
+@@ -279,6 +279,21 @@ fn node_to_json(
      if node.is_modal() {
          aria.insert("modal".into(), json!(true));
      }

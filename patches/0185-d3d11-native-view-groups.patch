@@ -266,15 +266,15 @@ index 456ae76..d047f67 100644
 +            }
 +        }
 +        Self { views, groups, background }
-+    }
-+
-+    /// The views, back to front, each with its group: the shape of the visual tree.
-+    pub(crate) fn members(&self) -> impl Iterator<Item = (NativeViewId, Option<ScrollGroupKey>)> + '_ {
-+        self.views.iter().map(|(id, placement)| (*id, placement.group))
      }
  
 -    pub(crate) fn stacking(&self) -> impl Iterator<Item = NativeViewId> + '_ {
 -        self.views.iter().map(|(id, _)| *id)
++    /// The views, back to front, each with its group: the shape of the visual tree.
++    pub(crate) fn members(&self) -> impl Iterator<Item = (NativeViewId, Option<ScrollGroupKey>)> + '_ {
++        self.views.iter().map(|(id, placement)| (*id, placement.group))
++    }
++
 +    /// What is right under the views' root visual, back to front.
 +    pub(crate) fn stacking(&self) -> Vec<StackedItem> {
 +        back_to_front_order(self.members())

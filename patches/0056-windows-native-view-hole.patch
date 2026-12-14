@@ -17,7 +17,7 @@ shows the view, the div over it covers it, and one device pixel past each edge i
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_renderer_d3d11/build.rs b/gpui_renderer_d3d11/build.rs
-index 183008f..2273f20 100644
+index 2e84555..1321564 100644
 --- a/gpui_renderer_d3d11/build.rs
 +++ b/gpui_renderer_d3d11/build.rs
 @@ -5,7 +5,7 @@ use std::{
@@ -38,7 +38,7 @@ index 183008f..2273f20 100644
  
  /// Pairs of (entry point suffix, compiled file suffix).
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 00a2153..9bf6e2c 100644
+index 51059e5..027810c 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
 @@ -66,8 +66,11 @@ use windows::{
@@ -53,7 +53,7 @@ index 00a2153..9bf6e2c 100644
  const RENDER_TARGET_FORMAT: DXGI_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
  const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
  
-@@ -128,6 +131,7 @@ struct DirectXRenderPipelines {
+@@ -155,6 +158,7 @@ struct DirectXRenderPipelines {
      mono_sprites: PipelineState<MonochromeSprite>,
      subpixel_sprites: PipelineState<SubpixelSprite>,
      poly_sprites: PipelineState<PolychromeSprite>,
@@ -61,7 +61,7 @@ index 00a2153..9bf6e2c 100644
  }
  
  struct DirectXGlobalElements {
-@@ -487,8 +491,7 @@ impl D3D11Renderer {
+@@ -544,8 +548,7 @@ impl D3D11Renderer {
                      self.draw_polychrome_sprites(texture_id, range.start, range.len())
                  }
                  PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range]),
@@ -71,7 +71,7 @@ index 00a2153..9bf6e2c 100644
              }
              .with_context(|| {
                  format!(
-@@ -755,7 +758,7 @@ impl D3D11Renderer {
+@@ -818,7 +821,7 @@ impl D3D11Renderer {
              )?;
          }
  
@@ -80,7 +80,7 @@ index 00a2153..9bf6e2c 100644
      }
  
      fn draw_shadows(&mut self, start: usize, len: usize) -> Result<()> {
-@@ -1063,6 +1066,7 @@ impl DirectXRenderPipelines {
+@@ -1138,6 +1141,7 @@ impl DirectXRenderPipelines {
              create_blend_state(device)?,
          )?;
          let opaque_quad_pipeline = OpaqueQuadPipeline::new(device)?;
@@ -88,7 +88,7 @@ index 00a2153..9bf6e2c 100644
  
          Ok(Self {
              shadow_pipeline,
-@@ -1075,6 +1079,7 @@ impl DirectXRenderPipelines {
+@@ -1150,6 +1154,7 @@ impl DirectXRenderPipelines {
              mono_sprites,
              subpixel_sprites,
              poly_sprites,
@@ -96,7 +96,7 @@ index 00a2153..9bf6e2c 100644
          })
      }
  }
-@@ -1780,6 +1785,7 @@ pub(crate) mod shader_resources {
+@@ -1916,6 +1921,7 @@ pub(crate) mod shader_resources {
          MonochromeSprite,
          SubpixelSprite,
          PolychromeSprite,
@@ -104,7 +104,7 @@ index 00a2153..9bf6e2c 100644
      }
  
      #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-@@ -1824,6 +1830,8 @@ pub(crate) mod shader_resources {
+@@ -1960,6 +1966,8 @@ pub(crate) mod shader_resources {
              (ShaderModule::PolychromeSprite, ShaderStage::Fragment) => {
                  compiled_shader!("polychrome_sprite_ps")
              }
@@ -188,10 +188,10 @@ index 0000000..c0dc423
 +    }
 +}
 diff --git a/gpui_renderer_d3d11/src/shaders.hlsl b/gpui_renderer_d3d11/src/shaders.hlsl
-index ae9484a..de5ad39 100644
+index 836d0e6..1fe1c47 100644
 --- a/gpui_renderer_d3d11/src/shaders.hlsl
 +++ b/gpui_renderer_d3d11/src/shaders.hlsl
-@@ -1418,3 +1418,29 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
+@@ -1441,3 +1441,29 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
      color.a *= input.opacity * saturate(0.5 - distance);
      return color;
  }

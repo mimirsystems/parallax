@@ -15,39 +15,43 @@ unwrapped (the line layout cache's MaxContent entry) and segments it once.
 
 Upstream Zed has the same code: `crates/gpui/src/elements/text.rs` @ 344bcda.
 
+Since dbda355 the MinContent width goes through upstream's own `wrap_width` logic in `measure`.
+
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/elements/text.rs b/gpui/src/elements/text.rs
-index 096e304..efa612e 100644
+index 6c0c0a5..2ec536e 100644
 --- a/gpui/src/elements/text.rs
 +++ b/gpui/src/elements/text.rs
-@@ -674,7 +674,13 @@ impl TextMeasure {
-         let wrap_width = if text_style.white_space == WhiteSpace::Normal {
-             known_dimensions.width.or(match available_space.width {
-                 crate::AvailableSpace::Definite(x) => Some(x),
--                _ => None,
+@@ -683,7 +683,15 @@ impl TextMeasure {
+         };
+         let width = known_dimensions.width.or(available_width);
+         let wrap_width = match text_style.white_space {
+-            WhiteSpace::Normal => width,
++            WhiteSpace::Normal => match available_space.width {
 +                // CSS min-content: wrap only between words (Parallax).
-+                crate::AvailableSpace::MinContent => Some(
++                crate::AvailableSpace::MinContent if known_dimensions.width.is_none() => Some(
 +                    window
 +                        .text_system()
 +                        .min_content_width(text.clone(), font_size, runs),
 +                ),
-+                crate::AvailableSpace::MaxContent => None,
-             })
-         } else {
-             None
++                _ => width,
++            },
+             WhiteSpace::Nowrap => None,
+         };
+ 
 diff --git a/gpui/src/text_system.rs b/gpui/src/text_system.rs
-index 1fda5fa..46f3593 100644
+index 50425b2..89d610f 100644
 --- a/gpui/src/text_system.rs
 +++ b/gpui/src/text_system.rs
-@@ -3,6 +3,7 @@ mod font_features;
+@@ -4,6 +4,7 @@ mod font_features;
  mod line;
  mod line_layout;
  mod line_wrapper;
 +mod min_content;
  
+ pub use font_face_info::*;
  pub use font_fallbacks::*;
- pub use font_features::*;
 diff --git a/gpui/src/text_system/min_content.rs b/gpui/src/text_system/min_content.rs
 new file mode 100644
 index 0000000..a22ced5

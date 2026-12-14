@@ -25,7 +25,7 @@ blank WebGPU they log both failures and still open the window.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 351d342..c586b9b 100644
+index 6b45e54..3b1c11a 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -44,6 +44,8 @@ mod text_system;
@@ -38,7 +38,7 @@ index 351d342..c586b9b 100644
  
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index 5d1c9c2..d7b3470 100644
+index 946c5cd..8d01752 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
 @@ -6,6 +6,7 @@ use crate::http_client::FetchHttpClient;
@@ -49,7 +49,7 @@ index 5d1c9c2..d7b3470 100644
  use crate::window::WebWindow;
  use anyhow::Result;
  use futures::channel::oneshot;
-@@ -282,6 +283,18 @@ async fn initialize_graphics(
+@@ -279,6 +280,18 @@ async fn initialize_graphics(
                      "browser WebGPU probe did not return a usable adapter"
                  ))
              };
@@ -70,7 +70,7 @@ index 5d1c9c2..d7b3470 100644
                      return Ok((webgpu_canvas, context, surface));
 diff --git a/gpui_platform_web/src/webgpu_canvas_probe.rs b/gpui_platform_web/src/webgpu_canvas_probe.rs
 new file mode 100644
-index 0000000..7b96b5e
+index 0000000..72a4159
 --- /dev/null
 +++ b/gpui_platform_web/src/webgpu_canvas_probe.rs
 @@ -0,0 +1,178 @@

@@ -17,10 +17,10 @@ Upstream: GPUI's own manifest already has both (nothing to file); sync-upstream.
 vendors GPUI (they form a cycle `cargo package` refuses), so this patch brings these two back.
 
 diff --git a/gpui/Cargo.toml b/gpui/Cargo.toml
-index d8d9bde..babc014 100644
+index 279694d..dcd0819 100644
 --- a/gpui/Cargo.toml
 +++ b/gpui/Cargo.toml
-@@ -668,6 +668,12 @@ optional = true
+@@ -643,6 +643,12 @@ optional = true
  version = "0.3"
  optional = true
  

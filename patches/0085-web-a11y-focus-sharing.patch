@@ -74,10 +74,10 @@ index 4b0fd56..1a86853 100644
          self.element.borrow().html().blur().ok();
      }
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 3cabe21..f9a0fe5 100644
+index fd2c9aa..3189757 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -863,13 +863,16 @@ impl PlatformWindow for WebWindow {
+@@ -865,13 +865,16 @@ impl PlatformWindow for WebWindow {
          self.inner.ime_mirror.blur();
          self.inner.suppress_focus_status_events.set(false);
          // Chrome can coalesce a same-task blur/focus and leave the keyboard

@@ -21,18 +21,33 @@ Tests: `native_view_layout::tests::pointer_target_steps` (one row per state × e
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
+diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
+index ac2b47c..f97cede 100644
+--- a/gpui/src/window/native_view.rs
++++ b/gpui/src/window/native_view.rs
+@@ -58,7 +58,9 @@ impl NativeViewId {
+ /// forwards the ones it wants to the view and stops their propagation; key
+ /// bindings get the rest. Bindings for reserved actions and the rest of a
+ /// pending binding apply first, as described below.
+-/// The rest of this comment describes macOS ([`crate::NativeViewInput::View`]).
++/// The rest of this comment describes macOS and the web
++/// ([`crate::NativeViewInput::View`]), where the browser gives pointer input
++/// over an uncovered view to its element.
+ ///
+ /// The view is composited beneath the window's GPUI content and shows through
+ /// wherever this handle is used as an element, so elements painted after it
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 82ab750..9c33b5a 100644
+index 2041fdd..2baf70a 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -11,6 +11,7 @@ use wasm_bindgen::prelude::*;
- use web_time::Instant;
+@@ -11,6 +11,7 @@ use gpui::{
+ use wasm_bindgen::prelude::*;
  
  use crate::ime_mirror::ImeMirror;
 +use crate::native_view_layout::PointerTarget;
  use crate::window::WebWindowInner;
  
- pub struct WebEventListeners {
+ pub(crate) struct WebEventListeners {
 @@ -27,6 +28,25 @@ pub(crate) struct EventListenerHandle {
      target: web_sys::EventTarget,
      event_name: &'static str,
@@ -833,10 +848,10 @@ index 9b48c13..1364c57 100644
      }
  }
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index cc5553c..15fcf35 100644
+index e201e80..cb6b8f8 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -410,6 +410,7 @@ impl WebWindow {
+@@ -412,6 +412,7 @@ impl WebWindow {
                      })
                  },
              );
@@ -844,7 +859,7 @@ index cc5553c..15fcf35 100644
          })
      }
  }
-@@ -499,6 +500,7 @@ impl WebWindowInner {
+@@ -501,6 +502,7 @@ impl WebWindowInner {
                      })
                  },
              );
@@ -852,7 +867,7 @@ index cc5553c..15fcf35 100644
          });
  
          let js_func: js_sys::Function =
-@@ -1114,6 +1116,17 @@ impl PlatformWindow for WebWindow {
+@@ -1122,6 +1124,17 @@ impl PlatformWindow for WebWindow {
          self.inner.attach_native_view(id, content)
      }
  
@@ -870,18 +885,3 @@ index cc5553c..15fcf35 100644
      fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
          self.inner.state.borrow().renderer.sprite_atlas().clone()
      }
-diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index 36e82ca..5a2abe2 100644
---- a/gpui/src/window/native_view.rs
-+++ b/gpui/src/window/native_view.rs
-@@ -57,7 +57,9 @@ impl NativeViewId {
- /// forwards the ones it wants to the view and stops their propagation; key
- /// bindings get the rest. Bindings for reserved actions and the rest of a
- /// pending binding apply first, as described below.
--/// The rest of this comment describes macOS ([`crate::NativeViewInput::View`]).
-+/// The rest of this comment describes macOS and the web
-+/// ([`crate::NativeViewInput::View`]), where the browser gives pointer input
-+/// over an uncovered view to its element.
- ///
- /// The view is composited beneath the window's GPUI content and shows through
- /// wherever this handle is used as an element, so elements painted after it

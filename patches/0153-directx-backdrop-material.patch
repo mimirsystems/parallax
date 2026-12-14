@@ -54,10 +54,10 @@ index dad531d..330a339 100644
              &mut self,
              _id: gpui::NativeViewId,
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index e0d1e6b..f3972fb 100644
+index 476dacc..88ffee1 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -1128,6 +1128,10 @@ impl PlatformWindow for WindowsWindow {
+@@ -1148,6 +1148,10 @@ impl PlatformWindow for WindowsWindow {
          self.state.renderer.borrow().gpu_specs().log_err()
      }
  
@@ -69,7 +69,7 @@ index e0d1e6b..f3972fb 100644
          let scale_factor = self.state.scale_factor.get();
          let caret_position = POINT {
 diff --git a/gpui_renderer_d3d11/build.rs b/gpui_renderer_d3d11/build.rs
-index 4823ba0..67b5f00 100644
+index 1321564..212672f 100644
 --- a/gpui_renderer_d3d11/build.rs
 +++ b/gpui_renderer_d3d11/build.rs
 @@ -5,7 +5,7 @@ use std::{
@@ -100,7 +100,7 @@ index 4823ba0..67b5f00 100644
      println!("cargo:rerun-if-env-changed=GPUI_SHADERS_DIR");
  
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 2973d72..e637007 100644
+index 5a754cf..5cd08f2 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
 @@ -69,6 +69,8 @@ use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
@@ -1120,7 +1120,7 @@ index 0000000..4556a89
 +mod tests;
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
 new file mode 100644
-index 0000000..25ded53
+index 0000000..270af4c
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
 @@ -0,0 +1,409 @@
@@ -1795,7 +1795,7 @@ index 0000000..abd57bb
 +    return float4(c, cov * m.surface.w);
 +}
 diff --git a/gpui_renderer_d3d11/src/shaders.hlsl b/gpui_renderer_d3d11/src/shaders.hlsl
-index de5ad39..ab43a99 100644
+index 1fe1c47..535364d 100644
 --- a/gpui_renderer_d3d11/src/shaders.hlsl
 +++ b/gpui_renderer_d3d11/src/shaders.hlsl
 @@ -5,7 +5,9 @@ cbuffer GlobalParams: register(b0) {
@@ -1818,7 +1818,7 @@ index de5ad39..ab43a99 100644
          QuadFragmentInput culled = (QuadFragmentInput)0;
          culled.position = CULLED_POSITION;
          return culled;
-@@ -1444,3 +1446,5 @@ float4 native_view_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_Inst
+@@ -1467,3 +1469,5 @@ float4 native_view_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_Inst
  float4 native_view_fragment(float4 position: SV_Position): SV_Target {
      return float4(0.0, 0.0, 0.0, 0.0);
  }

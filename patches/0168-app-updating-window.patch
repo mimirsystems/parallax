@@ -9,10 +9,10 @@ their own look, and widgets read the theme through `App` while their window rend
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/app.rs b/gpui/src/app.rs
-index acae11f..f5ffd07 100644
+index 648a522..55ab815 100644
 --- a/gpui/src/app.rs
 +++ b/gpui/src/app.rs
-@@ -1903,6 +1903,12 @@ impl App {
+@@ -1904,6 +1904,12 @@ impl App {
          self.find_display(display_id?)
      }
  

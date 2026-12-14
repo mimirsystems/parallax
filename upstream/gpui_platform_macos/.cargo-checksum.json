@@ -1,23 +1,22 @@
 {
 "files": {
-"Cargo.lock": "3a8408a4ac2bea478b052d38154e9fac7c7d5c2bbe6c2f228e8fb9f06038c992",
-"Cargo.toml": "85a58a50306d58b49ea36c4cdea4e232d9b903922b1098039e34911a3d646aad",
-"Cargo.toml.orig": "31c77084d073b09401e0d52e537e7e502dd563127c63369ffbceb522792d6c4e",
+"Cargo.lock": "ccb1b50f96e433c6646f995adf572dc535c2bb06cd3eb88fab0e4a3f73e7892b",
+"Cargo.toml": "74115fc9883fd503b850d2c808bc8ea0bc00d519e671d4c25fd4ee74b9f36c2d",
+"Cargo.toml.orig": "546f9c176cb3044fca51e39f3b6e30569ca3e892bd0a0bdc3ef926d419145628",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "7965b6f4703c4052849233d8b1f4fde59553aacd420ec5d468abb90feac0c3c7",
-"src/display.rs": "eb232a1ab75d8199741e2cc800b21acc725eeddcf8883ff05baf2fcc5ce2d260",
-"src/display_link.rs": "91fe03ecd96d84d643e294a2e63125616cf3b97b1cc85dc38ad68ea436ff057b",
+"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
+"src/display.rs": "2a28534a62363a45fd01cb96cfbd353fc3d76817863bd4f755ae68ba398325e5",
+"src/display_link.rs": "b5992b3d82b727482d7b9e9a6d7af7f959e5ed9b8abd3033bbd187800a12ffca",
 "src/events.rs": "db8f21b3b53f89deeee75cc4728561c5e448d93beb42c2094190979ede98c1d7",
-"src/gpui_platform_macos.rs": "1893401c5c5fc2d1095ec9b3cea05871ecc620a1450405d831aab6fb8e3291d6",
+"src/gpui_platform_macos.rs": "071c4002d486cb2ff50995c982988a1ce9715f1e829a5c0b5fc7098ea9e7c6d9",
 "src/keyboard.rs": "50a9dcc8a9a7641980bba4f799e3c51c77d5ed1d06b0ee8f8e7f2fbf5e6208ae",
-"src/pasteboard.rs": "cb5079ced3a2a69e130c127a5c723228894d1b232c8d9c5ac4d35359b63c5292",
-"src/platform.rs": "4516ff75740c18d33d043813798159ac9b9008bbf397cf5c972865a0d6ba2159",
+"src/pasteboard.rs": "11bbc9882b097227170ed0f2be027d736a19671563b1f8cee2cf1ae9d6f4e36f",
+"src/platform.rs": "4c3651ee4c6ecef1f2edc9e339d6751c68cef91930a62b18f60af2a69611972d",
 "src/quick_look.rs": "5ee4e832d4b9a0635248d6e49b826a8c2f64051c51db248a00fefee629770c03",
-"src/screen_capture.rs": "db7facfcd9f6e57b7078651529f02131b07146ff230ee55a601f35a06020da2f",
-"src/system_notifications.rs": "ecf15869bf3a5edcac7d6f6065fc031e3735818078d5922b7227919c54d76d2c",
-"src/window.rs": "ce86c2827b8e4f347cfea52fb096f0c0f6a96cf16e08e05a8519538233539593",
+"src/system_notifications.rs": "492c28371f3c30faf62f107043a37b21dd596cea5b1bcb1b6048dbfdbc1626ff",
+"src/window.rs": "3e7e7d4ea54d618b3e05e116c1fa358a09184dd248fc1fc6173cd4fb37cd5f1f",
 "src/window/native_views.rs": "7e92bb0cb734683ba24538e924a2c037ff6c1a550c5c88194fa40ca972d27816",
-"src/window_appearance.rs": "c1ea31769bfd6b324339525b8ffec3be0f59a24495a7e491c1df66bd43db5b75"
+"src/window_appearance.rs": "63257f66c874f8d66c42f07b99377807d286c8710a04b491e79c22e3806a5f56"
 },
-"package": "b11234316d0ef037083b8f0792d1af838a3a3a4e3b70b0b0d4e6ef5817f02419"
+"package": "ae7a24a243c389a2cb663ba17cacfba59d17cba92af9c4c2617d89d980de5d8b"
 }

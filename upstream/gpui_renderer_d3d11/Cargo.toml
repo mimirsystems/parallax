@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui_renderer_d3d11"
-version = "0.3.1-gpui.20261209.g322df1c"
+version = "0.3.1-gpui.20261214.gdbda355"
 build = "build.rs"
 publish = true
 autolib = false
@@ -32,11 +32,15 @@ targets = ["x86_64-pc-windows-msvc"]
 [features]
 bench-support = [
     "gpui/bench-support",
+    "headless-renderer",
+]
+headless-renderer = [
+    "gpui/headless-renderer",
     "dep:image",
 ]
 test-support = [
     "gpui/test-support",
-    "dep:image",
+    "headless-renderer",
 ]
 
 [lib]
@@ -48,14 +52,14 @@ doctest = false
 version = "1.0.86"
 
 [target.'cfg(target_os = "windows")'.dependencies.etagere]
-version = "0.2"
+version = "0.3"
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 default-features = false
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui_util]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(target_os = "windows")'.dependencies.image]
 version = "0.25.1"
@@ -136,6 +140,9 @@ type_complexity = "allow"
 [lints.clippy.style]
 level = "allow"
 priority = -1
+
+[lints.rust]
+unreachable_pub = "warn"
 
 [lints.rust.unexpected_cfgs]
 level = "allow"

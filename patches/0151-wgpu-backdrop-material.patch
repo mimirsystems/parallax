@@ -42,13 +42,15 @@ backdrop.rs's pure tables (levels, capture rect, reuse, pyramid size).
 Why a patch: the renderer's pass loop, its surface configuration and its quad prepass are gpui_wgpu's own; no
 crate can end its render pass. New code is in new files; upstream files get small hooks.
 
+Since dbda355 the glass passes use `target_format`, the format upstream draws in, not the surface texture's own.
+
 Upstream: not filed (patch rule 14). Docs: docs/material-wgpu.md, docs/material-goldens.md.
 
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index 47c2aa8..db040a7 100644
+index 2e97bbd..91a5c22 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -45,6 +45,9 @@ mod interactive;
+@@ -52,6 +52,9 @@ mod interactive;
  mod key_dispatch;
  mod keymap;
  mod material;
@@ -375,10 +377,10 @@ index 0000000..bc5d2e5
 +    }
 +}
 diff --git a/gpui_platform_linux/src/linux/wayland/window.rs b/gpui_platform_linux/src/linux/wayland/window.rs
-index fb831a9..5de3e2f 100644
+index b5b6182..a344e61 100644
 --- a/gpui_platform_linux/src/linux/wayland/window.rs
 +++ b/gpui_platform_linux/src/linux/wayland/window.rs
-@@ -2309,6 +2309,13 @@ impl PlatformWindow for WaylandWindow {
+@@ -2332,6 +2332,13 @@ impl PlatformWindow for WaylandWindow {
          self.borrow().renderer.as_ref()?.gpu_specs()
      }
  
@@ -393,10 +395,10 @@ index fb831a9..5de3e2f 100644
          let state = self.borrow();
          let surface = if state.surface_state.toplevel().is_some() {
 diff --git a/gpui_platform_linux/src/linux/x11/window.rs b/gpui_platform_linux/src/linux/x11/window.rs
-index db3f5b2..bacbc56 100644
+index 709f679..8861c3d 100644
 --- a/gpui_platform_linux/src/linux/x11/window.rs
 +++ b/gpui_platform_linux/src/linux/x11/window.rs
-@@ -2011,6 +2011,15 @@ impl PlatformWindow for X11Window {
+@@ -2019,6 +2019,15 @@ impl PlatformWindow for X11Window {
          self.0.state.borrow().renderer.as_ref()?.gpu_specs()
      }
  
@@ -428,7 +430,7 @@ index 2969243..2663ab4 100644
      /// opens there (Flutter's `placeElement`). Not mid-composition (Flutter's
      /// `updateElementPlacement`: moving a composing element disturbs the IME),
 diff --git a/gpui_renderer_wgpu/src/shaders.wgsl b/gpui_renderer_wgpu/src/shaders.wgsl
-index 8dd2d02..2863436 100644
+index bc39c7b..2ab278b 100644
 --- a/gpui_renderer_wgpu/src/shaders.wgsl
 +++ b/gpui_renderer_wgpu/src/shaders.wgsl
 @@ -84,7 +84,9 @@ struct GlobalParams {
@@ -442,7 +444,7 @@ index 8dd2d02..2863436 100644
  }
  
  struct GammaParams {
-@@ -574,7 +576,7 @@ fn vs_quad(@builtin(vertex_index) vertex_id: u32, @builtin(instance_index) insta
+@@ -589,7 +591,7 @@ fn vs_quad(@builtin(vertex_index) vertex_id: u32, @builtin(instance_index) insta
      let quad = load_quad(instance_id);
  
      var out = QuadVarying();
@@ -451,7 +453,7 @@ index 8dd2d02..2863436 100644
          out.position = CULLED_POSITION;
          return out;
      }
-@@ -974,7 +976,7 @@ fn vs_opaque_quad(@builtin(vertex_index) vertex_id: u32, @builtin(instance_index
+@@ -1006,7 +1008,7 @@ fn vs_opaque_quad(@builtin(vertex_index) vertex_id: u32, @builtin(instance_index
      let quad = load_quad(quad_id);
  
      var out = OpaqueQuadVarying();
@@ -821,10 +823,10 @@ index 0000000..97d75b0
 +    return fetch_instance_texel(index, textureDimensions(t_instances).x);
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_context.rs b/gpui_renderer_wgpu/src/wgpu_context.rs
-index a8642f8..9233234 100644
+index b420875..a3c7517 100644
 --- a/gpui_renderer_wgpu/src/wgpu_context.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_context.rs
-@@ -745,13 +745,10 @@ impl WgpuContext {
+@@ -810,13 +810,10 @@ impl WgpuContext {
      }
  
      fn requires_texture_instance_data(adapter: &wgpu::Adapter) -> bool {
@@ -842,8 +844,8 @@ index a8642f8..9233234 100644
      }
  
      pub fn supports_dual_source_blending(&self) -> bool {
-@@ -791,9 +788,52 @@ fn parse_pci_id(id: &str) -> anyhow::Result<u32> {
-     u32::from_str_radix(id, 16).context("parsing PCI ID as hex")
+@@ -873,9 +870,55 @@ fn vulkan_choice_is_final(
+     outranks_gl && is_compositor_gpu
  }
  
 +/// Whether instance data travels in a texture instead of storage buffers. GL needs storage in both stages, and
@@ -859,8 +861,11 @@ index a8642f8..9233234 100644
 +
  #[cfg(test)]
  mod tests {
--    use super::{DeviceErrorState, parse_pci_id};
-+    use super::{DeviceErrorState, parse_pci_id, texture_instance_data};
+-    use super::{CompositorGpuHint, DeviceErrorState, parse_pci_id, vulkan_choice_is_final};
++    use super::{
++        CompositorGpuHint, DeviceErrorState, parse_pci_id, texture_instance_data,
++        vulkan_choice_is_final,
++    };
 +    use wgpu::{Backend, DownlevelFlags};
 +
 +    #[test]
@@ -897,7 +902,7 @@ index a8642f8..9233234 100644
      #[test]
      fn device_errors_are_observed_independently() {
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index 387a88c..dd80802 100644
+index e2a8538..3e79f62 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
 @@ -16,6 +16,7 @@ use std::ops::Range;
@@ -935,16 +940,18 @@ index 387a88c..dd80802 100644
  }
  
  struct WgpuBindGroupLayouts {
-@@ -242,6 +254,8 @@ struct WgpuRendererCore {
+@@ -242,8 +254,9 @@ struct WgpuRendererCore {
      /// [`WgpuRenderer::set_native_view_hole_inset`]. A new core (device recovery) starts at
      /// none; the platform sets it again each frame.
      native_view_hole_inset: ScaledPixels,
 +    /// Draws backdrop materials (patch 0151).
 +    backdrops: backdrop::BackdropRenderer,
      /// Read by the headless renderer to create its render target.
-     #[cfg(all(
-         not(target_family = "wasm"),
-@@ -490,7 +504,10 @@ impl WgpuRenderer {
+-    #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
+     target_format: wgpu::TextureFormat,
+     max_texture_size: u32,
+ }
+@@ -536,7 +549,10 @@ impl WgpuRenderer {
          }
  
          let surface_config = wgpu::SurfaceConfiguration {
@@ -953,29 +960,32 @@ index 387a88c..dd80802 100644
 +            // where it doesn't (patch 0151).
 +            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
 +                | (surface_caps.usages & wgpu::TextureUsages::COPY_SRC),
-             format: surface_format,
+             format: formats.texture,
              color_space: wgpu::SurfaceColorSpace::Auto,
              width: clamped_width.max(1),
-@@ -1145,6 +1162,15 @@ impl WgpuRenderer {
+@@ -1193,6 +1209,18 @@ impl WgpuRenderer {
  
      /// Returns `None` once GPU resources have been released by `destroy` or a pending
      /// device recovery.
 +    /// What this renderer draws of a backdrop material: everything on Vulkan, Metal, Direct3D 12 and WebGPU, blur
 +    /// on GL and WebGL2, and only the fallback colour on native software adapters.
 +    pub fn gpu_tier(&self) -> gpui::GpuTier {
-+        self.core()
-+            .map_or(gpui::GpuTier::None, |core| {
-+                gpu_tier(HOST, core.adapter_info.device_type, core.adapter_info.backend)
-+            })
++        self.core().map_or(gpui::GpuTier::None, |core| {
++            gpu_tier(
++                HOST,
++                core.adapter_info.device_type,
++                core.adapter_info.backend,
++            )
++        })
 +    }
 +
      pub fn gpu_specs(&self) -> Option<GpuSpecs> {
          let adapter_info = &self.core()?.adapter_info;
          Some(GpuSpecs {
-@@ -1243,9 +1269,15 @@ impl WgpuRenderer {
-         let frame_view = frame
-             .texture
-             .create_view(&wgpu::TextureViewDescriptor::default());
+@@ -1292,9 +1320,15 @@ impl WgpuRenderer {
+             format: Some(SurfaceFormats::of(&self.surface_config).view),
+             ..Default::default()
+         });
 -        if let Err(error) =
 -            core.render_frame(scene, &frame_view, size, wgpu::Color::TRANSPARENT, None)
 -        {
@@ -991,15 +1001,16 @@ index 387a88c..dd80802 100644
              log::error!("{error:#}");
              return false;
          }
-@@ -1386,6 +1418,7 @@ impl WgpuRendererCore {
+@@ -1435,7 +1469,7 @@ impl WgpuRendererCore {
              adapter_info: context.adapter.get_info(),
              depth_texture: None,
              native_view_hole_inset: ScaledPixels(0.),
+-            #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
 +            backdrops: backdrop::BackdropRenderer::default(),
-             #[cfg(all(
-                 not(target_family = "wasm"),
-                 any(test, feature = "bench-support", feature = "test-support")
-@@ -1431,7 +1464,7 @@ impl WgpuRendererCore {
+             target_format,
+             max_texture_size,
+         }
+@@ -1477,7 +1511,7 @@ impl WgpuRendererCore {
      fn render_frame(
          &mut self,
          scene: &Scene,
@@ -1008,7 +1019,7 @@ index 387a88c..dd80802 100644
          size: Size<DevicePixels>,
          clear_color: wgpu::Color,
          queries: Option<&mut (dyn FrameQueries + 'static)>,
-@@ -1462,7 +1495,7 @@ impl WgpuRendererCore {
+@@ -1508,7 +1542,7 @@ impl WgpuRendererCore {
              bytemuck::bytes_of(&gamma_params),
          );
  
@@ -1017,7 +1028,7 @@ index 387a88c..dd80802 100644
              .inspect_err(|_| {
                  // Queue writes are staged before encoding; flush them even if the frame fails.
                  self.resources.queue.submit(std::iter::empty());
-@@ -1472,7 +1505,7 @@ impl WgpuRendererCore {
+@@ -1518,7 +1552,7 @@ impl WgpuRendererCore {
      fn record_frame(
          &mut self,
          scene: &Scene,
@@ -1026,7 +1037,7 @@ index 387a88c..dd80802 100644
          size: Size<DevicePixels>,
          clear_color: wgpu::Color,
          mut queries: Option<&mut (dyn FrameQueries + 'static)>,
-@@ -1493,14 +1526,30 @@ impl WgpuRendererCore {
+@@ -1539,14 +1573,30 @@ impl WgpuRendererCore {
                  )
              })?;
          let depth_scale = quad_depth_scale(scene.quads.len());
@@ -1038,7 +1049,7 @@ index 387a88c..dd80802 100644
 +                globals_layout: &self.resources.bind_group_layouts.globals,
 +                instances_layout: &self.resources.bind_group_layouts.instances,
 +                uses_texture_instance_data: self.uses_texture_instance_data,
-+                format: target.texture.format(),
++                format: self.target_format,
 +                premultiplied_alpha,
 +            },
 +            scene,
@@ -1059,7 +1070,7 @@ index 387a88c..dd80802 100644
          };
          self.resources().queue.write_buffer(
              &self.resources().globals_buffer,
-@@ -1526,34 +1575,16 @@ impl WgpuRendererCore {
+@@ -1572,34 +1622,16 @@ impl WgpuRendererCore {
                      label: Some("main_encoder"),
                  });
  
@@ -1103,7 +1114,7 @@ index 387a88c..dd80802 100644
              pass.set_bind_group(0, &self.resources().globals_bind_group, &[]);
  
              self.draw_instances(
-@@ -1567,6 +1598,7 @@ impl WgpuRendererCore {
+@@ -1613,6 +1645,7 @@ impl WgpuRendererCore {
              let viewport_height = size.height.0 as f32;
              let mut quad_cursor: u32 = 0;
              let mut path_tile_cursor = 0;
@@ -1111,7 +1122,7 @@ index 387a88c..dd80802 100644
              for batch in scene.batches() {
                  // Quad shaders assign each quad its own depth.
                  // In every other batch type, the depth is fixed to the position of the quad cursor.
-@@ -1665,9 +1697,39 @@ impl WgpuRendererCore {
+@@ -1711,9 +1744,40 @@ impl WgpuRendererCore {
                              self.draw_instances(holes, pipeline, instance_range(range), &mut pass);
                          }
                      }
@@ -1148,13 +1159,14 @@ index 387a88c..dd80802 100644
 +                            );
 +                        }
 +                        if let Some(instances) = &instance_bindings.backdrops {
-+                            self.backdrops.draw(&mut pass, step, instances, instance_range(range));
++                            self.backdrops
++                                .draw(&mut pass, step, instances, instance_range(range));
 +                        }
 +                    }
                      // Kinds newer than this renderer draw nothing.
                      _ => {}
                  }
-@@ -1676,6 +1738,7 @@ impl WgpuRendererCore {
+@@ -1722,6 +1786,7 @@ impl WgpuRendererCore {
                  queries.pass_ending(&mut pass);
              }
          }
@@ -1162,7 +1174,7 @@ index 387a88c..dd80802 100644
  
          self.resources()
              .queue
-@@ -1765,6 +1828,15 @@ impl WgpuRendererCore {
+@@ -1810,6 +1875,15 @@ impl WgpuRendererCore {
                      &native_view_hole::holes(&scene.native_views, self.native_view_hole_inset),
                  )?)
              },
@@ -1178,7 +1190,7 @@ index 387a88c..dd80802 100644
          })
      }
  
-@@ -2413,6 +2485,9 @@ pub struct WgpuHeadlessRenderer {
+@@ -2448,6 +2522,9 @@ pub struct WgpuHeadlessRenderer {
      core: WgpuRendererCore,
      render_target: Option<HeadlessRenderTarget>,
      observed_error_generation: u64,
@@ -1188,7 +1200,7 @@ index 387a88c..dd80802 100644
      /// `None` when the device supports neither timestamp nor pipeline statistics queries.
      #[cfg(feature = "bench-support")]
      gpu_frame_profiler: Option<GpuFrameProfiler>,
-@@ -2655,6 +2730,7 @@ impl WgpuHeadlessRenderer {
+@@ -2685,6 +2762,7 @@ impl WgpuHeadlessRenderer {
              core,
              render_target: None,
              observed_error_generation,
@@ -1196,7 +1208,7 @@ index 387a88c..dd80802 100644
              #[cfg(feature = "bench-support")]
              gpu_frame_profiler,
          })
-@@ -2732,12 +2808,15 @@ impl WgpuHeadlessRenderer {
+@@ -2761,12 +2839,15 @@ impl WgpuHeadlessRenderer {
              wgpu::CompositeAlphaMode::Opaque,
              scene.native_views_attached,
          );
@@ -1216,7 +1228,7 @@ index 387a88c..dd80802 100644
          #[cfg(feature = "bench-support")]
          let recorded_frame = self.gpu_frame_profiler.is_some() && time_on_gpu;
          #[cfg(feature = "bench-support")]
-@@ -2756,7 +2835,7 @@ impl WgpuHeadlessRenderer {
+@@ -2785,7 +2866,7 @@ impl WgpuHeadlessRenderer {
          };
          let result = self
              .core
@@ -1225,7 +1237,7 @@ index 387a88c..dd80802 100644
          #[cfg(feature = "bench-support")]
          if result.is_err() && recorded_frame {
              if let Some(profiler) = &mut self.gpu_frame_profiler {
-@@ -2925,6 +3004,80 @@ trait FrameQueries {
+@@ -2950,6 +3031,80 @@ trait FrameQueries {
      fn pass_ending(&mut self, pass: &mut wgpu::RenderPass<'_>);
  }
  
@@ -1306,7 +1318,7 @@ index 387a88c..dd80802 100644
  fn instance_range(range: Range<usize>) -> Range<u32> {
      range.start as u32..range.end as u32
  }
-@@ -2986,6 +3139,7 @@ impl RenderingParameters {
+@@ -3011,6 +3166,7 @@ impl RenderingParameters {
  mod tests {
      use super::*;
  
@@ -1316,7 +1328,7 @@ index 387a88c..dd80802 100644
          BorderStyle, ColorSpace, ContentMask, Corners, Edges, Hsla, MonochromeSprite, PathCurve,
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
 new file mode 100644
-index 0000000..ae86bf4
+index 0000000..c66c2d9
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
 @@ -0,0 +1,1199 @@
@@ -1557,7 +1569,7 @@ index 0000000..ae86bf4
 +impl BackdropRenderer {
 +    /// Plans the frame: which batches capture, where the opaque prepass stops, and whether the frame is drawn off
 +    /// screen. Writes the frame's uniforms.
-+    pub fn prepare(
++    pub(super) fn prepare(
 +        &mut self,
 +        shared: &Shared<'_>,
 +        scene: &Scene,
@@ -1725,7 +1737,7 @@ index 0000000..ae86bf4
 +    }
 +
 +    /// The view the frame draws into when it is drawn off screen.
-+    pub fn indirect_view(&self) -> Option<&wgpu::TextureView> {
++    pub(super) fn indirect_view(&self) -> Option<&wgpu::TextureView> {
 +        match (self.target, &self.resources) {
 +            (Some(FrameTarget::Indirect), Some(resources)) => {
 +                resources.indirect.as_ref().map(|indirect| &indirect.view)
@@ -1735,7 +1747,7 @@ index 0000000..ae86bf4
 +    }
 +
 +    /// Whether batch `step` ends the pass to capture.
-+    pub fn captures(&self, step: usize) -> bool {
++    pub(super) fn captures(&self, step: usize) -> bool {
 +        self.steps
 +            .get(step)
 +            .is_some_and(|step| step.action == Action::Capture)
@@ -1808,7 +1820,7 @@ index 0000000..ae86bf4
 +    }
 +
 +    /// Draws batch `step`'s materials into the pass.
-+    pub fn draw(
++    pub(super) fn draw(
 +        &self,
 +        pass: &mut wgpu::RenderPass<'_>,
 +        step: usize,
@@ -1835,7 +1847,7 @@ index 0000000..ae86bf4
 +    }
 +
 +    /// Blits an off-screen frame onto the surface. Nothing for a frame drawn on the surface.
-+    pub fn blit(&self, encoder: &mut wgpu::CommandEncoder, surface: &wgpu::TextureView) {
++    pub(super) fn blit(&self, encoder: &mut wgpu::CommandEncoder, surface: &wgpu::TextureView) {
 +        let (Some(FrameTarget::Indirect), Some(resources)) = (self.target, &self.resources) else {
 +            return;
 +        };

@@ -23,10 +23,10 @@ Tests: 0059's `plan_layout` table also checks `places_views()` on every row.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_apple/src/metal_renderer.rs b/gpui_platform_apple/src/metal_renderer.rs
-index 60144de..8dd174e 100644
+index d8d72f4..b7cc288 100644
 --- a/gpui_platform_apple/src/metal_renderer.rs
 +++ b/gpui_platform_apple/src/metal_renderer.rs
-@@ -455,13 +455,22 @@ impl MetalRenderer {
+@@ -454,13 +454,22 @@ impl MetalRenderer {
      }
  
      pub fn draw(&mut self, scene: &Scene) {
@@ -50,7 +50,7 @@ index 60144de..8dd174e 100644
              }
          };
          // Native views sit beneath the layer, so it can only be opaque, and
-@@ -470,13 +479,26 @@ impl MetalRenderer {
+@@ -469,6 +478,19 @@ impl MetalRenderer {
          if shows_native_views != self.shows_native_views {
              self.shows_native_views = shows_native_views;
              layer.setOpaque(self.opaque && !shows_native_views);
@@ -68,8 +68,9 @@ index 60144de..8dd174e 100644
 +        if layer.presentsWithTransaction() != with_transaction {
 +            layer.setPresentsWithTransaction(with_transaction);
          }
-         let Some(drawable) = layer.nextDrawable() else {
-             log::error!(
+         // A frame presented with the window's resize transaction first waits for
+         // the frames already committed, so none drawn at an older size is
+@@ -484,7 +506,7 @@ impl MetalRenderer {
                  "failed to retrieve next drawable, drawable size: {:?}",
                  layer.drawableSize()
              );
@@ -78,7 +79,7 @@ index 60144de..8dd174e 100644
          };
          // The drawable was sized when the layer handed it out, which can be
          // before a resize the layer has since taken.
-@@ -490,11 +512,11 @@ impl MetalRenderer {
+@@ -498,11 +520,11 @@ impl MetalRenderer {
              Ok(command_buffer) => command_buffer,
              Err(error) => {
                  log::error!("failed to render: {error:#}");
@@ -92,7 +93,7 @@ index 60144de..8dd174e 100644
              command_buffer.commit();
              command_buffer.waitUntilScheduled();
              drawable.present();
-@@ -502,6 +524,7 @@ impl MetalRenderer {
+@@ -510,6 +532,7 @@ impl MetalRenderer {
              command_buffer.presentDrawable(ProtocolObject::from_ref(&*drawable));
              command_buffer.commit();
          }
@@ -128,10 +129,10 @@ index a679e63..16ca7a7 100644
              assert_eq!(layout.stacking, restacked, "{name}");
          }
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index 0cbf64f..7cef815 100644
+index 1ad2595..87ced68 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
-@@ -2229,9 +2229,15 @@ impl PlatformWindow for MacWindow {
+@@ -2313,9 +2313,15 @@ impl PlatformWindow for MacWindow {
          let native_view_layout = native_views::plan_layout(&this, scene);
          native_views::update_background(&mut this, scene);
          native_views::scene_drawn(&mut this, scene);
@@ -150,10 +151,10 @@ index 0cbf64f..7cef815 100644
  
      unsafe fn attach_native_view(
 diff --git a/gpui_platform_macos/src/window/native_views.rs b/gpui_platform_macos/src/window/native_views.rs
-index bd5dbea..b6b0ad9 100644
+index 0ad5f4b..1229f17 100644
 --- a/gpui_platform_macos/src/window/native_views.rs
 +++ b/gpui_platform_macos/src/window/native_views.rs
-@@ -281,8 +281,9 @@ extern "C" fn container_perform_key_equivalent(_: &AnyObject, _: Sel, _: *mut An
+@@ -291,8 +291,9 @@ extern "C" fn container_perform_key_equivalent(_: &AnyObject, _: Sel, _: *mut An
  /// A view's frame change reaches the screen a frame or two before the scene
  /// that moves its opening, so the opening briefly uncovers whatever is behind
  /// the views. That is the window's background, which is given the color the

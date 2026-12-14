@@ -144,7 +144,7 @@ index 0000000..398a0f2
 +    }
 +}
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index bd0b21f..2600fd4 100644
+index 1d13773..f2a5664 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -19,6 +19,8 @@ mod dispatcher;
@@ -166,11 +166,11 @@ index bd0b21f..2600fd4 100644
  #[cfg(target_family = "wasm")]
  mod window;
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index 054ef83..06e5169 100644
+index 7cad133..6f87607 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -38,7 +38,8 @@ pub struct WebPlatform {
-     background_executor: BackgroundExecutor,
+@@ -37,7 +37,8 @@ pub struct WebPlatform {
+     platform_info: gpui::PlatformInfo,
      foreground_executor: ForegroundExecutor,
      text_system: Arc<dyn PlatformTextSystem>,
 -    active_window: Rc<RefCell<Option<AnyWindowHandle>>>,
@@ -179,8 +179,8 @@ index 054ef83..06e5169 100644
      active_display: Rc<dyn PlatformDisplay>,
      callbacks: RefCell<WebPlatformCallbacks>,
      backend_preference: WebBackendPreference,
-@@ -244,7 +245,7 @@ impl WebPlatform {
-             background_executor,
+@@ -241,7 +242,7 @@ impl WebPlatform {
+             platform_info,
              foreground_executor,
              text_system,
 -            active_window: Rc::new(RefCell::new(None)),
@@ -188,7 +188,7 @@ index 054ef83..06e5169 100644
              active_display,
              callbacks: RefCell::new(WebPlatformCallbacks::default()),
              backend_preference,
-@@ -447,7 +448,7 @@ impl Platform for WebPlatform {
+@@ -440,7 +441,7 @@ impl Platform for WebPlatform {
      fn on_displays_changed(&self, _callback: Box<dyn FnMut()>) {}
  
      fn active_window(&self) -> Option<AnyWindowHandle> {
@@ -197,7 +197,7 @@ index 054ef83..06e5169 100644
      }
  
      fn open_window(
-@@ -496,7 +497,7 @@ impl Platform for WebPlatform {
+@@ -490,7 +491,7 @@ impl Platform for WebPlatform {
              canvas,
              surface,
              self.browser_window.clone(),
@@ -232,7 +232,7 @@ index 24cfb8b..9959488 100644
  
      /// Tells GPUI what changed between the view it last heard and the view now ([`reports`]).
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index fa0bc1e..2dcbcc6 100644
+index 31531c3..1fbd4b6 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
 @@ -1,10 +1,12 @@

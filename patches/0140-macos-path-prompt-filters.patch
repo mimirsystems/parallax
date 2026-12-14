@@ -15,18 +15,18 @@ native-ui example (docs/os-dialogs.md).
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_macos/src/platform.rs b/gpui_platform_macos/src/platform.rs
-index 1e52263..4236a11 100644
+index ae1073b..bef4a5b 100644
 --- a/gpui_platform_macos/src/platform.rs
 +++ b/gpui_platform_macos/src/platform.rs
 @@ -13,13 +13,13 @@ use futures::channel::oneshot;
  use gpui::{
      AccessibilityDisplaySettings, Action, ActivationPolicy, ActivityGuard, AnyWindowHandle,
-     BackgroundExecutor, ClipboardItem, CursorStyle, ForegroundExecutor, GraphicalEnvironment,
--    KeyContext, Keymap, Menu, MenuItem, OsMenu, OwnedMenu, PathPromptOptions, Platform,
-+    KeyContext, Keymap, Menu, MenuItem, OsMenu, OwnedMenu, PathFilter, PathPromptOptions, Platform,
-     PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem,
-     PlatformWindow, PowerMode, Result, SystemMenuType, Task, ThermalState, WindowAppearance,
-     WindowKind, WindowParams, WindowingRequest, popup::PopupNotSupportedError,
+     ClipboardItem, CursorStyle, ForegroundExecutor, GraphicalEnvironment, KeyContext, Keymap, Menu,
+-    MenuItem, OsMenu, OwnedMenu, PathPromptOptions, Platform, PlatformDisplay,
++    MenuItem, OsMenu, OwnedMenu, PathFilter, PathPromptOptions, Platform, PlatformDisplay,
+     PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, PowerMode,
+     Result, SystemMenuType, Task, ThermalState, WindowAppearance, WindowKind, WindowParams,
+     WindowingRequest, popup::PopupNotSupportedError,
  };
  use gpui_platform_apple::{
 -    keychain,
@@ -34,7 +34,7 @@ index 1e52263..4236a11 100644
      process_info::{self, ProcessInfoObserver},
  };
  use gpui_util::{ResultExt, new_std_command};
-@@ -871,6 +871,14 @@ impl Platform for MacPlatform {
+@@ -852,6 +852,14 @@ impl Platform for MacPlatform {
      fn prompt_for_paths(
          &self,
          options: PathPromptOptions,
@@ -49,7 +49,7 @@ index 1e52263..4236a11 100644
      ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
          let (done_tx, done_rx) = oneshot::channel();
          self.foreground_executor()
-@@ -890,6 +898,9 @@ impl Platform for MacPlatform {
+@@ -871,6 +879,9 @@ impl Platform for MacPlatform {
                  panel.setCanChooseDirectories(options.directories);
                  panel.setCanChooseFiles(options.files);
                  panel.setAllowsMultipleSelection(options.multiple);
@@ -59,7 +59,7 @@ index 1e52263..4236a11 100644
  
                  panel.setCanCreateDirectories(true);
                  panel.setResolvesAliases(false);
-@@ -928,6 +939,15 @@ impl Platform for MacPlatform {
+@@ -909,6 +920,15 @@ impl Platform for MacPlatform {
          &self,
          directory: &Path,
          suggested_name: Option<&str>,
@@ -75,7 +75,7 @@ index 1e52263..4236a11 100644
      ) -> oneshot::Receiver<Result<Option<PathBuf>>> {
          let url = NSURL::from_directory_path(directory);
          let suggested_name = suggested_name.map(NSString::from_str);
-@@ -947,6 +967,9 @@ impl Platform for MacPlatform {
+@@ -928,6 +948,9 @@ impl Platform for MacPlatform {
                      return;
                  };
                  panel.setDirectoryURL(url.as_deref());

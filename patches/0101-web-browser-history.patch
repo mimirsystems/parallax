@@ -38,7 +38,7 @@ Depends on: 0100 (`PlatformWindow::set_framework_handles_back`).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index 113e56e..0e65998 100644
+index 5687939..8b85dcf 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
 @@ -142,6 +142,7 @@ features = [
@@ -49,9 +49,9 @@ index 113e56e..0e65998 100644
      "HtmlCanvasElement",
      "HtmlElement",
      "HtmlInputElement",
-@@ -158,6 +159,7 @@ features = [
-     "OffscreenCanvas",
+@@ -159,6 +160,7 @@ features = [
      "OffscreenCanvasRenderingContext2d",
+     "Performance",
      "PointerEvent",
 +    "PopStateEvent",
      "ReadableStream",
@@ -437,7 +437,7 @@ index 0000000..061d964
 +    }
 +}
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 8130f73..ca2219f 100644
+index 9cbb619..91efce1 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -5,6 +5,8 @@
@@ -630,10 +630,10 @@ index 0000000..bf79e33
 +    }
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index b4cdc6a..369ffe1 100644
+index e759b7c..2969243 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -95,6 +95,8 @@ pub(crate) struct WebWindowInner {
+@@ -96,6 +96,8 @@ pub(crate) struct WebWindowInner {
      pub(crate) touch_slop: Cell<Pixels>,
      /// DOM elements shown under the canvas (`NativeView`).
      pub(crate) native_views: NativeViews,
@@ -642,7 +642,7 @@ index b4cdc6a..369ffe1 100644
      mql_handle: RefCell<Option<MqlHandle>>,
      pending_physical_size: Cell<Option<(u32, u32)>>,
      raf_id: Cell<Option<i32>>,
-@@ -243,6 +245,7 @@ impl WebWindow {
+@@ -245,6 +247,7 @@ impl WebWindow {
              touch_tap_candidate: Cell::new(None),
              touch_slop: Cell::new(params.gesture_tuning.touch_slop),
              native_views: NativeViews::default(),
@@ -650,7 +650,7 @@ index b4cdc6a..369ffe1 100644
              mql_handle: RefCell::new(None),
              pending_physical_size: Cell::new(None),
              raf_id: Cell::new(None),
-@@ -262,6 +265,7 @@ impl WebWindow {
+@@ -264,6 +267,7 @@ impl WebWindow {
          }
  
          let event_listeners = inner.register_event_listeners();
@@ -658,7 +658,7 @@ index b4cdc6a..369ffe1 100644
          let safe_area_observer_closure = Closure::wrap(Box::new({
              let inner = Rc::downgrade(&inner);
              move |_: js_sys::Array| {
-@@ -928,6 +932,14 @@ impl PlatformWindow for WebWindow {
+@@ -930,6 +934,14 @@ impl PlatformWindow for WebWindow {
          self.inner.touch_slop.set(tuning.touch_slop);
      }
  

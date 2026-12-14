@@ -501,7 +501,7 @@ impl Pointers {
                         ((data.pressure - data.pressure_min) / range).clamp(0.0, 1.0) as f32
                     }))
                     .with_device(device)
-                    .with_time_stamp(clock.at(data.time_stamp)),
+                    .with_timestamp(clock.at(data.time_stamp)),
             )
         };
         match phase {
@@ -745,7 +745,7 @@ mod tests {
             let inputs =
                 Pointers::default().events(&decode(&down)?, 2.0, Modifiers::default(), clock);
             let got = match inputs.first() {
-                Some(PlatformInput::Touch(event)) => event.time_stamp,
+                Some(PlatformInput::Touch(event)) => event.timestamp,
                 _ => None,
             };
             assert_eq!(

@@ -48,7 +48,7 @@ index 8367052..2378a19 100644
 +    return vec4<f32>(0.0, 0.0, 0.0, saturate(0.5 - distance));
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index 03b0e60..ff68c7f 100644
+index cbe8d57..2ed7d0f 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
 @@ -3,7 +3,7 @@ use anyhow::{Context as _, Result};
@@ -69,7 +69,7 @@ index 03b0e60..ff68c7f 100644
      premultiplied_alpha: bool,
      /// The alpha mode these pipelines were built for (`update_pipelines`).
      alpha_mode: wgpu::CompositeAlphaMode,
-@@ -1121,18 +1121,24 @@ impl WgpuRendererCore {
+@@ -1170,18 +1170,24 @@ impl WgpuRendererCore {
          );
  
          let native_view_holes = native_views_attached.then(|| {
@@ -106,7 +106,7 @@ index 03b0e60..ff68c7f 100644
          });
  
          WgpuPipelines {
-@@ -1903,11 +1909,16 @@ impl WgpuRendererCore {
+@@ -1960,11 +1966,16 @@ impl WgpuRendererCore {
                      // The platform composites the views beneath the window; the
                      // renderer only cuts their holes, in paint order.
                      PrimitiveBatch::NativeViews(range) => {

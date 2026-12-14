@@ -8,8 +8,8 @@ Flutter's test rows: [ios-a11y-oracle.md](ios-a11y-oracle.md); live checks and D
 
 ## What was ported, and why a port
 
-The fork pins AccessKit 0.25 (`accesskit` 0.25.2, `accesskit_consumer` 0.39), the line 0.7.0 shipped, kept by patch
-0000-accesskit-0.25 while official GPUI is on 0.24. AccessKit's iOS adapter uses objc2 0.5; `gpui_platform_ios` uses
+The fork pins AccessKit 0.25 (`accesskit` 0.25.2, `accesskit_consumer` 0.39), the line 0.7.0 shipped and official
+GPUI is on since `dbda355`. AccessKit's iOS adapter uses objc2 0.5; `gpui_platform_ios` uses
 objc2 0.6. So its code is copied into `parallax-ios` and moved to objc2 0.6: first `accesskit_ios` 0.1.2 on the 0.24 line, now 0.3.0, with fixes from AccessKit's `main` @ `0977e030` ported
 in, one commit each:
 
@@ -74,7 +74,7 @@ cargo clippy -p parallax-ios --target aarch64-apple-ios-sim --all-targets
 ```
 
 `simctl spawn` runs the test binary inside the booted simulator, no app bundle needed. VoiceOver itself is the
-owner's check (Gate 6).
+owner's check.
 
 ---
 *Last updated: 2026-12-09 · Audited for Parallax 0.9.x*

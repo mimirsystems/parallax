@@ -29,10 +29,10 @@ button's index (docs/os-dialogs.md).
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index c4a4ab8..363d5a3 100644
+index e09dec5..ee9986e 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -140,6 +140,7 @@ features = [
+@@ -136,6 +136,7 @@ features = [
      "objc2-core-foundation",
      "NSText",
      "UIAccessibility",
@@ -296,10 +296,10 @@ index 0000000..727f5dd
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 0e70e2e..4dacb32 100644
+index 9452e7e..aae6f54 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -1301,11 +1301,11 @@ impl PlatformWindow for IosWindow {
+@@ -1307,11 +1307,11 @@ impl PlatformWindow for IosWindow {
      fn prompt(
          &self,
          _level: PromptLevel,

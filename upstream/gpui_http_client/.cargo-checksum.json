@@ -1,12 +1,12 @@
 {
 "files": {
-"Cargo.lock": "fbaeb7c8e15fefcf5de2252d73a775bc874ed1c9b620afec952cf0117b5e2fb6",
-"Cargo.toml": "5fbce34cfd2c2d2338d332f214a6aa85cd60f7e65cc30853c34fbdf6f21340cb",
+"Cargo.lock": "3c00b2434a7acc5fea858449db4853cf7241e71c3674196e2a3597f43d27cf0b",
+"Cargo.toml": "b5911d54d055ef2e542c70a0d8062b11d64cd0cd409e0029edf33d57c97bdcc9",
 "Cargo.toml.orig": "3c06e47763d503af2f67722a2a0f4a6626fc3864e9241b969142da8d9fbf15c0",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "7965b6f4703c4052849233d8b1f4fde59553aacd420ec5d468abb90feac0c3c7",
+"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
 "src/async_body.rs": "d23ca96c4c3510d1b12dd63fa5d2cf2fe6123ac1a6b41f2524bced076b6e0e3d",
 "src/http_client.rs": "74b2df8434ca35efe7fd07ffc06aa10fa4854959e74b06ee65a3d40aa7ea5e59"
 },
-"package": "eed840aefc905714c66241ba3451b91c6066d6bda81df8c4f87316e537e74271"
+"package": "e74595236a817edc5919d2c55a906eb421d150dbcb5ad3197411f08008bb3709"
 }

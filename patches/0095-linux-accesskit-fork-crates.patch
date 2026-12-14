@@ -14,14 +14,14 @@ parallax-accesskit-unix depends on it (AccessKit patch 0010), since a `[patch]` 
 Upstream PR: none; the fixes belong in AccessKit.
 
 diff --git a/gpui_platform_linux/Cargo.toml b/gpui_platform_linux/Cargo.toml
-index 1efd570..ca9196f 100644
+index 59d95ac..affa8e0 100644
 --- a/gpui_platform_linux/Cargo.toml
 +++ b/gpui_platform_linux/Cargo.toml
-@@ -78,8 +78,9 @@ version = "0.25.2"
+@@ -71,8 +71,9 @@ version = "0.25.2"
  features = ["enumn"]
  
  [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.accesskit_unix]
--version = "0.24.1"
+-version = "0.24"
 +version = "=0.24.2"
  optional = true
 +package = "parallax-accesskit-unix"

@@ -26,11 +26,147 @@ Test: none (owner rule, 2026-12-04). Checked on the iOS simulator.
 
 Upstream PR: not filed yet.
 
+diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
+index cc53303..acf509a 100644
+--- a/gpui/src/gpui.rs
++++ b/gpui/src/gpui.rs
+@@ -67,6 +67,7 @@ mod platform_scheduler;
+ mod scene;
+ mod shared_uri;
+ mod spring;
++mod status_bar;
+ mod style;
+ mod styled;
+ mod subscription;
+@@ -132,6 +133,7 @@ pub use hdr::*;
+ pub use hdr_image::{HdrImage, HdrImageError, HeadroomStep, tone_map};
+ pub use gestures::*;
+ pub use global::*;
++pub use status_bar::StatusBarTapEvent;
+ pub use gpui_macros::{
+     AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,
+ };
+diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
+index b634efc..942e5bd 100644
+--- a/gpui/src/interactive.rs
++++ b/gpui/src/interactive.rs
+@@ -960,6 +960,8 @@ pub enum PlatformInput {
+     FileDrop(FileDropEvent),
+     /// A raw touch event on a touch screen.
+     Touch(TouchEvent),
++    /// The status bar was tapped (iOS): scroll the main content to the top.
++    StatusBarTap(crate::StatusBarTapEvent),
+ }
+ 
+ impl PlatformInput {
+@@ -980,6 +982,7 @@ impl PlatformInput {
+             PlatformInput::BackGesture(event) => Some(event),
+             PlatformInput::FileDrop(event) => Some(event),
+             PlatformInput::Touch(_) => None,
++            PlatformInput::StatusBarTap(event) => Some(event),
+         }
+     }
+ 
+@@ -1000,6 +1003,7 @@ impl PlatformInput {
+             PlatformInput::BackGesture(_) => None,
+             PlatformInput::FileDrop(_) => None,
+             PlatformInput::Touch(_) => None,
++            PlatformInput::StatusBarTap(_) => None,
+         }
+     }
+ 
+@@ -1022,6 +1026,7 @@ impl PlatformInput {
+             PlatformInput::BackGesture(_) => "back_gesture",
+             PlatformInput::FileDrop(_) => "file_drop",
+             PlatformInput::Touch(_) => "touch",
++            PlatformInput::StatusBarTap(_) => "status_bar_tap",
+         }
+     }
+ 
+@@ -1042,7 +1047,8 @@ impl PlatformInput {
+             | PlatformInput::LongPress(_)
+             | PlatformInput::TouchDrag(_)
+             | PlatformInput::BackGesture(_)
+-            | PlatformInput::FileDrop(_) => None,
++            | PlatformInput::FileDrop(_)
++            | PlatformInput::StatusBarTap(_) => None,
+         }
+     }
+ }
+diff --git a/gpui/src/status_bar.rs b/gpui/src/status_bar.rs
+new file mode 100644
+index 0000000..517e73c
+--- /dev/null
++++ b/gpui/src/status_bar.rs
+@@ -0,0 +1,28 @@
++//! The status-bar tap: iOS's "tap the status bar to scroll to the top".
++
++use crate::{InputEvent, MouseEvent, PlatformInput, seal::Sealed};
++
++/// The user tapped the status bar (iOS). The platform asks the app to scroll its main content to
++/// the top; no element is under the tap, so every mouse listener hears it, front to back in the
++/// bubble phase, and the first scroll view that takes it stops propagation.
++///
++/// Built with [`StatusBarTapEvent::new`]: the struct is `#[non_exhaustive]`, so a new field is
++/// not a breaking change.
++#[derive(Clone, Debug, Default)]
++#[non_exhaustive]
++pub struct StatusBarTapEvent {}
++
++impl StatusBarTapEvent {
++    /// A status-bar tap's event.
++    pub fn new() -> Self {
++        Self {}
++    }
++}
++
++impl Sealed for StatusBarTapEvent {}
++impl InputEvent for StatusBarTapEvent {
++    fn to_platform_input(self) -> PlatformInput {
++        PlatformInput::StatusBarTap(self)
++    }
++}
++impl MouseEvent for StatusBarTapEvent {}
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index 266c565..24242d3 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -2119,7 +2119,9 @@ fn pointer_source(event: &PlatformInput) -> Option<PointerSource> {
+         | PlatformInput::FileDrop(_) => (PointerDevice::Mouse, false),
+         PlatformInput::Touch(touch) => (touch.device, false),
+         // The platform recognized these from touches it does not name.
+-        PlatformInput::LongPress(_) | PlatformInput::TouchDrag(_) => (PointerDevice::Touch, true),
++        PlatformInput::LongPress(_) | PlatformInput::TouchDrag(_) | PlatformInput::StatusBarTap(_) => {
++            (PointerDevice::Touch, true)
++        }
+         PlatformInput::BackGesture(back) => match back.source {
+             BackGestureSource::EdgeSwipe => (PointerDevice::Touch, true),
+             BackGestureSource::Key => return None,
+@@ -7426,6 +7428,7 @@ impl Window {
+             | PlatformInput::LongPress(_)
+             | PlatformInput::TouchDrag(_)
+             | PlatformInput::BackGesture(_)
++            | PlatformInput::StatusBarTap(_)
+             | PlatformInput::FileDrop(FileDropEvent::Exited | FileDropEvent::Ended) => {
+                 self.last_input_modality
+             }
+@@ -7554,7 +7557,10 @@ impl Window {
+                 self.mouse_position = back.start_position;
+                 PlatformInput::BackGesture(back)
+             }
+-            PlatformInput::KeyDown(_) | PlatformInput::KeyUp(_) => event,
++            // The status bar is outside the window's content: the pointer does not move.
++            PlatformInput::KeyDown(_) | PlatformInput::KeyUp(_) | PlatformInput::StatusBarTap(_) => {
++                event
++            }
+         };
+ 
+         if let Some(any_mouse_event) = event.mouse_event() {
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 231cd58..075f6fd 100644
+index b5bbfd1..b38a9f8 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -180,6 +180,7 @@ features = [
+@@ -176,6 +176,7 @@ features = [
      "UISceneOptions",
      "UISceneSession",
      "UIScreen",
@@ -39,7 +175,7 @@ index 231cd58..075f6fd 100644
      "UITextInputTraits",
      "UITextInteraction",
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 1e3eb36..41c7ff3 100644
+index e8706d2..109d8b6 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -14,6 +14,7 @@ use super::events::*;
@@ -50,7 +186,7 @@ index 1e3eb36..41c7ff3 100644
  use super::keyboard::{KeyResponder, Press, PressPhase, Primary};
  use super::keyboard_inset::{
      InsetSample, KeyboardInsetAction, KeyboardInsetManager, KeyboardNotification, KeyboardSpring,
-@@ -430,6 +431,8 @@ pub(crate) struct IosWindowState {
+@@ -429,6 +430,8 @@ pub(crate) struct IosWindowState {
      rotation: Cell<Rotation>,
      /// The accessibility host GPUI's view forwards to (a11y.rs).
      a11y: RefCell<a11y::WindowA11y>,
@@ -59,7 +195,7 @@ index 1e3eb36..41c7ff3 100644
  }
  
  impl IosWindow {
-@@ -563,6 +566,7 @@ impl IosWindow {
+@@ -562,6 +565,7 @@ impl IosWindow {
          let keyboard_animation_view = UIView::new(main_thread);
          keyboard_animation_view.setHidden(true);
          view.addSubview(&keyboard_animation_view);
@@ -67,7 +203,7 @@ index 1e3eb36..41c7ff3 100644
  
          let state = IosWindowState {
              platform: Rc::downgrade(platform),
-@@ -604,6 +608,7 @@ impl IosWindow {
+@@ -603,6 +607,7 @@ impl IosWindow {
              native_views: RefCell::default(),
              rotation: Cell::new(Rotation::Settled),
              a11y: RefCell::new(a11y::WindowA11y::new(platform.a11y_host.borrow().clone())),
@@ -75,7 +211,7 @@ index 1e3eb36..41c7ff3 100644
          };
  
          Ok(Self {
-@@ -619,6 +624,7 @@ impl IosWindow {
+@@ -618,6 +623,7 @@ impl IosWindow {
          let window = Rc::downgrade(&self.state);
          *self.view_controller.ivars().0.borrow_mut() = window.clone();
          *self.view.ivars().0.borrow_mut() = window.clone();
@@ -83,7 +219,7 @@ index 1e3eb36..41c7ff3 100644
          self.text_input_view.set_window(window);
  
          self.state.register_keyboard_observers();
-@@ -1134,6 +1140,7 @@ impl IosWindowState {
+@@ -1136,6 +1142,7 @@ impl IosWindowState {
          }
          let scale = display.scale() as f64;
          self.update_hole_inset();
@@ -187,121 +323,3 @@ index 0000000..0ddc5da
 +            .setContentOffset(CGPoint::new(SCROLL_VIEW_CONTENT_SIZE, SCROLL_VIEW_CONTENT_SIZE));
 +    }
 +}
-diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index 19cbc70..af946c9 100644
---- a/gpui/src/gpui.rs
-+++ b/gpui/src/gpui.rs
-@@ -60,6 +60,7 @@ mod platform_scheduler;
- mod scene;
- mod shared_uri;
- mod spring;
-+mod status_bar;
- mod style;
- mod styled;
- mod subscription;
-@@ -143,6 +144,7 @@ pub use hdr::*;
- pub use hdr_image::{HdrImage, HdrImageError, HeadroomStep, tone_map};
- pub use gestures::*;
- pub use global::*;
-+pub use status_bar::StatusBarTapEvent;
- pub use gpui_macros::{
-     AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,
- };
-diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
-index 65d2fcc..9deaa10 100644
---- a/gpui/src/interactive.rs
-+++ b/gpui/src/interactive.rs
-@@ -933,6 +933,8 @@ pub enum PlatformInput {
-     FileDrop(FileDropEvent),
-     /// A raw touch event on a touch screen.
-     Touch(TouchEvent),
-+    /// The status bar was tapped (iOS): scroll the main content to the top.
-+    StatusBarTap(crate::StatusBarTapEvent),
- }
- 
- impl PlatformInput {
-@@ -953,6 +955,7 @@ impl PlatformInput {
-             PlatformInput::BackGesture(event) => Some(event),
-             PlatformInput::FileDrop(event) => Some(event),
-             PlatformInput::Touch(_) => None,
-+            PlatformInput::StatusBarTap(event) => Some(event),
-         }
-     }
- 
-@@ -973,6 +976,7 @@ impl PlatformInput {
-             PlatformInput::BackGesture(_) => None,
-             PlatformInput::FileDrop(_) => None,
-             PlatformInput::Touch(_) => None,
-+            PlatformInput::StatusBarTap(_) => None,
-         }
-     }
- 
-@@ -995,6 +999,7 @@ impl PlatformInput {
-             PlatformInput::BackGesture(_) => "back_gesture",
-             PlatformInput::FileDrop(_) => "file_drop",
-             PlatformInput::Touch(_) => "touch",
-+            PlatformInput::StatusBarTap(_) => "status_bar_tap",
-         }
-     }
- 
-diff --git a/gpui/src/status_bar.rs b/gpui/src/status_bar.rs
-new file mode 100644
-index 0000000..517e73c
---- /dev/null
-+++ b/gpui/src/status_bar.rs
-@@ -0,0 +1,28 @@
-+//! The status-bar tap: iOS's "tap the status bar to scroll to the top".
-+
-+use crate::{InputEvent, MouseEvent, PlatformInput, seal::Sealed};
-+
-+/// The user tapped the status bar (iOS). The platform asks the app to scroll its main content to
-+/// the top; no element is under the tap, so every mouse listener hears it, front to back in the
-+/// bubble phase, and the first scroll view that takes it stops propagation.
-+///
-+/// Built with [`StatusBarTapEvent::new`]: the struct is `#[non_exhaustive]`, so a new field is
-+/// not a breaking change.
-+#[derive(Clone, Debug, Default)]
-+#[non_exhaustive]
-+pub struct StatusBarTapEvent {}
-+
-+impl StatusBarTapEvent {
-+    /// A status-bar tap's event.
-+    pub fn new() -> Self {
-+        Self {}
-+    }
-+}
-+
-+impl Sealed for StatusBarTapEvent {}
-+impl InputEvent for StatusBarTapEvent {
-+    fn to_platform_input(self) -> PlatformInput {
-+        PlatformInput::StatusBarTap(self)
-+    }
-+}
-+impl MouseEvent for StatusBarTapEvent {}
-diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 1b4ff26..5103f3a 100644
---- a/gpui/src/window.rs
-+++ b/gpui/src/window.rs
-@@ -2014,7 +2014,9 @@ fn pointer_source(event: &PlatformInput) -> Option<PointerSource> {
-         | PlatformInput::FileDrop(_) => (PointerDevice::Mouse, false),
-         PlatformInput::Touch(touch) => (touch.device, false),
-         // The platform recognized these from touches it does not name.
--        PlatformInput::LongPress(_) | PlatformInput::TouchDrag(_) => (PointerDevice::Touch, true),
-+        PlatformInput::LongPress(_) | PlatformInput::TouchDrag(_) | PlatformInput::StatusBarTap(_) => {
-+            (PointerDevice::Touch, true)
-+        }
-         PlatformInput::BackGesture(back) => match back.source {
-             BackGestureSource::EdgeSwipe => (PointerDevice::Touch, true),
-             BackGestureSource::Key => return None,
-@@ -7324,7 +7326,10 @@ impl Window {
-                 self.mouse_position = back.start_position;
-                 PlatformInput::BackGesture(back)
-             }
--            PlatformInput::KeyDown(_) | PlatformInput::KeyUp(_) => event,
-+            // The status bar is outside the window's content: the pointer does not move.
-+            PlatformInput::KeyDown(_) | PlatformInput::KeyUp(_) | PlatformInput::StatusBarTap(_) => {
-+                event
-+            }
-         };
- 
-         if let Some(any_mouse_event) = event.mouse_event() {

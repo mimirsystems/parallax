@@ -21,28 +21,27 @@ private to gpui_linux, so a Parallax crate cannot listen on it.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_linux/src/linux/platform.rs b/gpui_platform_linux/src/linux/platform.rs
-index 7c555a2..134f605 100644
+index 451f98e..58cd704 100644
 --- a/gpui_platform_linux/src/linux/platform.rs
 +++ b/gpui_platform_linux/src/linux/platform.rs
-@@ -32,11 +32,12 @@ use crate::linux::{
+@@ -29,11 +29,11 @@ use crate::linux::{
      select_backend,
  };
  use gpui::{
--    Action, ActivityGuard, AnyWindowHandle, BackgroundExecutor, ClipboardItem, CursorStyle,
--    ForegroundExecutor, GraphicalEnvironment, Keymap, Menu, MenuItem, OwnedMenu, PathPromptOptions,
--    Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem,
+-    Action, ActivityGuard, AnyWindowHandle, ClipboardItem, CursorStyle, ForegroundExecutor,
+-    GraphicalEnvironment, Keymap, Menu, MenuItem, OwnedMenu, PathPromptOptions, Platform,
+-    PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem,
 -    PlatformWindow, PowerMode, Result, RunnableVariant, Task, ThermalState, WindowAppearance,
 -    WindowButtonLayout, WindowParams, WindowingModes, WindowingRequest,
-+    AccessibilityDisplaySettings, Action, ActivityGuard, AnyWindowHandle, BackgroundExecutor,
-+    ClipboardItem, CursorStyle, ForegroundExecutor, GraphicalEnvironment, Keymap, Menu, MenuItem,
-+    OwnedMenu, PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout,
-+    PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, PowerMode, Result, RunnableVariant,
-+    Task, ThermalState, WindowAppearance, WindowButtonLayout, WindowParams, WindowingModes,
-+    WindowingRequest,
++    AccessibilityDisplaySettings, Action, ActivityGuard, AnyWindowHandle, ClipboardItem,
++    CursorStyle, ForegroundExecutor, GraphicalEnvironment, Keymap, Menu, MenuItem, OwnedMenu,
++    PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper,
++    PlatformTextSystem, PlatformWindow, PowerMode, Result, RunnableVariant, Task, ThermalState,
++    WindowAppearance, WindowButtonLayout, WindowParams, WindowingModes, WindowingRequest,
  };
  #[cfg(any(feature = "wayland", feature = "x11"))]
- use gpui::{Pixels, Point, px};
-@@ -70,6 +71,93 @@ pub(crate) struct PlatformHandlers {
+ use gpui::{BackgroundExecutor, Pixels, Point, px};
+@@ -67,6 +67,93 @@ pub(crate) struct PlatformHandlers {
      pub(crate) system_wake: Option<Box<dyn FnMut()>>,
      pub(crate) power_mode_change: Option<Box<dyn FnMut()>>,
      pub(crate) displays_changed: Option<Box<dyn FnMut()>>,
@@ -136,7 +135,7 @@ index 7c555a2..134f605 100644
  }
  
  /// A system power change, forwarded from D-Bus to the client's event loop.
-@@ -108,6 +196,8 @@ pub(crate) struct LinuxCommon {
+@@ -104,6 +191,8 @@ pub(crate) struct LinuxCommon {
      power_mode: PowerMode,
      #[cfg(any(feature = "wayland", feature = "x11"))]
      power_mode_listener: Option<Task<()>>,
@@ -145,7 +144,7 @@ index 7c555a2..134f605 100644
      /// Runs after each foreground runnable registered by [`LinuxCommon::register_sources`].
      ///
      /// X11 uses this to handle events that a runnable's requests read into xcb's queue, where
-@@ -155,6 +245,7 @@ impl LinuxCommon {
+@@ -150,6 +239,7 @@ impl LinuxCommon {
              #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
              power_event_listener: None,
              power_mode: PowerMode::Unknown,
@@ -153,7 +152,7 @@ index 7c555a2..134f605 100644
              #[cfg(any(feature = "wayland", feature = "x11"))]
              power_mode_listener: None,
              after_runnable: None,
-@@ -220,6 +311,38 @@ impl LinuxCommon {
+@@ -216,6 +306,38 @@ impl LinuxCommon {
          Ok(())
      }
  
@@ -192,7 +191,7 @@ index 7c555a2..134f605 100644
      /// Runs the app's power callback, without `common` borrowed, since the callback
      /// can call back into the platform.
      fn handle_system_power_event(common: &RefCell<Self>, event: SystemPowerEvent) {
-@@ -601,6 +724,17 @@ impl Platform for LinuxPlatform {
+@@ -593,6 +715,17 @@ impl Platform for LinuxPlatform {
          ThermalState::Nominal
      }
  
@@ -210,7 +209,7 @@ index 7c555a2..134f605 100644
      fn power_mode(&self) -> PowerMode {
          self.with_common(|common| common.power_mode)
      }
-@@ -1802,6 +1936,93 @@ mod tests {
+@@ -1796,6 +1929,105 @@ mod tests {
          Ok(())
      }
  
@@ -283,15 +282,27 @@ index 7c555a2..134f605 100644
 +                Read(PortalMotion::default().with(EnableAnimations(true))),
 +                Some(false),
 +            ),
-+            ("GNOME on: still not reduced", Changed(EnableAnimations(true)), None),
++            (
++                "GNOME on: still not reduced",
++                Changed(EnableAnimations(true)),
++                None,
++            ),
 +            ("GNOME off", Changed(EnableAnimations(false)), Some(true)),
-+            ("freedesktop reduced: still reduced", Changed(ReducedMotion(1)), None),
++            (
++                "freedesktop reduced: still reduced",
++                Changed(ReducedMotion(1)),
++                None,
++            ),
 +            (
 +                "GNOME on: freedesktop still reduced",
 +                Changed(EnableAnimations(true)),
 +                None,
 +            ),
-+            ("freedesktop no preference", Changed(ReducedMotion(0)), Some(false)),
++            (
++                "freedesktop no preference",
++                Changed(ReducedMotion(0)),
++                Some(false),
++            ),
 +        ];
 +        for (name, report, call) in rows {
 +            calls.borrow_mut().clear();
@@ -305,10 +316,10 @@ index 7c555a2..134f605 100644
      #[test]
      fn rejects_null_xkb_context() {
 diff --git a/gpui_platform_linux/src/linux/wayland/client.rs b/gpui_platform_linux/src/linux/wayland/client.rs
-index 49c4788..60013d9 100644
+index fc94735..b0b4f44 100644
 --- a/gpui_platform_linux/src/linux/wayland/client.rs
 +++ b/gpui_platform_linux/src/linux/wayland/client.rs
-@@ -1224,6 +1224,12 @@ impl WaylandConnection {
+@@ -1225,6 +1225,12 @@ impl WaylandConnection {
                              }
                          }
                      }
@@ -322,7 +333,7 @@ index 49c4788..60013d9 100644
              }),
              "failed to register desktop portal source",
 diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/src/linux/x11/client.rs
-index 857d111..ba36a26 100644
+index cebfe04..480d27d 100644
 --- a/gpui_platform_linux/src/linux/x11/client.rs
 +++ b/gpui_platform_linux/src/linux/x11/client.rs
 @@ -634,6 +634,10 @@ impl X11Client {
@@ -337,7 +348,7 @@ index 857d111..ba36a26 100644
                  }
              })
 diff --git a/gpui_platform_linux/src/linux/xdg_desktop_portal.rs b/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
-index 8d7b029..811089c 100644
+index 9d41786..de36256 100644
 --- a/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
 +++ b/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
 @@ -10,6 +10,8 @@ use futures::future::BoxFuture;
@@ -346,10 +357,10 @@ index 8d7b029..811089c 100644
  
 +use crate::linux::{MotionReport, MotionSetting, PortalMotion};
 +
- pub enum Event {
+ pub(super) enum Event {
      WindowAppearance(WindowAppearance),
      #[cfg_attr(feature = "x11", allow(dead_code))]
-@@ -19,6 +21,7 @@ pub enum Event {
+@@ -19,6 +21,7 @@ pub(super) enum Event {
      ButtonLayout(String),
      #[cfg_attr(feature = "x11", allow(dead_code))]
      TextScaleFactor(f32),

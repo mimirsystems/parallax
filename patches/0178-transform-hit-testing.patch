@@ -20,7 +20,7 @@ window.rs (the hitbox field, the hit test line, the composed transform field, `i
 
 Upstream could take it as is (no platform-specific behaviour). Upstream PR: not filed (filing paused, patch rule 14).
 diff --git a/gpui/src/style.rs b/gpui/src/style.rs
-index 0a208f9..9e74455 100644
+index 58ef48c..8837fda 100644
 --- a/gpui/src/style.rs
 +++ b/gpui/src/style.rs
 @@ -312,7 +312,7 @@ pub struct Style {
@@ -76,10 +76,10 @@ index a8203a9..a7781a9 100644
      }
  }
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 9b164bc..6e49414 100644
+index 5223e3b..cda8d4a 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -91,7 +91,7 @@ pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
+@@ -91,7 +91,7 @@ pub use a11y::{A11ySubtreeBuilder, PASSWORD_MASKING_CHARACTER};
  use native_view::NativeViewState;
  pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
  pub(crate) use paint_animation::PaintAnimation;
@@ -88,7 +88,7 @@ index 9b164bc..6e49414 100644
  pub use paint_transform::PaintTransform;
  mod native_view_input;
  pub mod native_view_placement;
-@@ -878,6 +878,8 @@ pub struct Hitbox {
+@@ -887,6 +887,8 @@ pub struct Hitbox {
      /// The dispatch node of the element that inserted the hitbox, which tells
      /// a [`HitboxBehavior::BlockMouseExceptAncestors`] hitbox its ancestors.
      pub(crate) dispatch_node: Option<DispatchNodeId>,
@@ -97,7 +97,7 @@ index 9b164bc..6e49414 100644
  }
  
  impl Hitbox {
-@@ -1223,7 +1225,8 @@ impl Frame {
+@@ -1232,7 +1234,8 @@ impl Frame {
          let mut occlusion = Occlusion::None;
          for hitbox in self.hitboxes.iter().rev() {
              let bounds = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
@@ -107,7 +107,7 @@ index 9b164bc..6e49414 100644
                  occlusion = occlusion.behind(hitbox, &self.dispatch_tree);
                  hit_test.ids.push(hitbox.id);
                  if !set_hover_hitbox_count
-@@ -1627,6 +1630,9 @@ pub struct Window {
+@@ -1665,6 +1668,9 @@ pub struct Window {
      /// The backdrop group that backdrops painted now join (`with_backdrop_group`).
      backdrop_group: BackdropGroup,
      pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
@@ -117,7 +117,7 @@ index 9b164bc..6e49414 100644
      pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
      /// The [`TextInputConfiguration`] most recently forwarded to the platform
      /// window, so that only actual changes are forwarded (reconfiguring a live
-@@ -2947,6 +2953,7 @@ impl Window {
+@@ -2986,6 +2992,7 @@ impl Window {
              rendered_entity_stack: Vec::new(),
              element_offset_stack: Vec::new(),
              content_mask_stack: Vec::new(),
@@ -125,7 +125,7 @@ index 9b164bc..6e49414 100644
              element_opacity: 1.0,
              backdrop_group: BackdropGroup::NONE,
              requested_autoscroll: None,
-@@ -6971,6 +6978,7 @@ impl Window {
+@@ -7098,6 +7105,7 @@ impl Window {
              content_mask,
              behavior,
              dispatch_node: self.next_frame.dispatch_tree.active_node_id(),

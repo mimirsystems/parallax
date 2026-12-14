@@ -15,8 +15,8 @@ with:
 - a phase from a flags table: `POINTER_FLAG_CANCELED` → Cancelled, then DOWN → Started, UP → Ended, UPDATE in
   contact → Moved;
 - `device` Touch or Pen;
-- `time_stamp`: the pointer's `PerformanceCount` (else its `dwTime`) moved onto GPUI's clock by its age against
-  `QueryPerformanceCounter` (else `GetTickCount`), as patch 0020 does on iOS and the web.
+- `timestamp`: the pointer's `PerformanceCount` (else its `dwTime`) moved onto GPUI's clock by its age against
+  `QueryPerformanceCounter` (else `GetTickCount`), as GPUI does on iOS and the web.
 A pointer the window loses while down (`WM_POINTERCAPTURECHANGED`) is cancelled at its last position, and so is a
 `POINTER_FLAG_CANCELED` one: Windows moves a cancelled pointer's location (a display change cancelled one off the
 window). A move, up or
@@ -46,7 +46,7 @@ in (`cfg(target_os = "windows")` is the crate's own); the behaviour follows the 
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_windows/src/events.rs b/gpui_platform_windows/src/events.rs
-index b28715e..7182ed1 100644
+index 6b0f233..825cb31 100644
 --- a/gpui_platform_windows/src/events.rs
 +++ b/gpui_platform_windows/src/events.rs
 @@ -1,4 +1,4 @@
@@ -128,7 +128,7 @@ index b28715e..7182ed1 100644
          let handled = match msg {
              // `DefWindowProc` answers `MA_NOACTIVATE` for a left click on `HTCAPTION`.
              // The activation is only triggered when `DefWindowProc` handles the following `WM_NCLBUTTONDOWN`.
-@@ -148,6 +190,11 @@ impl WindowsWindowInner {
+@@ -149,6 +191,11 @@ impl WindowsWindowInner {
              }
              WM_MOUSEWHEEL => self.handle_mouse_wheel_msg(handle, wparam, lparam),
              WM_MOUSEHWHEEL => self.handle_mouse_horizontal_wheel_msg(handle, wparam, lparam),
@@ -140,7 +140,7 @@ index b28715e..7182ed1 100644
              WM_SYSKEYUP => self.handle_syskeyup_msg(wparam, lparam),
              WM_KEYUP => self.handle_keyup_msg(wparam, lparam),
              WM_CHAR => self.handle_char_msg(wparam),
-@@ -396,6 +443,183 @@ impl WindowsWindowInner {
+@@ -398,6 +445,183 @@ impl WindowsWindowInner {
          if handled { Some(0) } else { Some(1) }
      }
  
@@ -243,7 +243,7 @@ index b28715e..7182ed1 100644
 +                pointer_flags: pointer_info.pointerFlags.0,
 +                position: logical_point(x as f32, y as f32, scale_factor),
 +                pressure: *pressure,
-+                time_stamp: clock.at(pointer_info.PerformanceCount, pointer_info.dwTime),
++                timestamp: clock.at(pointer_info.PerformanceCount, pointer_info.dwTime),
 +            };
 +            let inputs = self.state.pointer_contacts.borrow_mut().input(sample);
 +            for input in inputs {
@@ -281,7 +281,7 @@ index b28715e..7182ed1 100644
 +            pointer_info.pointerFlags.0,
 +            cursor_in_client,
 +        ) {
-+            self.handle_mouse_leave_msg()
++            self.handle_mouse_leave_msg(handle)
 +        } else {
 +            None
 +        }
@@ -321,11 +321,11 @@ index b28715e..7182ed1 100644
 +        self.state.callbacks.input.set(Some(func));
 +    }
 +
-     fn handle_mouse_leave_msg(&self) -> Option<isize> {
-         self.state.hovered.set(false);
-         // The next window's `WM_SETCURSOR` picks its own cursor, so we just clear
+     fn handle_mouse_leave_msg(&self, handle: HWND) -> Option<isize> {
+         self.state.mouse_tracking.set(false);
+         // WM_MOUSELEAVE is sent when the mouse moves between the client and non-client area.
 diff --git a/gpui_platform_windows/src/gpui_platform_windows.rs b/gpui_platform_windows/src/gpui_platform_windows.rs
-index 95dc1fb..7aeb183 100644
+index a908d96..70e4450 100644
 --- a/gpui_platform_windows/src/gpui_platform_windows.rs
 +++ b/gpui_platform_windows/src/gpui_platform_windows.rs
 @@ -11,6 +11,7 @@ mod events;
@@ -338,7 +338,7 @@ index 95dc1fb..7aeb183 100644
  mod util;
 diff --git a/gpui_platform_windows/src/pointer.rs b/gpui_platform_windows/src/pointer.rs
 new file mode 100644
-index 0000000..2591d4c
+index 0000000..a10c2df
 --- /dev/null
 +++ b/gpui_platform_windows/src/pointer.rs
 @@ -0,0 +1,831 @@
@@ -454,7 +454,7 @@ index 0000000..2591d4c
 +    /// In the window, in logical pixels.
 +    pub position: Point<Pixels>,
 +    pub pressure: u32,
-+    pub time_stamp: Option<Instant>,
++    pub timestamp: Option<Instant>,
 +}
 +
 +/// What GPUI gets for a pointer sample.
@@ -503,7 +503,7 @@ index 0000000..2591d4c
 +            .position(|contact| contact.pointer_id == sample.pointer_id);
 +        let force = force(sample.pressure);
 +        let touch = |contact: Contact, phase| {
-+            PointerInput::Touch(contact.event(phase, force, sample.time_stamp))
++            PointerInput::Touch(contact.event(phase, force, sample.timestamp))
 +        };
 +        // pointer state × sample → next state and input; the only place a contact starts or ends.
 +        match (index, kind) {
@@ -581,7 +581,7 @@ index 0000000..2591d4c
 +        self,
 +        phase: TouchPhase,
 +        force: Option<f32>,
-+        time_stamp: Option<Instant>,
++        timestamp: Option<Instant>,
 +    ) -> TouchEvent {
 +        TouchEvent {
 +            id: self.touch,
@@ -590,7 +590,7 @@ index 0000000..2591d4c
 +            predicted_position: None,
 +            force,
 +            device: self.device,
-+            time_stamp,
++            timestamp,
 +        }
 +    }
 +}
@@ -734,7 +734,7 @@ index 0000000..2591d4c
 +            pointer_flags,
 +            position: point(px(x), px(0.)),
 +            pressure: 0,
-+            time_stamp: None,
++            timestamp: None,
 +        }
 +    }
 +
@@ -1174,13 +1174,13 @@ index 0000000..2591d4c
 +    }
 +}
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 24677fa..5d3fddc 100644
+index baf63c3..64c79d5 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -91,6 +91,10 @@ pub struct WindowsWindowState {
-     hwnd: HWND,
-     pub(crate) a11y: RefCell<Option<A11yState>>,
-     pub mouse_position: Cell<Point<Pixels>>,
+@@ -97,6 +97,10 @@ pub(crate) struct WindowsWindowState {
+     /// The `CF_HDROP` data of a drag that `start_external_drag` accepted, waiting for
+     /// `WM_GPUI_START_EXTERNAL_DRAG` to start the OS drag outside of GPUI's update.
+     pub(crate) pending_external_drag: RefCell<Option<Owned<HGLOBAL>>>,
 +    /// The touches and pen strokes down in this window (pointer.rs).
 +    pub(crate) pointer_contacts: RefCell<crate::pointer::Contacts>,
 +    /// Touches waiting for the input callback (pointer.rs).
@@ -1188,10 +1188,10 @@ index 24677fa..5d3fddc 100644
  }
  
  pub(crate) struct WindowsWindowInner {
-@@ -195,6 +199,8 @@ impl WindowsWindowState {
-             direct_manipulation,
+@@ -207,6 +211,8 @@ impl WindowsWindowState {
              a11y: RefCell::new(None),
              mouse_position: Cell::new(Point::default()),
+             pending_external_drag: RefCell::new(None),
 +            pointer_contacts: RefCell::new(crate::pointer::Contacts::default()),
 +            touch_queue: RefCell::new(crate::pointer::TouchQueue::default()),
          })

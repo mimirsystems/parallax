@@ -20,10 +20,10 @@ window stays the window's, three fingers), and `a_later_event_that_names_no_view
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index e355c51..c879474 100644
+index e58fd56..6a72fa4 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -43,7 +43,7 @@ mod carried_momentum_tests;
+@@ -39,7 +39,7 @@ use crate::{
  mod drag_arena;
  use drag_arena::DragArena;
  mod native_view;
@@ -31,9 +31,9 @@ index e355c51..c879474 100644
 +pub(crate) use native_view::{Contest, NativeViewTouch, NativeViewTouches};
  mod pinch;
  pub mod scale;
- pub(crate) use pinch::{PinchArena, PinchChange};
+ mod vertical_drag_use;
 diff --git a/gpui/src/gestures/native_view.rs b/gpui/src/gestures/native_view.rs
-index 915743c..2e7f5c2 100644
+index 2eec809..bcd36bf 100644
 --- a/gpui/src/gestures/native_view.rs
 +++ b/gpui/src/gestures/native_view.rs
 @@ -6,7 +6,8 @@
@@ -127,19 +127,19 @@ index 915743c..2e7f5c2 100644
              horizontal,
              vertical,
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 7f45baa..f10b537 100644
+index 5f67953..f51e55f 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -33,7 +33,7 @@ use crate::{
-     Backdrop, BackdropGroup, CornerShape, MaterialTier, PaintBackdrop, PaintCustomMaterial,
+@@ -30,7 +30,7 @@ use crate::{
  };
+ 
  use crate::gestures::{
 -    BackGestureSource, NativeViewTouch, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
 +    BackGestureSource, NativeViewTouches, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
      TouchGestureRecognizer,
  };
  use crate::interactive::{
-@@ -1738,7 +1738,7 @@ pub struct Window {
+@@ -1776,7 +1776,7 @@ pub struct Window {
      /// Where each touch in progress goes, decided when it started.
      touch_routes: FxHashMap<TouchId, TouchRoute>,
      /// The touches shared with a native view, each from its start to its end.
@@ -148,7 +148,7 @@ index 7f45baa..f10b537 100644
      wheel_scroll: WheelScrollOwner,
      /// Which touches the element pinching now has (Flutter's arena for its scale recognizer).
      pinch: PinchArena,
-@@ -3078,7 +3078,7 @@ impl Window {
+@@ -3117,7 +3117,7 @@ impl Window {
              touch_prediction_enabled: true,
              pointer_source: None,
              touch_routes: FxHashMap::default(),
@@ -157,7 +157,7 @@ index 7f45baa..f10b537 100644
              wheel_scroll: WheelScrollOwner::default(),
              pinch: PinchArena::Idle,
              long_press_timer: None,
-@@ -4510,7 +4510,7 @@ impl Window {
+@@ -4591,7 +4591,7 @@ impl Window {
      /// with [`PinchEvent::touch_owner`] naming `owner`. `on_pinch` does this
      /// for you.
      pub fn join_pinch(&mut self, touch: TouchId, owner: &GlobalElementId) {
@@ -166,7 +166,7 @@ index 7f45baa..f10b537 100644
              // A pinch on the view is the view's own.
              return;
          }
-@@ -7607,7 +7607,7 @@ impl Window {
+@@ -7758,7 +7758,7 @@ impl Window {
      fn dispatch_touch_event(&mut self, event: &TouchEvent, cx: &mut App) {
          if event.phase == TouchPhase::Started {
              self.touch_routes.insert(event.id, TouchRoute::Deciding);
@@ -175,7 +175,7 @@ index 7f45baa..f10b537 100644
                  // The view is the deepest, so no element around it can claim the touch.
                  self.leave_touch_to_gestures(event.id);
              }
-@@ -7685,7 +7685,7 @@ impl Window {
+@@ -7836,7 +7836,7 @@ impl Window {
              recognized_gestures.push((event.device, hold));
          }
          if event.phase == crate::TouchPhase::Started

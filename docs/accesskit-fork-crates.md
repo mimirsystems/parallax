@@ -14,7 +14,7 @@ reaches crates.io users, so both are forked: `parallax-accesskit-unix` depends o
 
 | Path | What |
 |---|---|
-| [`third_party/accesskit/upstream/`](../third_party/accesskit/upstream/) | `accesskit_macos` 0.27.3, `accesskit_windows` 0.35.3, `accesskit_unix` 0.24.2 and `accesskit_atspi_common` 0.21.2 (the AccessKit 0.25 line, which [patch 0000-accesskit-0.25](../patches/0000-accesskit-0.25.patch) keeps GPUI on) as crates.io ships them, and `UPSTREAM`: each crate's version, `.crate` sha256 and tag. Never hand-edited |
+| [`third_party/accesskit/upstream/`](../third_party/accesskit/upstream/) | `accesskit_macos` 0.27.3, `accesskit_windows` 0.35.3, `accesskit_unix` 0.24.2 and `accesskit_atspi_common` 0.21.2 (the AccessKit 0.25 line, GPUI's own) as crates.io ships them, and `UPSTREAM`: each crate's version, `.crate` sha256 and tag. Never hand-edited |
 | [`third_party/accesskit/patches/`](../third_party/accesskit/patches/) | `NNNN-*.patch`, paths relative to `upstream/` (`a/accesskit_macos/src/node.rs`), applied in order. A series of its own: never filed upstream, numbered apart from `patches/` |
 | `build/accesskit-patched/` | pristine + patches, made by [apply-patches.sh](../scripts/apply-patches.sh) (generated) |
 | `build/parallax-gpui/parallax-accesskit-*` | the fork crates, made by [fork-crates.sh](../scripts/fork-crates.sh) beside `parallax-gpui*`, one workspace, so [publish-fork.sh](../scripts/publish-fork.sh) packages and publishes them in dependency order |
@@ -70,8 +70,8 @@ When upstream GPUI moves to a new `accesskit_macos` / `accesskit_windows` / `acc
 0095's manifest hunks stop applying: run `scripts/sync-accesskit.sh <crate> <version>` (crates.io, checked against the
 index's checksum; with accesskit_unix, also the `accesskit_atspi_common` its lock resolves, and patch 0010's pin),
 rebase the patches, drop any AccessKit itself now has, and update the ledger's tags. Parallax 0.7.0 moved to the 0.25 line
-(the ports of #782 and #788 were dropped, #821 kept as a test). Official GPUI (`322df1c`) is still on 0.24; patch
-0000-accesskit-0.25 keeps 0.25 for the 0.7 and 0.8 lines, and a later line drops it (owner, 2026-12-10) ([CHANGELOG](../CHANGELOG.md), 0.7.1).
+(the ports of #782 and #788 were dropped, #821 kept as a test). Official GPUI is on 0.25 too since
+`dbda355`, so the patch that kept it there from 0.7.1 to 0.9 is gone ([CHANGELOG](../CHANGELOG.md), 0.7.1).
 
 ---
 *Last updated: 2026-12-09 · Audited for Parallax 0.9.x*

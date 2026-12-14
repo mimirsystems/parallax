@@ -21,8 +21,36 @@ closes, a node's own Expand listener is not pressed as well); its first two rows
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index 4b23e0d..03a52fc 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -8801,6 +8801,10 @@ impl Window {
+         if let Some(step) = self.set_value_as_step(&request) {
+             return self.handle_a11y_action(step, cx);
+         }
++        // An Expand or Collapse no listener took is a Click (window/a11y/expand_as_click.rs).
++        if let Some(click) = self.expand_as_click(&request) {
++            return self.handle_a11y_action(click, cx);
++        }
+ 
+         // Fall back to built-in action handling.
+         match request.action {
+diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
+index 415cacd..e197e8e 100644
+--- a/gpui/src/window/a11y.rs
++++ b/gpui/src/window/a11y.rs
+@@ -105,6 +105,7 @@ use crate::*;
+ pub(crate) mod activation;
+ pub(crate) mod announce;
+ mod aria_sets;
++mod expand_as_click;
+ pub(crate) mod form;
+ #[cfg(test)]
+ mod form_tests;
 diff --git a/gpui/src/window/a11y/expand_as_click.rs b/gpui/src/window/a11y/expand_as_click.rs
 new file mode 100644
+index 0000000..5b5491b
 --- /dev/null
 +++ b/gpui/src/window/a11y/expand_as_click.rs
 @@ -0,0 +1,124 @@
@@ -150,28 +178,3 @@ new file mode 100644
 +        }
 +    }
 +}
-diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
---- a/gpui/src/window/a11y.rs
-+++ b/gpui/src/window/a11y.rs
-@@ -103,6 +103,7 @@
- pub(crate) mod activation;
- pub(crate) mod announce;
- mod aria_sets;
-+mod expand_as_click;
- pub(crate) mod form;
- #[cfg(test)]
- mod form_tests;
-diff --git a/gpui/src/window.rs b/gpui/src/window.rs
---- a/gpui/src/window.rs
-+++ b/gpui/src/window.rs
-@@ -8575,6 +8575,10 @@
-         if let Some(step) = self.set_value_as_step(&request) {
-             return self.handle_a11y_action(step, cx);
-         }
-+        // An Expand or Collapse no listener took is a Click (window/a11y/expand_as_click.rs).
-+        if let Some(click) = self.expand_as_click(&request) {
-+            return self.handle_a11y_action(click, cx);
-+        }
- 
-         // Fall back to built-in action handling.
-         match request.action {

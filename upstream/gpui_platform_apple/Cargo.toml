@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui_platform_apple"
-version = "0.3.1-gpui.20261209.g322df1c"
+version = "0.3.1-gpui.20261214.gdbda355"
 build = "build.rs"
 publish = true
 autolib = false
@@ -33,7 +33,10 @@ targets = [
 ]
 
 [features]
-bench-support = ["gpui/bench-support"]
+bench-support = [
+    "gpui/bench-support",
+    "headless-renderer",
+]
 default = []
 font-kit = [
     "dep:font-kit",
@@ -41,8 +44,12 @@ font-kit = [
     "dep:objc2-core-text",
     "dep:pathfinder_geometry",
 ]
+headless-renderer = ["gpui/headless-renderer"]
 runtime_shaders = []
-test-support = ["gpui/test-support"]
+test-support = [
+    "gpui/test-support",
+    "headless-renderer",
+]
 
 [lib]
 name = "gpui_platform_apple"
@@ -50,7 +57,7 @@ path = "src/gpui_platform_apple.rs"
 doctest = false
 
 [dependencies.gpui]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 default-features = false
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.anyhow]
@@ -84,7 +91,7 @@ features = [
 default-features = false
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.etagere]
-version = "0.2"
+version = "0.3"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.font-kit]
 version = "0.14.1-zed"
@@ -97,7 +104,7 @@ package = "zed-font-kit"
 version = "0.3.34"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.gpui_util]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.image]
 version = "0.25.1"
@@ -129,7 +136,7 @@ features = ["std"]
 default-features = false
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.mach2]
-version = "0.6"
+version = "0.8"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.objc2]
 version = "0.6"
@@ -281,15 +288,8 @@ features = [
 version = "2.0.12"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.build-dependencies.cbindgen]
-version = "0.28.0"
+version = "0.29.4"
 default-features = false
-
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.build-dependencies.serde_json]
-version = "1.0.144"
-features = [
-    "preserve_order",
-    "raw_value",
-]
 
 [lints.cargo]
 unused_dependencies = "allow"
@@ -310,6 +310,9 @@ type_complexity = "allow"
 [lints.clippy.style]
 level = "allow"
 priority = -1
+
+[lints.rust]
+unreachable_pub = "warn"
 
 [lints.rust.unexpected_cfgs]
 level = "allow"

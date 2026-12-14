@@ -16,26 +16,32 @@ Test: parallax-widgets `popup::tests::the_popup_opens_above_the_on_screen_keyboa
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/app/test_context.rs b/gpui/src/app/test_context.rs
-index c72a663..197f345 100644
+index 0c293bd..2825d6b 100644
 --- a/gpui/src/app/test_context.rs
 +++ b/gpui/src/app/test_context.rs
-@@ -6,7 +6,8 @@ use crate::{
+@@ -5,8 +5,9 @@ use crate::{
+     InputEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent,
      MouseMoveEvent, MouseUpEvent, Pixels, Platform, PlatformTextSystem, Point, Render, Result,
      SharedString, Size, SystemNotification, SystemNotificationResponse, Task, TestDispatcher,
-     TestPlatform, TestScreenCaptureSource, TestWindow, TextSystem, VisualContext, Window,
--    WindowBounds, WindowHandle, WindowOptions, WindowVisibility, app::GpuiMode,
-+    WindowAppearance, WindowBounds, WindowHandle, WindowInsets, WindowOptions, WindowVisibility,
-+    app::GpuiMode,
-     window::ElementArenaScope,
+-    TestPlatform, TestWindow, TextSystem, VisualContext, Window, WindowBounds, WindowHandle,
+-    WindowOptions, WindowVisibility, app::GpuiMode, window::ElementArenaScope,
++    TestPlatform, TestWindow, TextSystem, VisualContext, Window, WindowAppearance, WindowBounds,
++    WindowHandle, WindowInsets, WindowOptions, WindowVisibility, app::GpuiMode,
++    window::ElementArenaScope,
  };
  use anyhow::{anyhow, bail};
-@@ -501,6 +502,23 @@ impl TestAppContext {
+ use futures::{Stream, StreamExt, channel::oneshot};
+@@ -485,6 +486,27 @@ impl TestAppContext {
              .simulate_decorations_change(decorations);
      }
  
 +    /// Simulates the platform changing the regions of the window that system UI and the on-screen
 +    /// keyboard cover.
-+    pub fn simulate_window_insets_change(&self, window_handle: AnyWindowHandle, insets: WindowInsets) {
++    pub fn simulate_window_insets_change(
++        &self,
++        window_handle: AnyWindowHandle,
++        insets: WindowInsets,
++    ) {
 +        self.test_window(window_handle)
 +            .simulate_insets_change(insets);
 +    }
@@ -53,7 +59,7 @@ index c72a663..197f345 100644
      /// Simulates connecting a display.
      pub fn simulate_display_added(
          &self,
-@@ -1028,6 +1046,17 @@ impl VisualTestContext {
+@@ -1019,6 +1041,17 @@ impl VisualTestContext {
          self.simulate_window_resize(self.window, size)
      }
  

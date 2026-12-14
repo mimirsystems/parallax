@@ -8,16 +8,16 @@ Rules for changing this repo, linked from AGENTS.md:
 
 | Rule file | Covers |
 |---|---|
-| [rules/gaps.md](rules/gaps.md) | What Parallax adds per area, and what upstream GPUI already has |
+| [rules/gaps.md](rules/gaps.md) | What is ours and what is GPUI's, per area |
 | [rules/porting.md](rules/porting.md) | Porting from Flutter and other sources: what is ported how, porting rules 1–11 |
 | [rules/patches.md](rules/patches.md) | Upstream and patch rules 1–14: `upstream/`, patch size and header, licences, the fork, filing paused |
 | [rules/code-style.md](rules/code-style.md) | Caveman Code, the hard rules and their allowed globals, errors, tests |
 | [rules/decisions-gpui.md](rules/decisions-gpui.md) | Settled: the fork, upstream source and sync, toolchain, renderers, text, releases |
 | [rules/decisions-platforms.md](rules/decisions-platforms.md) | Settled: minimum OS, Android glue, fonts and emoji, iOS text, touch, platform feel |
-| [rules/decisions-product.md](rules/decisions-product.md) | Settled: widgets, motion, accessibility, CLI, new features as plugins |
+| [rules/decisions-product.md](rules/decisions-product.md) | Settled: what Parallax is, widgets, OS looks, inlays and islands, motion, accessibility, CLI, features as crates |
 | [rules/repo-layout.md](rules/repo-layout.md) | What every directory holds |
 | [rules/writing-docs.md](rules/writing-docs.md) | Length, links, footers, and keeping what agents load small |
-| [rules/workflow.md](rules/workflow.md) | Finishing a change, waves and reviews, releases, the memory budget, the owner's Mac |
+| [rules/workflow.md](rules/workflow.md) | Finishing a change, agents, releases, the memory budget, the owner's Mac |
 
 For app developers, start here:
 
@@ -52,7 +52,7 @@ For app developers, start here:
 | [looks.md](looks.md) | `parallax-looks`, the OS looks plugin: the `Look` enum, one theme module per look, how the demo's `--look` maps to it. |
 | [looks-matter.md](looks-matter.md) | The Matter look: colour scheme from a seed (HCT), the role map, type ramp, sizes, parts and motion, and where each value comes from. |
 | [looks-matter-expressive.md](looks-matter-expressive.md) | Matter for the Expressive and navigation pieces (button group, split button, floating toolbar, loading indicator, wide rail, carousel, search bar, drawer, bottom app bar, snackbar, time dial), each value measured. |
-| [looks-liquid27.md](looks-liquid27.md) | The liquid27 look (iOS 27): its colour, type, size, material, part and motion groups, the glass rows, what waits for the glass-behaviour lanes. |
+| [looks-liquid27.md](looks-liquid27.md) | The liquid27 look (iOS 27): its colour, type, size, material, part and motion groups, the glass rows, what is still missing. |
 | [looks-laptop-liquid27.md](looks-laptop-liquid27.md) | The laptop-liquid27 look: palette, sizes, glass rows, parts, the sidebar's OS backdrop, tests. |
 | [looks-doors11.md](looks-doors11.md) | The Doors11 look (Windows 11): sources, token mapping, acrylic and Mica, the wrapper helpers, what is measured. |
 | [looks-donux.md](looks-donux.md) | The Donux look, measured from GNOME 51 (GTK 4.24.2, libadwaita 1.10.0): sizes, colours, corners, type and motion with their sources, the checks, findings and what is not matched yet. |
@@ -75,7 +75,7 @@ For app developers, start here:
 | [plugin-style.md](plugin-style.md) | `parallax-style`, CSS and Tailwind ideas on GPUI: `.transition(Props, t)` with `@starting-style`, Tailwind variants (`.data`, `.at`, `.dark`, `.motion_reduce`), the web → Parallax tables |
 | [plugin-style-motion.md](plugin-style-motion.md) | `parallax-style` motion: `.layout_id` / `.morph_layout` shared-element morphs (FLIP), stagger, keyframes with repeat modes, scroll and view timelines |
 | [system.md](system.md) | `parallax-system`, the native OS UI plugin: one call per item (alert, sheets, menus, menu bar, date, share, files, photos, colour), its errors, routes, the one-presentation slot and the widget fallbacks |
-| [system-routes.md](system-routes.md) | The system UI route table per item and target (native, fallback, unsupported), which Wave 21 lane flips each row, how to change one |
+| [system-routes.md](system-routes.md) | The system UI route table per item and target (native, fallback, unsupported), how to change one |
 | [system-checks.md](system-checks.md) | The system UI checks: the example's table, its OS step verbs (ported from Appium), the Linux portal mock, `widgets-checks.sh --app system` |
 | [system-ios.md](system-ios.md) | The system UI on iOS: which UIKit controller each item shows and the React Native libraries ported for it, presenting and iPad popovers, what differs by UIKit's design, the idb check rows |
 | [system-macos.md](system-macos.md) | The system UI on macOS: NSMenu popups, context menus and action sheets, the NSDatePicker popover, NSSharingServicePicker, NSColorPanel; deferred tracking loops, answers, the `ax` checks |
@@ -104,7 +104,7 @@ How the code works:
 | [flutter.md](flutter.md) | Recording Flutter ports in the ledger, port vs oracle, bumping the pinned tag with flutter-diff.sh |
 | [upstream.md](upstream.md) | upstream/: zed-industries/gpui at a pinned commit, apply-patches.sh, sync-upstream.sh, fixing patches that stop applying |
 | [upstream-notes.md](upstream-notes.md) | Facts about upstream GPUI, Flutter and their crates found along the way, with the commit; read at every sync |
-| [upstream-notes-2.md](upstream-notes-2.md) | Upstream notes continued (from Wave 22): the rows after upstream-notes.md |
+| [upstream-notes-2.md](upstream-notes-2.md) | Upstream notes continued: the rows after upstream-notes.md |
 | [upstream-drift.md](upstream-drift.md) | The weekly report-only CI job: GPUI main vendored, every patch rebased onto it, the fork branch built, drift listed; how to read it |
 | [zed-fork.md](zed-fork.md) | Our GPUI fork's `parallax` branch (xuckless/gpui; patches in GPUI's layout, for upstream PRs), rebuilding it with sync-fork.sh, and how it differs from the published fork crates |
 | [gpui-fork-crates.md](gpui-fork-crates.md) | The published `parallax-gpui*` fork crates: the `forks` name table, fork-crates.sh, fork-version.sh, publish-fork.sh, CI checks |
@@ -153,11 +153,11 @@ How the code works:
 | [a11y-checks.md](a11y-checks.md) | `scripts/a11y-checks.sh`: AT-SPI (pyatspi), UI Automation and AX dumps of upstream's examples/a11y.rs, hello and native-view, compared with tables, with actions and announcement events; private D-Bus and AT-SPI bus, CI rows |
 | [native-view-wayland-checks.md](native-view-wayland-checks.md) | `scripts/wayland-native-view-checks.sh`: the Wayland NativeView acceptance checks in a private headless GNOME Shell (pixels, input, frame counts, in step while moving, clipped; `--mesa-compositor` puts the Shell on Mesa), locally and in CI's `linux-touch` |
 | [desktop-touch-linux.md](desktop-touch-linux.md) | Linux touchscreens: Wayland `wl_touch` (patch 0022) and X11 XInput 2 touch (patch 0023), both from winit, as `TouchEvent`s; the shared event clock, ids, selection by XInput version, emulated pointer events, cancels, seats, tests |
-| [touch-time-stamps.md](touch-time-stamps.md) | Patch 0020: `TouchEvent::time_stamp`, the platform's event time on GPUI's clock, how Android, iOS and the web fill it, what reads it (velocity tracking), the fallback to dispatch time |
+| [touch-time-stamps.md](touch-time-stamps.md) | `TouchEvent::timestamp`, the platform's event time on GPUI's clock, how Android, iOS and the web fill it, what reads it (velocity tracking), the fallback to dispatch time |
 | [desktop-touch-windows.md](desktop-touch-windows.md) | Patch 0021: Windows touch and pen (`WM_POINTER`, ported from winit) as `TouchEvent`s, dropping the mouse copies Windows makes, pen hover, cancels, time stamps, the pure `pointer.rs` and its host tests |
 | [native-view-windows.md](native-view-windows.md) | Patches 0056–0058: NativeView on Windows, the app's composition swap chain under GPUI's through DirectComposition, the hole, GPUI's frame through a DComp surface while a view shows (exact placement, its copy cost), alpha mode, CEF's hand-over, the CI checks |
 | [native-view-webview2.md](native-view-webview2.md) | Patch 0071: a WebView2 page as a NativeView, GPUI's DirectComposition device, sending the mouse and focus to the page, the CI checks |
-| [windows-touch-harness.md](windows-touch-harness.md) | Gate 3 on Windows: touch-inject (synthetic touch and pen, mouse clicks, display scale), the Windows traces, windows-touch-checks.sh's runtime checks and what they found, the CI job |
+| [windows-touch-harness.md](windows-touch-harness.md) | Touch on Windows: touch-inject (synthetic touch and pen, mouse clicks, display scale), the Windows traces, windows-touch-checks.sh's runtime checks and what they found, the CI job |
 | [desktop-touch-macos.md](desktop-touch-macos.md) | Patches 0024–0026: direct touch on macOS 27 (touchscreen Macs, Sidecar iPads): the AppKit touch APIs, the touch recognizer on GPUIView, limits |
 | [desktop-touch-macos-emulation.md](desktop-touch-macos-emulation.md) | macOS touch without a touch Mac: emulation and `NSIsTouchNative` |
 | [scale-and-overscroll.md](scale-and-overscroll.md) | Patch 0015: Flutter's scale (pinch/rotate) recognizer and glow and stretch overscroll state on 0012's physics; how to drive them, and how pinch and overscroll wire them |
@@ -197,13 +197,13 @@ How the code works:
 | [motion-page-transitions.md](motion-page-transitions.md) | Per-platform page transitions on the navigator: the behaviour-table rows, each ported Flutter transition, the frame functions and paint element, input blocking on moving routes, reduce motion, what is not ported |
 | [behaviour.md](behaviour.md) | Target → behaviour table (Flutter's `TargetPlatform` defaults): touch slop, scroll physics, tracker, overscroll, haptics, touch target; extending it |
 | [behaviour-tuning.md](behaviour-tuning.md) | How the behaviour row reaches GPUI's gesture tuning automatically, density changes on Android, overriding it, what GPUI reads |
-| [ci.md](ci.md) | Every CI job with its tier (six target builds, API checks, Java tests, patch tests, touch, Android smoke, Gate 5, essentials per target, plugins, docs), what each checks, adding a target |
+| [ci.md](ci.md) | Every CI job with its tier (six target builds, API checks, Java tests, patch tests, touch, Android smoke, `gate5-*`, essentials per target, plugins, docs), what each checks, adding a target |
 | [ci-tiers.md](ci-tiers.md) | Tiered CI: the `changes` job's path and cascade tables (core, essentials, plugins, docs), what always runs everything, device jobs, the four required `tier` checks, plugin rows, the docs check |
 | [api-checks.md](api-checks.md) | Public-API snapshots (`api/*.txt`, cargo-public-api) and cargo-semver-checks against the last published versions, the fork's sync verdict (`patch` or `line`), the pinned nightly, running them locally |
-| [ci-gate5.md](ci-gate5.md) | Gate 5 CI: seven `gate5-*` jobs run hello and native-view on Linux, Windows, macOS, iOS, the web and Android through `cargo install --path crates/cli` + `cargo parallax` from a clean checkout, app arguments after `--`, and release signing with a throwaway key |
-| [motion-idle-check.md](motion-idle-check.md) | Gate 7's no-idle-frames check: `scripts/motion-idle-check.sh` per target (Wayland commits and the web's rAF callbacks counted outside the app too), its CI steps in the gate5 jobs, measured results |
-| [widgets-checks.md](widgets-checks.md) | Gate 8's per-widget checks: the check table in examples/widgets/a11y/expected.json (steps per input kind, expected nodes), its host run and `scripts/widgets-checks.sh` per target, CI rows, owner checks |
-| [looks-checks.md](looks-checks.md) | Gate 10's screenshot checks: the Gallery, the `shot` step, goldens on the host (level 2), per-crop parity against reference apps on a target (level 3), the noise floor measured and the proposed thresholds |
+| [ci-gate5.md](ci-gate5.md) | Seven `gate5-*` CI jobs run hello and native-view on Linux, Windows, macOS, iOS, the web and Android through `cargo install --path crates/cli` + `cargo parallax` from a clean checkout, app arguments after `--`, and release signing with a throwaway key |
+| [motion-idle-check.md](motion-idle-check.md) | The no-idle-frames check: `scripts/motion-idle-check.sh` per target (Wayland commits and the web's rAF callbacks counted outside the app too), its CI steps in the gate5 jobs, measured results |
+| [widgets-checks.md](widgets-checks.md) | The per-widget checks: the check table in examples/widgets/a11y/expected.json (steps per input kind, expected nodes), its host run and `scripts/widgets-checks.sh` per target, CI rows, owner checks |
+| [looks-checks.md](looks-checks.md) | The look screenshot checks: the Gallery, the `shot` step, goldens on the host (level 2), per-crop parity against reference apps on a target (level 3), the noise floor measured and the proposed thresholds |
 | [shot-diff.md](shot-diff.md) | crates/shot-diff: pixelmatch, CIEDE2000 and SSIM ports, Playwright's stable-capture rule and comparator, its command line |
 | [refapps.md](refapps.md) | The reference apps (refapps/): our own apps on each OS's toolkit showing the Gallery's rows under its ids; rules, the Compose pilot, measuring GNOME in a container (gtk-ref.sh), never committing OS screenshots |
 | [widgets-checks-targets.md](widgets-checks-targets.md) | `scripts/widgets-checks.sh` per target: commands, `--browser`/`--device`/`--port` flags, what each target compares and skips, logs, CI rows |
@@ -272,8 +272,8 @@ How the code works:
 | [android-multi-window-check.md](android-multi-window-check.md) | Checking Android multi-window on an emulator: split screen, rotation, Back |
 | [known-gaps.md](known-gaps.md) | What the finished phases left open on purpose: deferred pointer, Android, desktop and web work, upstream behaviour kept, hardware-bound checks |
 | [known-flaky.md](known-flaky.md) | CI jobs that failed on runner, emulator or timing trouble, with runs and follow-ups; known product issues a check row found |
-| [traces-desktop.md](traces-desktop.md) | Gate 3's desktop trace fixtures: the folders the replay reads, what a Windows, Wayland, X11 or macOS harness must write, the device column, the Weston headless harness for Wayland and X11, checking a harness |
-| [traces.md](traces.md) | Touch traces for Gate 2: hello's trace pad recorder, record-traces.sh on the Android emulator, headless Chromium (CDP) and the iOS simulator (idb), the replay test and its tolerance |
+| [traces-desktop.md](traces-desktop.md) | Desktop trace fixtures: the folders the replay reads, what a Windows, Wayland, X11 or macOS harness must write, the device column, the Weston headless harness for Wayland and X11, checking a harness |
+| [traces.md](traces.md) | Touch traces: hello's trace pad recorder, record-traces.sh on the Android emulator, headless Chromium (CDP) and the iOS simulator (idb), the replay test and its tolerance |
 | [scroll-physics.md](scroll-physics.md) | Patch 0012: GPUI's one `ScrollPhysics` (Flutter's bouncing and clamping physics) for flings, overscroll and the table, Flutter's physics module on GPUI's springs, what is not ported yet, the ported test tables |
 | [overscroll-lists.md](overscroll-lists.md) | Patch 0212: how list and uniform_list overscroll, and which of nested scroll views moves with a pan |
 | [widgets-adaptive.md](widgets-adaptive.md) | `SizeClass` (compact, medium, expanded from any width; `SizeClassLayout`) and adaptive overlays: the (size class × opening device) → popover, sheet or native table for `Select`, `Combobox`, `DropdownMenu` and the generic select, combobox and menu, the native presenter hook |

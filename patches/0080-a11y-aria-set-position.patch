@@ -19,10 +19,10 @@ point).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 28405c2..dfdb717 100644
+index 5a873ef..ea32513 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -1536,13 +1536,14 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+@@ -1548,13 +1548,14 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -39,7 +39,7 @@ index 28405c2..dfdb717 100644
      fn aria_size_of_set(mut self, size: usize) -> Self {
          self.interactivity().aria.size_of_set = Some(size);
          self
-@@ -4032,8 +4033,9 @@ impl Interactivity {
+@@ -4087,8 +4088,9 @@ impl Interactivity {
          if let Some(level) = self.aria.level {
              node.set_level(level);
          }
@@ -50,7 +50,7 @@ index 28405c2..dfdb717 100644
          }
          if let Some(size) = self.aria.size_of_set {
              node.set_size_of_set(size);
-@@ -5833,6 +5835,15 @@ mod tests {
+@@ -6123,6 +6125,15 @@ mod tests {
          assert_eq!(node.numeric_value_step(), Some(1.0));
      }
  
@@ -67,10 +67,10 @@ index 28405c2..dfdb717 100644
      /// Enter/Space -> synthesized click press/release pairing.
      struct KeyboardActivationTest {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index f2a2863..904477e 100644
+index 1372aa3..508ff50 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -101,6 +101,7 @@
+@@ -103,6 +103,7 @@
  use crate::*;
  
  pub(crate) mod announce;
@@ -78,7 +78,7 @@ index f2a2863..904477e 100644
  pub(crate) mod debug;
  pub(crate) mod scroll;
  
-@@ -452,8 +453,9 @@ impl A11yNodeBuilder {
+@@ -454,8 +455,9 @@ impl A11yNodeBuilder {
      }
  
      /// What every node added this frame, pushed or a leaf, goes through once: the frame's records of it (its parent

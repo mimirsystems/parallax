@@ -14,10 +14,10 @@ Why a patch: the recognizer and the native views' hit test are the backend's own
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_macos/Cargo.toml b/gpui_platform_macos/Cargo.toml
-index 7eae678..b1d9e7c 100644
+index 66c1316..527d14e 100644
 --- a/gpui_platform_macos/Cargo.toml
 +++ b/gpui_platform_macos/Cargo.toml
-@@ -155,6 +155,7 @@ features = [
+@@ -156,6 +156,7 @@ features = [
      "NSDragging",
      "NSDraggingItem",
      "NSEvent",
@@ -26,12 +26,12 @@ index 7eae678..b1d9e7c 100644
      "NSImage",
      "NSMenu",
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index 1fec675..d5f3199 100644
+index 6ee843c..b870556 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
-@@ -1302,10 +1302,10 @@ impl MacWindow {
+@@ -1318,10 +1318,10 @@ impl MacWindow {
              native_view,
-             setLayerContentsRedrawPolicy: NSViewLayerContentsRedrawPolicy::DuringViewResize
+             setLayerContentsPlacement: NSViewLayerContentsPlacement::TopLeft
              ];
 -            touch_recognizer::add_touch_recognizer(native_view);
  
@@ -40,7 +40,7 @@ index 1fec675..d5f3199 100644
 +            touch_recognizer::add_touch_recognizer(content_view);
              let _: Bool = msg_send![native_window, makeFirstResponder: native_view];
  
-             let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+             // Zoom a window opened maximized before anything orders it front. AppKit
 diff --git a/gpui_platform_macos/src/window/native_views.rs b/gpui_platform_macos/src/window/native_views.rs
 index 0460e35..69162ad 100644
 --- a/gpui_platform_macos/src/window/native_views.rs
@@ -181,7 +181,7 @@ index 0460e35..69162ad 100644
              }
          }
 diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
-index 40cf788..8ef389b 100644
+index ce7a512..919e01d 100644
 --- a/gpui_platform_macos/src/window/touch_recognizer.rs
 +++ b/gpui_platform_macos/src/window/touch_recognizer.rs
 @@ -1,17 +1,22 @@
@@ -325,7 +325,7 @@ index 40cf788..8ef389b 100644
          };
 +        let view: *mut AnyObject = msg_send![this, view];
          // `NSEvent.timestamp` counts seconds since boot, as Flutter's macOS embedder reads it (`uptime_instant`).
-         let time_stamp = uptime_instant(msg_send![native_event, timestamp]);
+         let timestamp = uptime_instant(msg_send![native_event, timestamp]);
          let changed: *mut AnyObject =
 @@ -149,7 +202,7 @@ extern "C" fn handle_touches<const CALLBACK: NSUInteger>(
                  continue;
@@ -342,11 +342,11 @@ index 40cf788..8ef389b 100644
              .track_callback(CALLBACK, touches);
 +        let mut gpui_has_one = false;
          for touch in touches {
--            dispatch_touch(&window_state, touch_event(touch, time_stamp));
+-            dispatch_touch(&window_state, touch_event(touch, timestamp));
 +            let (_, _, position) = touch;
 +            let in_window = NSPoint::new(position.x.into(), (height - position.y).into());
 +            let native_view = native_view_of(&window_state, touch, in_window);
-+            let event = touch_event(touch, time_stamp).with_also_given_to_native_view(native_view);
++            let event = touch_event(touch, timestamp).with_also_given_to_native_view(native_view);
 +            let won = dispatch_touch(&window_state, event);
 +            gpui_has_one |= won || native_view.is_none();
 +            if let Some(view) = native_view.filter(|_| won) {

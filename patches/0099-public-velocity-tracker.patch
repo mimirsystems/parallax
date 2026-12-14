@@ -16,10 +16,26 @@ Test: none new; patch 0011's velocity tracker tests cover the methods, and paral
 
 Upstream PR: not filed yet.
 
+diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
+index d82063c..fc51932 100644
+--- a/gpui/src/gestures.rs
++++ b/gpui/src/gestures.rs
+@@ -21,9 +21,7 @@ use constants::{
+     kPrecisePointerHitSlop, kPrecisePointerPanSlop, kPrecisePointerScaleSlop, kScaleSlop,
+     kTouchSlop,
+ };
+-use velocity_tracker::VelocityEstimate;
+-pub(crate) use velocity_tracker::VelocityTracker;
+-pub use velocity_tracker::VelocityTrackerKind;
++pub use velocity_tracker::{VelocityEstimate, VelocityTracker, VelocityTrackerKind};
+ 
+ use std::mem;
+ use std::time::Duration;
 diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_tracker.rs
+index c0692ce..d0e1b79 100644
 --- a/gpui/src/gestures/velocity_tracker.rs
 +++ b/gpui/src/gestures/velocity_tracker.rs
-@@ -45,12 +45,12 @@
+@@ -45,12 +45,12 @@ const MAC_OS_SCROLL_VIEW_FLING_WEIGHTS: [(isize, f64); 3] = [(-2, 0.15), (-1, 0.
  
  /// A velocity in two dimensions and the distance it was estimated over.
  #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -35,7 +51,7 @@ diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_
  }
  
  #[derive(Clone, Copy, Debug)]
-@@ -70,7 +70,7 @@
+@@ -70,7 +70,7 @@ struct PointAtTime {
  ///
  /// The quality of the velocity estimation will be better if more data points
  /// have been received.
@@ -44,7 +60,7 @@ diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_
      kind: VelocityTrackerKind,
      // Circular buffer; current sample at index. `IOSScrollViewFlingVelocityTracker`'s
      // `_touchSamples` (its `_sampleSize` is also 20) is this same buffer: the
-@@ -82,7 +82,7 @@
+@@ -82,7 +82,7 @@ pub(crate) struct VelocityTracker {
  
  impl VelocityTracker {
      /// Create a new velocity tracker of a [`VelocityTrackerKind`].
@@ -53,7 +69,7 @@ diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_
          Self {
              kind,
              samples: [None; HISTORY_SIZE],
-@@ -91,7 +91,7 @@
+@@ -91,7 +91,7 @@ impl VelocityTracker {
      }
  
      /// Adds a position as the given time to the tracker.
@@ -62,7 +78,7 @@ diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_
          if let (
              VelocityTrackerKind::IOSScrollViewFling | VelocityTrackerKind::MacOSScrollViewFling,
              Some(previous_point),
-@@ -116,7 +116,7 @@
+@@ -117,7 +117,7 @@ impl VelocityTracker {
      ///
      /// Returns zero if there is no data from which to compute an estimate, or
      /// if the pointer has not moved for 40 ms.
@@ -71,7 +87,7 @@ diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_
          let Some(newest_sample) = self.samples[self.index] else {
              debug_assert!(
                  self.kind == VelocityTrackerKind::LeastSquares,
-@@ -159,7 +159,7 @@
+@@ -169,7 +169,7 @@ impl VelocityTracker {
  
      /// Computes the velocity of the pointer at the time of the last provided
      /// data point, in pixels per second (the estimate's `pixels_per_second`).
@@ -80,17 +96,3 @@ diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_
          self.get_velocity_estimate(now).pixels_per_second
      }
  
-diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
---- a/gpui/src/gestures.rs
-+++ b/gpui/src/gestures.rs
-@@ -21,9 +21,7 @@
-     kPrecisePointerHitSlop, kPrecisePointerPanSlop, kPrecisePointerScaleSlop, kScaleSlop,
-     kTouchSlop,
- };
--use velocity_tracker::VelocityEstimate;
--pub(crate) use velocity_tracker::VelocityTracker;
--pub use velocity_tracker::VelocityTrackerKind;
-+pub use velocity_tracker::{VelocityEstimate, VelocityTracker, VelocityTrackerKind};
- 
- use std::mem;
- use std::time::Duration;

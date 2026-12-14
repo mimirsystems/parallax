@@ -464,7 +464,7 @@ impl Render for ColourTip {
 }
 
 /// The trace recorder: one `trace: touch(at_ms, id, phase, x, y, device)` line per touch GPUI receives, in the trace format
-/// of docs/gesture-recognizers.md (ms since the first touch by the platform's event time, `TouchEvent::time_stamp`,
+/// of docs/gesture-recognizers.md (ms since the first touch by the platform's event time, `TouchEvent::timestamp`,
 /// or when GPUI received it where the platform has none; window logical px), ready to paste into a fixture, then
 /// ` force <f>` when the touch has one. Mouse presses and moves log `trace: mouse_down(…)` / `trace: mouse_move(…)`.
 fn trace_pad(cx: &mut Context<Hello>) -> AnyElement {
@@ -487,7 +487,7 @@ fn trace_pad(cx: &mut Context<Hello>) -> AnyElement {
         )
         .on_touch(cx.listener(|this, event: &TouchEvent, _, cx| {
             let at = event
-                .time_stamp
+                .timestamp
                 .unwrap_or_else(|| cx.background_executor().now());
             let Screen::TracePad(first) = &mut this.screen else {
                 return;

@@ -28,7 +28,7 @@ Test: patch 0028's rows, on the iOS simulator (`scripts/ios-text-oracle.sh` in P
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index 8a1c3be..6ac9f7e 100644
+index 8a1c3be..1297780 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -109,6 +109,28 @@ define_class!(
@@ -195,14 +195,14 @@ index 8a1c3be..6ac9f7e 100644
          });
          unsafe { msg_send![super(this), initWithFrame: frame] }
      }
-@@ -525,6 +589,7 @@ impl TextInputView {
-     fn invalidate_session(&self) {
+@@ -526,6 +590,7 @@ impl TextInputView {
          // Retaining the token in native objects prevents identity reuse, even
          // after returning to a field or destroying and recreating a responder.
          *self.ivars().session.borrow_mut() = Rc::new(());
 +        self.ivars().temporarily_deleted_composed_character.take();
      }
  
+     fn with_handler<R>(&self, callback: impl FnOnce(&mut PlatformInputHandler) -> R) -> Option<R> {
 @@ -554,6 +619,51 @@ impl TextInputView {
          self.with_handler(document_range).flatten()
      }

@@ -25,10 +25,10 @@ over it. The hitbox and the element are GPUI's own types, so this is a core patc
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 444b274..1093847 100644
+index 5da461d..12bb37e 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1427,6 +1427,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1344,6 +1344,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      ) -> Option<Box<dyn std::any::Any>> {
          None
      }
@@ -41,7 +41,7 @@ index 444b274..1093847 100644
      /// content for `None`.
      fn set_focused_native_view(&self, _id: Option<crate::NativeViewId>) {}
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index 9fd49e1..1598927 100644
+index 7949285..c57ce5b 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
 @@ -1,8 +1,8 @@
@@ -64,7 +64,7 @@ index 9fd49e1..1598927 100644
      hit_test_native_view_callback: Option<Box<dyn FnMut(Point<Pixels>) -> Option<NativeViewId>>>,
      native_view_focused_callback: Option<Box<dyn FnMut(NativeViewId)>>,
      key_down_before_native_view_callback: Option<Box<dyn FnMut(KeyDownEvent) -> bool>>,
-@@ -146,6 +147,7 @@ impl TestWindow {
+@@ -155,6 +156,7 @@ impl TestWindow {
              appearance_change_callback: None,
              attached_native_views: Rc::new(Cell::new(0)),
              focused_native_view: None,
@@ -72,7 +72,7 @@ index 9fd49e1..1598927 100644
              hit_test_native_view_callback: None,
              native_view_focused_callback: None,
              key_down_before_native_view_callback: None,
-@@ -294,6 +296,12 @@ impl TestWindow {
+@@ -303,6 +305,12 @@ impl TestWindow {
          self.simulate_resize(size);
      }
  
@@ -85,7 +85,7 @@ index 9fd49e1..1598927 100644
      /// How many native views are attached to the window.
      pub fn attached_native_view_count(&self) -> usize {
          self.0.lock().attached_native_views.get()
-@@ -698,6 +706,10 @@ impl PlatformWindow for TestWindow {
+@@ -707,6 +715,10 @@ impl PlatformWindow for TestWindow {
          Some(Box::new(Attachment(attached_native_views)))
      }
  
@@ -97,7 +97,7 @@ index 9fd49e1..1598927 100644
          self.0.lock().focused_native_view = id;
      }
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 116a2df..0d37618 100644
+index f5dac7f..f436ae0 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
 @@ -82,6 +82,9 @@ mod prompts;
@@ -110,7 +110,7 @@ index 116a2df..0d37618 100644
  
  use self::a11y::A11y;
  #[cfg(not(target_family = "wasm"))]
-@@ -966,6 +969,13 @@ pub enum HitboxBehavior {
+@@ -975,6 +978,13 @@ pub enum HitboxBehavior {
      /// inconsistent UI where clicks and moves interact with elements that are not considered to
      /// be hovered.
      BlockMouseExceptScroll,
@@ -124,7 +124,7 @@ index 116a2df..0d37618 100644
  }
  
  /// An identifier for a tooltip.
-@@ -1193,9 +1203,11 @@ impl Frame {
+@@ -1202,9 +1212,11 @@ impl Frame {
      pub(crate) fn hit_test(&self, position: Point<Pixels>) -> HitTest {
          let mut set_hover_hitbox_count = false;
          let mut hit_test = HitTest::default();

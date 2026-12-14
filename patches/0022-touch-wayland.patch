@@ -5,8 +5,8 @@ that loses it, or is replaced, cancels its touches) and turns `down`/`motion`/`u
 `Started`/`Moved`/`Ended`, `Cancelled` for every touch still down on `cancel`, device `Touch`, surface-local
 logical pixels (Wayland's surface coordinates are logical, so winit's physical-pixel scaling is dropped), an up at
 the last motion's position. Wayland reuses `wl_touch` ids, so each down takes the next `TouchId` (from 0,
-wrapping), given up at its up or cancel; motion, up or cancel with no live down is dropped. `time_stamp` is the event's millisecond time moved onto GPUI's clock by its age against
-`CLOCK_MONOTONIC` (what libinput-based compositors stamp with), as patch 0020 does on iOS and the web; an event
+wrapping), given up at its up or cancel; motion, up or cancel with no live down is dropped. `timestamp` is the event's millisecond time moved onto GPUI's clock by its age against
+`CLOCK_MONOTONIC` (what libinput-based compositors stamp with), as GPUI does on iOS and the web; an event
 older than 10 s is on another base (a test client's made-up times) and is timed at dispatch. `frame`, `shape` and
 `orientation` are ignored, as in winit: each event is delivered as it comes. A touch down's serial is recorded as a
 press, so moves, popup grabs, selections and activation tokens work from a tap. Compositors never make pointer
@@ -28,7 +28,7 @@ Parallax crate nor an extension trait can add it. cfg: Linux/FreeBSD with the `w
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_linux/src/linux.rs b/gpui_platform_linux/src/linux.rs
-index 7d434d8..353aa99 100644
+index 53fa90d..cb42537 100644
 --- a/gpui_platform_linux/src/linux.rs
 +++ b/gpui_platform_linux/src/linux.rs
 @@ -1,3 +1,5 @@
@@ -93,12 +93,12 @@ index 7d434d8..353aa99 100644
  /// A windowed platform connects to the display server the process environment names, or starts
 diff --git a/gpui_platform_linux/src/linux/clock.rs b/gpui_platform_linux/src/linux/clock.rs
 new file mode 100644
-index 0000000..093c26d
+index 0000000..c0437c6
 --- /dev/null
 +++ b/gpui_platform_linux/src/linux/clock.rs
 @@ -0,0 +1,88 @@
 +//! The display server's input clock read next to GPUI's, so an event's millisecond time becomes a GPUI `Instant`
-+//! by its age, as `TouchEvent::time_stamp` wants. Wayland compositors (Weston, Mutter, KWin and wlroots stamp input
++//! by its age, as `TouchEvent::timestamp` wants. Wayland compositors (Weston, Mutter, KWin and wlroots stamp input
 +//! from libinput), Xorg and Xwayland (`GetTimeInMillis`) all stamp events with `CLOCK_MONOTONIC` in milliseconds,
 +//! wrapping at `u32`, so both backends read it here.
 +
@@ -186,7 +186,7 @@ index 0000000..093c26d
 +    }
 +}
 diff --git a/gpui_platform_linux/src/linux/wayland.rs b/gpui_platform_linux/src/linux/wayland.rs
-index cbc962b..7c650c9 100644
+index 51354da..fd35102 100644
 --- a/gpui_platform_linux/src/linux/wayland.rs
 +++ b/gpui_platform_linux/src/linux/wayland.rs
 @@ -4,6 +4,7 @@ mod cursor;
@@ -198,10 +198,10 @@ index cbc962b..7c650c9 100644
  
  /// Contains Types for configuring layer_shell surfaces.
 diff --git a/gpui_platform_linux/src/linux/wayland/client.rs b/gpui_platform_linux/src/linux/wayland/client.rs
-index 94cecbb..49c4788 100644
+index 3145076..fc94735 100644
 --- a/gpui_platform_linux/src/linux/wayland/client.rs
 +++ b/gpui_platform_linux/src/linux/wayland/client.rs
-@@ -38,7 +38,7 @@ use wayland_client::{
+@@ -39,7 +39,7 @@ use wayland_client::{
      Connection, Dispatch, Proxy, QueueHandle, delegate_noop,
      protocol::{
          wl_buffer, wl_compositor, wl_keyboard, wl_pointer, wl_registry, wl_seat, wl_shm,
@@ -210,7 +210,7 @@ index 94cecbb..49c4788 100644
      },
  };
  use wayland_protocols::ext::background_effect::v1::client::{
-@@ -87,6 +87,7 @@ use super::{
+@@ -88,6 +88,7 @@ use super::{
      window::{ImeInput, WaylandWindowStatePtr},
  };
  
@@ -218,7 +218,7 @@ index 94cecbb..49c4788 100644
  use crate::linux::{
      DOUBLE_CLICK_INTERVAL, LinuxCommon, LinuxKeyboardLayout, PIPE_READ_TIMEOUT, SCROLL_LINES,
      capslock_from_xkb, cursor_style_to_icon_names, get_xkb_compose_state, is_within_click_distance,
-@@ -97,6 +98,7 @@ use crate::linux::{
+@@ -98,6 +99,7 @@ use crate::linux::{
          cursor::Cursor,
          serial::{ActivationContext, Serial, SerialKind, SerialTracker},
          to_shape,
@@ -226,7 +226,7 @@ index 94cecbb..49c4788 100644
          window::WaylandWindow,
      },
      xdg_desktop_portal::{Event as XDPEvent, XDPEventSource},
-@@ -107,8 +109,8 @@ use gpui::{
+@@ -108,8 +110,8 @@ use gpui::{
      KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent,
      MouseExitEvent, MouseMoveEvent, MouseUpEvent, NavigationDirection, Pixels, PlatformDisplay,
      PlatformFrameSignal, PlatformInput, PlatformKeyboardLayout, PlatformWindow, Point, ScrollDelta,
@@ -237,7 +237,7 @@ index 94cecbb..49c4788 100644
  };
  use gpui_renderer_wgpu::{CompositorGpuHint, GpuContext};
  use wayland_protocols::wp::linux_dmabuf::zv1::client::{
-@@ -367,6 +369,8 @@ pub(crate) struct WaylandClientState {
+@@ -368,6 +370,8 @@ pub(crate) struct WaylandClientState {
      pinch_gesture: Option<zwp_pointer_gesture_pinch_v1::ZwpPointerGesturePinchV1>,
      pinch_scale: f32,
      wl_keyboard: Option<wl_keyboard::WlKeyboard>,
@@ -246,7 +246,7 @@ index 94cecbb..49c4788 100644
      cursor_shape_device: Option<wp_cursor_shape_device_v1::WpCursorShapeDeviceV1>,
      data_device: Option<wl_data_device::WlDataDevice>,
      primary_selection: Option<zwp_primary_selection_device_v1::ZwpPrimarySelectionDeviceV1>,
-@@ -1071,6 +1075,8 @@ impl WaylandConnection {
+@@ -1072,6 +1076,8 @@ impl WaylandConnection {
              wl_seat: seat,
              wl_pointer: None,
              wl_keyboard: None,
@@ -255,7 +255,7 @@ index 94cecbb..49c4788 100644
              pinch_gesture: None,
              pinch_scale: 1.0,
              cursor_shape_device: None,
-@@ -1641,8 +1647,14 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for WaylandClientStat
+@@ -1627,8 +1633,14 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for WaylandClientStat
                      if let Some(wl_keyboard) = state.wl_keyboard.take() {
                          wl_keyboard.release();
                      }
@@ -270,7 +270,7 @@ index 94cecbb..49c4788 100644
                  }
                  "wl_output" => {
                      let Ok(version) = wl_output_version(version) else {
-@@ -1734,6 +1746,18 @@ pub(crate) fn get_window(
+@@ -1720,6 +1732,18 @@ pub(crate) fn get_window(
      state.windows.get(surface_id).cloned()
  }
  
@@ -289,7 +289,7 @@ index 94cecbb..49c4788 100644
  impl Dispatch<wl_surface::WlSurface, ()> for WaylandClientStatePtr {
      fn event(
          this: &mut Self,
-@@ -2028,10 +2052,82 @@ impl Dispatch<wl_seat::WlSeat, ()> for WaylandClientStatePtr {
+@@ -2018,10 +2042,82 @@ impl Dispatch<wl_seat::WlSeat, ()> for WaylandClientStatePtr {
  
                  state.wl_pointer = Some(pointer);
              }
@@ -374,7 +374,7 @@ index 94cecbb..49c4788 100644
          this: &mut Self,
 diff --git a/gpui_platform_linux/src/linux/wayland/touch.rs b/gpui_platform_linux/src/linux/wayland/touch.rs
 new file mode 100644
-index 0000000..40a2e3b
+index 0000000..b2c6607
 --- /dev/null
 +++ b/gpui_platform_linux/src/linux/wayland/touch.rs
 @@ -0,0 +1,264 @@
@@ -450,7 +450,7 @@ index 0000000..40a2e3b
 +    pub(crate) fn event(
 +        &mut self,
 +        event: WlTouchEvent<S>,
-+        time_stamp: Option<Instant>,
++        timestamp: Option<Instant>,
 +    ) -> Vec<(S, TouchEvent)> {
 +        let touch = |point: &TouchPoint<S>, phase| {
 +            (
@@ -462,7 +462,7 @@ index 0000000..40a2e3b
 +                    predicted_position: None,
 +                    force: None,
 +                    device: PointerDevice::Touch,
-+                    time_stamp,
++                    timestamp,
 +                },
 +            )
 +        };
@@ -643,13 +643,13 @@ index 0000000..40a2e3b
 +    }
 +}
 diff --git a/gpui_platform_linux/src/linux/wayland/window.rs b/gpui_platform_linux/src/linux/wayland/window.rs
-index d3df641..d781c6f 100644
+index afa1465..5ccc6ed 100644
 --- a/gpui_platform_linux/src/linux/wayland/window.rs
 +++ b/gpui_platform_linux/src/linux/wayland/window.rs
-@@ -1617,7 +1617,8 @@ impl WaylandWindowStatePtr {
+@@ -1622,7 +1622,8 @@ impl WaylandWindowStatePtr {
      }
  
-     pub fn handle_input(&self, input: PlatformInput) {
+     pub(crate) fn handle_input(&self, input: PlatformInput) {
 -        if self.is_blocked() {
 +        // A touch's end still gets through, so a modal child opening mid-touch leaves no touch open.
 +        if self.is_blocked() && !crate::linux::reaches_blocked_window(&input) {

@@ -18,7 +18,7 @@ unchanged; `scripts/web-checks.mjs` covers typing, Enter and the software keyboa
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 9c33b5a..83595d0 100644
+index 2baf70a..038860e 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
 @@ -787,7 +787,7 @@ impl WebWindowInner {
@@ -51,7 +51,7 @@ index 9c33b5a..83595d0 100644
  
      if raw_key.len() == 1 {
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index ca2219f..a9583e7 100644
+index 91efce1..2e34a0a 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -28,6 +28,7 @@ mod ime_mirror;

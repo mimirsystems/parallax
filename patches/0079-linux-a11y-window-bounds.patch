@@ -21,11 +21,33 @@ Ported from: accesskit_winit 0.34.2 src/platform_impl/unix.rs (`process_event`),
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index a88fcf2..aa38904 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -2244,6 +2244,9 @@ impl Window {
+                     })
+                 },
+             });
++            // The adapter's root window bounds, which `bounds_changed` keeps current (as
++            // accesskit_winit does on every move and resize).
++            platform_window.a11y_update_window_bounds();
+ 
+             // A11y can be activated at any time, and so we cannot compute a
+             // correct `TreeUpdate` on-demand. When this happens, we return a
+@@ -3615,6 +3618,7 @@ impl Window {
+             }
+         }
+         self.viewport_size = self.platform_window.content_size();
++        self.platform_window.a11y_update_window_bounds();
+         cx.sync_window_update_display(self);
+         self.mouse_position = self.platform_window.mouse_position();
+ 
 diff --git a/gpui_platform_linux/src/linux/wayland/window.rs b/gpui_platform_linux/src/linux/wayland/window.rs
-index d9f2c80..6785e89 100644
+index 3b6a811..b5b6182 100644
 --- a/gpui_platform_linux/src/linux/wayland/window.rs
 +++ b/gpui_platform_linux/src/linux/wayland/window.rs
-@@ -2326,7 +2326,23 @@ impl PlatformWindow for WaylandWindow {
+@@ -2367,7 +2367,23 @@ impl PlatformWindow for WaylandWindow {
      }
  
      fn a11y_update_window_bounds(&self) {
@@ -51,10 +73,10 @@ index d9f2c80..6785e89 100644
  }
  
 diff --git a/gpui_platform_linux/src/linux/x11/window.rs b/gpui_platform_linux/src/linux/x11/window.rs
-index 853428b..abc2532 100644
+index 27da806..0b9c33f 100644
 --- a/gpui_platform_linux/src/linux/x11/window.rs
 +++ b/gpui_platform_linux/src/linux/x11/window.rs
-@@ -2025,32 +2025,27 @@ impl PlatformWindow for X11Window {
+@@ -2033,32 +2033,27 @@ impl PlatformWindow for X11Window {
      }
  
      fn a11y_update_window_bounds(&self) {
@@ -92,25 +114,3 @@ index 853428b..abc2532 100644
          }
      }
  }
-diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 0ec8fa1..29f4a3c 100644
---- a/gpui/src/window.rs
-+++ b/gpui/src/window.rs
-@@ -2142,6 +2142,9 @@ impl Window {
-                     })
-                 },
-             });
-+            // The adapter's root window bounds, which `bounds_changed` keeps current (as
-+            // accesskit_winit does on every move and resize).
-+            platform_window.a11y_update_window_bounds();
- 
-             // A11y can be activated at any time, and so we cannot compute a
-             // correct `TreeUpdate` on-demand. When this happens, we return a
-@@ -3502,6 +3505,7 @@ impl Window {
-             }
-         }
-         self.viewport_size = self.platform_window.content_size();
-+        self.platform_window.a11y_update_window_bounds();
-         cx.sync_window_update_display(self);
-         self.mouse_position = self.platform_window.mouse_position();
- 

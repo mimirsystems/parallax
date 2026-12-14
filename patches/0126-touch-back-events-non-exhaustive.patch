@@ -1,8 +1,8 @@
 Make TouchEvent and BackGestureEvent #[non_exhaustive], with constructors, so a new field is not a breaking change.
 
-What: `TouchEvent` (grown by 0003 `device` and 0020 `time_stamp`) gets `#[non_exhaustive]`, `TouchEvent::new(id,
+What: `TouchEvent` (grown by 0003 `device` and upstream's `timestamp`) gets `#[non_exhaustive]`, `TouchEvent::new(id,
 phase, position)` (a finger, no prediction, force or time) and `with_predicted_position`, `with_force`,
-`with_device`, `with_time_stamp`. `BackGestureEvent` (grown by 0008 `source`) gets `#[non_exhaustive]` and
+`with_device`, `with_timestamp`. `BackGestureEvent` (grown by 0008 `source`) gets `#[non_exhaustive]` and
 `BackGestureEvent::new(phase, start_position, progress, source)`. Every struct literal outside the `gpui` crate
 (gpui_ios, gpui_linux's Wayland and X11 touch, gpui_macos, gpui_web, gpui_windows, their tests) now calls them;
 patterns already end in `..`.
@@ -19,392 +19,8 @@ start_position, progress, source }` becomes `BackGestureEvent::new(phase, start_
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui_platform_ios/src/ios/events.rs b/gpui_platform_ios/src/ios/events.rs
-index 8401097..8eb0d0a 100644
---- a/gpui_platform_ios/src/ios/events.rs
-+++ b/gpui_platform_ios/src/ios/events.rs
-@@ -53,12 +53,12 @@ pub fn back_event(
-         }
-         _ => return None,
-     };
--    Some(BackGestureEvent {
-+    Some(BackGestureEvent::new(
-         phase,
-         start_position,
--        progress: progress as f32,
--        source: BackGestureSource::EdgeSwipe,
--    })
-+        progress as f32,
-+        BackGestureSource::EdgeSwipe,
-+    ))
- }
- 
- pub fn touch_location_in_view(touch: &UITouch, view: &UIView) -> Point<Pixels> {
-diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 51c1982..0e70e2e 100644
---- a/gpui_platform_ios/src/ios/window.rs
-+++ b/gpui_platform_ios/src/ios/window.rs
-@@ -809,15 +809,10 @@ impl IosWindowState {
-         let position = touch_location_in_view(touch, &self.view);
-         self.mouse_position.set(position);
-         for (id, phase) in touches {
--            let event = TouchEvent {
--                id,
--                phase,
--                position,
--                predicted_position: None,
--                force: touch_force(touch),
--                device: touch_device(touch),
--                time_stamp: process_info::uptime_instant(touch.timestamp()),
--            };
-+            let event = TouchEvent::new(id, phase, position)
-+                .with_force(touch_force(touch))
-+                .with_device(touch_device(touch))
-+                .with_time_stamp(process_info::uptime_instant(touch.timestamp()));
-             self.handle_keyboard_dismiss_touch(&event);
-             self.input_callback
-                 .with(|callback| callback(PlatformInput::Touch(event)));
-@@ -932,12 +927,12 @@ impl IosWindowState {
-         let claimed = self
-             .input_callback
-             .with(|callback| {
--                callback(PlatformInput::BackGesture(BackGestureEvent {
--                    phase: BackGesturePhase::Started,
-+                callback(PlatformInput::BackGesture(BackGestureEvent::new(
-+                    BackGesturePhase::Started,
-                     start_position,
--                    progress: 0.,
--                    source: BackGestureSource::EdgeSwipe,
--                }))
-+                    0.,
-+                    BackGestureSource::EdgeSwipe,
-+                )))
-             })
-             .is_some_and(|result| result.default_prevented);
-         self.back_gesture_start
-diff --git a/gpui_platform_linux/src/linux.rs b/gpui_platform_linux/src/linux.rs
-index e535d88..bf4d1c5 100644
---- a/gpui_platform_linux/src/linux.rs
-+++ b/gpui_platform_linux/src/linux.rs
-@@ -57,10 +57,7 @@ mod tests {
-     #[test]
-     fn blocked_window_input() {
-         let touch = |phase| {
--            PlatformInput::Touch(TouchEvent {
--                phase,
--                ..TouchEvent::default()
--            })
-+            PlatformInput::Touch(TouchEvent::new(Default::default(), phase, Default::default()))
-         };
-         let rows = [
-             ("a touch ends", touch(TouchPhase::Ended), true),
-diff --git a/gpui_platform_linux/src/linux/wayland/touch.rs b/gpui_platform_linux/src/linux/wayland/touch.rs
-index 40a2e3b..df40daa 100644
---- a/gpui_platform_linux/src/linux/wayland/touch.rs
-+++ b/gpui_platform_linux/src/linux/wayland/touch.rs
-@@ -12,7 +12,7 @@
- 
- use std::time::Instant;
- 
--use gpui::{Pixels, Point, PointerDevice, TouchEvent, TouchId, TouchPhase};
-+use gpui::{Pixels, Point, TouchEvent, TouchId, TouchPhase};
- use gpui_util::collections::FxHashMap;
- 
- /// One `wl_touch` event that moves a touch point. `frame` groups events but winit (and GTK, under Flutter) delivers
-@@ -75,15 +75,7 @@ impl<S: Clone> Touches<S> {
-         let touch = |point: &TouchPoint<S>, phase| {
-             (
-                 point.surface.clone(),
--                TouchEvent {
--                    id: point.touch_id,
--                    phase,
--                    position: point.location,
--                    predicted_position: None,
--                    force: None,
--                    device: PointerDevice::Touch,
--                    time_stamp,
--                },
-+                TouchEvent::new(point.touch_id, phase, point.location).with_time_stamp(time_stamp),
-             )
-         };
-         match event {
-@@ -255,7 +247,7 @@ mod tests {
-             let expected: Vec<_> = expected
-                 .iter()
-                 .map(|&(surface, id, phase, x, y)| {
--                    (surface, id, phase, at(x, y), PointerDevice::Touch)
-+                    (surface, id, phase, at(x, y), gpui::PointerDevice::Touch)
-                 })
-                 .collect();
-             assert_eq!(out, expected, "{name}");
-diff --git a/gpui_platform_linux/src/linux/x11/event.rs b/gpui_platform_linux/src/linux/x11/event.rs
-index 94c1515..18d0766 100644
---- a/gpui_platform_linux/src/linux/x11/event.rs
-+++ b/gpui_platform_linux/src/linux/x11/event.rs
-@@ -5,8 +5,7 @@ use x11rb::protocol::{
- 
- use crate::linux::clock::Clock;
- use gpui::{
--    Modifiers, MouseButton, NavigationDirection, PointerDevice, TouchEvent, TouchId, TouchPhase,
--    point, px,
-+    Modifiers, MouseButton, NavigationDirection, TouchEvent, TouchId, TouchPhase, point, px,
- };
- 
- pub(crate) enum ButtonOrScroll {
-@@ -144,20 +143,16 @@ pub(crate) fn touch_from_xinput(
-     let (_, phase) = XI2_TOUCH_PHASES
-         .iter()
-         .find(|(event_type, _)| *event_type == event.event_type)?;
--    Some(TouchEvent {
--        id: TouchId(u64::from(event.detail)),
--        phase: *phase,
--        // Converted as client.rs converts pointer positions, so touch and mouse agree.
--        position: point(
--            px(event.event_x as f32 / u16::MAX as f32 / scale_factor),
--            px(event.event_y as f32 / u16::MAX as f32 / scale_factor),
--        ),
--        predicted_position: None,
--        // winit leaves force a TODO: XI2 reports pressure only as a per-device valuator.
--        force: None,
--        device: PointerDevice::Touch,
--        time_stamp: clock.at(event.time),
--    })
-+    // Converted as client.rs converts pointer positions, so touch and mouse agree.
-+    let position = point(
-+        px(event.event_x as f32 / u16::MAX as f32 / scale_factor),
-+        px(event.event_y as f32 / u16::MAX as f32 / scale_factor),
-+    );
-+    // No force: winit leaves it a TODO, XI2 reports pressure only as a per-device valuator.
-+    Some(
-+        TouchEvent::new(TouchId(u64::from(event.detail)), *phase, position)
-+            .with_time_stamp(clock.at(event.time)),
-+    )
- }
- 
- pub(crate) fn get_valuator_axis_index(
-@@ -432,14 +427,9 @@ mod tests {
-         ];
-         for (name, row, scale_factor, expected) in rows {
-             let touch = touch_from_xinput(&row.event(), scale_factor, clock);
--            let expected = expected.map(|(id, phase, x, y, age)| TouchEvent {
--                id: TouchId(id),
--                phase,
--                position: point(px(x), px(y)),
--                predicted_position: None,
--                force: None,
--                device: PointerDevice::Touch,
--                time_stamp: Some(clock.now - Duration::from_millis(age)),
-+            let expected = expected.map(|(id, phase, x, y, age)| {
-+                TouchEvent::new(TouchId(id), phase, point(px(x), px(y)))
-+                    .with_time_stamp(Some(clock.now - Duration::from_millis(age)))
-             });
-             // TouchEvent has no PartialEq; its Debug form shows every field.
-             assert_eq!(format!("{touch:?}"), format!("{expected:?}"), "{name}");
-diff --git a/gpui_platform_macos/src/window/touch.rs b/gpui_platform_macos/src/window/touch.rs
-index b9e14b9..34a9aaa 100644
---- a/gpui_platform_macos/src/window/touch.rs
-+++ b/gpui_platform_macos/src/window/touch.rs
-@@ -535,10 +535,7 @@ mod tests {
-         for (name, pushes, expected) in rows {
-             let mut queue = TouchQueue::default();
-             for &(phase, deliverable) in pushes {
--                let event = TouchEvent {
--                    phase,
--                    ..TouchEvent::default()
--                };
-+                let event = TouchEvent::new(Default::default(), phase, Default::default());
-                 queue.push(event, deliverable);
-             }
-             let got: Vec<_> = std::iter::from_fn(|| queue.pop())
-diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
-index 96ea145..87128d1 100644
---- a/gpui_platform_macos/src/window/touch_recognizer.rs
-+++ b/gpui_platform_macos/src/window/touch_recognizer.rs
-@@ -11,7 +11,7 @@ use super::{
-     touch::{BEGAN, CANCELLED, CHANGED, ENDED, Left, MOVED, RecognizerState, TOUCHING, next_state},
-     window_state_if_set,
- };
--use gpui::{PlatformInput, PointerDevice, TouchEvent, TouchPhase, point, px};
-+use gpui::{PlatformInput, TouchEvent, TouchPhase, point, px};
- use gpui_platform_apple::process_info::uptime_instant;
- use objc2::{
-     class, msg_send,
-@@ -115,15 +115,7 @@ fn touch_event(
-     (id, phase, position): (gpui::TouchId, TouchPhase, gpui::Point<gpui::Pixels>),
-     time_stamp: Option<Instant>,
- ) -> TouchEvent {
--    TouchEvent {
--        id,
--        phase,
--        position,
--        predicted_position: None,
--        force: None,
--        device: PointerDevice::Touch,
--        time_stamp,
--    }
-+    TouchEvent::new(id, phase, position).with_time_stamp(time_stamp)
- }
- 
- /// One `touches…WithEvent:` callback, `CALLBACK` the `NSTouchPhase` bit it handles (`TouchIds::track_callback`
-diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 2599174..167dadd 100644
---- a/gpui_platform_web/src/events.rs
-+++ b/gpui_platform_web/src/events.rs
-@@ -5,8 +5,8 @@ use gpui::{
-     Capslock, ClipboardEntry, ClipboardItem, ClipboardString, DispatchEventResult, Image,
-     ImageFormat, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent,
-     MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, NavigationDirection,
--    Pixels, PlatformInput, Point, PointerDevice, ScrollDelta, ScrollEvent, ScrollSource,
--    TouchEvent, TouchId, TouchPhase, point, px,
-+    Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchEvent, TouchId,
-+    TouchPhase, point, px,
- };
- use wasm_bindgen::prelude::*;
- use web_time::Instant;
-@@ -304,15 +304,10 @@ impl WebWindowInner {
-                     this.touch_tap_candidate
-                         .set(Some((event.pointer_id(), position)));
-                 }
--                this.dispatch_input(PlatformInput::Touch(TouchEvent {
--                    id: touch_id,
--                    phase: TouchPhase::Started,
--                    position,
--                    predicted_position: None,
--                    force: None,
--                    device: PointerDevice::Touch,
--                    time_stamp: event_time_stamp(&event),
--                }));
-+                this.dispatch_input(PlatformInput::Touch(
-+                    TouchEvent::new(touch_id, TouchPhase::Started, position)
-+                        .with_time_stamp(event_time_stamp(&event)),
-+                ));
-                 // Keyboard and IME focus intentionally do not change here:
-                 // whether this touch is a tap or a pan is only known at
-                 // release, and only a tap may affect them (see
-@@ -379,15 +374,10 @@ impl WebWindowInner {
-                 // A recognized tap is dispatched synchronously inside this
-                 // call, so the text-input check below sees the state the tap
-                 // produced.
--                let dispatch_result = this.dispatch_input(PlatformInput::Touch(TouchEvent {
--                    id: touch_id,
--                    phase: TouchPhase::Ended,
--                    position,
--                    predicted_position: None,
--                    force: None,
--                    device: PointerDevice::Touch,
--                    time_stamp: event_time_stamp(&event),
--                }));
-+                let dispatch_result = this.dispatch_input(PlatformInput::Touch(
-+                    TouchEvent::new(touch_id, TouchPhase::Ended, position)
-+                        .with_time_stamp(event_time_stamp(&event)),
-+                ));
- 
-                 // A keyboard opening or closing mid-gesture reflows the
-                 // layout, so the release position no longer refers to the
-@@ -497,15 +487,14 @@ impl WebWindowInner {
-                 {
-                     this.touch_tap_candidate.set(None);
-                 }
--                this.dispatch_input(PlatformInput::Touch(TouchEvent {
--                    id: touch_id,
--                    phase: TouchPhase::Cancelled,
--                    position: pointer_position_in_element(&event),
--                    predicted_position: None,
--                    force: None,
--                    device: PointerDevice::Touch,
--                    time_stamp: event_time_stamp(&event),
--                }));
-+                this.dispatch_input(PlatformInput::Touch(
-+                    TouchEvent::new(
-+                        touch_id,
-+                        TouchPhase::Cancelled,
-+                        pointer_position_in_element(&event),
-+                    )
-+                    .with_time_stamp(event_time_stamp(&event)),
-+                ));
-             } else {
-                 this.pressed_button.set(None);
-             }
-@@ -631,15 +620,11 @@ impl WebWindowInner {
-                 {
-                     this.touch_tap_candidate.set(None);
-                 }
--                this.dispatch_input(PlatformInput::Touch(TouchEvent {
--                    id: touch_id,
--                    phase: TouchPhase::Moved,
--                    position,
--                    predicted_position: predicted_pointer_position(&event, position),
--                    force: None,
--                    device: PointerDevice::Touch,
--                    time_stamp: event_time_stamp(&event),
--                }));
-+                this.dispatch_input(PlatformInput::Touch(
-+                    TouchEvent::new(touch_id, TouchPhase::Moved, position)
-+                        .with_predicted_position(predicted_pointer_position(&event, position))
-+                        .with_time_stamp(event_time_stamp(&event)),
-+                ));
-                 return;
-             }
- 
-diff --git a/gpui_platform_web/src/url_strategy.rs b/gpui_platform_web/src/url_strategy.rs
-index bf79e33..32e2633 100644
---- a/gpui_platform_web/src/url_strategy.rs
-+++ b/gpui_platform_web/src/url_strategy.rs
-@@ -148,12 +148,12 @@ impl WebWindowInner {
-     fn pop_route(&self) -> bool {
-         let start_position = BackGestureEvent::key_press_position(self.state.borrow().bounds.size);
-         let dispatch = |phase| {
--            let event = PlatformInput::BackGesture(BackGestureEvent {
-+            let event = PlatformInput::BackGesture(BackGestureEvent::new(
-                 phase,
-                 start_position,
--                progress: 0.,
--                source: BackGestureSource::Key,
--            });
-+                0.,
-+                BackGestureSource::Key,
-+            ));
-             self.with_callback(|callbacks| &mut callbacks.input, |input| input(event))
-         };
-         let claimed = dispatch(BackGesturePhase::Started).is_some_and(|result| result.default_prevented);
-diff --git a/gpui_platform_windows/src/pointer.rs b/gpui_platform_windows/src/pointer.rs
-index 2591d4c..3d2566c 100644
---- a/gpui_platform_windows/src/pointer.rs
-+++ b/gpui_platform_windows/src/pointer.rs
-@@ -239,15 +239,10 @@ impl Contact {
-         force: Option<f32>,
-         time_stamp: Option<Instant>,
-     ) -> TouchEvent {
--        TouchEvent {
--            id: self.touch,
--            phase,
--            position: self.position,
--            predicted_position: None,
--            force,
--            device: self.device,
--            time_stamp,
--        }
-+        TouchEvent::new(self.touch, phase, self.position)
-+            .with_force(force)
-+            .with_device(self.device)
-+            .with_time_stamp(time_stamp)
-     }
- }
- 
-@@ -680,10 +675,7 @@ mod tests {
-         for (name, pushes, expected) in rows {
-             let mut queue = TouchQueue::default();
-             for &(phase, deliverable) in pushes {
--                let event = TouchEvent {
--                    phase,
--                    ..TouchEvent::default()
--                };
-+                let event = TouchEvent::new(Default::default(), phase, Default::default());
-                 queue.push(event, deliverable);
-             }
-             let got: Vec<_> = std::iter::from_fn(|| queue.pop())
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index f73a029..1a6ec26 100644
+index e5aa14e..e7b7b4c 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -475,7 +475,11 @@ impl MouseEvent for TouchDragEvent {}
@@ -442,10 +58,10 @@ index f73a029..1a6ec26 100644
      /// of `size`, since back gestures are hit-tested: the left edge, mid-height, where an edge
      /// swipe would start. Every platform that sends key back presses uses it.
 diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
-index e57d2bd..65d2fcc 100644
+index 50f9a42..b634efc 100644
 --- a/gpui/src/interactive.rs
 +++ b/gpui/src/interactive.rs
-@@ -116,7 +116,11 @@ pub struct TouchId(pub u64);
+@@ -115,7 +115,11 @@ pub struct TouchId(pub u64);
  /// once, at [`TouchPhase::Started`], occlusion-aware; all subsequent events
  /// for the same [`TouchId`] are delivered to the elements under the starting
  /// position, even after the touch moves outside them.
@@ -457,8 +73,8 @@ index e57d2bd..65d2fcc 100644
  pub struct TouchEvent {
      /// Which touch this event belongs to.
      pub id: TouchId,
-@@ -148,6 +152,42 @@ pub struct TouchEvent {
-     pub time_stamp: Option<Instant>,
+@@ -155,6 +159,42 @@ pub struct TouchEvent {
+     pub device: PointerDevice,
  }
  
 +impl TouchEvent {
@@ -490,9 +106,9 @@ index e57d2bd..65d2fcc 100644
 +        self
 +    }
 +
-+    /// Sets [`Self::time_stamp`].
-+    pub fn with_time_stamp(mut self, time_stamp: Option<Instant>) -> Self {
-+        self.time_stamp = time_stamp;
++    /// Sets [`Self::timestamp`].
++    pub fn with_timestamp(mut self, timestamp: Option<Instant>) -> Self {
++        self.timestamp = timestamp;
 +        self
 +    }
 +}
@@ -500,3 +116,408 @@ index e57d2bd..65d2fcc 100644
  /// The kind of device behind a pointer event.
  #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
  pub enum PointerDevice {
+diff --git a/gpui_platform_ios/src/ios/events.rs b/gpui_platform_ios/src/ios/events.rs
+index 62316cc..4bf3d72 100644
+--- a/gpui_platform_ios/src/ios/events.rs
++++ b/gpui_platform_ios/src/ios/events.rs
+@@ -56,12 +56,12 @@ pub(super) fn back_event(
+         }
+         _ => return None,
+     };
+-    Some(BackGestureEvent {
++    Some(BackGestureEvent::new(
+         phase,
+         start_position,
+-        progress: progress as f32,
+-        source: BackGestureSource::EdgeSwipe,
+-    })
++        progress as f32,
++        BackGestureSource::EdgeSwipe,
++    ))
+ }
+ 
+ pub(super) fn touch_location_in_view(touch: &UITouch, view: &UIView) -> Point<Pixels> {
+diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
+index 3d93290..9452e7e 100644
+--- a/gpui_platform_ios/src/ios/window.rs
++++ b/gpui_platform_ios/src/ios/window.rs
+@@ -811,15 +811,10 @@ impl IosWindowState {
+         let position = touch_location_in_view(touch, &self.view);
+         self.mouse_position.set(position);
+         for (id, phase) in touches {
+-            let event = TouchEvent {
+-                id,
+-                phase,
+-                position,
+-                predicted_position: None,
+-                force: touch_force(touch),
+-                device: touch_device(touch),
+-                timestamp: touch_sampled_at(touch),
+-            };
++            let event = TouchEvent::new(id, phase, position)
++                .with_force(touch_force(touch))
++                .with_device(touch_device(touch))
++                .with_timestamp(touch_sampled_at(touch));
+             self.handle_keyboard_dismiss_touch(&event);
+             self.input_callback
+                 .with(|callback| callback(PlatformInput::Touch(event)));
+@@ -934,12 +929,12 @@ impl IosWindowState {
+         let claimed = self
+             .input_callback
+             .with(|callback| {
+-                callback(PlatformInput::BackGesture(BackGestureEvent {
+-                    phase: BackGesturePhase::Started,
++                callback(PlatformInput::BackGesture(BackGestureEvent::new(
++                    BackGesturePhase::Started,
+                     start_position,
+-                    progress: 0.,
+-                    source: BackGestureSource::EdgeSwipe,
+-                }))
++                    0.,
++                    BackGestureSource::EdgeSwipe,
++                )))
+             })
+             .is_some_and(|result| result.default_prevented);
+         self.back_gesture_start
+diff --git a/gpui_platform_linux/src/linux.rs b/gpui_platform_linux/src/linux.rs
+index 6a5a162..194a67a 100644
+--- a/gpui_platform_linux/src/linux.rs
++++ b/gpui_platform_linux/src/linux.rs
+@@ -57,10 +57,7 @@ mod tests {
+     #[test]
+     fn blocked_window_input() {
+         let touch = |phase| {
+-            PlatformInput::Touch(TouchEvent {
+-                phase,
+-                ..TouchEvent::default()
+-            })
++            PlatformInput::Touch(TouchEvent::new(Default::default(), phase, Default::default()))
+         };
+         let rows = [
+             ("a touch ends", touch(TouchPhase::Ended), true),
+diff --git a/gpui_platform_linux/src/linux/wayland/touch.rs b/gpui_platform_linux/src/linux/wayland/touch.rs
+index b2c6607..1419fdf 100644
+--- a/gpui_platform_linux/src/linux/wayland/touch.rs
++++ b/gpui_platform_linux/src/linux/wayland/touch.rs
+@@ -12,7 +12,7 @@
+ 
+ use std::time::Instant;
+ 
+-use gpui::{Pixels, Point, PointerDevice, TouchEvent, TouchId, TouchPhase};
++use gpui::{Pixels, Point, TouchEvent, TouchId, TouchPhase};
+ use gpui_util::collections::FxHashMap;
+ 
+ /// One `wl_touch` event that moves a touch point. `frame` groups events but winit (and GTK, under Flutter) delivers
+@@ -75,15 +75,7 @@ impl<S: Clone> Touches<S> {
+         let touch = |point: &TouchPoint<S>, phase| {
+             (
+                 point.surface.clone(),
+-                TouchEvent {
+-                    id: point.touch_id,
+-                    phase,
+-                    position: point.location,
+-                    predicted_position: None,
+-                    force: None,
+-                    device: PointerDevice::Touch,
+-                    timestamp,
+-                },
++                TouchEvent::new(point.touch_id, phase, point.location).with_timestamp(timestamp),
+             )
+         };
+         match event {
+@@ -255,7 +247,7 @@ mod tests {
+             let expected: Vec<_> = expected
+                 .iter()
+                 .map(|&(surface, id, phase, x, y)| {
+-                    (surface, id, phase, at(x, y), PointerDevice::Touch)
++                    (surface, id, phase, at(x, y), gpui::PointerDevice::Touch)
+                 })
+                 .collect();
+             assert_eq!(out, expected, "{name}");
+diff --git a/gpui_platform_linux/src/linux/x11/event.rs b/gpui_platform_linux/src/linux/x11/event.rs
+index 1ac02b9..2de6700 100644
+--- a/gpui_platform_linux/src/linux/x11/event.rs
++++ b/gpui_platform_linux/src/linux/x11/event.rs
+@@ -5,8 +5,7 @@ use x11rb::protocol::{
+ 
+ use crate::linux::clock::Clock;
+ use gpui::{
+-    Modifiers, MouseButton, NavigationDirection, PointerDevice, TouchEvent, TouchId, TouchPhase,
+-    point, px,
++    Modifiers, MouseButton, NavigationDirection, TouchEvent, TouchId, TouchPhase, point, px,
+ };
+ 
+ pub(crate) enum ButtonOrScroll {
+@@ -144,20 +143,16 @@ pub(crate) fn touch_from_xinput(
+     let (_, phase) = XI2_TOUCH_PHASES
+         .iter()
+         .find(|(event_type, _)| *event_type == event.event_type)?;
+-    Some(TouchEvent {
+-        id: TouchId(u64::from(event.detail)),
+-        phase: *phase,
+-        // Converted as client.rs converts pointer positions, so touch and mouse agree.
+-        position: point(
+-            px(event.event_x as f32 / u16::MAX as f32 / scale_factor),
+-            px(event.event_y as f32 / u16::MAX as f32 / scale_factor),
+-        ),
+-        predicted_position: None,
+-        // winit leaves force a TODO: XI2 reports pressure only as a per-device valuator.
+-        force: None,
+-        device: PointerDevice::Touch,
+-        timestamp: clock.at(event.time),
+-    })
++    // Converted as client.rs converts pointer positions, so touch and mouse agree.
++    let position = point(
++        px(event.event_x as f32 / u16::MAX as f32 / scale_factor),
++        px(event.event_y as f32 / u16::MAX as f32 / scale_factor),
++    );
++    // No force: winit leaves it a TODO, XI2 reports pressure only as a per-device valuator.
++    Some(
++        TouchEvent::new(TouchId(u64::from(event.detail)), *phase, position)
++            .with_timestamp(clock.at(event.time)),
++    )
+ }
+ 
+ pub(crate) fn get_valuator_axis_index(
+@@ -432,14 +427,9 @@ mod tests {
+         ];
+         for (name, row, scale_factor, expected) in rows {
+             let touch = touch_from_xinput(&row.event(), scale_factor, clock);
+-            let expected = expected.map(|(id, phase, x, y, age)| TouchEvent {
+-                id: TouchId(id),
+-                phase,
+-                position: point(px(x), px(y)),
+-                predicted_position: None,
+-                force: None,
+-                device: PointerDevice::Touch,
+-                timestamp: Some(clock.now - Duration::from_millis(age)),
++            let expected = expected.map(|(id, phase, x, y, age)| {
++                TouchEvent::new(TouchId(id), phase, point(px(x), px(y)))
++                    .with_timestamp(Some(clock.now - Duration::from_millis(age)))
+             });
+             // TouchEvent has no PartialEq; its Debug form shows every field.
+             assert_eq!(format!("{touch:?}"), format!("{expected:?}"), "{name}");
+diff --git a/gpui_platform_macos/src/window/touch.rs b/gpui_platform_macos/src/window/touch.rs
+index b9e14b9..34a9aaa 100644
+--- a/gpui_platform_macos/src/window/touch.rs
++++ b/gpui_platform_macos/src/window/touch.rs
+@@ -535,10 +535,7 @@ mod tests {
+         for (name, pushes, expected) in rows {
+             let mut queue = TouchQueue::default();
+             for &(phase, deliverable) in pushes {
+-                let event = TouchEvent {
+-                    phase,
+-                    ..TouchEvent::default()
+-                };
++                let event = TouchEvent::new(Default::default(), phase, Default::default());
+                 queue.push(event, deliverable);
+             }
+             let got: Vec<_> = std::iter::from_fn(|| queue.pop())
+diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
+index 5bd3b12..d65ea21 100644
+--- a/gpui_platform_macos/src/window/touch_recognizer.rs
++++ b/gpui_platform_macos/src/window/touch_recognizer.rs
+@@ -11,7 +11,7 @@ use super::{
+     touch::{BEGAN, CANCELLED, CHANGED, ENDED, Left, MOVED, RecognizerState, TOUCHING, next_state},
+     window_state_if_set,
+ };
+-use gpui::{PlatformInput, PointerDevice, TouchEvent, TouchPhase, point, px};
++use gpui::{PlatformInput, TouchEvent, TouchPhase, point, px};
+ use gpui_platform_apple::process_info::uptime_instant;
+ use objc2::{
+     class, msg_send,
+@@ -115,15 +115,7 @@ fn touch_event(
+     (id, phase, position): (gpui::TouchId, TouchPhase, gpui::Point<gpui::Pixels>),
+     timestamp: Option<Instant>,
+ ) -> TouchEvent {
+-    TouchEvent {
+-        id,
+-        phase,
+-        position,
+-        predicted_position: None,
+-        force: None,
+-        device: PointerDevice::Touch,
+-        timestamp,
+-    }
++    TouchEvent::new(id, phase, position).with_timestamp(timestamp)
+ }
+ 
+ /// One `touches…WithEvent:` callback, `CALLBACK` the `NSTouchPhase` bit it handles (`TouchIds::track_callback`
+@@ -142,7 +134,7 @@ extern "C" fn handle_touches<const CALLBACK: NSUInteger>(
+             return;
+         };
+         // `NSEvent.timestamp` counts seconds since boot, as Flutter's macOS embedder reads it (`uptime_instant`).
+-        let time_stamp = uptime_instant(msg_send![native_event, timestamp]);
++        let timestamp = uptime_instant(msg_send![native_event, timestamp]);
+         let changed: *mut AnyObject =
+             msg_send![native_event, touchesMatchingPhase: CHANGED, inView: view];
+         let changed: *mut AnyObject = msg_send![changed, allObjects];
+diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
+index 038860e..6663dbf 100644
+--- a/gpui_platform_web/src/events.rs
++++ b/gpui_platform_web/src/events.rs
+@@ -5,8 +5,8 @@ use gpui::{
+     Capslock, ClipboardEntry, ClipboardItem, ClipboardString, DispatchEventResult, Image,
+     ImageFormat, Instant, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent,
+     MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, NavigationDirection,
+-    Pixels, PlatformInput, Point, PointerDevice, ScrollDelta, ScrollEvent, ScrollSource,
+-    TouchEvent, TouchId, TouchPhase, point, px,
++    Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchEvent, TouchId,
++    TouchPhase, point, px,
+ };
+ use wasm_bindgen::prelude::*;
+ 
+@@ -303,15 +303,10 @@ impl WebWindowInner {
+                     this.touch_tap_candidate
+                         .set(Some((event.pointer_id(), position)));
+                 }
+-                this.dispatch_input(PlatformInput::Touch(TouchEvent {
+-                    id: touch_id,
+-                    phase: TouchPhase::Started,
+-                    position,
+-                    predicted_position: None,
+-                    force: None,
+-                    timestamp: event_sampled_at(&event),
+-                    device: PointerDevice::Touch,
+-                }));
++                this.dispatch_input(PlatformInput::Touch(
++                    TouchEvent::new(touch_id, TouchPhase::Started, position)
++                        .with_timestamp(event_sampled_at(&event)),
++                ));
+                 // Keyboard and IME focus intentionally do not change here:
+                 // whether this touch is a tap or a pan is only known at
+                 // release, and only a tap may affect them (see
+@@ -378,15 +373,10 @@ impl WebWindowInner {
+                 // A recognized tap is dispatched synchronously inside this
+                 // call, so the text-input check below sees the state the tap
+                 // produced.
+-                let dispatch_result = this.dispatch_input(PlatformInput::Touch(TouchEvent {
+-                    id: touch_id,
+-                    phase: TouchPhase::Ended,
+-                    position,
+-                    predicted_position: None,
+-                    force: None,
+-                    timestamp: event_sampled_at(&event),
+-                    device: PointerDevice::Touch,
+-                }));
++                let dispatch_result = this.dispatch_input(PlatformInput::Touch(
++                    TouchEvent::new(touch_id, TouchPhase::Ended, position)
++                        .with_timestamp(event_sampled_at(&event)),
++                ));
+ 
+                 // A keyboard opening or closing mid-gesture reflows the
+                 // layout, so the release position no longer refers to the
+@@ -496,15 +486,14 @@ impl WebWindowInner {
+                 {
+                     this.touch_tap_candidate.set(None);
+                 }
+-                this.dispatch_input(PlatformInput::Touch(TouchEvent {
+-                    id: touch_id,
+-                    phase: TouchPhase::Cancelled,
+-                    position: pointer_position_in_element(&event),
+-                    predicted_position: None,
+-                    force: None,
+-                    timestamp: event_sampled_at(&event),
+-                    device: PointerDevice::Touch,
+-                }));
++                this.dispatch_input(PlatformInput::Touch(
++                    TouchEvent::new(
++                        touch_id,
++                        TouchPhase::Cancelled,
++                        pointer_position_in_element(&event),
++                    )
++                    .with_timestamp(event_sampled_at(&event)),
++                ));
+             } else {
+                 this.pressed_button.set(None);
+             }
+@@ -630,15 +619,11 @@ impl WebWindowInner {
+                 {
+                     this.touch_tap_candidate.set(None);
+                 }
+-                this.dispatch_input(PlatformInput::Touch(TouchEvent {
+-                    id: touch_id,
+-                    phase: TouchPhase::Moved,
+-                    position,
+-                    predicted_position: predicted_pointer_position(&event, position),
+-                    force: None,
+-                    timestamp: event_sampled_at(&event),
+-                    device: PointerDevice::Touch,
+-                }));
++                this.dispatch_input(PlatformInput::Touch(
++                    TouchEvent::new(touch_id, TouchPhase::Moved, position)
++                        .with_predicted_position(predicted_pointer_position(&event, position))
++                        .with_timestamp(event_sampled_at(&event)),
++                ));
+                 return;
+             }
+ 
+@@ -1333,7 +1318,10 @@ pub(crate) fn is_mac_platform(os: gpui::OperatingSystem) -> bool {
+ 
+ /// Flutter's `operatingSystem == iOs || android` test (text_editing.rs).
+ pub(crate) fn is_mobile(os: gpui::OperatingSystem) -> bool {
+-    matches!(os, gpui::OperatingSystem::Ios | gpui::OperatingSystem::Android)
++    matches!(
++        os,
++        gpui::OperatingSystem::Ios | gpui::OperatingSystem::Android
++    )
+ }
+ 
+ pub(crate) fn platform_info(browser_window: &web_sys::Window) -> gpui::PlatformInfo {
+diff --git a/gpui_platform_web/src/url_strategy.rs b/gpui_platform_web/src/url_strategy.rs
+index bf79e33..32e2633 100644
+--- a/gpui_platform_web/src/url_strategy.rs
++++ b/gpui_platform_web/src/url_strategy.rs
+@@ -148,12 +148,12 @@ impl WebWindowInner {
+     fn pop_route(&self) -> bool {
+         let start_position = BackGestureEvent::key_press_position(self.state.borrow().bounds.size);
+         let dispatch = |phase| {
+-            let event = PlatformInput::BackGesture(BackGestureEvent {
++            let event = PlatformInput::BackGesture(BackGestureEvent::new(
+                 phase,
+                 start_position,
+-                progress: 0.,
+-                source: BackGestureSource::Key,
+-            });
++                0.,
++                BackGestureSource::Key,
++            ));
+             self.with_callback(|callbacks| &mut callbacks.input, |input| input(event))
+         };
+         let claimed = dispatch(BackGesturePhase::Started).is_some_and(|result| result.default_prevented);
+diff --git a/gpui_platform_windows/src/pointer.rs b/gpui_platform_windows/src/pointer.rs
+index a10c2df..6c593e8 100644
+--- a/gpui_platform_windows/src/pointer.rs
++++ b/gpui_platform_windows/src/pointer.rs
+@@ -239,15 +239,10 @@ impl Contact {
+         force: Option<f32>,
+         timestamp: Option<Instant>,
+     ) -> TouchEvent {
+-        TouchEvent {
+-            id: self.touch,
+-            phase,
+-            position: self.position,
+-            predicted_position: None,
+-            force,
+-            device: self.device,
+-            timestamp,
+-        }
++        TouchEvent::new(self.touch, phase, self.position)
++            .with_force(force)
++            .with_device(self.device)
++            .with_timestamp(timestamp)
+     }
+ }
+ 
+@@ -680,10 +675,7 @@ mod tests {
+         for (name, pushes, expected) in rows {
+             let mut queue = TouchQueue::default();
+             for &(phase, deliverable) in pushes {
+-                let event = TouchEvent {
+-                    phase,
+-                    ..TouchEvent::default()
+-                };
++                let event = TouchEvent::new(Default::default(), phase, Default::default());
+                 queue.push(event, deliverable);
+             }
+             let got: Vec<_> = std::iter::from_fn(|| queue.pop())

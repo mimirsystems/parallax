@@ -27,7 +27,7 @@ One finger behaves as before: its tables are unchanged. Two rows of `pinch_tests
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 4ab6420..fa8195e 100644
+index c56eeeb..f267592 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
 @@ -28,7 +28,7 @@ use crate::{
@@ -39,7 +39,7 @@ index 4ab6420..fa8195e 100644
      WindowControlArea, point, px, size,
  };
  use crate::{Along as _, Axis, ScrollerId};
-@@ -2734,7 +2734,7 @@ impl Interactivity {
+@@ -2746,7 +2746,7 @@ impl Interactivity {
                              if let Some(long_press_tooltip_active) =
                                  element_state.long_press_tooltip_active.as_ref()
                              {
@@ -48,7 +48,7 @@ index 4ab6420..fa8195e 100644
                              }
                              element_state.active_tooltip.take();
                          }
-@@ -2866,6 +2866,7 @@ impl Interactivity {
+@@ -2878,6 +2878,7 @@ impl Interactivity {
                  .max(&Default::default());
              // Clamp scroll offset in case scroll max is smaller now (e.g., if children
              // were removed or the bounds became larger).
@@ -56,7 +56,7 @@ index 4ab6420..fa8195e 100644
              let mut scroll_offset = scroll_offset.borrow_mut();
              let scroll_offset = &mut *scroll_offset;
  
-@@ -2908,7 +2909,7 @@ impl Interactivity {
+@@ -2920,7 +2921,7 @@ impl Interactivity {
                      *moving = axis.is_moving();
                      animating |= axis.is_animating();
                      if *offset > px(0.) || *offset < -max {
@@ -65,15 +65,15 @@ index 4ab6420..fa8195e 100644
                      }
                  }
                  if animating {
-@@ -3261,11 +3262,14 @@ impl Interactivity {
+@@ -3275,11 +3276,14 @@ impl Interactivity {
          } else if handles_gestures || pinch_owner.is_some() {
              let (hitbox, pinch_owner) = (hitbox.clone(), pinch_owner.clone());
              let overscroll_position = self.overscroll_position.clone();
 -            // A scroll container's axes: its pan accepts only on them.
--            let scroll_axes = self
--                .scroll_offset
--                .is_some()
--                .then_some((overflow.x == Overflow::Scroll, overflow.y == Overflow::Scroll));
+-            let scroll_axes = self.scroll_offset.is_some().then_some((
+-                overflow.x == Overflow::Scroll,
+-                overflow.y == Overflow::Scroll,
+-            ));
 +            // A scroll container, and its axes: its pan accepts only on them.
 +            let container = (self.scroll_offset.as_ref()).map(|offset| {
 +                let axes = overflow.map(|overflow| overflow == Overflow::Scroll);
@@ -85,7 +85,7 @@ index 4ab6420..fa8195e 100644
              window.on_mouse_event(move |event: &TouchEvent, phase, window, _| {
                  if phase == DispatchPhase::Bubble
                      && event.phase == TouchPhase::Started
-@@ -3275,14 +3279,17 @@ impl Interactivity {
+@@ -3289,14 +3293,17 @@ impl Interactivity {
                          Some(owner) => window.join_pinch(event.id, owner),
                          None => window.leave_touch_to_gestures(event.id),
                      }
@@ -110,7 +110,7 @@ index 4ab6420..fa8195e 100644
                      }
                  }
              })
-@@ -4016,7 +4023,12 @@ impl Interactivity {
+@@ -4050,7 +4057,12 @@ impl Interactivity {
                      if *scroll_offset != old_scroll_offset {
                          cx.notify(current_view);
                      }
@@ -124,7 +124,7 @@ index 4ab6420..fa8195e 100644
                      // Scroll chaining (reveal.rs): the innermost view that moved within its range on the
                      // scroll's main axis takes it; one at its edge (or only overscrolling) leaves it to the views
                      // around it.
-@@ -4283,7 +4295,7 @@ pub struct InteractiveElementState {
+@@ -4320,7 +4332,7 @@ pub struct InteractiveElementState {
      /// The bounds of the element's hitbox in the latest prepaint, used to check whether a pending
      /// or visible tooltip is still hovered after the element has moved.
      tooltip_source_bounds: Option<Rc<Cell<Bounds<Pixels>>>>,
@@ -133,7 +133,7 @@ index 4ab6420..fa8195e 100644
  }
  
  /// Whether or not the element or a group that contains it is clicked by the mouse.
-@@ -4375,7 +4387,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
+@@ -4412,7 +4424,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
      build_tooltip: Rc<dyn Fn(&mut Window, &mut App) -> Option<(AnyView, bool)>>,
      check_is_hovered: Rc<dyn Fn(&Window) -> bool>,
      check_is_hovered_during_prepaint: Rc<dyn Fn(&Window) -> bool>,
@@ -142,7 +142,7 @@ index 4ab6420..fa8195e 100644
      show_delay: Option<Duration>,
      window: &mut Window,
  ) {
-@@ -4431,14 +4443,15 @@ pub(crate) fn register_tooltip_mouse_handlers(
+@@ -4468,14 +4480,15 @@ pub(crate) fn register_tooltip_mouse_handlers(
                          window,
                          cx,
                      ) {
@@ -160,7 +160,7 @@ index 4ab6420..fa8195e 100644
                      clear_active_tooltip(&active_tooltip, window);
                      cx.stop_propagation();
                  }
-@@ -4583,11 +4596,14 @@ fn handle_tooltip_mouse_move(
+@@ -4620,11 +4633,14 @@ fn handle_tooltip_mouse_move(
      }
  }
  
@@ -176,7 +176,7 @@ index 4ab6420..fa8195e 100644
      window: &mut Window,
      cx: &mut App,
  ) -> bool {
-@@ -4601,7 +4617,7 @@ fn show_tooltip(
+@@ -4638,7 +4654,7 @@ fn show_tooltip(
                  check_visible_and_update: Rc::new(move |tooltip_bounds, window, cx| {
                      if long_press_tooltip_active
                          .as_ref()
@@ -186,10 +186,10 @@ index 4ab6420..fa8195e 100644
                          return true;
                      }
 diff --git a/gpui/src/elements/list.rs b/gpui/src/elements/list.rs
-index 8267bb3..117c78f 100644
+index 135f0f3..850be47 100644
 --- a/gpui/src/elements/list.rs
 +++ b/gpui/src/elements/list.rs
-@@ -914,6 +914,7 @@ impl StateInner {
+@@ -954,6 +954,7 @@ impl StateInner {
          height: Pixels,
          delta: Point<Pixels>,
          event_delta: Point<Pixels>,
@@ -197,7 +197,7 @@ index 8267bb3..117c78f 100644
          current_view: EntityId,
          window: &mut Window,
          cx: &mut App,
-@@ -946,7 +947,7 @@ impl StateInner {
+@@ -986,7 +987,7 @@ impl StateInner {
          cx.notify(current_view);
          let [old, new] = [old_scroll_top, new_scroll_top].map(|top| point(px(0.), -top));
          let max = point(px(0.), scroll_max);
@@ -206,7 +206,7 @@ index 8267bb3..117c78f 100644
          super::reveal::moved_within(event_delta, old, new, max)
      }
  
-@@ -1682,7 +1683,7 @@ impl Element for List {
+@@ -1734,7 +1735,7 @@ impl Element for List {
          if overscroll != Overscroll::None {
              state.correct_overscroll(bounds, &tuning, window.scale_factor(), now);
              if state.overscroll.past_edge != px(0.) {
@@ -215,7 +215,7 @@ index 8267bb3..117c78f 100644
              }
          }
          drop(state_ref);
-@@ -1738,9 +1739,9 @@ impl Element for List {
+@@ -1790,9 +1791,9 @@ impl Element for List {
              {
                  window.leave_touch_to_gestures(event.id);
                  if touched.0.borrow().overscroll.position.holds_touch() {
@@ -227,7 +227,7 @@ index 8267bb3..117c78f 100644
              }
          });
          let scrolled = self.state.clone();
-@@ -1793,6 +1794,7 @@ impl Element for List {
+@@ -1845,6 +1846,7 @@ impl Element for List {
                      height,
                      pixel_delta,
                      event.delta.pixel_delta(px(20.)),
@@ -249,19 +249,22 @@ index f1aef94..498bcb1 100644
      }
  
 diff --git a/gpui/src/elements/text.rs b/gpui/src/elements/text.rs
-index efa612e..8dbfafa 100644
+index 2ec536e..bc4ede6 100644
 --- a/gpui/src/elements/text.rs
 +++ b/gpui/src/elements/text.rs
-@@ -2,7 +2,7 @@ use crate::{
+@@ -2,8 +2,9 @@ use crate::{
      ActiveTooltip, AnyView, App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId,
      HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
-     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextOverflow,
--    TextRun, TextStyle, TooltipId, TruncateFrom, WhiteSpace, Window, WrappedLine,
-+    TextRun, TextStyle, TooltipId, TooltipLongPress, TruncateFrom, WhiteSpace, Window, WrappedLine,
-     WrappedLineLayout, register_tooltip_mouse_handlers, set_tooltip_on_window,
+     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextAlign,
+-    TextOverflow, TextRun, TextStyle, TooltipId, TruncateFrom, WhiteSpace, Window, WrapAffinity,
+-    WrappedLine, WrappedLineLayout, register_tooltip_mouse_handlers, set_tooltip_on_window,
++    TextOverflow, TextRun, TextStyle, TooltipId, TooltipLongPress, TruncateFrom, WhiteSpace,
++    Window, WrapAffinity, WrappedLine, WrappedLineLayout, register_tooltip_mouse_handlers,
++    set_tooltip_on_window,
  };
  use anyhow::Context as _;
-@@ -1107,7 +1107,7 @@ pub struct InteractiveTextState {
+ use gpui_util::ResultExt;
+@@ -1125,7 +1126,7 @@ pub struct InteractiveTextState {
      mouse_down_index: Rc<Cell<Option<usize>>>,
      hovered_index: Rc<Cell<Option<usize>>>,
      active_tooltip: Rc<RefCell<Option<ActiveTooltip>>>,
@@ -270,7 +273,7 @@ index efa612e..8dbfafa 100644
  }
  
  /// InteractiveTest is a wrapper around StyledText that adds mouse interactions.
-@@ -1215,7 +1215,7 @@ impl Element for InteractiveText {
+@@ -1233,7 +1234,7 @@ impl Element for InteractiveText {
                              set_tooltip_on_window(&interactive_state.active_tooltip, window);
                      } else {
                          // If there is no longer a tooltip builder, remove the active tooltip.
@@ -280,10 +283,10 @@ index efa612e..8dbfafa 100644
                      }
                  }
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 5e33be5..3674a59 100644
+index 9008033..5974c51 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -30,21 +30,27 @@ use gpui_scheduler::Instant;
+@@ -30,25 +30,31 @@ use gpui_scheduler::Instant;
  use smallvec::SmallVec;
  
  use crate::{
@@ -308,7 +311,6 @@ index 5e33be5..3674a59 100644
  pub(crate) use native_view::{Contest, NativeViewTouch, NativeViewTouches};
  mod pinch;
  pub mod scale;
--pub(crate) use pinch::{PinchArena, PinchChange};
 +pub(crate) use pinch::{PinchArenas, PinchChange};
 +mod touch_gesture;
 +pub(crate) use touch_gesture::{GestureId, ScrollersUnderTouch, TouchClaim, TouchSource};
@@ -316,6 +318,11 @@ index 5e33be5..3674a59 100644
  mod vertical_drag_use;
  pub use vertical_drag_use::VerticalDragsContentUses;
  pub(crate) use vertical_drag_use::note_vertical_scroll_room;
+ pub use pinch::TouchPinch;
+-pub(crate) use pinch::{PinchArena, PinchChange};
+ 
+ const SCROLL_EVENT_SEPARATION: Duration = Duration::from_millis(28);
+ 
 @@ -175,6 +181,9 @@ pub struct GestureTuning {
      /// edge, unless a container sets its own
      /// ([`StatefulInteractiveElement::overscroll`](crate::StatefulInteractiveElement::overscroll)).
@@ -472,16 +479,16 @@ index 5e33be5..3674a59 100644
      last_position: Point<Pixels>,
      /// The position pan output has scrolled to so far. While panning this
      /// may run ahead of the raw touch by the event's predicted position;
-@@ -785,7 +811,7 @@ struct ActiveTouch {
-     /// Retained across stationary samples so prediction corrections cannot
-     /// reverse a pan when integer browser coordinates repeat.
+@@ -787,7 +813,7 @@ struct ActiveTouch {
      last_movement: Point<Pixels>,
+     /// Samples at [`TouchEvent::timestamp`] when the platform reports it, at
+     /// dispatch time otherwise.
 -    velocity_tracker: VelocityTracker,
 +    pointers: DragPointers,
      /// That of the fling it caught, while the finger keeps it up.
      streak: Option<FlingStreak>,
  }
-@@ -803,8 +829,6 @@ struct CompletedTap {
+@@ -805,8 +831,6 @@ struct CompletedTap {
  /// frame simply resumes further along the same curve. The fling ends on the
  /// first tick its simulation is done at, as Flutter's ballistic scroll does.
  struct Momentum {
@@ -490,7 +497,7 @@ index 5e33be5..3674a59 100644
      /// Where the pan started; synthesized scroll events keep hit-testing
      /// there so momentum stays with the container the gesture began on.
      position: Point<Pixels>,
-@@ -819,30 +843,47 @@ struct Momentum {
+@@ -821,30 +845,47 @@ struct Momentum {
      streak: Option<FlingStreak>,
  }
  
@@ -554,7 +561,7 @@ index 5e33be5..3674a59 100644
          }
      }
  
-@@ -852,96 +893,167 @@ impl TouchGestureRecognizer {
+@@ -854,97 +895,168 @@ impl TouchGestureRecognizer {
          self.tuning = tuning;
      }
  
@@ -570,18 +577,31 @@ index 5e33be5..3674a59 100644
 +    /// `now` is the executor's clock, so tests can drive time. `target` and
 +    /// `under` are what a touch that starts landed on.
 +    pub(crate) fn handle_touch(
-+        &mut self,
-+        event: &TouchEvent,
-+        now: Instant,
-+        target: TapTarget,
+         &mut self,
+         event: &TouchEvent,
+         now: Instant,
+         target: TapTarget,
+-    ) -> SmallVec<[(PointerDevice, RecognizedTouchGesture); 2]> {
+-        let flung_by = match event.phase {
+-            TouchPhase::Started => self.momentum.as_ref().map(|momentum| momentum.device),
+-            TouchPhase::Moved | TouchPhase::Ended | TouchPhase::Cancelled => None,
+-        };
+-        let mut gestures = self.handle_event_at(event, now, target).into_iter();
+-        // A touch that catches a fling closes the fling's scroll first.
+-        let fling_end = flung_by.and_then(|device| Some((device, gestures.next()?)));
+-        fling_end
+-            .into_iter()
+-            .chain(gestures.map(|gesture| (event.device, gesture)))
+-            .collect()
 +        under: ScrollersUnderTouch,
 +    ) -> SmallVec<[(TouchSource, RecognizedTouchGesture); 2]> {
 +        self.gestures
 +            .retain(|gesture| !matches!(gesture.state, TouchGestureState::Over));
-+        // Velocity samples are timed by the platform's event time, as Flutter's
-+        // trackers take `PointerEvent.timeStamp`; timers and deadlines stay on
-+        // `now`, the dispatch clock, as Flutter's run on its own timers.
-+        let sampled_at = event.time_stamp.unwrap_or(now);
++        // When the contact was sampled, for velocity estimation: the
++        // platform's timestamp, clamped so a skewed clock cannot put a sample
++        // in the future. The rest of the state machine (long-press deadlines,
++        // tap timing, when momentum starts) runs on dispatch time.
++        let sampled_at = event.timestamp.map_or(now, |timestamp| timestamp.min(now));
 +        match event.phase {
 +            TouchPhase::Started => self.start_touch(event, now, sampled_at, target, under),
 +            TouchPhase::Ended | TouchPhase::Cancelled if self.leaves_pan(event.id) => {
@@ -599,18 +619,14 @@ index 5e33be5..3674a59 100644
 +                    .collect()
 +            }
 +        }
-+    }
-+
+     }
+ 
 +    fn start_touch(
-         &mut self,
-         event: &TouchEvent,
-         now: Instant,
++        &mut self,
++        event: &TouchEvent,
++        now: Instant,
 +        sampled_at: Instant,
-         target: TapTarget,
--    ) -> SmallVec<[(PointerDevice, RecognizedTouchGesture); 2]> {
--        let flung_by = match event.phase {
--            TouchPhase::Started => self.momentum.as_ref().map(|momentum| momentum.device),
--            TouchPhase::Moved | TouchPhase::Ended | TouchPhase::Cancelled => None,
++        target: TapTarget,
 +        under: ScrollersUnderTouch,
 +    ) -> SmallVec<[(TouchSource, RecognizedTouchGesture); 2]> {
 +        let stopped = self.stop_flings(&under, sampled_at);
@@ -650,14 +666,7 @@ index 5e33be5..3674a59 100644
 +        let source = TouchSource {
 +            gesture: Some(GestureId(landed)),
 +            ..event.into()
-         };
--        let mut gestures = self.handle_event_at(event, now, target).into_iter();
--        // A touch that catches a fling closes the fling's scroll first.
--        let fling_end = flung_by.and_then(|device| Some((device, gestures.next()?)));
--        fling_end
--            .into_iter()
--            .chain(gestures.map(|gesture| (event.device, gesture)))
--            .collect()
++        };
 +        let state = if stopped.caught {
 +            // A touch that catches a fling is a drag from the
 +            // first pixel: waiting out the slop would freeze the
@@ -690,8 +699,8 @@ index 5e33be5..3674a59 100644
 +        };
 +        (self.gestures).push(TouchGesture::new(source, under, stopped.moved, state));
 +        recognized
-     }
- 
++    }
++
 +    /// [`Self::handle_touch`] of a touch that lands where nothing scrolls.
 +    #[cfg(test)]
 +    fn handle_event(
@@ -711,10 +720,11 @@ index 5e33be5..3674a59 100644
          now: Instant,
          target: TapTarget,
      ) -> SmallVec<[RecognizedTouchGesture; 2]> {
--        // Velocity samples are timed by the platform's event time, as Flutter's
--        // trackers take `PointerEvent.timeStamp`; timers and deadlines stay on
--        // `now`, the dispatch clock, as Flutter's run on its own timers.
--        let sampled_at = event.time_stamp.unwrap_or(now);
+-        // When the contact was sampled, for velocity estimation: the
+-        // platform's timestamp, clamped so a skewed clock cannot put a sample
+-        // in the future. The rest of the state machine (long-press deadlines,
+-        // tap timing, when momentum starts) runs on dispatch time.
+-        let sampled_at = event.timestamp.map_or(now, |timestamp| timestamp.min(now));
 -        let mut recognized = SmallVec::new();
 -        match event.phase {
 -            TouchPhase::Started => {
@@ -799,7 +809,7 @@ index 5e33be5..3674a59 100644
                  TouchGestureState::Pending {
                      mut touch,
                      deadline,
-@@ -949,16 +1061,14 @@ impl TouchGestureRecognizer {
+@@ -952,16 +1064,14 @@ impl TouchGestureRecognizer {
                      mut touch_drag,
                      pan_axes,
                      press_slop,
@@ -820,7 +830,7 @@ index 5e33be5..3674a59 100644
                          {
                              PressSlop::Exceeded
                          }
-@@ -967,7 +1077,7 @@ impl TouchGestureRecognizer {
+@@ -970,7 +1080,7 @@ impl TouchGestureRecognizer {
                      // A competing drag sees the move before the pan does, as
                      // the deeper recognizer's route runs first in Flutter: on
                      // a move both accept, the drag wins.
@@ -829,7 +839,7 @@ index 5e33be5..3674a59 100644
                      let drag_competes = match touch_drag {
                          TouchDragOffer::Offered(arena) => arena.is_competing(),
                          TouchDragOffer::NotOffered => false,
-@@ -979,14 +1089,16 @@ impl TouchGestureRecognizer {
+@@ -982,14 +1092,16 @@ impl TouchGestureRecognizer {
                      };
                      if let Some(kind) = drag_won {
                          let start = TouchDragStart::PastSlop(kind);
@@ -848,7 +858,7 @@ index 5e33be5..3674a59 100644
                          // Carry the full movement so far into the first scroll
                          // step: the content catches up to the finger instead
                          // of losing the slop distance.
-@@ -1001,56 +1113,60 @@ impl TouchGestureRecognizer {
+@@ -1004,56 +1116,60 @@ impl TouchGestureRecognizer {
                              lock_delta_to_axis(&mut delta, axis);
                          }
                          touch.emitted_position = target;
@@ -929,7 +939,7 @@ index 5e33be5..3674a59 100644
                          delta = target - touch.emitted_position;
                          lock_delta_to_axis(&mut delta, axis);
                          if movements_oppose(delta, touch.last_movement) {
-@@ -1059,49 +1175,54 @@ impl TouchGestureRecognizer {
+@@ -1062,54 +1178,54 @@ impl TouchGestureRecognizer {
                          }
                      }
                      touch.emitted_position = target;
@@ -967,7 +977,12 @@ index 5e33be5..3674a59 100644
 -                    self.state = TouchGestureState::TouchDragging { touch, start };
 +                    TouchGestureState::TouchDragging { touch, start }
                  }
--                other => self.state = other,
+-                other @ (TouchGestureState::Idle
+-                | TouchGestureState::Pending { .. }
+-                | TouchGestureState::Panning { .. }
+-                | TouchGestureState::Caught(_)
+-                | TouchGestureState::LongPressing(_)
+-                | TouchGestureState::TouchDragging(_)) => self.state = other,
 +                over @ (TouchGestureState::Over | TouchGestureState::Flinging(_)) => over,
              },
 -            TouchPhase::Ended => match mem::replace(&mut self.state, TouchGestureState::Idle) {
@@ -997,7 +1012,7 @@ index 5e33be5..3674a59 100644
                      // Ported from flutter/flutter packages/flutter/lib/src/gestures/multitap.dart
                      // @ 3.50.1 (ae9b586f34a8443573f82ef57c3bf914a908cbf7)
                      // (DoubleTapGestureRecognizer.addAllowedPointer, _TapTracker).
-@@ -1112,28 +1233,33 @@ impl TouchGestureRecognizer {
+@@ -1120,28 +1236,33 @@ impl TouchGestureRecognizer {
                      // intermittently), start a new sequence. So does a tap on
                      // another target: Flutter's recognizer only sees its own
                      // widget's pointers.
@@ -1039,7 +1054,7 @@ index 5e33be5..3674a59 100644
                          down: MouseDownEvent {
                              button: MouseButton::Left,
                              position: event.position,
-@@ -1148,16 +1274,18 @@ impl TouchGestureRecognizer {
+@@ -1156,16 +1277,18 @@ impl TouchGestureRecognizer {
                              click_count: tap_count,
                          },
                      });
@@ -1061,7 +1076,7 @@ index 5e33be5..3674a59 100644
                      // The release deliberately contributes no velocity
                      // sample: it usually repeats the last movement's position
                      // with a later timestamp, which would dilute the
-@@ -1167,36 +1295,43 @@ impl TouchGestureRecognizer {
+@@ -1175,36 +1298,43 @@ impl TouchGestureRecognizer {
                      let VelocityEstimate {
                          pixels_per_second: mut velocity,
                          mut offset,
@@ -1115,7 +1130,7 @@ index 5e33be5..3674a59 100644
                              let total_distance = simulation.x(f64::INFINITY) as f32;
                              // Prediction may have left the content ahead of
                              // the raw release position. Emitting that
-@@ -1214,8 +1349,7 @@ impl TouchGestureRecognizer {
+@@ -1222,8 +1352,7 @@ impl TouchGestureRecognizer {
                              } else {
                                  0.
                              };
@@ -1125,7 +1140,7 @@ index 5e33be5..3674a59 100644
                                  position: touch.start_position,
                                  direction,
                                  simulation,
-@@ -1225,95 +1359,90 @@ impl TouchGestureRecognizer {
+@@ -1233,105 +1362,90 @@ impl TouchGestureRecognizer {
                              });
                          }
                      }
@@ -1158,7 +1173,12 @@ index 5e33be5..3674a59 100644
                      }));
 +                    TouchGestureState::Over
                  }
--                other => self.state = other,
+-                other @ (TouchGestureState::Idle
+-                | TouchGestureState::Pending { .. }
+-                | TouchGestureState::Panning { .. }
+-                | TouchGestureState::Caught(_)
+-                | TouchGestureState::LongPressing(_)
+-                | TouchGestureState::TouchDragging(_)) => self.state = other,
 +                over @ (TouchGestureState::Over | TouchGestureState::Flinging(_)) => over,
              },
 -            TouchPhase::Cancelled => match mem::replace(&mut self.state, TouchGestureState::Idle) {
@@ -1198,7 +1218,12 @@ index 5e33be5..3674a59 100644
                      }));
 +                    TouchGestureState::Over
                  }
--                other => self.state = other,
+-                other @ (TouchGestureState::Idle
+-                | TouchGestureState::Pending { .. }
+-                | TouchGestureState::Panning { .. }
+-                | TouchGestureState::Caught(_)
+-                | TouchGestureState::LongPressing(_)
+-                | TouchGestureState::TouchDragging(_)) => self.state = other,
 +                over @ (TouchGestureState::Over | TouchGestureState::Flinging(_)) => over,
              },
 -        }
@@ -1250,7 +1275,7 @@ index 5e33be5..3674a59 100644
          *long_press_offered = true;
          Some(RecognizedTouchGesture::LongPress(LongPressEvent {
              phase: TouchPhase::Started,
-@@ -1322,49 +1451,26 @@ impl TouchGestureRecognizer {
+@@ -1340,54 +1454,26 @@ impl TouchGestureRecognizer {
          }))
      }
  
@@ -1270,7 +1295,12 @@ index 5e33be5..3674a59 100644
 -                long_press_offered: true,
 -                ..
 -            } => TouchGestureState::LongPressing(touch),
--            other => other,
+-            other @ (TouchGestureState::Idle
+-            | TouchGestureState::Pending { .. }
+-            | TouchGestureState::Panning { .. }
+-            | TouchGestureState::Caught(_)
+-            | TouchGestureState::LongPressing(_)
+-            | TouchGestureState::TouchDragging(_)) => other,
          };
 -    }
 -
@@ -1285,10 +1315,6 @@ index 5e33be5..3674a59 100644
 -                    scroll_event(touch.start_position, Point::default(), TouchPhase::Started);
 -                self.state = TouchGestureState::Caught(touch);
 -                Some(RecognizedTouchGesture::Scroll(started))
--            }
--            other => {
--                self.state = other;
--                None
 +        match mem::replace(&mut gesture.state, TouchGestureState::Over) {
 +            TouchGestureState::Pending { touch, .. } => {
 +                let target = touch.target;
@@ -1301,6 +1327,10 @@ index 5e33be5..3674a59 100644
 +                };
 +                self.press_claimed(id, target);
              }
+-            other => {
+-                self.state = other;
+-                None
+-            }
 -        }
 -    }
 -
@@ -1317,7 +1347,7 @@ index 5e33be5..3674a59 100644
          }
      }
  
-@@ -1373,13 +1479,10 @@ impl TouchGestureRecognizer {
+@@ -1396,13 +1482,10 @@ impl TouchGestureRecognizer {
              touch,
              touch_drag: touch_drag @ TouchDragOffer::NotOffered,
              ..
@@ -1332,7 +1362,7 @@ index 5e33be5..3674a59 100644
          *touch_drag = TouchDragOffer::Offered(DragArena::default());
          Some(RecognizedTouchGesture::TouchDrag(TouchDragEvent {
              phase: TouchPhase::Started,
-@@ -1391,115 +1494,43 @@ impl TouchGestureRecognizer {
+@@ -1414,120 +1497,43 @@ impl TouchGestureRecognizer {
  
      /// While the offer is dispatched: per kind, the first (deepest) element
      /// to compete with it joins the arena, unless one claims the touch.
@@ -1366,10 +1396,20 @@ index 5e33be5..3674a59 100644
 -                touch,
 -                start: TouchDragStart::Down,
 -            },
--            other => other,
+-            other @ (TouchGestureState::Idle
+-            | TouchGestureState::Pending { .. }
+-            | TouchGestureState::Panning { .. }
+-            | TouchGestureState::Caught(_)
+-            | TouchGestureState::LongPressing(_)
+-            | TouchGestureState::TouchDragging(_)) => other,
 -        };
--    }
--
++impl Momentum {
++    fn velocity(&self, now: Instant) -> Point<f32> {
++        let elapsed = now.duration_since(self.started_at).as_secs_f64();
++        let speed = self.simulation.dx(elapsed) as f32;
++        point(self.direction.x * speed, self.direction.y * speed)
+     }
+ 
 -    pub(crate) fn has_momentum(&self) -> bool {
 -        self.momentum.is_some()
 -    }
@@ -1402,13 +1442,8 @@ index 5e33be5..3674a59 100644
 -        {
 -            touch.streak = None;
 -        }
-+impl Momentum {
-+    fn velocity(&self, now: Instant) -> Point<f32> {
-+        let elapsed = now.duration_since(self.started_at).as_secs_f64();
-+        let speed = self.simulation.dx(elapsed) as f32;
-+        point(self.direction.x * speed, self.direction.y * speed)
-     }
- 
+-    }
+-
 -    pub(crate) fn tick_momentum(
 -        &mut self,
 -        now: Instant,
@@ -1470,7 +1505,7 @@ index 5e33be5..3674a59 100644
      }
  }
  
-@@ -1520,6 +1551,9 @@ fn scroll_event(
+@@ -1548,6 +1554,9 @@ fn scroll_event(
  #[cfg(test)]
  pub(crate) mod recognizer_tests;
  
@@ -1480,21 +1515,64 @@ index 5e33be5..3674a59 100644
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -2211,7 +2245,12 @@ mod tests {
-                 recognizer.handle_event_at(&event, release_dispatched_at, None);
-             }
-             assert!(recognizer.has_momentum(), "{name}");
--            velocities.push((name, recognizer.fling_velocity(release_dispatched_at).y));
+@@ -2200,6 +2209,56 @@ mod tests {
+         }
+     }
+ 
++    /// Flutter's trackers take each event's `timeStamp`: a fling sampled every
++    /// 16 ms flings as fast however late the platform delivers the samples.
++    /// (row, dispatch delay of each event after its time stamp, in ms)
++    #[test]
++    fn velocity_follows_event_time_stamps_not_dispatch() {
++        let rows: [(&str, fn(u64) -> u64); 3] = [
++            ("dispatched as they happen", |_| 0),
++            ("dispatched at the next 33 ms frame", |ms| {
++                (33 - ms % 33) % 33
++            }),
++            ("dispatched 50 ms late", |_| 50),
++        ];
++        let mut velocities = Vec::new();
++        for (name, delay) in rows {
++            let mut recognizer = TouchGestureRecognizer::new(GestureTuning {
++                velocity_tracker: VelocityTrackerKind::LeastSquares,
++                ..GestureTuning::default()
++            });
++            let origin = Instant::now();
++            let at = |ms| origin + Duration::from_millis(ms);
++            let touch = TouchId(1);
++            let mut release_dispatched_at = origin;
++            for (ms, phase, y) in [
++                (0, TouchPhase::Started, 0.),
++                (16, TouchPhase::Moved, 40.),
++                (32, TouchPhase::Moved, 80.),
++                (48, TouchPhase::Moved, 120.),
++                (64, TouchPhase::Moved, 160.),
++                (80, TouchPhase::Moved, 200.),
++                (80, TouchPhase::Ended, 200.),
++            ] {
++                let event = touch_event(touch, phase, 0., y).with_timestamp(Some(at(ms)));
++                release_dispatched_at = at(ms + delay(ms));
++                recognizer.handle_event_at(&event, release_dispatched_at, None);
++            }
++            assert!(recognizer.has_momentum(), "{name}");
 +            velocities.push((
 +                name,
 +                recognizer
 +                    .fling_velocity(Some(GestureId(0)), release_dispatched_at)
 +                    .y,
 +            ));
-         }
-         let (_, expected) = velocities[0];
-         assert!((expected - 2500.).abs() < 1., "{expected} px/s");
-@@ -2245,10 +2284,8 @@ mod tests {
++        }
++        let (_, expected) = velocities[0];
++        assert!((expected - 2500.).abs() < 1., "{expected} px/s");
++        for (name, velocity) in velocities {
++            assert!((velocity - expected).abs() < 1., "{name}: {velocity} px/s");
++        }
++    }
++
+     /// A 20000 px/s flick flings at the tuning's `max_fling_velocity`:
+     /// (row, max fling velocity).
+     #[test]
+@@ -2225,10 +2284,8 @@ mod tests {
                  let at = now + Duration::from_millis(ms);
                  recognizer.handle_event_at(&touch_event(touch, phase, 0., y), at, None);
              }
@@ -1507,7 +1585,7 @@ index 5e33be5..3674a59 100644
              assert_eq!(speed, Some(max_fling_velocity.min(20000.)), "{name}");
          }
      }
-@@ -2491,7 +2528,7 @@ mod tests {
+@@ -2471,7 +2528,7 @@ mod tests {
      }
  
      #[test]
@@ -1516,7 +1594,7 @@ index 5e33be5..3674a59 100644
          let mut recognizer = TouchGestureRecognizer::new(GestureTuning::default());
          let now = Instant::now();
  
-@@ -2511,13 +2548,19 @@ mod tests {
+@@ -2491,13 +2548,19 @@ mod tests {
              now + Duration::from_millis(16),
              None,
          );
@@ -1538,7 +1616,88 @@ index 5e33be5..3674a59 100644
  
          // The first touch still resolves normally.
          let recognized = recognizer.handle_event_at(
-@@ -2675,7 +2718,7 @@ mod tests {
+@@ -2632,24 +2695,22 @@ mod tests {
+             ..touch_event(TouchId(1), phase, 50., 400. - 16. * step as f32)
+         };
+         let mut recognizer = TouchGestureRecognizer::new(GestureTuning::default());
+-        recognizer.handle_event_at(&event(TouchPhase::Started, 0), sampled(0));
++        recognizer.handle_event_at(&event(TouchPhase::Started, 0), sampled(0), None);
+         for step in 1..=6 {
+             let arrival = match step {
+                 2..=5 => sampled(5) + Duration::from_millis(2),
+                 _ => sampled(step) + Duration::from_millis(1),
+             };
+-            recognizer.handle_event_at(&event(TouchPhase::Moved, step), arrival);
++            recognizer.handle_event_at(&event(TouchPhase::Moved, step), arrival, None);
+         }
+-        recognizer.handle_event_at(
+-            &event(TouchPhase::Ended, 6),
+-            sampled(6) + Duration::from_millis(2),
+-        );
++        let released_at = sampled(6) + Duration::from_millis(2);
++        recognizer.handle_event_at(&event(TouchPhase::Ended, 6), released_at, None);
+ 
+-        let momentum = recognizer.momentum.as_ref().expect("the release flings");
++        let velocity = recognizer.fling_velocity(Some(GestureId(0)), released_at);
+         assert!(
+-            (momentum.speed - 1000.).abs() < 10.,
+-            "expected ≈1000 px/s, got {} px/s",
+-            momentum.speed
++            (velocity.y + 1000.).abs() < 10.,
++            "expected ≈-1000 px/s, got {} px/s",
++            velocity.y
+         );
+     }
+ 
+@@ -2665,28 +2726,40 @@ mod tests {
+             timestamp: Some(timestamp),
+             ..touch_event(TouchId(1), phase, 50., 400. - 16. * step as f32)
+         };
+-        let mut recognizer = TouchGestureRecognizer::new(GestureTuning::default());
+-        recognizer.handle_event_at(&event(TouchPhase::Started, 0, sampled(0)), sampled(0));
++        // The iOS tracker would count the repeated position as 5 % of the speed.
++        let mut recognizer = TouchGestureRecognizer::new(GestureTuning {
++            velocity_tracker: VelocityTrackerKind::LeastSquares,
++            ..GestureTuning::default()
++        });
++        recognizer.handle_event_at(
++            &event(TouchPhase::Started, 0, sampled(0)),
++            sampled(0),
++            None,
++        );
+         for step in 1..=6 {
+             recognizer.handle_event_at(
+                 &event(TouchPhase::Moved, step, sampled(step)),
+                 sampled(step) + Duration::from_millis(1),
++                None,
+             );
+         }
+         recognizer.handle_event_at(
+             &event(TouchPhase::Moved, 6, sampled(6) - Duration::from_millis(50)),
+             sampled(6) + Duration::from_millis(1),
++            None,
+         );
++        let released_at = sampled(6) + Duration::from_millis(2);
+         recognizer.handle_event_at(
+             &event(TouchPhase::Ended, 6, sampled(6) + Duration::from_millis(1)),
+-            sampled(6) + Duration::from_millis(2),
++            released_at,
++            None,
+         );
+ 
+-        let momentum = recognizer.momentum.as_ref().expect("the release flings");
++        let velocity = recognizer.fling_velocity(Some(GestureId(0)), released_at);
+         assert!(
+-            (momentum.speed - 1000.).abs() < 10.,
+-            "expected ≈1000 px/s, got {} px/s",
+-            momentum.speed
++            (velocity.y + 1000.).abs() < 10.,
++            "expected ≈-1000 px/s, got {} px/s",
++            velocity.y
+         );
+     }
+ 
+@@ -2725,7 +2798,7 @@ mod tests {
          };
          assert_eq!(started.phase, TouchPhase::Started);
          assert_eq!(started.start_position, point(px(10.), px(20.)));
@@ -1547,7 +1706,7 @@ index 5e33be5..3674a59 100644
  
          let moved = recognizer.handle_event_at(
              &touch_event(touch, TouchPhase::Moved, 40., 50.),
-@@ -2707,7 +2750,6 @@ mod tests {
+@@ -2757,7 +2830,6 @@ mod tests {
          let now = Instant::now();
          recognizer.handle_event_at(&touch_event(touch, TouchPhase::Started, 0., 0.), now, None);
          assert!(recognizer.offer_touch_drag(touch).is_some());
@@ -1555,7 +1714,7 @@ index 5e33be5..3674a59 100644
  
          let moved = recognizer.handle_event_at(
              &touch_event(touch, TouchPhase::Moved, 20., 0.),
-@@ -2739,7 +2781,7 @@ mod tests {
+@@ -2789,7 +2861,7 @@ mod tests {
          };
          assert_eq!(started.phase, TouchPhase::Started);
          assert_eq!(started.start_position, point(px(10.), px(20.)));
@@ -1564,7 +1723,7 @@ index 5e33be5..3674a59 100644
  
          let moved = recognizer.handle_event_at(
              &touch_event(touch, TouchPhase::Moved, 12., 21.),
-@@ -2773,7 +2815,6 @@ mod tests {
+@@ -2823,7 +2895,6 @@ mod tests {
              None,
          );
          assert!(recognizer.offer_long_press(touch).is_some());
@@ -1572,7 +1731,7 @@ index 5e33be5..3674a59 100644
  
          let ended = recognizer.handle_event_at(
              &touch_event(touch, TouchPhase::Ended, 10., 20.),
-@@ -2793,7 +2834,6 @@ mod tests {
+@@ -2843,7 +2914,6 @@ mod tests {
          let now = Instant::now();
          recognizer.handle_event_at(&touch_event(touch, TouchPhase::Started, 0., 0.), now, None);
          assert!(recognizer.offer_long_press(touch).is_some());
@@ -1580,7 +1739,7 @@ index 5e33be5..3674a59 100644
  
          let moved = recognizer.handle_event_at(
              &touch_event(touch, TouchPhase::Moved, 20., 0.),
-@@ -2860,7 +2900,7 @@ mod tests {
+@@ -2910,7 +2980,7 @@ mod tests {
              None,
          );
          assert!(recognizer.offer_long_press(touch).is_some());
@@ -2676,10 +2835,10 @@ index 0000000..3feec5a
 +}
 diff --git a/gpui/src/gestures/multitouch_drag.rs b/gpui/src/gestures/multitouch_drag.rs
 new file mode 100644
-index 0000000..faf63e1
+index 0000000..9f9112c
 --- /dev/null
 +++ b/gpui/src/gestures/multitouch_drag.rs
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,177 @@
 +// Ported from flutter/flutter packages/flutter/lib/src/gestures/monodrag.dart @ 3.50.1
 +// (ae9b586f34a8443573f82ef57c3bf914a908cbf7) (DragGestureRecognizer: `_acceptedActivePointers`, `_activePointer`,
 +// `_shouldTrackMoveEvent`, `_moveDeltaBeforeFrame`, `_resolveDelta`, `_giveUpPointer`, and `_checkEnd`'s velocity of the
@@ -2799,6 +2958,9 @@ index 0000000..faf63e1
 +        let Some(pointer) = self.pointers.iter_mut().find(|pointer| pointer.id == id) else {
 +            return position;
 +        };
++        // A report stamped before the newest counts as at the newest, so sample times never run backwards.
++        let newest = pointer.velocity_tracker.newest_sample_time();
++        let sampled_at = newest.map_or(sampled_at, |newest| newest.max(sampled_at));
 +        pointer.velocity_tracker.add_position(sampled_at, position);
 +        std::mem::replace(&mut pointer.position, position)
 +    }
@@ -3104,7 +3266,7 @@ index bcd36bf..0fa382b 100644
          }
      }
 diff --git a/gpui/src/gestures/pinch.rs b/gpui/src/gestures/pinch.rs
-index c7e361d..e5cf136 100644
+index fffd1ea..2b4afbb 100644
 --- a/gpui/src/gestures/pinch.rs
 +++ b/gpui/src/gestures/pinch.rs
 @@ -3,8 +3,8 @@
@@ -3170,7 +3332,7 @@ index c7e361d..e5cf136 100644
      touches: SmallVec<[TouchEvent; 2]>,
      scale: Box<ScaleGestureRecognizer>,
      /// The touches' focal point when the contest last gained a touch: the drag wins when it travels past the hit
-@@ -141,28 +146,89 @@ fn focal_point(touches: &[TouchEvent]) -> Point<Pixels> {
+@@ -141,25 +146,86 @@ fn focal_point(touches: &[TouchEvent]) -> Point<Pixels> {
      sum.map(|value| value / touches.len().max(1) as f32)
  }
  
@@ -3256,9 +3418,6 @@ index c7e361d..e5cf136 100644
          now: Instant,
          touch_slop: Pixels,
      ) -> PinchStep {
-         // Flutter's scale recognizer is timed by `PointerEvent.timeStamp`; the
-         // dispatch time `now` stands in when the platform reports none.
-         let now = event.time_stamp.unwrap_or(now);
 -        let mut step = PinchStep {
 -            to_recognizer: true,
 -            won: SmallVec::new(),
@@ -3268,7 +3427,7 @@ index c7e361d..e5cf136 100644
          let joins = if event.phase == TouchPhase::Started {
              joins
          } else {
-@@ -175,29 +241,33 @@ impl PinchArena {
+@@ -172,29 +238,33 @@ impl PinchArena {
              scale
          };
          *self = match mem::take(self) {
@@ -3311,7 +3470,7 @@ index c7e361d..e5cf136 100644
                  let mut scale = new_scale();
                  let first = TouchEvent {
                      phase: TouchPhase::Started,
-@@ -211,30 +281,29 @@ impl PinchArena {
+@@ -208,30 +278,29 @@ impl PinchArena {
                  let touches: SmallVec<[TouchEvent; 2]> = smallvec![touch, event.clone()];
                  let focal_start = focal_point(&touches);
                  let contest = Contest {
@@ -3349,7 +3508,7 @@ index c7e361d..e5cf136 100644
                      contest.scale.add_pointer(event, now);
                      contest.touches.push(event.clone());
                      contest.focal_start = focal_point(&contest.touches);
-@@ -248,7 +317,7 @@ impl PinchArena {
+@@ -245,7 +314,7 @@ impl PinchArena {
                      }
                  }
                  let outputs = contest.scale.handle_event(event, now);
@@ -3358,7 +3517,7 @@ index c7e361d..e5cf136 100644
              }
              Self::Won {
                  owner,
-@@ -283,24 +352,18 @@ impl PinchArena {
+@@ -280,24 +349,18 @@ impl PinchArena {
          step
      }
  
@@ -3393,7 +3552,7 @@ index c7e361d..e5cf136 100644
          }
      }
  }
-@@ -312,7 +375,7 @@ impl Contest {
+@@ -309,7 +372,7 @@ impl Contest {
      fn decide(
          mut self,
          outputs: Vec<ScaleOutput>,
@@ -3402,7 +3561,7 @@ index c7e361d..e5cf136 100644
          hit_slop: Pixels,
          step: &mut PinchStep,
      ) -> PinchArena {
-@@ -340,7 +403,8 @@ impl Contest {
+@@ -337,7 +400,8 @@ impl Contest {
                  scale: 1.0,
              };
              let changes = pinch_changes(outputs, &mut last);
@@ -3412,7 +3571,7 @@ index c7e361d..e5cf136 100644
              let touches: SmallVec<[TouchId; 2]> = self
                  .touches
                  .iter()
-@@ -351,18 +415,15 @@ impl Contest {
+@@ -348,18 +412,15 @@ impl Contest {
                  PinchArena::Idle
              } else {
                  PinchArena::Won {
@@ -3434,7 +3593,7 @@ index c7e361d..e5cf136 100644
              && (focal_point(&self.touches) - self.focal_start).magnitude() > f64::from(hit_slop);
          if dragged {
              return PinchArena::Idle;
-@@ -370,8 +431,8 @@ impl Contest {
+@@ -367,8 +428,8 @@ impl Contest {
          self.touches.retain(|touch| !lifted(touch.phase));
          match self.touches.len() {
              0 => PinchArena::Idle,
@@ -3514,7 +3673,7 @@ index 9a8b8dd..f21f31d 100644
          px(18.0),
      );
 diff --git a/gpui/src/gestures/recognizer_tests.rs b/gpui/src/gestures/recognizer_tests.rs
-index 20936bc..e470040 100644
+index 196737f..60fdf57 100644
 --- a/gpui/src/gestures/recognizer_tests.rs
 +++ b/gpui/src/gestures/recognizer_tests.rs
 @@ -16,8 +16,8 @@ use gpui_scheduler::Instant;
@@ -3966,6 +4125,22 @@ index 0000000..2dacadc
 +    pub(super) moved: Option<ScrollerId>,
 +    pub(super) streak: Option<super::fling_streak::FlingStreak>,
 +}
+diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_tracker.rs
+index d0e1b79..45edb05 100644
+--- a/gpui/src/gestures/velocity_tracker.rs
++++ b/gpui/src/gestures/velocity_tracker.rs
+@@ -111,6 +111,11 @@ impl VelocityTracker {
+         self.samples[self.index] = Some(PointAtTime { time, point });
+     }
+ 
++    /// When the newest position was added, as the caller timed it.
++    pub(crate) fn newest_sample_time(&self) -> Option<Instant> {
++        self.samples[self.index].map(|sample| sample.time)
++    }
++
+     /// Returns an estimate of the velocity of the object being tracked by the
+     /// tracker given the current information available to the tracker, in
+     /// pixels per second. `now` is the clock the samples were added with.
 diff --git a/gpui/src/gestures/vertical_drag_use.rs b/gpui/src/gestures/vertical_drag_use.rs
 index ee5e5cd..fcce010 100644
 --- a/gpui/src/gestures/vertical_drag_use.rs
@@ -4013,12 +4188,12 @@ index ee5e5cd..fcce010 100644
      }
  }
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index a6aa52b..36c7ef6 100644
+index a308537..56b404e 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -33,8 +33,8 @@ use crate::{
-     Backdrop, BackdropGroup, CornerShape, MaterialTier, PaintBackdrop, PaintCustomMaterial,
+@@ -30,8 +30,8 @@ use crate::{
  };
+ 
  use crate::gestures::{
 -    BackGestureSource, NativeViewTouches, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
 -    TouchGestureRecognizer,
@@ -4042,7 +4217,7 @@ index a6aa52b..36c7ef6 100644
  pub use native_view_style::{
      DragAxes, NativeViewPointerInput, NativeViewScrollGroup, NativeViewStacking, NativeViewStyle, PaintNativeViewStyle,
  };
-@@ -1736,18 +1734,19 @@ pub struct Window {
+@@ -1774,18 +1772,19 @@ pub struct Window {
      /// Whether the app takes back presses ([`Window::set_framework_handles_back`]).
      framework_handles_back: FrameworkHandlesBack,
      touch_prediction_enabled: bool,
@@ -4070,7 +4245,7 @@ index a6aa52b..36c7ef6 100644
      pub(crate) refreshing: bool,
      pub(crate) activation_observers: SingleSubscriberSet<AnyObserver>,
      pub(crate) focus: Option<FocusId>,
-@@ -2102,20 +2101,41 @@ enum TouchRoute {
+@@ -2141,20 +2140,41 @@ enum TouchRoute {
      Deciding,
      /// The gesture recognizer, which turns it into mouse and scroll events,
      /// and the pinches of the elements that joined it, deepest first
@@ -4118,7 +4293,7 @@ index a6aa52b..36c7ef6 100644
  /// The pointer behind each platform input: one arm per variant, so a new
  /// variant must pick its row. Keys, and a back gesture driven by a key,
  /// carry no pointer. Gestures the core recognizes from touches are not
-@@ -3080,14 +3100,13 @@ impl Window {
+@@ -3119,14 +3139,13 @@ impl Window {
              vertical_scroll_room: Default::default(),
              framework_handles_back: FrameworkHandlesBack::default(),
              touch_prediction_enabled: true,
@@ -4138,7 +4313,7 @@ index a6aa52b..36c7ef6 100644
              refreshing: false,
              activation_observers: SingleSubscriberSet::new(),
              focus: None,
-@@ -4469,8 +4488,7 @@ impl Window {
+@@ -4550,8 +4569,7 @@ impl Window {
              touch,
              TouchRoute::Gestures {
                  pinch: SmallVec::new(),
@@ -4148,7 +4323,7 @@ index a6aa52b..36c7ef6 100644
              },
          );
      }
-@@ -4480,9 +4498,22 @@ impl Window {
+@@ -4561,9 +4579,22 @@ impl Window {
      /// physics is moving it (a fling, a spring back). As Flutter's
      /// `HoldScrollActivity`, the touch holds it: it is a drag from its first
      /// pixel and never a tap (`BallisticScrollActivity.shouldIgnorePointer`).
@@ -4174,7 +4349,7 @@ index a6aa52b..36c7ef6 100644
          }
      }
  
-@@ -4496,11 +4527,13 @@ impl Window {
+@@ -4577,11 +4608,13 @@ impl Window {
      pub(crate) fn scroll_container_under_touch(
          &mut self,
          touch: TouchId,
@@ -4190,7 +4365,7 @@ index a6aa52b..36c7ef6 100644
          }
      }
  
-@@ -4523,8 +4556,7 @@ impl Window {
+@@ -4604,8 +4637,7 @@ impl Window {
              touch,
              TouchRoute::Gestures {
                  pinch: smallvec::smallvec![owner.clone()],
@@ -4200,7 +4375,7 @@ index a6aa52b..36c7ef6 100644
              },
          );
      }
-@@ -4542,26 +4574,34 @@ impl Window {
+@@ -4623,26 +4655,34 @@ impl Window {
                  TouchRoute::Gestures { pinch, .. },
                  TouchRoute::Gestures {
                      pinch: joins,
@@ -4243,7 +4418,7 @@ index a6aa52b..36c7ef6 100644
      }
  
      /// Competes for the touch drag being offered, instead of claiming it.
-@@ -4582,7 +4622,9 @@ impl Window {
+@@ -4663,7 +4703,9 @@ impl Window {
      /// vertically dragged list wins sideways moves and the list vertical ones.
      /// A claim (`prevent_default`) beats any competitor.
      pub fn compete_for_touch_drag(&mut self, kind: crate::TouchDragKind) {
@@ -4254,7 +4429,7 @@ index a6aa52b..36c7ef6 100644
      }
  
      /// The tuning this window's touch recognition runs with: the app's when it
-@@ -4592,16 +4634,16 @@ impl Window {
+@@ -4673,16 +4715,16 @@ impl Window {
          self.touch_gestures.tuning()
      }
  
@@ -4277,7 +4452,7 @@ index a6aa52b..36c7ef6 100644
      }
  
      /// Plays a haptic on the platform (Flutter's `HapticFeedback` calls); a
-@@ -4676,7 +4718,24 @@ impl Window {
+@@ -4757,7 +4799,24 @@ impl Window {
      /// recognized from a touch; `None` at any other time (during key events,
      /// render, or after the event returns).
      pub fn pointer_source(&self) -> Option<PointerSource> {
@@ -4303,7 +4478,7 @@ index a6aa52b..36c7ef6 100644
      }
  
      /// The current state of the keyboard's capslock
-@@ -4688,6 +4747,7 @@ impl Window {
+@@ -4769,6 +4828,7 @@ impl Window {
      /// the contents of the new [`Scene`], use [`Self::present`].
      #[profiling::function]
      pub fn draw(&mut self, cx: &mut App) -> ArenaClearNeeded {
@@ -4311,7 +4486,7 @@ index a6aa52b..36c7ef6 100644
          // Drain every draw in profiler builds so a previous frame's
          // first-invalidation timestamp can't be attributed to this one.
          #[cfg(feature = "profiler")]
-@@ -7407,7 +7467,14 @@ impl Window {
+@@ -7558,7 +7618,14 @@ impl Window {
          self.default_prevented = false;
  
          // Restored afterwards, so a nested dispatch cannot leave a stale value.
@@ -4327,7 +4502,7 @@ index a6aa52b..36c7ef6 100644
  
          let event = match event {
              // Track the mouse position with our own state, since accessing the platform
-@@ -7509,7 +7576,7 @@ impl Window {
+@@ -7660,7 +7727,7 @@ impl Window {
                      long_press.position
                  };
                  if long_press.phase == crate::TouchPhase::Started {
@@ -4336,7 +4511,7 @@ index a6aa52b..36c7ef6 100644
                  }
                  PlatformInput::LongPress(long_press)
              }
-@@ -7540,10 +7607,10 @@ impl Window {
+@@ -7691,10 +7758,10 @@ impl Window {
          if let PlatformInput::LongPress(long_press) = &event {
              match long_press.phase {
                  crate::TouchPhase::Started if !self.default_prevented => {
@@ -4349,7 +4524,7 @@ index a6aa52b..36c7ef6 100644
                  }
                  crate::TouchPhase::Started | crate::TouchPhase::Moved => {}
              }
-@@ -7552,7 +7619,7 @@ impl Window {
+@@ -7703,7 +7770,7 @@ impl Window {
          // Must run after the move is dispatched: the platform owns the gesture afterwards, so this
          // is the last chance for drag listeners to see the pointer leave and reset their state.
          self.promote_external_drag_to_platform(&event, cx);
@@ -4358,7 +4533,7 @@ index a6aa52b..36c7ef6 100644
  
          let caused_invalidation = self.invalidator.update_count() > update_count_before;
          if caused_invalidation {
-@@ -7627,15 +7694,13 @@ impl Window {
+@@ -7778,15 +7845,13 @@ impl Window {
              self.mouse_position = mouse_position;
              self.leave_touch_to_gestures(event.id);
          }
@@ -4381,7 +4556,7 @@ index a6aa52b..36c7ef6 100644
              }
          };
          if claimed && event.phase != TouchPhase::Started {
-@@ -7651,20 +7716,39 @@ impl Window {
+@@ -7802,20 +7867,39 @@ impl Window {
              return;
          }
          let now = cx.background_executor().now();
@@ -4427,7 +4602,7 @@ index a6aa52b..36c7ef6 100644
          }
          if !step.to_recognizer {
              return;
-@@ -7673,65 +7757,27 @@ impl Window {
+@@ -7824,65 +7908,27 @@ impl Window {
          if !self.touch_prediction_enabled {
              event.predicted_position = None;
          }
@@ -4483,7 +4658,8 @@ index a6aa52b..36c7ef6 100644
 +        for (touch, gesture) in recognized_gestures {
              tapped |= matches!(gesture, RecognizedTouchGesture::Tap { .. });
 -            self.dispatch_recognized_touch_gesture(gesture, device, cx);
--        }
++            self.dispatch_recognized_touch_gesture(gesture, touch, cx);
+         }
 -        if event.phase == crate::TouchPhase::Started {
 -            self.schedule_long_press_timer(cx);
 -        } else if self
@@ -4492,8 +4668,6 @@ index a6aa52b..36c7ef6 100644
 -            .is_none()
 -        {
 -            self.long_press_timer.take();
-+            self.dispatch_recognized_touch_gesture(gesture, touch, cx);
-+        }
 +        if event.phase == TouchPhase::Started {
 +            self.schedule_long_press_timer((&event).into(), cx);
          }
@@ -4507,7 +4681,7 @@ index a6aa52b..36c7ef6 100644
      }
  
      /// The platform's touch-release handler may inspect the input handler
-@@ -7742,26 +7788,24 @@ impl Window {
+@@ -7893,26 +7939,24 @@ impl Window {
      fn draw_before_touch_release(&mut self, cx: &mut App) {
          if self.invalidator.is_dirty() {
              // Render sees no pointer source, as outside dispatch.
@@ -4540,7 +4714,7 @@ index a6aa52b..36c7ef6 100644
          let mouse_position = self.mouse_position;
          for change in changes {
              let event = PinchEvent {
-@@ -7777,27 +7821,29 @@ impl Window {
+@@ -7928,27 +7972,29 @@ impl Window {
              self.dispatch_mouse_event(&event, cx);
          }
          self.mouse_position = mouse_position;
@@ -4578,7 +4752,7 @@ index a6aa52b..36c7ef6 100644
              }
              RecognizedTouchGesture::Tap { down, up } => {
                  self.mouse_position = up.position;
-@@ -7812,9 +7858,9 @@ impl Window {
+@@ -7963,9 +8009,9 @@ impl Window {
                  self.default_prevented = false;
                  let started = touch_drag.phase == crate::TouchPhase::Started;
                  self.dispatch_mouse_event(&touch_drag, cx);
@@ -4590,7 +4764,7 @@ index a6aa52b..36c7ef6 100644
                  }
              }
              RecognizedTouchGesture::LongPress(long_press) => {
-@@ -7833,9 +7879,10 @@ impl Window {
+@@ -7984,9 +8030,10 @@ impl Window {
                  self.dispatch_mouse_event(&long_press, cx);
                  if started {
                      let claimed = self.default_prevented;
@@ -4604,7 +4778,7 @@ index a6aa52b..36c7ef6 100644
                      }
                      // Flutter's widgets play `Feedback.forLongPress` when they
                      // handle a long press; claiming it is GPUI's handling.
-@@ -7845,31 +7892,27 @@ impl Window {
+@@ -7996,31 +8043,27 @@ impl Window {
                      }
                  }
                  if ended {
@@ -4646,7 +4820,7 @@ index a6aa52b..36c7ef6 100644
                  }
              })
              .with_context(|| {
-@@ -7879,20 +7922,23 @@ impl Window {
+@@ -8030,20 +8073,23 @@ impl Window {
                  )
              })
              .log_err();
@@ -4679,7 +4853,7 @@ index a6aa52b..36c7ef6 100644
          });
      }
  
-@@ -12280,7 +12326,7 @@ mod tests {
+@@ -12532,7 +12578,7 @@ mod tests {
              window
                  .update(cx, |_, window, _| {
                      assert_eq!(
@@ -4688,7 +4862,7 @@ index a6aa52b..36c7ef6 100644
                          response == LongPressResponse::PreventDefault
                      );
                  })
-@@ -12289,7 +12335,7 @@ mod tests {
+@@ -12541,7 +12587,7 @@ mod tests {
              dispatch_touch(window, cx, TouchId(1), TouchPhase::Ended, 2.);
              window
                  .update(cx, |_, window, _| {
@@ -4698,7 +4872,7 @@ index a6aa52b..36c7ef6 100644
                  .unwrap();
  
 diff --git a/gpui/src/window/native_view_scroll.rs b/gpui/src/window/native_view_scroll.rs
-index d81951e..367eec9 100644
+index 2161509..784e350 100644
 --- a/gpui/src/window/native_view_scroll.rs
 +++ b/gpui/src/window/native_view_scroll.rs
 @@ -2,7 +2,7 @@

@@ -41,10 +41,10 @@ highlight recoloured, one caret and one highlight show (the smoke test checks th
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index c7e2332..c0b7786 100644
+index 1c04305..3dca175 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -153,6 +153,7 @@ features = [
+@@ -149,6 +149,7 @@ features = [
      "UIGestureRecognizer",
      "UIPanGestureRecognizer",
      "UIScreenEdgePanGestureRecognizer",
@@ -52,7 +52,7 @@ index c7e2332..c0b7786 100644
      "UIInterface",
      "UIKey",
      "UIKeyConstants",
-@@ -169,6 +170,9 @@ features = [
+@@ -165,6 +166,9 @@ features = [
      "UIScreen",
      "UITextInput",
      "UITextInputTraits",
@@ -63,7 +63,7 @@ index c7e2332..c0b7786 100644
      "UITraitCollection",
      "UIView",
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index 608859e..67ee86b 100644
+index 982b07f..74af80e 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -9,7 +9,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_clas
@@ -244,7 +244,7 @@ index 608859e..67ee86b 100644
          });
          unsafe { msg_send![super(this), initWithFrame: frame] }
      }
-@@ -721,6 +811,60 @@ impl TextInputView {
+@@ -722,6 +812,60 @@ impl TextInputView {
          self.with_handler(document_range).flatten()
      }
  
@@ -305,7 +305,7 @@ index 608859e..67ee86b 100644
      /// An edit action is UIKit's call but not the keyboard's edit, so the input delegate hears of it around the
      /// change, as `UITextInput` asks: `selectionWillChange:` before (UIKit's keyboard accepts its autocorrection and
      /// collapses the selection it knows), `selectionDidChange:` after (UIKit's handles follow a paste or cut). Told
-@@ -899,6 +1043,12 @@ fn native_rect(bounds: gpui::Bounds<gpui::Pixels>) -> CGRect {
+@@ -900,6 +1044,12 @@ fn native_rect(bounds: gpui::Bounds<gpui::Pixels>) -> CGRect {
      )
  }
  
@@ -318,7 +318,7 @@ index 608859e..67ee86b 100644
  fn nonempty_caret_rect(mut rect: CGRect) -> CGRect {
      // GPUI can report a zero-width insertion location; UIKit needs a visible caret.
      rect.size.width = rect.size.width.max(1.);
-@@ -1201,8 +1351,23 @@ pub(super) mod tests {
+@@ -1202,8 +1352,23 @@ pub(super) mod tests {
          view.ivars().keyboard_eligible.set(true);
          assert!(view.becomeFirstResponder());
          assert!(view.isFirstResponder());
@@ -343,10 +343,10 @@ index 608859e..67ee86b 100644
              !view.ivars().keyboard_desired.get(),
              "native resignation must cancel the outstanding keyboard request"
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index a672da5..5865795 100644
+index d7ea8e5..d5736a9 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -493,12 +493,14 @@ impl IosWindow {
+@@ -492,12 +492,14 @@ impl IosWindow {
          // Make the window visible
          window.makeKeyAndVisible();
  

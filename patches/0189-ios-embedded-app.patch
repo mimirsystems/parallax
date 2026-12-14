@@ -349,10 +349,10 @@ index 0000000..82c6c64
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
-index 449b152..68b08b8 100644
+index 4a0b5ab..7d95dc8 100644
 --- a/gpui_platform_ios/src/ios/platform.rs
 +++ b/gpui_platform_ios/src/ios/platform.rs
-@@ -50,12 +50,12 @@ use std::{
+@@ -49,11 +49,11 @@ use std::{
      sync::Arc,
  };
  
@@ -361,14 +361,13 @@ index 449b152..68b08b8 100644
  
  pub(crate) struct IosPlatformState {
      pub(super) application: IosApplicationState,
-     background_executor: BackgroundExecutor,
 -    foreground_executor: ForegroundExecutor,
 +    pub(super) foreground_executor: ForegroundExecutor,
      text_system: Arc<dyn PlatformTextSystem>,
      thermal_observer: RefCell<Option<ProcessInfoObserver>>,
      power_mode_observer: RefCell<Option<ProcessInfoObserver>>,
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 551b284..8c87db2 100644
+index 0023d4d..65bf865 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -9,13 +9,16 @@
@@ -388,7 +387,7 @@ index 551b284..8c87db2 100644
  use super::keyboard::{KeyResponder, Press, PressPhase, Primary};
  use super::keyboard_inset::{
      InsetSample, KeyboardInsetAction, KeyboardInsetManager, KeyboardNotification, KeyboardSpring,
-@@ -321,6 +324,7 @@ define_class!(
+@@ -320,6 +323,7 @@ define_class!(
          #[unsafe(method(didMoveToWindow))]
          fn did_move_to_window(&self) {
              a11y::did_move_to_window(self);
@@ -396,7 +395,7 @@ index 551b284..8c87db2 100644
          }
  
          #[unsafe(method(handleBackGesture:))]
-@@ -384,8 +388,8 @@ pub(crate) struct IosWindowState {
+@@ -383,8 +387,8 @@ pub(crate) struct IosWindowState {
      platform: Weak<IosPlatformState>,
      keyboard_observers:
          RefCell<Vec<Retained<objc2::runtime::ProtocolObject<dyn NSObjectProtocol>>>>,
@@ -407,14 +406,14 @@ index 551b284..8c87db2 100644
      /// The UIViewController
      view_controller: Retained<ViewController>,
      /// The Metal-backed UIView
-@@ -472,17 +476,23 @@ impl IosWindow {
+@@ -471,17 +475,23 @@ impl IosWindow {
          // Create UIWindow
          let window_scene = platform.application.window_scene();
          let window_scene = window_scene.as_deref();
 -        let (window, screen_bounds_cg, scale) = if let Some(scene) = window_scene {
 +        let (frame, screen_bounds_cg, scale) = if platform.application.owner.get() == Owner::Host {
 +            // The size the host gives it, which GPUI draws the first frame at; layout follows the host from there.
-+            let size = params.bounds.size;
++            let size = params.window_bounds.get_bounds().size;
 +            let size = CGSize::new(f32::from(size.width) as f64, f32::from(size.height) as f64);
 +            let bounds = CGRect::new(CGPoint::ZERO, size);
 +            (Frame::hosted(), bounds, screen.scale() as f64)
@@ -434,7 +433,7 @@ index 551b284..8c87db2 100644
          };
  
          let metal_frame = CGRect::new(CGPoint::ZERO, screen_bounds_cg.size);
-@@ -571,10 +581,12 @@ impl IosWindow {
+@@ -570,10 +580,12 @@ impl IosWindow {
              // On the host, so an edge swipe over a native view goes back too.
              host.addGestureRecognizer(&back_recognizer);
          }
@@ -450,7 +449,7 @@ index 551b284..8c87db2 100644
  
          // Create a transparent text input view for keyboard handling.
          // Uses our custom GPUITextInputView which implements UIKeyInput
-@@ -591,17 +603,23 @@ impl IosWindow {
+@@ -590,17 +602,23 @@ impl IosWindow {
          keyboard_animation_view.setHidden(true);
          view.addSubview(&keyboard_animation_view);
          let status_bar = status_bar::StatusBarTap::new(&view, main_thread);
@@ -458,7 +457,7 @@ index 551b284..8c87db2 100644
 +        status_bar.set_enabled(matches!(frame, Frame::Own(_)));
 +        let (bounds, display) = match &frame {
 +            Frame::Own(window) => (screen_bounds, IosDisplay::from_screen(window.screen())),
-+            Frame::Hosted { .. } => (params.bounds, screen),
++            Frame::Hosted { .. } => (params.window_bounds.get_bounds(), screen),
 +        };
  
          let state = IosWindowState {
@@ -477,7 +476,7 @@ index 551b284..8c87db2 100644
              scale_factor: Cell::new(scale_factor),
              input_handler: CallbackSlot::default(),
              request_frame_callback: CallbackSlot::default(),
-@@ -658,8 +676,11 @@ impl IosWindow {
+@@ -657,8 +675,11 @@ impl IosWindow {
  
  impl IosWindowState {
      pub(super) fn attach_to_scene(&self, scene: &UIWindowScene) {
@@ -491,7 +490,7 @@ index 551b284..8c87db2 100644
          self.handle_layout_change();
      }
  
-@@ -728,6 +749,7 @@ impl IosWindowState {
+@@ -727,6 +748,7 @@ impl IosWindowState {
                  is_local: number(UIKeyboardIsLocalUserInfoKey).map(|local| local.boolValue()),
              }
          };
@@ -499,7 +498,7 @@ index 551b284..8c87db2 100644
          let action = self
              .keyboard_inset
              .borrow_mut()
-@@ -749,7 +771,7 @@ impl IosWindowState {
+@@ -748,7 +770,7 @@ impl IosWindowState {
  
      /// Where the view sits on its screen, for the keyboard's frame (which is in the screen's coordinate space).
      fn keyboard_geometry(&self) -> ViewGeometry {
@@ -508,7 +507,7 @@ index 551b284..8c87db2 100644
          let coordinate_space = screen.coordinateSpace();
          // SAFETY: UICoordinateSpace's `convertRect:toCoordinateSpace:`, which UIView implements.
          let view_in_screen: CGRect = unsafe {
-@@ -1072,6 +1094,7 @@ impl IosWindowState {
+@@ -1074,6 +1096,7 @@ impl IosWindowState {
  
      /// One display-link frame; `target_time` is its vsync target (`CADisplayLink.targetTimestamp`).
      pub(super) fn request_frame(&self, target_time: f64) {
@@ -516,7 +515,7 @@ index 551b284..8c87db2 100644
          self.step_keyboard_animation(target_time);
          self.request_frame_callback.with(|callback| {
              let force_render = self.force_next_frame.replace(false);
-@@ -1177,6 +1200,7 @@ impl IosWindowState {
+@@ -1179,6 +1202,7 @@ impl IosWindowState {
      }
  
      pub(crate) fn notify_visibility_change(&self, visibility: WindowVisibility) {
@@ -524,8 +523,8 @@ index 551b284..8c87db2 100644
          if self.visibility.replace(visibility) != visibility {
              self.visibility_callback
                  .with(|callback| callback(visibility));
-@@ -1186,7 +1210,7 @@ impl IosWindowState {
-     pub fn handle_layout_change(&self) {
+@@ -1188,7 +1212,7 @@ impl IosWindowState {
+     fn handle_layout_change(&self) {
          self.follow_root();
          let view_bounds = self.view.bounds();
 -        let display = IosDisplay::from_screen(self.window.screen());
@@ -533,7 +532,7 @@ index 551b284..8c87db2 100644
          if self.display_id.replace(display.id()) != display.id() {
              self.display_changed_callback.with(|callback| callback());
          }
-@@ -1281,6 +1305,7 @@ impl Drop for IosWindow {
+@@ -1283,6 +1307,7 @@ impl Drop for IosWindow {
          *self.view.ivars().0.borrow_mut() = Weak::new();
          self.text_input_view.set_window(Weak::new());
          self.text_input_view.removeFromSuperview();
@@ -541,7 +540,7 @@ index 551b284..8c87db2 100644
      }
  }
  
-@@ -1291,7 +1316,10 @@ impl HasWindowHandle for IosWindow {
+@@ -1293,7 +1318,10 @@ impl HasWindowHandle for IosWindow {
      {
          let view = NonNull::new(Retained::as_ptr(&self.view).cast_mut().cast::<c_void>())
              .ok_or(raw_window_handle::HandleError::Unavailable)?;
@@ -553,7 +552,7 @@ index 551b284..8c87db2 100644
          Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(handle.into()) })
      }
  }
-@@ -1339,7 +1367,7 @@ impl PlatformWindow for IosWindow {
+@@ -1341,7 +1369,7 @@ impl PlatformWindow for IosWindow {
      }
  
      fn display(&self) -> Option<Rc<dyn PlatformDisplay>> {
@@ -562,7 +561,7 @@ index 551b284..8c87db2 100644
      }
  
      fn on_display_changed(&self, callback: Box<dyn FnMut()>) {
-@@ -1378,15 +1406,19 @@ impl PlatformWindow for IosWindow {
+@@ -1384,15 +1412,19 @@ impl PlatformWindow for IosWindow {
          detail: Option<&str>,
          answers: &[PromptButton],
      ) -> Option<futures::channel::oneshot::Receiver<usize>> {
@@ -585,7 +584,7 @@ index 551b284..8c87db2 100644
      }
  
      fn is_hovered(&self) -> bool {
-@@ -1530,7 +1562,7 @@ impl PlatformWindow for IosWindow {
+@@ -1536,7 +1568,7 @@ impl PlatformWindow for IosWindow {
  
      fn hdr_headroom(&self) -> f32 {
          // Read live: it follows the screen's brightness and the system's EDR budget.

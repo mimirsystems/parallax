@@ -12,7 +12,7 @@ Why: AppKit's key view loop knows nothing of GPUI's content, so Tab stayed in a 
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index d5f3199..d5d44a1 100644
+index b870556..e9d990f 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
 @@ -76,6 +76,7 @@ use std::{
@@ -23,7 +23,7 @@ index d5f3199..d5d44a1 100644
  mod native_views;
  mod prompt_buttons;
  mod touch;
-@@ -2314,8 +2315,11 @@ impl PlatformWindow for MacWindow {
+@@ -2340,8 +2341,11 @@ impl PlatformWindow for MacWindow {
          true
      }
  
@@ -37,7 +37,7 @@ index d5f3199..d5d44a1 100644
      }
  
      fn on_hit_test_native_view(
-@@ -2342,6 +2346,13 @@ impl PlatformWindow for MacWindow {
+@@ -2368,6 +2372,13 @@ impl PlatformWindow for MacWindow {
          self.0.lock().native_views.focused_callback = Some(callback);
      }
  

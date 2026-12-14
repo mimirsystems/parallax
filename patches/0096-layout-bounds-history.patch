@@ -21,9 +21,10 @@ element again after it moves to another parent or another page; an id the app pi
 Upstream could take it as is (no platform code). Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index 4066caf..493e8ab 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -74,6 +74,7 @@
+@@ -76,6 +76,7 @@ use std::{
  use uuid::Uuid;
  
  pub(crate) mod a11y;
@@ -31,7 +32,7 @@ diff --git a/gpui/src/window.rs b/gpui/src/window.rs
  mod native_view;
  mod prompts;
  
-@@ -1090,6 +1091,8 @@
+@@ -1102,6 +1103,8 @@ pub(crate) struct Frame {
      #[cfg(any(feature = "inspector", debug_assertions))]
      pub(crate) inspector_hitboxes: FxHashMap<HitboxId, crate::InspectorElementId>,
      pub(crate) tab_stops: TabStopMap,
@@ -40,7 +41,7 @@ diff --git a/gpui/src/window.rs b/gpui/src/window.rs
  }
  
  #[derive(Clone, Default)]
-@@ -1100,6 +1103,7 @@
+@@ -1112,6 +1115,7 @@ pub(crate) struct PrepaintStateIndex {
      dispatch_tree_index: usize,
      accessed_element_states_index: usize,
      line_layout_index: LineLayoutIndex,
@@ -48,7 +49,7 @@ diff --git a/gpui/src/window.rs b/gpui/src/window.rs
  }
  
  #[derive(Clone, Default)]
-@@ -1149,6 +1153,7 @@
+@@ -1163,6 +1167,7 @@ impl Frame {
              #[cfg(any(feature = "inspector", debug_assertions))]
              inspector_hitboxes: FxHashMap::default(),
              tab_stops: TabStopMap::default(),
@@ -56,7 +57,7 @@ diff --git a/gpui/src/window.rs b/gpui/src/window.rs
          }
      }
  
-@@ -1165,6 +1170,7 @@
+@@ -1180,6 +1185,7 @@ impl Frame {
          self.window_control_hitboxes.clear();
          self.deferred_draws.clear();
          self.tab_stops.clear();
@@ -64,7 +65,7 @@ diff --git a/gpui/src/window.rs b/gpui/src/window.rs
          self.focus = None;
  
          #[cfg(any(test, feature = "test-support"))]
-@@ -4753,10 +4759,12 @@
+@@ -5186,10 +5192,12 @@ impl Window {
              dispatch_tree_index: self.next_frame.dispatch_tree.len(),
              accessed_element_states_index: self.next_frame.accessed_element_states.len(),
              line_layout_index: self.text_system.layout_index(),
@@ -77,7 +78,7 @@ diff --git a/gpui/src/window.rs b/gpui/src/window.rs
          self.next_frame.tooltip_requests.extend(
              self.rendered_frame.tooltip_requests
                  [range.start.tooltips_index..range.end.tooltips_index]
-@@ -5020,6 +5028,9 @@
+@@ -5458,6 +5466,9 @@ impl Window {
              self.next_frame
                  .accessed_element_states
                  .truncate(index.accessed_element_states_index);
@@ -89,6 +90,7 @@ diff --git a/gpui/src/window.rs b/gpui/src/window.rs
          result
 diff --git a/gpui/src/window/bounds_history.rs b/gpui/src/window/bounds_history.rs
 new file mode 100644
+index 0000000..6b777b2
 --- /dev/null
 +++ b/gpui/src/window/bounds_history.rs
 @@ -0,0 +1,474 @@

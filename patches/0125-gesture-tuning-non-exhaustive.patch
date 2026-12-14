@@ -17,28 +17,8 @@ Migration for apps: `GestureTuning { touch_slop: px(12.), ..cx.gesture_tuning() 
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index 4580859..b049b27 100644
---- a/gpui_platform_web/src/platform.rs
-+++ b/gpui_platform_web/src/platform.rs
-@@ -99,12 +99,9 @@ impl WebGestures {
-             // matters for touch screens.
-             ScrollPhysics::ios()
-         };
--        Self {
--            tuning: GestureTuning {
--                scroll_physics,
--                ..GestureTuning::default()
--            },
--        }
-+        let mut tuning = GestureTuning::default();
-+        tuning.scroll_physics = scroll_physics;
-+        Self { tuning }
-     }
- }
- 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 6c6bf5b..f73a029 100644
+index 31fcd82..e5aa14e 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -129,7 +129,12 @@ impl OngoingScroll {
@@ -54,3 +34,23 @@ index 6c6bf5b..f73a029 100644
  pub struct GestureTuning {
      /// Distance a touch may travel before it stops being a potential tap and
      /// becomes a pan/drag.
+diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
+index 4ca6323..6486e96 100644
+--- a/gpui_platform_web/src/platform.rs
++++ b/gpui_platform_web/src/platform.rs
+@@ -98,12 +98,9 @@ impl WebGestures {
+             // matters for touch screens.
+             ScrollPhysics::ios()
+         };
+-        Self {
+-            tuning: GestureTuning {
+-                scroll_physics,
+-                ..GestureTuning::default()
+-            },
+-        }
++        let mut tuning = GestureTuning::default();
++        tuning.scroll_physics = scroll_physics;
++        Self { tuning }
+     }
+ }
+ 

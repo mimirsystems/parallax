@@ -11,10 +11,10 @@ widgets' accessibility checks (Phase 9 lane J).
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index ca563d8..91bad34 100644
+index e197e8e..a41765e 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -302,7 +302,10 @@ impl A11y {
+@@ -304,7 +304,10 @@ impl A11y {
              }
              return;
          }
@@ -26,7 +26,7 @@ index ca563d8..91bad34 100644
              self.nodes.set_active_descendant(node_id);
          }
      }
-@@ -568,6 +571,21 @@ impl A11yNodeBuilder {
+@@ -570,6 +573,21 @@ impl A11yNodeBuilder {
          self.focus == Some(id)
      }
  
@@ -48,7 +48,7 @@ index ca563d8..91bad34 100644
      pub(crate) fn focus_is_ancestor_of_current(&self) -> bool {
          let Some(focus) = self.focus else {
              return false;
-@@ -765,6 +783,24 @@ mod tests {
+@@ -767,6 +785,24 @@ mod tests {
          assert_eq!(update.focus, item);
      }
  

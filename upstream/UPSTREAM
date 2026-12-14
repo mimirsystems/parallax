@@ -1,32 +1,32 @@
 # Pristine GPUI snapshot. Never hand-edit anything in upstream/; change it only through patches/.
 
-GPUI version:     0.3.1-gpui.20261209.g322df1c
-GPUI commit:      322df1c5c83ffd2ab020cf239ba03cffff71e34e (zed-industries/gpui, 2026-12-09)
+GPUI version:     0.3.1-gpui.20261214.gdbda355
+GPUI commit:      dbda355803bff53d969fd83e27d5453a6a8b7983 (zed-industries/gpui, 2026-12-14)
 GPUI toolchain:   1.100.0 (rust-toolchain.toml at that commit)
-Vendored on:      2026-12-09
+Vendored on:      2026-12-14
 
-How: scripts/sync-upstream.sh: GPUI's workspace at the commit above, every member versioned 0.3.1-gpui.20261209.g322df1c and its
+How: scripts/sync-upstream.sh: GPUI's workspace at the commit above, every member versioned 0.3.1-gpui.20261214.gdbda355 and its
 dev-dependencies dropped, packaged with `cargo package --workspace` and unpacked here unmodified, one directory per
 crate as `cargo vendor` lays them out (.cargo-checksum.json: the pristine check apply-patches.sh runs). Third-party
 deps resolve from crates.io.
 
 Crates (package, version, directory in zed-industries/gpui):
-  gpui                    0.3.1-gpui.20261209.g322df1c  crates/gpui
-  gpui_bench_metrics      0.3.1-gpui.20261209.g322df1c  crates/bench_metrics
-  gpui_derive_refineable  0.3.1-gpui.20261209.g322df1c  crates/refineable/derive_refineable
-  gpui_http_client        0.3.1-gpui.20261209.g322df1c  crates/http_client
-  gpui-macros             0.3.1-gpui.20261209.g322df1c  crates/gpui_macros
-  gpui_platform           0.3.1-gpui.20261209.g322df1c  crates/gpui_platform
-  gpui_platform_apple     0.3.1-gpui.20261209.g322df1c  crates/gpui_platform_apple
-  gpui_platform_ios       0.3.1-gpui.20261209.g322df1c  crates/gpui_platform_ios
-  gpui_platform_linux     0.3.1-gpui.20261209.g322df1c  crates/gpui_platform_linux
-  gpui_platform_macos     0.3.1-gpui.20261209.g322df1c  crates/gpui_platform_macos
-  gpui_platform_web       0.3.1-gpui.20261209.g322df1c  crates/gpui_platform_web
-  gpui_platform_windows   0.3.1-gpui.20261209.g322df1c  crates/gpui_platform_windows
-  gpui_refineable         0.3.1-gpui.20261209.g322df1c  crates/refineable
-  gpui_renderer_d3d11     0.3.1-gpui.20261209.g322df1c  crates/gpui_renderer_d3d11
-  gpui_renderer_wgpu      0.3.1-gpui.20261209.g322df1c  crates/gpui_renderer_wgpu
-  gpui_scheduler          0.3.1-gpui.20261209.g322df1c  crates/gpui_scheduler
-  gpui_shared_string      0.3.1-gpui.20261209.g322df1c  crates/gpui_shared_string
-  gpui_sum_tree           0.3.1-gpui.20261209.g322df1c  crates/sum_tree
-  gpui_util               0.3.1-gpui.20261209.g322df1c  crates/gpui_util
+  gpui                    0.3.1-gpui.20261214.gdbda355  crates/gpui
+  gpui_bench_metrics      0.3.1-gpui.20261214.gdbda355  crates/bench_metrics
+  gpui_derive_refineable  0.3.1-gpui.20261214.gdbda355  crates/refineable/derive_refineable
+  gpui_http_client        0.3.1-gpui.20261214.gdbda355  crates/http_client
+  gpui-macros             0.3.1-gpui.20261214.gdbda355  crates/gpui_macros
+  gpui_platform           0.3.1-gpui.20261214.gdbda355  crates/gpui_platform
+  gpui_platform_apple     0.3.1-gpui.20261214.gdbda355  crates/gpui_platform_apple
+  gpui_platform_ios       0.3.1-gpui.20261214.gdbda355  crates/gpui_platform_ios
+  gpui_platform_linux     0.3.1-gpui.20261214.gdbda355  crates/gpui_platform_linux
+  gpui_platform_macos     0.3.1-gpui.20261214.gdbda355  crates/gpui_platform_macos
+  gpui_platform_web       0.3.1-gpui.20261214.gdbda355  crates/gpui_platform_web
+  gpui_platform_windows   0.3.1-gpui.20261214.gdbda355  crates/gpui_platform_windows
+  gpui_refineable         0.3.1-gpui.20261214.gdbda355  crates/refineable
+  gpui_renderer_d3d11     0.3.1-gpui.20261214.gdbda355  crates/gpui_renderer_d3d11
+  gpui_renderer_wgpu      0.3.1-gpui.20261214.gdbda355  crates/gpui_renderer_wgpu
+  gpui_scheduler          0.3.1-gpui.20261214.gdbda355  crates/gpui_scheduler
+  gpui_shared_string      0.3.1-gpui.20261214.gdbda355  crates/gpui_shared_string
+  gpui_sum_tree           0.3.1-gpui.20261214.gdbda355  crates/sum_tree
+  gpui_util               0.3.1-gpui.20261214.gdbda355  crates/gpui_util

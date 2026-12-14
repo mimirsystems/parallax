@@ -15,25 +15,29 @@ Hooks: the call in `dispatch_event`, the room noted by the scroll listeners of `
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index ac863a1..4a0d486 100644
+index f707bb4..72a69c4 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -3913,6 +3913,10 @@ impl Interactivity {
-             let current_view = window.current_view();
+@@ -3930,6 +3930,14 @@ impl Interactivity {
+             let scroll_max = self.scroll_max;
              // Its scroll range, for chaining (reveal.rs).
-             let max = super::reveal::scroll_max(self.content_size, hitbox.bounds, style, window);
+             let max = scroll_max;
 +            if overflow.y == Overflow::Scroll {
 +                let offset = scroll_offset.clone();
-+                crate::note_vertical_scroll_room(&hitbox, move || (offset.borrow().y, max.y), window);
++                crate::note_vertical_scroll_room(
++                    &hitbox,
++                    move || (offset.borrow().y, max.y),
++                    window,
++                );
 +            }
              window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                  if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                      let mut scroll_offset = scroll_offset.borrow_mut();
 diff --git a/gpui/src/elements/list.rs b/gpui/src/elements/list.rs
-index 22ca1fa..79cab3f 100644
+index cb26a11..7d47fa7 100644
 --- a/gpui/src/elements/list.rs
 +++ b/gpui/src/elements/list.rs
-@@ -1684,6 +1684,15 @@ impl Element for List {
+@@ -1735,6 +1735,15 @@ impl Element for List {
                  window.scroll_container_under_touch(event.id, false, true);
              }
          });
@@ -50,19 +54,19 @@ index 22ca1fa..79cab3f 100644
              if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
                  accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index a97ae75..19ea98a 100644
+index 0ea9d72..e58fd56 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -43,6 +43,9 @@ pub(crate) use native_view::{Contest, NativeViewTouch};
+@@ -42,6 +42,9 @@ mod native_view;
+ pub(crate) use native_view::{Contest, NativeViewTouch};
  mod pinch;
  pub mod scale;
- pub(crate) use pinch::{PinchArena, PinchChange};
 +mod vertical_drag_use;
 +pub use vertical_drag_use::VerticalDragsContentUses;
 +pub(crate) use vertical_drag_use::note_vertical_scroll_room;
  pub use pinch::TouchPinch;
+ pub(crate) use pinch::{PinchArena, PinchChange};
  
- const SCROLL_EVENT_SEPARATION: Duration = Duration::from_millis(28);
 diff --git a/gpui/src/gestures/drag_arena.rs b/gpui/src/gestures/drag_arena.rs
 index 21cb03a..7c3f81f 100644
 --- a/gpui/src/gestures/drag_arena.rs
@@ -316,10 +320,10 @@ index 0000000..ee5e5cd
 +    }
 +}
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 7177d7b..d8c8ce2 100644
+index f8d46fe..14338e1 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1676,6 +1676,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1593,6 +1593,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// follows it.
      fn set_gesture_tuning(&self, _tuning: crate::GestureTuning) {}
  
@@ -333,7 +337,7 @@ index 7177d7b..d8c8ce2 100644
      /// ([`Window::set_framework_handles_back`](crate::Window::set_framework_handles_back)).
      /// The default ignores it: platforms without a system back (desktops, iOS,
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index 20ba6f5..bc87141 100644
+index 973343a..f7465fe 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
 @@ -37,6 +37,7 @@ pub(crate) struct TestWindowState {
@@ -376,10 +380,10 @@ index 20ba6f5..bc87141 100644
          &self,
          view: Option<(NativeViewId, crate::NativeViewFocusEntry)>,
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 8928b4d..224acc9 100644
+index e60e13f..fffe1ae 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -1727,7 +1727,9 @@ pub struct Window {
+@@ -1765,7 +1765,9 @@ pub struct Window {
      #[cfg(feature = "profiler")]
      pub(crate) window_profiler: profiler::WindowProfiler,
      last_input_modality: InputModality,
@@ -390,15 +394,15 @@ index 8928b4d..224acc9 100644
      /// Whether the app takes back presses ([`Window::set_framework_handles_back`]).
      framework_handles_back: FrameworkHandlesBack,
      touch_prediction_enabled: bool,
-@@ -3063,6 +3065,7 @@ impl Window {
-             window_profiler: profiler::WindowProfiler::new(handle.window_id())?,
+@@ -3102,6 +3104,7 @@ impl Window {
+             window_profiler: profiler::WindowProfiler::with_clock(handle.window_id(), clock)?,
              last_input_modality: InputModality::Mouse,
              touch_gestures: TouchGestureRecognizer::new(gesture_tuning),
 +            vertical_scroll_room: Default::default(),
              framework_handles_back: FrameworkHandlesBack::default(),
              touch_prediction_enabled: true,
              pointer_source: None,
-@@ -7514,6 +7517,7 @@ impl Window {
+@@ -7665,6 +7668,7 @@ impl Window {
              self.dispatch_key_event(any_key_event, cx);
          } else if let Some(touch_event) = event.touch_event() {
              self.dispatch_platform_touch(touch_event, cx);

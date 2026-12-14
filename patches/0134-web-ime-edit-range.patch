@@ -19,22 +19,11 @@ rows fail with the old rule), run by `scripts/patch-test.sh` (web-pure).
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
---- a/gpui_platform_web/src/gpui_platform_web.rs
-+++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -25,6 +25,8 @@
- mod http_client;
- #[cfg(target_family = "wasm")]
- mod ime_mirror;
-+#[cfg(any(target_family = "wasm", test))]
-+mod ime_edit_range;
- #[cfg(target_family = "wasm")]
- mod keyboard;
- #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
+index 6663dbf..4ffb419 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -908,24 +908,17 @@
+@@ -907,24 +907,17 @@ impl WebWindowInner {
              // The edit's shape relative to the element's pre-edit selection.
              // The element is private to the IME and these syncs, so the
              // stored selection is exact.
@@ -65,8 +54,22 @@ diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
                  handler.replace_text_in_range(Some(range), &edit.inserted);
                  true
              });
+diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
+index 2e34a0a..93760d1 100644
+--- a/gpui_platform_web/src/gpui_platform_web.rs
++++ b/gpui_platform_web/src/gpui_platform_web.rs
+@@ -25,6 +25,8 @@ mod glyph_cache;
+ mod http_client;
+ #[cfg(target_family = "wasm")]
+ mod ime_mirror;
++#[cfg(any(target_family = "wasm", test))]
++mod ime_edit_range;
+ #[cfg(target_family = "wasm")]
+ mod keyboard;
+ #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/ime_edit_range.rs b/gpui_platform_web/src/ime_edit_range.rs
 new file mode 100644
+index 0000000..346a8eb
 --- /dev/null
 +++ b/gpui_platform_web/src/ime_edit_range.rs
 @@ -0,0 +1,85 @@

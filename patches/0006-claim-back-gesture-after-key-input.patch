@@ -17,10 +17,10 @@ test's gesture.
 Upstream PR: not filed yet.
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index eb24700..6e4ff9f 100644
+index 17dbb3f..d093a0d 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -428,7 +428,11 @@ impl Interactivity {
+@@ -427,7 +427,11 @@ impl Interactivity {
      ) {
          self.back_gesture_listeners
              .push(Box::new(move |event, phase, hitbox, window, cx| {
@@ -34,10 +34,10 @@ index eb24700..6e4ff9f 100644
                      window.prevent_default();
                      cx.stop_propagation();
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 7a38464..54c50b8 100644
+index db3388c..d00195c 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -10372,6 +10372,62 @@ mod tests {
+@@ -11225,6 +11225,63 @@ mod tests {
          assert_eq!(claims.borrow().as_slice(), ["inner", "outer"]);
      }
  
@@ -56,6 +56,7 @@ index 7a38464..54c50b8 100644
 +            predicted_position: None,
 +            force: None,
 +            device: PointerDevice::Touch,
++            timestamp: None,
 +        }
 +        .to_platform_input();
 +        let rows = [

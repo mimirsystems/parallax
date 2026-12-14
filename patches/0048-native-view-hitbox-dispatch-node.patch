@@ -14,10 +14,10 @@ cached-view tests keep passing.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 669a3dd..418895f 100644
+index 4ee1c69..f5dac7f 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -859,6 +859,9 @@ pub struct Hitbox {
+@@ -870,6 +870,9 @@ pub struct Hitbox {
      pub content_mask: ContentMask<Pixels>,
      /// Flags that specify hitbox behavior.
      pub behavior: HitboxBehavior,
@@ -27,7 +27,7 @@ index 669a3dd..418895f 100644
  }
  
  impl Hitbox {
-@@ -4696,11 +4699,6 @@ impl Window {
+@@ -5131,11 +5134,6 @@ impl Window {
      }
  
      pub(crate) fn reuse_prepaint(&mut self, range: Range<PrepaintStateIndex>) {
@@ -39,7 +39,7 @@ index 669a3dd..418895f 100644
          self.next_frame.tooltip_requests.extend(
              self.rendered_frame.tooltip_requests
                  [range.start.tooltips_index..range.end.tooltips_index]
-@@ -4721,6 +4719,17 @@ impl Window {
+@@ -5156,6 +5154,17 @@ impl Window {
              &mut self.rendered_frame.dispatch_tree,
              self.focus,
          );
@@ -57,7 +57,7 @@ index 669a3dd..418895f 100644
  
          if reused_subtree.contains_focus() {
              self.next_frame.focus = self.focus;
-@@ -6155,6 +6164,7 @@ impl Window {
+@@ -6671,6 +6680,7 @@ impl Window {
              bounds,
              content_mask,
              behavior,

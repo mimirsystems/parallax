@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "gpui_derive_refineable"
-version = "0.3.1-gpui.20261209.g322df1c"
+version = "0.3.1-gpui.20261214.gdbda355"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4dea9ac334e38f36dc7dfb65e01cc8e51b27bd8dd68fa88377407c97730807d8"
+checksum = "9a1b7b777e7657e67ae51adbe2481896dc040af4d5364d5d158463221b302c40"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -15,7 +15,7 @@ dependencies = [
 
 [[package]]
 name = "gpui_refineable"
-version = "0.3.1-gpui.20261209.g322df1c"
+version = "0.3.1-gpui.20261214.gdbda355"
 dependencies = [
  "gpui_derive_refineable",
 ]

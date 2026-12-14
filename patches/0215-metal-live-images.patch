@@ -19,7 +19,7 @@ plugins/inlay/example (glass over a video, a map, a web page, a PDF and controls
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_apple/build.rs b/gpui_platform_apple/build.rs
-index 5bb406e..d3c2410 100644
+index dfe7371..fc51bb3 100644
 --- a/gpui_platform_apple/build.rs
 +++ b/gpui_platform_apple/build.rs
 @@ -82,6 +82,10 @@ mod apple_build {
@@ -41,8 +41,8 @@ index 5bb406e..d3c2410 100644
          ];
  
          for src_path in gpui_src_paths.iter().chain(local_src_paths.iter()) {
-@@ -175,10 +180,14 @@ mod apple_build {
-             .to_path_buf()
+@@ -143,10 +148,14 @@ mod apple_build {
+         PathBuf::from(root)
      }
  
 -    /// shaders.metal followed by the backdrop material (material.metal), which uses its helpers: one source, so one
@@ -796,7 +796,7 @@ index 0000000..2757ae4
 +        .with_context(|| format!("creating {label} render pipeline"))
 +}
 diff --git a/gpui_platform_apple/src/metal_renderer.rs b/gpui_platform_apple/src/metal_renderer.rs
-index 6484de1..441f48f 100644
+index 551213d..b9c9c03 100644
 --- a/gpui_platform_apple/src/metal_renderer.rs
 +++ b/gpui_platform_apple/src/metal_renderer.rs
 @@ -14,8 +14,7 @@ use objc2_core_foundation::{CFRetained, CGSize};
@@ -827,7 +827,7 @@ index 6484de1..441f48f 100644
      instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
      sprite_atlas: Arc<MetalAtlas>,
      core_video_texture_cache: CFRetained<CVMetalTextureCache>,
-@@ -426,6 +429,12 @@ impl MetalRenderer {
+@@ -421,6 +424,12 @@ impl MetalRenderer {
          )?;
  
          let backdrops = backdrop::Backdrops::new(&device, &library, format)?;
@@ -840,7 +840,7 @@ index 6484de1..441f48f 100644
          let depth_write_state = build_depth_stencil_state(&device, true)?;
          let depth_test_state = build_depth_stencil_state(&device, false)?;
  
-@@ -473,6 +482,7 @@ impl MetalRenderer {
+@@ -468,6 +477,7 @@ impl MetalRenderer {
              depth_test_state,
              depth_texture: None,
              backdrops,
@@ -848,7 +848,7 @@ index 6484de1..441f48f 100644
              instance_buffer_pool,
              sprite_atlas,
              core_video_texture_cache,
-@@ -650,11 +660,16 @@ impl MetalRenderer {
+@@ -654,11 +664,16 @@ impl MetalRenderer {
  
          let instance_buffer_pool = self.instance_buffer_pool.clone();
          let atlas_frame = self.sprite_atlas.begin_frame();
@@ -867,7 +867,7 @@ index 6484de1..441f48f 100644
                      frame_resources.take()
                  {
                      drop(atlas_frame);
-@@ -961,6 +976,9 @@ impl MetalRenderer {
+@@ -957,6 +972,9 @@ impl MetalRenderer {
                  PrimitiveBatch::NativeViews(range) => {
                      self.draw_native_views(scene, range, instance_bindings, &command_encoder)
                  }
@@ -877,7 +877,7 @@ index 6484de1..441f48f 100644
                  PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
                  // A backdrop batch reads (above); only an empty one gets here, and draws nothing.
                  PrimitiveBatch::Backdrops(_) => {}
-@@ -1386,32 +1404,13 @@ impl MetalRenderer {
+@@ -1382,32 +1400,13 @@ impl MetalRenderer {
                  "unsupported surface pixel format: {pixel_format:#x}"
              );
  

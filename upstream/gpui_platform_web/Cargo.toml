@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui_platform_web"
-version = "0.3.1-gpui.20261209.g322df1c"
+version = "0.3.1-gpui.20261214.gdbda355"
 build = false
 publish = true
 autolib = false
@@ -67,20 +67,20 @@ version = "0.1.7"
 version = "0.3.34"
 
 [target.'cfg(target_family = "wasm")'.dependencies.gpui]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 default-features = false
 
 [target.'cfg(target_family = "wasm")'.dependencies.gpui_renderer_wgpu]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(target_family = "wasm")'.dependencies.gpui_scheduler]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(target_family = "wasm")'.dependencies.gpui_util]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 
 [target.'cfg(target_family = "wasm")'.dependencies.http_client]
-version = "=0.3.1-gpui.20261209.g322df1c"
+version = "=0.3.1-gpui.20261214.gdbda355"
 package = "gpui_http_client"
 
 [target.'cfg(target_family = "wasm")'.dependencies.js-sys]
@@ -156,6 +156,7 @@ features = [
     "Navigator",
     "OffscreenCanvas",
     "OffscreenCanvasRenderingContext2d",
+    "Performance",
     "PointerEvent",
     "ReadableStream",
     "ReadableStreamDefaultReader",
@@ -201,6 +202,9 @@ type_complexity = "allow"
 [lints.clippy.style]
 level = "allow"
 priority = -1
+
+[lints.rust]
+unreachable_pub = "warn"
 
 [lints.rust.unexpected_cfgs]
 level = "allow"

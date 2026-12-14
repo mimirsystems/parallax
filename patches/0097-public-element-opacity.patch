@@ -12,9 +12,10 @@ part of a cached view's key (upstream's `cached_view_follows_inherited_opacity` 
 Upstream could take it as is. Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index 493e8ab..b13df2f 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -4987,7 +4987,14 @@
+@@ -5425,7 +5425,14 @@ impl Window {
          result
      }
  
@@ -30,7 +31,7 @@ diff --git a/gpui/src/window.rs b/gpui/src/window.rs
          &mut self,
          opacity: Option<f32>,
          f: impl FnOnce(&mut Self) -> R,
-@@ -5083,7 +5090,7 @@
+@@ -5521,7 +5528,7 @@ impl Window {
      /// Obtain the current element opacity. This method should only be called during the
      /// prepaint phase of element drawing.
      #[inline]

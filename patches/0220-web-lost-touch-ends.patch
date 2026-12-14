@@ -12,10 +12,10 @@ Tests: `browser_pointer_id_reuse_gets_a_new_touch_id`, its calls given the posit
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 712232b..1dbafef 100644
+index c412945..1a40554 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -127,28 +127,75 @@ pub(crate) struct ClickState {
+@@ -126,28 +126,75 @@ pub(crate) struct ClickState {
      current_count: usize,
  }
  
@@ -96,7 +96,7 @@ index 712232b..1dbafef 100644
  }
  
  impl Default for ClickState {
-@@ -271,6 +318,18 @@ impl WebWindowInner {
+@@ -270,6 +317,18 @@ impl WebWindowInner {
          changed
      }
  
@@ -107,7 +107,7 @@ index 712232b..1dbafef 100644
 +        for touch in lost {
 +            self.dispatch_input(PlatformInput::Touch(
 +                TouchEvent::new(touch.id, TouchPhase::Cancelled, touch.position)
-+                    .with_time_stamp(event_time_stamp(started)),
++                    .with_timestamp(event_sampled_at(started)),
 +            ));
 +        }
 +    }
@@ -115,7 +115,7 @@ index 712232b..1dbafef 100644
      fn register_pointer_down(self: &Rc<Self>) -> EventListenerHandle {
          let this = Rc::clone(self);
          self.listen("pointerdown", move |event: JsValue| {
-@@ -296,15 +355,13 @@ impl WebWindowInner {
+@@ -295,15 +354,13 @@ impl WebWindowInner {
                  if this.keyboard_likely_dismissed() {
                      this.set_virtual_keyboard_enabled(false);
                  }
@@ -133,8 +133,8 @@ index 712232b..1dbafef 100644
 -                }
                  this.dispatch_input(PlatformInput::Touch(
                      TouchEvent::new(touch_id, TouchPhase::Started, position)
-                         .with_time_stamp(event_time_stamp(&event)),
-@@ -313,7 +370,7 @@ impl WebWindowInner {
+                         .with_timestamp(event_sampled_at(&event)),
+@@ -312,7 +369,7 @@ impl WebWindowInner {
                  // Keyboard and IME focus intentionally do not change here:
                  // whether this touch is a tap or a pan is only known at
                  // release, and only a tap may affect them (see
@@ -143,7 +143,7 @@ index 712232b..1dbafef 100644
                  // within a user gesture, as keyboard summoning requires.
                  return;
              }
-@@ -362,22 +419,15 @@ impl WebWindowInner {
+@@ -361,22 +418,15 @@ impl WebWindowInner {
              let position = pointer_position_in_element(&event);
  
              if event.pointer_type() == "touch" {
@@ -165,10 +165,10 @@ index 712232b..1dbafef 100644
                  let dispatch_result = this.dispatch_input(PlatformInput::Touch(
 -                    TouchEvent::new(touch_id, TouchPhase::Ended, position)
 +                    TouchEvent::new(touch.id, TouchPhase::Ended, position)
-                         .with_time_stamp(event_time_stamp(&event)),
+                         .with_timestamp(event_sampled_at(&event)),
                  ));
  
-@@ -390,7 +440,7 @@ impl WebWindowInner {
+@@ -389,7 +439,7 @@ impl WebWindowInner {
                  // A consumed tap may navigate to an editor under this same
                  // coordinate. Do not reinterpret that navigation as editing.
                  // Controls that intend typing can explicitly request a keyboard.
@@ -177,7 +177,7 @@ index 712232b..1dbafef 100644
                      && viewport_stable
                      && dispatch_result.is_some_and(|result| !result.default_prevented)
                      && this.pointer_targets_text_input(position)
-@@ -481,17 +531,12 @@ impl WebWindowInner {
+@@ -480,17 +530,12 @@ impl WebWindowInner {
          self.listen("pointercancel", move |event: JsValue| {
              let event: web_sys::PointerEvent = event.unchecked_into();
              if event.pointer_type() == "touch" {
@@ -197,7 +197,7 @@ index 712232b..1dbafef 100644
                          TouchPhase::Cancelled,
                          pointer_position_in_element(&event),
                      )
-@@ -606,22 +651,12 @@ impl WebWindowInner {
+@@ -605,22 +650,12 @@ impl WebWindowInner {
              let position = pointer_position_in_element(&event);
  
              if event.pointer_type() == "touch" {
@@ -223,7 +223,7 @@ index 712232b..1dbafef 100644
                  this.dispatch_input(PlatformInput::Touch(
                      TouchEvent::new(touch_id, TouchPhase::Moved, position)
                          .with_predicted_position(predicted_pointer_position(&event, position))
-@@ -1520,15 +1555,15 @@ mod tests {
+@@ -1510,15 +1545,15 @@ mod tests {
      #[test]
      fn browser_pointer_id_reuse_gets_a_new_touch_id() {
          let mut touch_ids = TouchIds::default();
@@ -244,7 +244,7 @@ index 712232b..1dbafef 100644
          assert_ne!(reused, concurrent);
      }
 diff --git a/gpui_platform_web/src/native_views/shared_input.rs b/gpui_platform_web/src/native_views/shared_input.rs
-index 4c4f008..34c53e9 100644
+index 3dbf139..452aae0 100644
 --- a/gpui_platform_web/src/native_views/shared_input.rs
 +++ b/gpui_platform_web/src/native_views/shared_input.rs
 @@ -65,6 +65,7 @@ impl WebWindowInner {

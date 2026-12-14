@@ -33,6 +33,128 @@ Tests: the existing `gestures::recognizer_tests` rows (one competitor per touch)
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
+diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
+index 4545f07..a18c32c 100644
+--- a/gpui/src/gestures.rs
++++ b/gpui/src/gestures.rs
+@@ -36,6 +36,8 @@ use crate::{
+     seal::Sealed,
+ };
+ 
++mod drag_arena;
++use drag_arena::DragArena;
+ mod pinch;
+ pub mod scale;
+ pub use pinch::TouchPinch;
+@@ -353,8 +355,9 @@ pub enum TouchDragStart {
+     /// alone in its arena does.
+     Down,
+     /// Won once the touch moved past this kind's slop, ahead of the tap, the
+-    /// long press and the pan it competed with (the `Started` event comes
+-    /// then, at the touch's position).
++    /// long press, the pan and the drags of other kinds it competed with (the
++    /// `Started` event comes then, at the touch's position). Every listener
++    /// hears the drag: one that competed with another kind lost it.
+     PastSlop(TouchDragKind),
+ }
+ 
+@@ -362,7 +365,7 @@ pub enum TouchDragStart {
+ /// to win: Flutter's `TapAndHorizontalDragGestureRecognizer` (a text field on
+ /// mobile), `VerticalDragGestureRecognizer` (a vertical slider) or
+ /// `TapAndPanGestureRecognizer` (on desktop). A new kind gets one arm in each
+-/// `match` of [`TouchDragKind`]'s methods.
++/// `match` of [`TouchDragKind`]'s methods and of `gestures/drag_arena.rs`.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum TouchDragKind {
+     /// Wins when the horizontal travel passes the hit slop.
+@@ -719,14 +722,9 @@ enum PressSlop {
+ #[derive(Clone, Copy)]
+ enum TouchDragOffer {
+     NotOffered,
+-    /// Offered; nothing competes for it (a claim leaves `Pending`).
+-    Offered,
+-    /// The deepest element that competes for it, with Flutter's
+-    /// `_globalDistanceMoved` so far: the touch's travel as its kind counts it.
+-    Competing {
+-        kind: TouchDragKind,
+-        global_distance_moved: f32,
+-    },
++    /// Offered, with the drags that compete for it, one per kind (a claim
++    /// leaves `Pending`).
++    Offered(DragArena),
+ }
+ 
+ /// What a tap lands on: the bounds of the innermost hitbox under the touch
+@@ -937,23 +935,13 @@ impl TouchGestureRecognizer {
+                     // a move both accept, the drag wins.
+                     let slops = slops(touch.device, Some(self.tuning.touch_slop));
+                     let drag_competes = match touch_drag {
+-                        TouchDragOffer::Competing { .. } => true,
+-                        TouchDragOffer::NotOffered | TouchDragOffer::Offered => false,
++                        TouchDragOffer::Offered(arena) => arena.is_competing(),
++                        TouchDragOffer::NotOffered => false,
+                     };
+                     let pan_axis = pan_axes.accepts(accumulated, slops, drag_competes);
+                     let drag_won = match &mut touch_drag {
+-                        TouchDragOffer::Competing {
+-                            kind,
+-                            global_distance_moved,
+-                        } => {
+-                            *global_distance_moved += kind.global_distance_moved(moved);
+-                            kind.has_sufficient_global_distance_to_accept(
+-                                *global_distance_moved,
+-                                slops,
+-                            )
+-                            .then_some(*kind)
+-                        }
+-                        TouchDragOffer::NotOffered | TouchDragOffer::Offered => None,
++                        TouchDragOffer::Offered(arena) => arena.moved(moved, accumulated, slops),
++                        TouchDragOffer::NotOffered => None,
+                     };
+                     if let Some(kind) = drag_won {
+                         let start = TouchDragStart::PastSlop(kind);
+@@ -1363,7 +1351,7 @@ impl TouchGestureRecognizer {
+         if touch.id != id {
+             return None;
+         }
+-        *touch_drag = TouchDragOffer::Offered;
++        *touch_drag = TouchDragOffer::Offered(DragArena::default());
+         Some(RecognizedTouchGesture::TouchDrag(TouchDragEvent {
+             phase: TouchPhase::Started,
+             start: TouchDragStart::Down,
+@@ -1372,16 +1360,15 @@ impl TouchGestureRecognizer {
+         }))
+     }
+ 
+-    /// While the offer is dispatched: the first (deepest) element to compete
+-    /// for it gets it, unless one claims it.
++    /// While the offer is dispatched: per kind, the first (deepest) element
++    /// to compete with it joins the arena, unless one claims the touch.
+     pub(crate) fn compete_for_touch_drag(&mut self, kind: TouchDragKind) {
+-        if let TouchGestureState::Pending { touch_drag, .. } = &mut self.state
+-            && let TouchDragOffer::Offered = touch_drag
++        if let TouchGestureState::Pending {
++            touch_drag: TouchDragOffer::Offered(arena),
++            ..
++        } = &mut self.state
+         {
+-            *touch_drag = TouchDragOffer::Competing {
+-                kind,
+-                global_distance_moved: 0.,
+-            };
++            arena.compete(kind);
+         }
+     }
+ 
+@@ -1395,7 +1382,7 @@ impl TouchGestureRecognizer {
+         self.state = match state {
+             TouchGestureState::Pending {
+                 touch,
+-                touch_drag: TouchDragOffer::Offered | TouchDragOffer::Competing { .. },
++                touch_drag: TouchDragOffer::Offered(_),
+                 ..
+             } => TouchGestureState::TouchDragging {
+                 touch,
 diff --git a/gpui/src/gestures/drag_arena.rs b/gpui/src/gestures/drag_arena.rs
 new file mode 100644
 index 0000000..21cb03a
@@ -129,133 +251,11 @@ index 0000000..21cb03a
 +        })
 +    }
 +}
-diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 672cf3b..2ecd077 100644
---- a/gpui/src/gestures.rs
-+++ b/gpui/src/gestures.rs
-@@ -36,6 +36,8 @@ use crate::{
-     seal::Sealed,
- };
- 
-+mod drag_arena;
-+use drag_arena::DragArena;
- mod pinch;
- pub mod scale;
- pub(crate) use pinch::{PinchArena, PinchChange};
-@@ -353,8 +355,9 @@ pub enum TouchDragStart {
-     /// alone in its arena does.
-     Down,
-     /// Won once the touch moved past this kind's slop, ahead of the tap, the
--    /// long press and the pan it competed with (the `Started` event comes
--    /// then, at the touch's position).
-+    /// long press, the pan and the drags of other kinds it competed with (the
-+    /// `Started` event comes then, at the touch's position). Every listener
-+    /// hears the drag: one that competed with another kind lost it.
-     PastSlop(TouchDragKind),
- }
- 
-@@ -362,7 +365,7 @@ pub enum TouchDragStart {
- /// to win: Flutter's `TapAndHorizontalDragGestureRecognizer` (a text field on
- /// mobile), `VerticalDragGestureRecognizer` (a vertical slider) or
- /// `TapAndPanGestureRecognizer` (on desktop). A new kind gets one arm in each
--/// `match` of [`TouchDragKind`]'s methods.
-+/// `match` of [`TouchDragKind`]'s methods and of `gestures/drag_arena.rs`.
- #[derive(Clone, Copy, Debug, PartialEq, Eq)]
- pub enum TouchDragKind {
-     /// Wins when the horizontal travel passes the hit slop.
-@@ -719,14 +722,9 @@ enum PressSlop {
- #[derive(Clone, Copy)]
- enum TouchDragOffer {
-     NotOffered,
--    /// Offered; nothing competes for it (a claim leaves `Pending`).
--    Offered,
--    /// The deepest element that competes for it, with Flutter's
--    /// `_globalDistanceMoved` so far: the touch's travel as its kind counts it.
--    Competing {
--        kind: TouchDragKind,
--        global_distance_moved: f32,
--    },
-+    /// Offered, with the drags that compete for it, one per kind (a claim
-+    /// leaves `Pending`).
-+    Offered(DragArena),
- }
- 
- /// What a tap lands on: the bounds of the innermost hitbox under the touch
-@@ -934,23 +932,13 @@ impl TouchGestureRecognizer {
-                     // a move both accept, the drag wins.
-                     let slops = slops(touch.device, Some(self.tuning.touch_slop));
-                     let drag_competes = match touch_drag {
--                        TouchDragOffer::Competing { .. } => true,
--                        TouchDragOffer::NotOffered | TouchDragOffer::Offered => false,
-+                        TouchDragOffer::Offered(arena) => arena.is_competing(),
-+                        TouchDragOffer::NotOffered => false,
-                     };
-                     let pan_axis = pan_axes.accepts(accumulated, slops, drag_competes);
-                     let drag_won = match &mut touch_drag {
--                        TouchDragOffer::Competing {
--                            kind,
--                            global_distance_moved,
--                        } => {
--                            *global_distance_moved += kind.global_distance_moved(moved);
--                            kind.has_sufficient_global_distance_to_accept(
--                                *global_distance_moved,
--                                slops,
--                            )
--                            .then_some(*kind)
--                        }
--                        TouchDragOffer::NotOffered | TouchDragOffer::Offered => None,
-+                        TouchDragOffer::Offered(arena) => arena.moved(moved, accumulated, slops),
-+                        TouchDragOffer::NotOffered => None,
-                     };
-                     if let Some(kind) = drag_won {
-                         let start = TouchDragStart::PastSlop(kind);
-@@ -1340,7 +1328,7 @@ impl TouchGestureRecognizer {
-         if touch.id != id {
-             return None;
-         }
--        *touch_drag = TouchDragOffer::Offered;
-+        *touch_drag = TouchDragOffer::Offered(DragArena::default());
-         Some(RecognizedTouchGesture::TouchDrag(TouchDragEvent {
-             phase: TouchPhase::Started,
-             start: TouchDragStart::Down,
-@@ -1349,16 +1337,15 @@ impl TouchGestureRecognizer {
-         }))
-     }
- 
--    /// While the offer is dispatched: the first (deepest) element to compete
--    /// for it gets it, unless one claims it.
-+    /// While the offer is dispatched: per kind, the first (deepest) element
-+    /// to compete with it joins the arena, unless one claims the touch.
-     pub(crate) fn compete_for_touch_drag(&mut self, kind: TouchDragKind) {
--        if let TouchGestureState::Pending { touch_drag, .. } = &mut self.state
--            && let TouchDragOffer::Offered = touch_drag
-+        if let TouchGestureState::Pending {
-+            touch_drag: TouchDragOffer::Offered(arena),
-+            ..
-+        } = &mut self.state
-         {
--            *touch_drag = TouchDragOffer::Competing {
--                kind,
--                global_distance_moved: 0.,
--            };
-+            arena.compete(kind);
-         }
-     }
- 
-@@ -1372,7 +1359,7 @@ impl TouchGestureRecognizer {
-         self.state = match state {
-             TouchGestureState::Pending {
-                 touch,
--                touch_drag: TouchDragOffer::Offered | TouchDragOffer::Competing { .. },
-+                touch_drag: TouchDragOffer::Offered(_),
-                 ..
-             } => TouchGestureState::TouchDragging {
-                 touch,
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 1b4ff26..5b7d08b 100644
+index 39ce430..266c565 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -4397,8 +4397,14 @@ impl Window {
+@@ -4559,8 +4559,14 @@ impl Window {
      /// listeners get a `Started` event with
      /// [`TouchDragStart::PastSlop`](crate::TouchDragStart) at the touch's
      /// position, then its moves and its end, as for a claimed drag. A drag

@@ -40,7 +40,7 @@ overscroll, platform table); one type holds it once. Not platform-specific, so n
 Upstream: not filed (upstreaming paused, AGENTS.md patch rule 14).
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 1062e60..7ef84a0 100644
+index 4713433..873c7b7 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -153,206 +153,31 @@ impl Default for GestureTuning {
@@ -76,7 +76,13 @@ index 1062e60..7ef84a0 100644
 -        pixels_per_inch: f32,
 -    },
 -}
--
++pub mod physics;
++mod scroll_physics;
++mod scroll_simulation;
++use physics::Simulation;
++pub use scroll_physics::{ScrollDecelerationRate, ScrollMetrics, ScrollPhysics, tolerance_for};
++pub use scroll_simulation::{BouncingScrollSimulation, ClampingScrollSimulation};
+ 
 -impl ScrollPhysics {
 -    /// iOS scroll feel: `UIScrollView`'s normal deceleration rate.
 -    pub fn ios() -> Self {
@@ -84,7 +90,10 @@ index 1062e60..7ef84a0 100644
 -            decay_per_ms: 0.998,
 -        }
 -    }
--
++/// The window's device pixel ratio isn't passed to the recognizer yet, so its
++/// flings use Flutter's `toleranceFor` at a ratio of 2.
++const FLING_DEVICE_PIXEL_RATIO: f64 = 2.0;
+ 
 -    /// Android scroll feel: `OverScroller` with stock friction, at Android's
 -    /// nominal density of 160 density-independent pixels per inch — the
 -    /// right pairing when fling distances are in logical pixels. Platforms
@@ -247,17 +256,6 @@ index 1062e60..7ef84a0 100644
 -    pub(super) fn spline_position_samples() -> &'static [f32; NB_SAMPLES + 1] {
 -        &SPLINE_POSITION
 -    }
-+pub mod physics;
-+mod scroll_physics;
-+mod scroll_simulation;
-+use physics::Simulation;
-+pub use scroll_physics::{ScrollDecelerationRate, ScrollMetrics, ScrollPhysics, tolerance_for};
-+pub use scroll_simulation::{BouncingScrollSimulation, ClampingScrollSimulation};
-+
-+/// The window's device pixel ratio isn't passed to the recognizer yet, so its
-+/// flings use Flutter's `toleranceFor` at a ratio of 2.
-+const FLING_DEVICE_PIXEL_RATIO: f64 = 2.0;
-+
 +/// The fling released at `speed` pixels per second, starting at 0: Flutter's
 +/// `createBallisticSimulation` with no extents, since the recognizer knows
 +/// none (the scroll container clamps). `None` when there is nothing to fling.
@@ -288,7 +286,7 @@ index 1062e60..7ef84a0 100644
  /// The portable recognizer behind raw touch input: it watches the
  /// [`TouchEvent`] stream for one touch at a time and resolves it into either
  /// a tap or a pan, following the competition model described in the module
-@@ -614,9 +433,9 @@ struct CompletedTap {
+@@ -616,9 +435,9 @@ struct CompletedTap {
  }
  
  /// One fling in progress. The trajectory is a closed-form curve of elapsed
@@ -301,7 +299,7 @@ index 1062e60..7ef84a0 100644
  struct Momentum {
      /// The device of the touch that flung.
      device: PointerDevice,
-@@ -625,10 +444,9 @@ struct Momentum {
+@@ -627,10 +446,9 @@ struct Momentum {
      position: Point<Pixels>,
      /// Unit vector of the release velocity.
      direction: Point<f32>,
@@ -314,7 +312,7 @@ index 1062e60..7ef84a0 100644
      /// Distance already emitted along `direction`, in pixels.
      emitted_distance: f32,
  }
-@@ -882,10 +700,10 @@ impl TouchGestureRecognizer {
+@@ -898,10 +716,10 @@ impl TouchGestureRecognizer {
                      if speed >= self.tuning.min_fling_velocity {
                          let direction = point(velocity.x / speed, velocity.y / speed);
                          let speed = speed.min(MAX_FLING_VELOCITY);
@@ -329,7 +327,7 @@ index 1062e60..7ef84a0 100644
                              // Prediction may have left the content ahead of
                              // the raw release position. Emitting that
                              // correction here would visibly snap the content
-@@ -906,9 +724,8 @@ impl TouchGestureRecognizer {
+@@ -922,9 +740,8 @@ impl TouchGestureRecognizer {
                                  device: touch.device,
                                  position: touch.start_position,
                                  direction,
@@ -340,7 +338,7 @@ index 1062e60..7ef84a0 100644
                                  emitted_distance,
                              });
                          }
-@@ -1068,11 +885,8 @@ impl TouchGestureRecognizer {
+@@ -1104,11 +921,8 @@ impl TouchGestureRecognizer {
  
      fn tick_momentum_at(&mut self, now: Instant) -> Option<RecognizedTouchGesture> {
          let momentum = self.momentum.as_mut()?;
@@ -354,7 +352,7 @@ index 1062e60..7ef84a0 100644
          // Prediction overshoot can start momentum ahead of its curve. Hold
          // that position until the curve catches up instead of stepping back.
          let step = (distance - momentum.emitted_distance).max(0.);
-@@ -1082,7 +896,7 @@ impl TouchGestureRecognizer {
+@@ -1118,7 +932,7 @@ impl TouchGestureRecognizer {
              px(momentum.direction.y * step),
          );
          let position = momentum.position;
@@ -363,7 +361,7 @@ index 1062e60..7ef84a0 100644
              self.momentum = None;
              Some(RecognizedTouchGesture::Scroll(scroll_event(
                  position,
-@@ -1879,60 +1693,28 @@ mod tests {
+@@ -1915,60 +1729,28 @@ mod tests {
          assert_eq!(scroll.touch_phase, TouchPhase::Started);
      }
  

@@ -16,10 +16,10 @@ animation frames of a canvas out of view, and GPUI asks for frames whatever a wi
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index 2b925fc..a0268c5 100644
+index 8b85dcf..06e7cd7 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
-@@ -155,6 +155,9 @@ features = [
+@@ -151,6 +151,9 @@ features = [
      "IdleRequestOptions",
      "ImageData",
      "InputEvent",
@@ -30,10 +30,10 @@ index 2b925fc..a0268c5 100644
      "Location",
      "MediaQueryList",
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 16e0053..6f41d52 100644
+index 4ffb419..24ec555 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -566,7 +566,7 @@ impl WebWindowInner {
+@@ -565,7 +565,7 @@ impl WebWindowInner {
          let callback = wasm_bindgen::closure::Closure::once_into_js({
              let this = Rc::clone(self);
              move || {
@@ -42,7 +42,7 @@ index 16e0053..6f41d52 100644
              }
          });
          if let Err(error) = self
-@@ -1185,7 +1185,7 @@ impl WebWindowInner {
+@@ -1184,7 +1184,7 @@ impl WebWindowInner {
                  if this.suppress_focus_status_events.get() {
                      return;
                  }
@@ -51,7 +51,7 @@ index 16e0053..6f41d52 100644
              },
          )
      }
-@@ -1199,7 +1199,7 @@ impl WebWindowInner {
+@@ -1198,7 +1198,7 @@ impl WebWindowInner {
                  if this.suppress_focus_status_events.get() {
                      return;
                  }
@@ -61,7 +61,7 @@ index 16e0053..6f41d52 100644
          )
      }
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 9b1cec0..bd0b21f 100644
+index 685fbe2..1d13773 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -42,6 +42,8 @@ mod native_views;
@@ -83,10 +83,10 @@ index 9b1cec0..bd0b21f 100644
  
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index f9d630d..054ef83 100644
+index 7dd6035..7cad133 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -949,7 +949,7 @@ impl WebLifecycle {
+@@ -950,7 +950,7 @@ impl WebLifecycle {
      }
  }
  
@@ -230,7 +230,7 @@ index 0000000..24cfb8b
 +    }
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 1d91c5b..fa0bc1e 100644
+index d8f59e5..31531c3 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
 @@ -2,8 +2,10 @@ use crate::display::WebDisplay;

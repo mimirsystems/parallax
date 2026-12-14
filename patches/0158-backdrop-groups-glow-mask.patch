@@ -26,996 +26,8 @@ Why a patch: the material, the scene's ordering and the three renderers' backdro
 Needs patches 0150 to 0155 (each member keeps its corner shape). Upstream: not filed (patch rule 14). Docs:
 docs/material-groups.md.
 
-diff --git a/gpui_platform_apple/src/material.metal b/gpui_platform_apple/src/material.metal
-index 50128e4..ad928bd 100644
---- a/gpui_platform_apple/src/material.metal
-+++ b/gpui_platform_apple/src/material.metal
-@@ -1,5 +1,5 @@
--// Ported from the owner's glass shader (private) @ 8bba8d9 (shader.ts: sdgBox, bend, hit, tent, back, finish and
--// the build mode); the Parallax owner's own code, contributed under Apache-2.0.
-+// Ported from the owner's glass shader (private) @ 8bba8d9 (shader.ts: sdgBox, field, bend, hit with its pulse
-+// light, tent, back, finish and the build mode); the Parallax owner's own code, contributed under Apache-2.0.
- //
- // The backdrop material: glass and frost drawn from what the renderer drew before it. Compiled together with
- // shaders.metal (build.rs stitches the two into one library), so it uses that file's helpers and the generated
-@@ -7,17 +7,20 @@
- //
- //   backdrop_downsample   one Dual Kawase step of the blur pyramid: level i + 1 from level i. Runs once per backdrop
- //                         batch, only for the levels the batch's widest frost reads.
--//   backdrop_material     one backdrop: the owner's glass mode for a single pane (no smooth union: groups come with
--//                         backdrop groups), scissored to its bounds by the vertex stage.
-+//   backdrop_material     one backdrop: the owner's glass mode, scissored to its shape (grown by its group's bulge)
-+//                         by the vertex stage. A group's members are the panes of one smooth-union `field` (at most
-+//                         16); each instance draws the pixels it is nearest, so a group draws each pixel once.
- //
- // Lengths are device pixels: the scene scales a material's lengths before it reaches the renderer, so the owner's
- // `uDpr` is 1 here and the constant widths of the rim (the hairline, the dark edge) are device pixels. The maths
- // follows the wgpu port (patch 0151, shaders_material.wgsl) line for line, so both match the shared goldens: grain
- // hashes the pixel with integers, `luminosity` (not in the source) shifts the brightness to the tint's.
-+// Patch 0158 adds the morph (a shape on its way from another rect), one glow per pane in place of the pulse list and
-+// held touch (its press motion drives it, without the breathing) and a mask over how much of the material shows.
- // Dropped from the original: the shadow (GPUI draws box shadows), stain across overlapping panes, layers, the ink
--// canvas, water drops, damage, pulses, the held touch and the lamp (glow comes in a later patch).
-+// canvas, drawn shapes, water drops, damage and the lamp.
- 
--// What the shaders read of a `PaintBackdrop` (gpui's material.rs): 152 bytes, rows packed at 4-byte alignment as
-+// What the shaders read of a `PaintBackdrop` (gpui's material.rs): 248 bytes, rows packed at 4-byte alignment as
- // Rust lays them out. metal_backdrop.rs checks the size.
- struct BackdropMaterialRows {
-   packed_float4 shape;   // bezel, curve, depth, soft
-@@ -26,6 +29,18 @@ struct BackdropMaterialRows {
-   packed_float4 surface; // grain, edge, shine, opacity
-   Hsla tint;
-   Hsla fallback;
-+  packed_float4 glow;       // x, y (from the bounds' origin), radius, intensity
-+  packed_float4 morph;      // the rect it morphs from: x, y (from the bounds' origin), width, height
-+  packed_float4 morph_mask; // morph radius, morph progress, mask alpha at start, at end
-+  packed_float4 mask;       // mask start x, y, end x, y (from the bounds' origin)
-+};
-+
-+struct BackdropGroup {
-+  uint id;
-+  float merge;
-+  uint member;
-+  uint members;
-+  Bounds_ScaledPixels bounds;
- };
- 
- struct BackdropInstance {
-@@ -36,14 +51,38 @@ struct BackdropInstance {
-   ContentMask_ScaledPixels content_mask;
-   Corners_ScaledPixels corner_radii;
-   BackdropMaterialRows material;
-+  BackdropGroup group;
-+};
-+
-+constant uint BACKDROP_MAX_GROUP_MEMBERS = 16;
-+// How far the glow's colour spreads across the rim (the source's default `uSpectrum`).
-+constant float BACKDROP_GLOW_SPECTRUM = .4;
-+
-+// A member's shape: its bounds as origin and size, and its radii, part of the way from the rect it morphs from.
-+struct BackdropShape {
-+  float4 bounds;
-+  float4 radii;
- };
- 
-+BackdropShape backdrop_shape(BackdropInstance b) {
-+  float4 bounds = float4(b.bounds.origin.x, b.bounds.origin.y, b.bounds.size.width, b.bounds.size.height);
-+  float4 radii = float4(b.corner_radii.top_left, b.corner_radii.top_right, b.corner_radii.bottom_right,
-+                        b.corner_radii.bottom_left);
-+  float4 morph = float4(b.material.morph), morph_mask = float4(b.material.morph_mask);
-+  float t = clamp(morph_mask.y, 0., 1.);
-+  float4 start = float4(bounds.xy + morph.xy, morph.zw);
-+  return BackdropShape{mix(start, bounds, t), mix(float4(morph_mask.x), radii, t)};
-+}
-+
- // MaterialTier::Full; Blur draws frost and colour only.
- constant ushort BACKDROP_TIER_FULL = 2;
- 
- struct BackdropFragmentInput {
-   float4 position [[position]];
-   uint backdrop_id [[flat]];
-+  // The first member of its group and how many there are.
-+  uint first [[flat]];
-+  uint members [[flat]];
- };
- 
- constexpr sampler pyramid_sampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
-@@ -81,9 +120,19 @@ vertex BackdropFragmentInput backdrop_material_vertex(
-     constant BackdropInstance *backdrops [[buffer(BackdropInputIndex_Backdrops)]],
-     constant Size_DevicePixels *viewport_size [[buffer(GlobalInputIndex_ViewportSize)]]) {
-   BackdropInstance backdrop = backdrops[backdrop_id];
-+  // Its shape, grown by a pixel of edge and by how far the union of n members can bulge past the nearest: merge × ln n.
-+  BackdropShape shape = backdrop_shape(backdrop);
-+  float grow = backdrop.group.merge * log(float(max(backdrop.group.members, 1u))) + 1.;
-+  Bounds_ScaledPixels area;
-+  area.origin.x = shape.bounds.x - grow;
-+  area.origin.y = shape.bounds.y - grow;
-+  area.size.width = shape.bounds.z + 2. * grow;
-+  area.size.height = shape.bounds.w + 2. * grow;
-   float2 unit_vertex = float2(float(vertex_id & 1u), 0.5 * float(vertex_id & 2u));
--  ClippedVertex clipped = clip_to_mask(unit_vertex, backdrop.bounds, backdrop.content_mask.bounds);
--  return BackdropFragmentInput{to_device_position_impl(clipped.position, viewport_size), backdrop_id};
-+  ClippedVertex clipped = clip_to_mask(unit_vertex, area, backdrop.content_mask.bounds);
-+  return BackdropFragmentInput{to_device_position_impl(clipped.position, viewport_size), backdrop_id,
-+                               backdrop_id - backdrop.group.member,
-+                               min(backdrop.group.members, BACKDROP_MAX_GROUP_MEMBERS)};
- }
- 
- // Rounded box: distance in x, unit gradient in yz. Analytic, so the normal costs nothing extra. A continuous corner
-@@ -158,22 +207,77 @@ fragment float4 backdrop_material_fragment(
-     constant BackdropUniforms *u [[buffer(BackdropInputIndex_Uniforms)]],
-     texture2d<float> pyramid [[texture(BackdropInputIndex_Pyramid)]]) {
-   BackdropInstance backdrop = backdrops[input.backdrop_id];
--  BackdropMaterialRows m = backdrop.material;
--  float bezel = m.shape.x, curve = m.shape.y, depth = m.shape.z, soft = m.shape.w;
--  float ior = m.optics.x, dispersion = m.optics.y, gap = m.optics.z, frost = m.optics.w;
--  float milk = m.show.x, stain = m.show.y, saturation = m.show.z, luminosity = m.show.w;
--  float grain = m.surface.x, edge = m.surface.y, shine = m.surface.z, opacity = m.surface.w;
--
-   float2 p = input.position.xy;
--  float2 half_size = float2(backdrop.bounds.size.width, backdrop.bounds.size.height) * .5;
--  float2 local = p - float2(backdrop.bounds.origin.x, backdrop.bounds.origin.y) - half_size;
--  float3 dg = backdrop_sdg_box(local, half_size, pick_corner_radius(local, backdrop.corner_radii),
--                              backdrop.corner_shape);
--  float d = dg.x;
--  float2 g = dg.yz;
-+
-+  // The source's `field` in one pass: every member's distance, and a smooth union whose weights blend the gradients
-+  // (exact for this union) and the materials, so merged members share one surface and one finish. The weights are
-+  // kept relative to the nearest member so far and rescaled when a nearer one comes. A member's glow lights the
-+  // whole surface.
-+  float k_merge = max(backdrop.group.merge, .01), dmin = 1e5, sum = 0., shown = 0., bloom = 0.;
-+  uint nearest = 0;
-+  float2 g = 0.;
-+  float4 shape_row = 0., optics = 0., show = 0., surface = 0.;
-+  float3 tint = 0.;
-+  for (uint k = 0; k < input.members; k++) {
-+    BackdropInstance member = backdrops[input.first + k];
-+    BackdropShape shape = backdrop_shape(member);
-+    float2 half_size = shape.bounds.zw * .5;
-+    float2 local = p - shape.bounds.xy - half_size;
-+    Corners_ScaledPixels radii = {shape.radii.x, shape.radii.y, shape.radii.z, shape.radii.w};
-+    float3 dg = backdrop_sdg_box(local, half_size, pick_corner_radius(local, radii), member.corner_shape);
-+    BackdropMaterialRows mm = member.material;
-+    float2 origin = float2(member.bounds.origin.x, member.bounds.origin.y);
-+    float4 glow = float4(mm.glow);
-+    float2 r = p - origin - glow.xy;
-+    bloom += glow.w * exp(-dot(r, r) / (2. * max(glow.z * glow.z, 1.)));
-+    if (dg.x < dmin) {
-+      float rescale = exp(-(dmin - dg.x) / k_merge);
-+      sum *= rescale;
-+      g *= rescale;
-+      shape_row *= rescale;
-+      optics *= rescale;
-+      show *= rescale;
-+      surface *= rescale;
-+      tint *= rescale;
-+      shown *= rescale;
-+      dmin = dg.x;
-+      nearest = k;
-+    }
-+    float w = exp(-(dg.x - dmin) / k_merge);
-+    if (w < 1e-4) continue;
-+    sum += w;
-+    g += w * dg.yz;
-+    shape_row += w * float4(mm.shape);
-+    optics += w * float4(mm.optics);
-+    show += w * float4(mm.show);
-+    surface += w * float4(mm.surface);
-+    tint += w * hsla_to_rgba(mm.tint).rgb;
-+    // The mask: how much of the material shows along its gradient.
-+    float4 ends = float4(mm.mask);
-+    float2 along = ends.zw - ends.xy;
-+    float t = clamp(dot(p - origin - ends.xy, along) / max(dot(along, along), 1e-4), 0., 1.);
-+    shown += w * mix(mm.morph_mask[2], mm.morph_mask[3], t);
-+  }
-+  // This instance draws only the pixels it is nearest (the first nearest on a tie), so a group draws each pixel once.
-+  if (input.first + nearest != input.backdrop_id) discard_fragment();
-+  shape_row /= sum;
-+  optics /= sum;
-+  show /= sum;
-+  surface /= sum;
-+  tint /= sum;
-+  shown /= sum;
-+  g /= max(length(g), 1e-4);
-+  float d = dmin - k_merge * log(sum);
-   float cov = clamp(.5 - d, 0., 1.);
-   if (cov <= 0.) discard_fragment();
- 
-+  float bezel = shape_row.x, curve = shape_row.y, depth = shape_row.z, soft = shape_row.w;
-+  // The mask shrinks the frost with what shows, so its fade is a progressive blur.
-+  float ior = optics.x, dispersion = optics.y, gap = optics.z, frost = optics.w * shown;
-+  float milk = show.x, stain = show.y, saturation = show.z, luminosity = show.w;
-+  float grain = surface.x, edge = surface.y, shine = surface.z, opacity = surface.w * shown;
-+
-+  float s = max(-d, 0.), bz = max(bezel, 1.), t = clamp(s / bz, 0., 1.), w = 1. - t;
-   float2 o_r = 0., o_g = 0., o_b = 0.;
-   float dim = 0.;
-   float3 add = 0.;
-@@ -181,7 +285,7 @@ fragment float4 backdrop_material_fragment(
-     // Height profile across the bezel, flat beyond it. A circular arc meets the flat top abruptly and bends light
-     // across its whole width. A squircle, y = (1 - (1 - x)^4)^(1/4), stays nearly flat for most of the bezel and
-     // turns only at the very edge, so the lensing reads as a thin line.
--    float s = max(-d, 0.), bz = max(bezel, 1.), t = clamp(s / bz, 0., 1.), w = 1. - t, kk = max(curve, 1.002);
-+    float kk = max(curve, 1.002);
-     float root = sqrt(kk * kk - w * w), sq = pow(max(1. - w * w * w * w, 1e-4), .25);
-     float hgt = bz * mix(root - sqrt(kk * kk - 1.), sq, soft);
-     float2 tilt = g * mix(w / root, min(w * w * w / (sq * sq * sq), 6.), soft) * step(t, .9999);
-@@ -206,6 +310,10 @@ fragment float4 backdrop_material_fragment(
-     float rim = max(1. - n.z, 0.), fresnel = rim * rim * rim * .3;
-     add = float3(shine * (sp * mix(.9, .22, soft) + line * .55 + fresnel * mix(1., .35, soft)));
-   }
-+  // Light inside the glass (the source's tap pulse): it blooms from the press point and leaves through the bezel,
-+  // the rim taking the most of it, red at its outer edge and blue at its inner.
-+  float3 rim_light = float3(pow(w, 2. - .9 * BACKDROP_GLOW_SPECTRUM), w * w, pow(w, 2. + .9 * BACKDROP_GLOW_SPECTRUM));
-+  add += bloom * (.2 + .75 * rim_light);
- 
-   float3 c;
-   if (all(o_r == o_b)) {
-@@ -216,7 +324,6 @@ fragment float4 backdrop_material_fragment(
-                backdrop_back(pyramid, u, p + o_b, frost, grain, p).b);
-   }
-   // Finish: saturation, then the tint's brightness (an acrylic's luminosity), milk, stain and the dark rim.
--  float3 tint = hsla_to_rgba(m.tint).rgb;
-   c = mix(float3(dot(c, BACKDROP_LUMA)), c, saturation);
-   c = clamp(c + (dot(tint, BACKDROP_LUMA) - dot(c, BACKDROP_LUMA)) * luminosity, 0., 1.);
-   c = mix(c, tint, milk) * (1. - dim);
-diff --git a/gpui_platform_apple/src/metal_backdrop.rs b/gpui_platform_apple/src/metal_backdrop.rs
-index 6cec68e..8979f72 100644
---- a/gpui_platform_apple/src/metal_backdrop.rs
-+++ b/gpui_platform_apple/src/metal_backdrop.rs
-@@ -505,7 +505,7 @@ fn draw_materials(
-     uniforms: &BackdropUniforms,
-     backdrops: Range<usize>,
- ) {
--    // SAFETY: the scene's backdrops were written to `instances` with the shader's layout (152-byte rows, checked
-+    // SAFETY: the scene's backdrops were written to `instances` with the shader's layout (248-byte rows, checked
-     // by the tests), the uniforms are copied by Metal, and the pyramid lives in the renderer past the frame.
-     unsafe {
-         encoder.setVertexBuffer_offset_atIndex(
-diff --git a/gpui_platform_apple/src/metal_backdrop_tests.rs b/gpui_platform_apple/src/metal_backdrop_tests.rs
-index 8175807..eec324d 100644
---- a/gpui_platform_apple/src/metal_backdrop_tests.rs
-+++ b/gpui_platform_apple/src/metal_backdrop_tests.rs
-@@ -38,6 +38,7 @@ fn backdrop(
-         },
-         corner_radii: Corners::all(ScaledPixels(16.)),
-         material,
-+        group: gpui::BackdropGroup::NONE,
-     }
- }
- 
-@@ -78,7 +79,7 @@ fn opaque_prepass_segments_end_at_each_backdrop() {
- #[test]
- fn the_shader_reads_the_rust_layouts() {
-     // material.metal's BackdropInstance and scene.h's BackdropUniforms.
--    assert_eq!(mem::size_of::<PaintBackdrop>(), 152);
-+    assert_eq!(mem::size_of::<PaintBackdrop>(), 248);
-     assert_eq!(mem::size_of::<BackdropUniforms>(), 36);
- }
- 
-diff --git a/gpui_renderer_wgpu/src/shaders_material.wgsl b/gpui_renderer_wgpu/src/shaders_material.wgsl
-index bf0df52..9e55072 100644
---- a/gpui_renderer_wgpu/src/shaders_material.wgsl
-+++ b/gpui_renderer_wgpu/src/shaders_material.wgsl
-@@ -1,44 +1,36 @@
- // --- backdrop materials --- //
- 
- // Ported from the owner's glass shader (private) @ 8bba8d9 (`shader.ts`: the build and glass modes, `sdgBox`,
--// `bend`, `hit`, `tent`, `back`, `finish`; `engine.ts`: the pyramid); the Parallax owner's own code, contributed
--// under Apache-2.0. Concatenated after `shaders.wgsl` and an instance transport (`shaders_material_storage.wgsl` or
--// `shaders_material_webgl.wgsl`), so it reuses GPUI's globals, colour and clipping helpers.
-+// `field`, `bend`, `hit` with its pulse and held-touch light, `tent`, `back`, `finish`; `engine.ts`: the pyramid);
-+// the Parallax owner's own code, contributed under Apache-2.0. Concatenated after `shaders.wgsl` and an instance
-+// transport (`shaders_material_storage.wgsl` or `shaders_material_webgl.wgsl`), so it reuses GPUI's globals, colour
-+// and clipping helpers.
- //
--// What changed from the source: one pane per instance (groups, layers, ink, shapes, water, damage, pulses and touch
--// light are later work), per-corner radii, lengths in device pixels, no shadow (GPUI draws box shadows), the
--// pyramid is captured from the frame drawn so far rather than painted once, grain hashes the pixel with integers
--// (`pcg2d`) so every backend draws the same grain, `luminosity` is new, and the plain mode is the blit of an
--// indirect frame.
-+// What changed from the source: a group's members are the panes of one `field` (at most 16, each drawn by its own
-+// instance, which keeps the pixels it is nearest), per-corner radii, a pane's shape can be on its way from another
-+// rect (`morph`), one glow per pane in place of the pulse list and held touch (its press motion drives it, without
-+// the breathing), a mask over how much of the material shows, lengths in device pixels, no shadow (GPUI draws box
-+// shadows), the pyramid is captured from the frame drawn so far rather than painted once, grain hashes the pixel
-+// with integers (`pcg2d`) so every backend draws the same grain, `luminosity` is new, and the plain mode is the
-+// blit of an indirect frame. Layers, ink, drawn shapes, water and damage are not ported.
- //
--// Lengths are device pixels, y down. The material's four rows are the source's pane rows, reordered:
--//   shape   bezel, curve, depth, soft
--//   optics  ior, dispersion, gap, frost
--//   show    milk, stain, saturation, luminosity
--//   finish  grain, edge, shine, opacity
--
--struct MaterialRow {
--    x: f32,
--    y: f32,
--    z: f32,
--    w: f32,
--}
--
--// `PaintBackdrop` as the scene holds it (152 bytes; `material.rs` pins the layout).
--struct Backdrop {
--    order: u32,
--    // The tier in the low half, the corner shape in the high half.
--    tier_shape: u32,
--    bounds: Bounds,
--    content_mask: Bounds,
--    corner_radii: Corners,
--    shape: MaterialRow,
--    optics: MaterialRow,
--    show: MaterialRow,
--    finish: MaterialRow,
--    tint: Hsla,
--    fallback: Hsla,
--}
-+// Lengths are device pixels, y down. A `PaintBackdrop` record (248 bytes; `material.rs` pins the layout) is read
-+// in rows of four words at these word offsets:
-+const BACKDROP_WORDS: u32 = 62u;
-+const ROW_HEAD: u32 = 0u; // order, tier and corner shape
-+const ROW_BOUNDS: u32 = 2u;
-+const ROW_CONTENT_MASK: u32 = 6u;
-+const ROW_RADII: u32 = 10u; // top left, top right, bottom right, bottom left
-+const ROW_SHAPE: u32 = 14u; // bezel, curve, depth, soft
-+const ROW_OPTICS: u32 = 18u; // ior, dispersion, gap, frost
-+const ROW_SHOW: u32 = 22u; // milk, stain, saturation, luminosity
-+const ROW_FINISH: u32 = 26u; // grain, edge, shine, opacity
-+const ROW_TINT: u32 = 30u; // hsla
-+const ROW_GLOW: u32 = 38u; // x, y (from the bounds' origin), radius, intensity
-+const ROW_MORPH: u32 = 42u; // the rect it morphs from: x, y (from the bounds' origin), width, height
-+const ROW_MORPH_MASK: u32 = 46u; // morph radius, morph progress, mask alpha at start, at end
-+const ROW_MASK: u32 = 50u; // mask start x, y, end x, y (from the bounds' origin)
-+const ROW_GROUP: u32 = 54u; // group id, merge, member, members
- 
- // Where the pyramid sits in the frame and how much of it holds the capture. For the build mode it describes the
- // level read.
-@@ -62,75 +54,68 @@ const MATERIAL_TIER_FULL: u32 = 2u;
- // The light every pane shares (the source's default `lightDir`).
- const LIGHT_DIRECTION: vec2<f32> = vec2<f32>(-0.5, -0.86);
- const LUMA: vec3<f32> = vec3<f32>(0.2126, 0.7152, 0.0722);
-+// How far the glow's colour spreads across the rim (the source's default `uSpectrum`).
-+const GLOW_SPECTRUM: f32 = 0.4;
-+const MAX_GROUP_MEMBERS: u32 = 16u;
- 
--struct BackdropVarying {
--    @builtin(position) position: vec4<f32>,
--    // Centre and half size of the pane.
--    @location(0) @interpolate(flat) rect: vec4<f32>,
--    @location(1) @interpolate(flat) radii: vec4<f32>,
--    @location(2) @interpolate(flat) shape: vec4<f32>,
--    @location(3) @interpolate(flat) optics: vec4<f32>,
--    @location(4) @interpolate(flat) show: vec4<f32>,
--    @location(5) @interpolate(flat) finish: vec4<f32>,
--    @location(6) @interpolate(flat) tint: vec4<f32>,
--    // The tier in the low half, the corner shape in the high half, as `Backdrop` holds them.
--    @location(7) @interpolate(flat) tier_shape: u32,
-+// Four words of a record from an even word: both transports hand over the records as 16-byte texels
-+// (`backdrop_texel`), and a record starts on a texel or half way into one.
-+fn backdrop_words(instance: u32, row: u32) -> vec4<u32> {
-+    let word = instance * BACKDROP_WORDS + row;
-+    let a = backdrop_texel(word / 4u);
-+    if (word % 4u == 0u) {
-+        return a;
-+    }
-+    let b = backdrop_texel(word / 4u + 1u);
-+    return vec4<u32>(a.z, a.w, b.x, b.y);
- }
- 
--fn row(r: MaterialRow) -> vec4<f32> {
--    return vec4<f32>(r.x, r.y, r.z, r.w);
-+fn backdrop_row(instance: u32, row: u32) -> vec4<f32> {
-+    return bitcast<vec4<f32>>(backdrop_words(instance, row));
- }
- 
--// Both transports hand over the records as 16-byte texels (`backdrop_texel`); a record is 38 words from word
--// `instance_id * 38`, so it starts on a texel or half way into one.
--fn load_backdrop(instance_id: u32) -> Backdrop {
--    let first = instance_id * 38u;
--    var texels: array<vec4<u32>, 11>;
--    for (var i = 0u; i < 11u; i++) {
--        texels[i] = backdrop_texel(first / 4u + i);
--    }
--    var w: array<u32, 38>;
--    for (var n = 0u; n < 38u; n++) {
--        let word = first % 4u + n;
--        w[n] = texels[word / 4u][word % 4u];
--    }
--    var f: array<f32, 38>;
--    for (var n = 0u; n < 38u; n++) {
--        f[n] = bitcast<f32>(w[n]);
--    }
--    return Backdrop(
--        w[0],
--        w[1],
--        Bounds(vec2<f32>(f[2], f[3]), vec2<f32>(f[4], f[5])),
--        Bounds(vec2<f32>(f[6], f[7]), vec2<f32>(f[8], f[9])),
--        Corners(f[10], f[11], f[12], f[13]),
--        MaterialRow(f[14], f[15], f[16], f[17]),
--        MaterialRow(f[18], f[19], f[20], f[21]),
--        MaterialRow(f[22], f[23], f[24], f[25]),
--        MaterialRow(f[26], f[27], f[28], f[29]),
--        Hsla(f[30], f[31], f[32], f[33]),
--        Hsla(f[34], f[35], f[36], f[37]),
--    );
-+// A member's shape: its bounds as origin and size, and its radii, part of the way from the rect it morphs from.
-+struct MemberShape {
-+    bounds: vec4<f32>,
-+    radii: vec4<f32>,
-+}
-+
-+fn member_shape(instance: u32) -> MemberShape {
-+    let bounds = backdrop_row(instance, ROW_BOUNDS);
-+    let radii = backdrop_row(instance, ROW_RADII);
-+    let morph = backdrop_row(instance, ROW_MORPH);
-+    let morph_mask = backdrop_row(instance, ROW_MORPH_MASK);
-+    let t = clamp(morph_mask.y, 0.0, 1.0);
-+    let start = vec4<f32>(bounds.xy + morph.xy, morph.zw);
-+    return MemberShape(mix(start, bounds, t), mix(vec4<f32>(morph_mask.x), radii, t));
-+}
-+
-+struct BackdropVarying {
-+    @builtin(position) position: vec4<f32>,
-+    // The first member of its group, how many there are, and this instance.
-+    @location(0) @interpolate(flat) group: vec3<u32>,
-+    @location(1) @interpolate(flat) merge: f32,
-+    @location(2) @interpolate(flat) tier: u32,
- }
- 
- @vertex
- fn vs_backdrop(@builtin(vertex_index) vertex_id: u32, @builtin(instance_index) instance_id: u32) -> BackdropVarying {
--    let backdrop = load_backdrop(instance_id);
-+    let head = backdrop_words(instance_id, ROW_HEAD);
-+    let mask = backdrop_row(instance_id, ROW_CONTENT_MASK);
-+    let group = backdrop_words(instance_id, ROW_GROUP);
-+    let merge = bitcast<f32>(group.y);
-+    let shape = member_shape(instance_id);
-+    // Its shape, grown by a pixel of edge and by how far the union of n members can bulge past the nearest: merge × ln n.
-+    let grow = merge * log(f32(max(group.w, 1u))) + 1.0;
-+    let area = Bounds(shape.bounds.xy - grow, shape.bounds.zw + 2.0 * grow);
-     let unit_vertex = vec2<f32>(f32(vertex_id & 1u), 0.5 * f32(vertex_id & 2u));
--    let clipped = clip_to_mask(unit_vertex, backdrop.bounds, backdrop.content_mask);
-+    let clipped = clip_to_mask(unit_vertex, area, Bounds(mask.xy, mask.zw));
- 
-     var out = BackdropVarying();
-     out.position = to_device_position_impl(clipped.position);
--    let half_size = backdrop.bounds.size * 0.5;
--    out.rect = vec4<f32>(backdrop.bounds.origin + half_size, half_size);
--    let r = backdrop.corner_radii;
--    out.radii = vec4<f32>(r.top_left, r.top_right, r.bottom_right, r.bottom_left);
--    out.shape = row(backdrop.shape);
--    out.optics = row(backdrop.optics);
--    out.show = row(backdrop.show);
--    out.finish = row(backdrop.finish);
--    out.tint = hsla_to_rgba(backdrop.tint);
--    out.tier_shape = backdrop.tier_shape;
-+    out.group = vec3<u32>(instance_id - group.z, min(group.w, MAX_GROUP_MEMBERS), instance_id);
-+    out.merge = merge;
-+    out.tier = head.y & 0xffffu;
-     return out;
- }
- 
-@@ -206,47 +191,117 @@ fn back(q: vec2<f32>, blur: f32, grain: f32, px: vec2<f32>) -> vec3<f32> {
- @fragment
- fn fs_backdrop(input: BackdropVarying) -> @location(0) vec4<f32> {
-     let p = input.position.xy;
--    let local = p - input.rect.xy;
--    let radius = pick_corner_radius(local, Corners(input.radii.x, input.radii.y, input.radii.z, input.radii.w));
--    let dg = sdg_box(local, input.rect.zw, radius, input.tier_shape >> 16u);
--    let d = dg.x;
--    let g = dg.yz;
-+    let first = input.group.x;
-+    let members = input.group.y;
-+
-+    // The source's `field` in one pass: every member's distance, and a smooth union whose weights blend the
-+    // gradients (exact for this union) and the materials, so merged members share one surface and one finish. The
-+    // weights are kept relative to the nearest member so far and rescaled when a nearer one comes. A member's glow
-+    // lights the whole surface.
-+    let k_merge = max(input.merge, 0.01);
-+    var dmin = 1e5;
-+    var nearest = 0u;
-+    var sum = 0.0;
-+    var g = vec2<f32>(0.0);
-+    var shape_row = vec4<f32>(0.0);
-+    var optics = vec4<f32>(0.0);
-+    var show = vec4<f32>(0.0);
-+    var finish = vec4<f32>(0.0);
-+    var tint = vec3<f32>(0.0);
-+    var shown = 0.0;
-+    var bloom = 0.0;
-+    for (var k = 0u; k < members; k++) {
-+        let j = first + k;
-+        let shape = member_shape(j);
-+        let half_size = shape.bounds.zw * 0.5;
-+        let local = p - shape.bounds.xy - half_size;
-+        let radius = pick_corner_radius(local, Corners(shape.radii.x, shape.radii.y, shape.radii.z, shape.radii.w));
-+        let dg = sdg_box(local, half_size, radius, backdrop_words(j, ROW_HEAD).y >> 16u);
-+        let origin = backdrop_row(j, ROW_BOUNDS).xy;
-+        let glow = backdrop_row(j, ROW_GLOW);
-+        let r = p - origin - glow.xy;
-+        bloom += glow.w * exp(-dot(r, r) / (2.0 * max(glow.z * glow.z, 1.0)));
-+        if (dg.x < dmin) {
-+            let rescale = exp(-(dmin - dg.x) / k_merge);
-+            sum *= rescale;
-+            g *= rescale;
-+            shape_row *= rescale;
-+            optics *= rescale;
-+            show *= rescale;
-+            finish *= rescale;
-+            tint *= rescale;
-+            shown *= rescale;
-+            dmin = dg.x;
-+            nearest = k;
-+        }
-+        let w = exp(-(dg.x - dmin) / k_merge);
-+        if (w < 1e-4) {
-+            continue;
-+        }
-+        sum += w;
-+        g += w * dg.yz;
-+        shape_row += w * backdrop_row(j, ROW_SHAPE);
-+        optics += w * backdrop_row(j, ROW_OPTICS);
-+        show += w * backdrop_row(j, ROW_SHOW);
-+        finish += w * backdrop_row(j, ROW_FINISH);
-+        let hsla = backdrop_row(j, ROW_TINT);
-+        tint += w * hsla_to_rgba(Hsla(hsla.x, hsla.y, hsla.z, hsla.w)).rgb;
-+        // The mask: how much of the material shows along its gradient.
-+        let alphas = backdrop_row(j, ROW_MORPH_MASK).zw;
-+        let ends = backdrop_row(j, ROW_MASK);
-+        let along = ends.zw - ends.xy;
-+        let t = clamp(dot(p - origin - ends.xy, along) / max(dot(along, along), 1e-4), 0.0, 1.0);
-+        shown += w * mix(alphas.x, alphas.y, t);
-+    }
-+    // This instance draws only the pixels it is nearest (the first nearest on a tie), so a group draws each pixel
-+    // once.
-+    if (first + nearest != input.group.z) {
-+        return vec4<f32>(0.0);
-+    }
-+    shape_row /= sum;
-+    optics /= sum;
-+    show /= sum;
-+    finish /= sum;
-+    tint /= sum;
-+    shown /= sum;
-+    g /= max(length(g), 1e-4);
-+    let d = dmin - k_merge * log(sum);
-     let cov = clamp(0.5 - d, 0.0, 1.0);
-     if (cov <= 0.0) {
-         return vec4<f32>(0.0);
-     }
- 
--    let bezel = input.shape.x;
--    let curve = input.shape.y;
--    let depth = input.shape.z;
--    let soft = input.shape.w;
--    let ior = input.optics.x;
--    let dispersion = input.optics.y;
--    let gap = input.optics.z;
--    let frost = input.optics.w;
--    let milk = input.show.x;
--    let stain = input.show.y;
--    let saturation = input.show.z;
--    let luminosity = input.show.w;
--    let grain = input.finish.x;
--    let edge = input.finish.y;
--    let shine = input.finish.z;
--    let opacity = input.finish.w;
--    let tint = input.tint.rgb;
-+    let bezel = shape_row.x;
-+    let curve = shape_row.y;
-+    let depth = shape_row.z;
-+    let soft = shape_row.w;
-+    let ior = optics.x;
-+    let dispersion = optics.y;
-+    let gap = optics.z;
-+    // The mask shrinks the frost with what shows, so its fade is a progressive blur.
-+    let frost = optics.w * shown;
-+    let milk = show.x;
-+    let stain = show.y;
-+    let saturation = show.z;
-+    let luminosity = show.w;
-+    let grain = finish.x;
-+    let edge = finish.y;
-+    let shine = finish.z;
-+    let opacity = finish.w * shown;
- 
-+    let s = max(-d, 0.0);
-+    let bz = max(bezel, 1.0);
-+    let t = clamp(s / bz, 0.0, 1.0);
-+    let u = 1.0 - t;
-     var offset_r = vec2<f32>(0.0);
-     var offset_g = vec2<f32>(0.0);
-     var offset_b = vec2<f32>(0.0);
-     var dim = 0.0;
-     var add = vec3<f32>(0.0);
--    if ((input.tier_shape & 0xffffu) == MATERIAL_TIER_FULL) {
-+    if (input.tier == MATERIAL_TIER_FULL) {
-         // Height profile across the bezel, flat beyond it. A circular arc meets the flat top abruptly and bends
-         // light across its whole width. A squircle, y = (1 - (1 - x)^4)^(1/4), stays nearly flat for most of the
-         // bezel and turns only at the very edge, so the lensing reads as a thin line.
--        let s = max(-d, 0.0);
--        let bz = max(bezel, 1.0);
--        let t = clamp(s / bz, 0.0, 1.0);
--        let u = 1.0 - t;
-         let kk = max(curve, 1.002);
-         let root = sqrt(kk * kk - u * u);
-         let sq = pow(max(1.0 - u * u * u * u, 1e-4), 0.25);
-@@ -280,6 +335,10 @@ fn fs_backdrop(input: BackdropVarying) -> @location(0) vec4<f32> {
-         let fresnel = rim * rim * rim * 0.3;
-         add = vec3<f32>(shine * (sp * mix(0.9, 0.22, soft) + line * 0.55 + fresnel * mix(1.0, 0.35, soft)));
-     }
-+    // Light inside the glass (the source's tap pulse): it blooms from the press point and leaves through the
-+    // bezel, the rim taking the most of it, red at its outer edge and blue at its inner.
-+    let rim_light = vec3<f32>(pow(u, 2.0 - 0.9 * GLOW_SPECTRUM), u * u, pow(u, 2.0 + 0.9 * GLOW_SPECTRUM));
-+    add += bloom * (0.2 + 0.75 * rim_light);
- 
-     var c: vec3<f32>;
-     if (all(offset_r == offset_b)) {
-diff --git a/gpui_renderer_wgpu/src/shaders_material_storage.wgsl b/gpui_renderer_wgpu/src/shaders_material_storage.wgsl
-index bbd2fce..1d58371 100644
---- a/gpui_renderer_wgpu/src/shaders_material_storage.wgsl
-+++ b/gpui_renderer_wgpu/src/shaders_material_storage.wgsl
-@@ -1,5 +1,5 @@
- // Backdrop materials over the storage-buffer transport (see `shaders_storage.wgsl`). The records are read as 16-byte
--// texels: a 152-byte struct would break GLES devices without `BUFFER_BINDINGS_NOT_16_BYTE_ALIGNED`.
-+// texels: a 248-byte struct would break GLES devices without `BUFFER_BINDINGS_NOT_16_BYTE_ALIGNED`.
- 
- @group(1) @binding(0) var<storage, read> b_backdrop_texels: array<vec4<u32>>;
- 
-diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs b/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
-index d346663..1c991a2 100644
---- a/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
-+++ b/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
-@@ -281,9 +281,9 @@ fn backdrop_shaders_are_valid_wgsl() {
- }
- 
- #[test]
--fn backdrop_records_are_38_words() {
--    // `shaders_material_webgl.wgsl` reads 38 words per backdrop.
--    assert_eq!(std::mem::size_of::<gpui::PaintBackdrop>(), 38 * 4);
-+fn backdrop_records_are_62_words() {
-+    // `shaders_material.wgsl` reads 62 words per backdrop (`BACKDROP_WORDS`).
-+    assert_eq!(std::mem::size_of::<gpui::PaintBackdrop>(), 62 * 4);
- }
- 
- #[test]
-@@ -339,8 +339,9 @@ fn gpu_tier_rows() {
-     }
- }
- 
--/// Measures GPU time per 1080p frame with 0, 1 and 10 glass panes, capturing every frame and reusing, and of 40
--/// rounded quads over their shadows, per corner shape (docs/material-wgpu.md, "Numbers"). GPU time is the wait from submission to completion, averaged over 120 frames after 20 warm-up frames.
-+/// Measures GPU time per 1080p frame with 0, 1, 4 and 10 glass panes, and 4 in one group (patch 0158), capturing every
-+/// frame and reusing, and of 40 rounded quads over their shadows, per corner shape (docs/material-wgpu.md,
-+/// "Numbers"). GPU time is the wait from submission to completion, averaged over 120 frames after 20 warm-up frames.
- /// Run with `scripts/patch-test.sh backdrop_frame_times --ignored --nocapture`.
- #[cfg(target_os = "linux")]
- #[test]
-@@ -351,7 +352,7 @@ fn backdrop_frame_times() -> anyhow::Result<()> {
-         width: DevicePixels(1920),
-         height: DevicePixels(1080),
-     };
--    let panes = |count: usize, corner_shape: CornerShape| -> Vec<gpui::PaintBackdrop> {
-+    let panes = |count: usize, corner_shape: CornerShape, merge: Option<f32>| -> Vec<gpui::PaintBackdrop> {
-         let mut pane = golden_backdrop(BackdropMaterial::glass(), MaterialTier::Full);
-         pane.corner_shape = corner_shape;
-         pane.content_mask.bounds = Bounds::new(
-@@ -376,6 +377,15 @@ fn backdrop_frame_times() -> anyhow::Result<()> {
-                         ),
-                         gpui::size(320.0.into(), 360.0.into()),
-                     ),
-+                    group: merge.map_or(gpui::BackdropGroup::NONE, |merge| {
-+                        gpui::BackdropGroup::new(
-+                            Bounds::new(
-+                                gpui::point(60.0.into(), 140.0.into()),
-+                                gpui::size(1800.0.into(), 800.0.into()),
-+                            ),
-+                            merge.into(),
-+                        )
-+                    }),
-                     ..pane
-                 })
-                 .collect(),
-@@ -447,18 +457,23 @@ fn backdrop_frame_times() -> anyhow::Result<()> {
-         renderer.core.adapter_info.name, renderer.core.adapter_info.backend
-     );
-     use CornerShape::{Circular, Continuous};
--    // (row name, panes, the marker changes every frame so every batch captures, the panes' corner shape)
-+    // (row name, panes, the marker changes every frame so every batch captures, the panes' corner shape, the merge
-+    // of their group)
-     let glass = [
--        ("no glass", 0, true, Circular),
--        ("1 pane, capturing", 1, true, Circular),
--        ("1 pane, reusing", 1, false, Circular),
--        ("10 panes, capturing", 10, true, Circular),
--        ("10 panes, reusing", 10, false, Circular),
--        ("10 continuous panes, capturing", 10, true, Continuous),
--        ("10 continuous panes, reusing", 10, false, Continuous),
-+        ("no glass", 0, true, Circular, None),
-+        ("1 pane, capturing", 1, true, Circular, None),
-+        ("1 pane, reusing", 1, false, Circular, None),
-+        ("4 panes, capturing", 4, true, Circular, None),
-+        ("4 panes, reusing", 4, false, Circular, None),
-+        ("4 panes in a group, capturing", 4, true, Circular, Some(24.0)),
-+        ("4 panes in a group, reusing", 4, false, Circular, Some(24.0)),
-+        ("10 panes, capturing", 10, true, Circular, None),
-+        ("10 panes, reusing", 10, false, Circular, None),
-+        ("10 continuous panes, capturing", 10, true, Continuous, None),
-+        ("10 continuous panes, reusing", 10, false, Continuous, None),
-     ]
--    .map(|(name, count, capture, corner_shape)| {
--        let panes = panes(count, corner_shape);
-+    .map(|(name, count, capture, corner_shape, merge)| {
-+        let panes = panes(count, corner_shape, merge);
-         (name, [scene(&panes, 0), scene(&panes, 1)], capture)
-     });
-     // (row name, corner shape)
-diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
-index e74cca0..c5e54e7 100644
---- a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
-+++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
-@@ -97,6 +97,7 @@ fn glass(rect: [f32; 4], material: BackdropMaterial, target: [u32; 2]) -> PaintB
-         content_mask: whole_target(target),
-         corner_radii: Corners::all(ScaledPixels(16.)),
-         material,
-+        group: gpui::BackdropGroup::NONE,
-     }
- }
- 
-diff --git a/gpui_renderer_d3d11/src/material.hlsl b/gpui_renderer_d3d11/src/material.hlsl
-index a9e7a6f..815bb64 100644
---- a/gpui_renderer_d3d11/src/material.hlsl
-+++ b/gpui_renderer_d3d11/src/material.hlsl
-@@ -6,11 +6,13 @@
- // rounded box with its analytic normal, the height profile across the bezel (circular arc to squircle by `soft`),
- // Snell at the curved top and the flat back plus the air gap, per-channel dispersion, frost from the blur pyramid (a
- // 4-tap tent on the two nearest levels, grain jittering the sample point), saturation, milk, stain, the dark rim, and
--// the rim light (two glints, a hairline, Fresnel). Dropped: the smooth union of up to 16 panes (one pane per instance;
--// groups are patch 0146's), the shadow (GPUI's box shadows draw it), pulses, held touch and lamp light, ink, wet and
--// wear, the drawn shape, and layers 1+ (the scene orders backdrops). Changed as 0151 did: per-corner radii, lengths in
--// device pixels, grain from an integer hash (pcg2d) instead of `fract(sin(..))`, and the new `luminosity`. The Blur
--// tier draws frost, tint, saturation and luminosity only.
-+// the rim light (two glints, a hairline, Fresnel), and (patch 0158) the smooth union of up to 16 panes of a group
-+// (`field`: each instance draws the pixels it is nearest, so a group draws each pixel once) and the tap pulse as one
-+// glow per pane. Dropped: the shadow (GPUI's box shadows draw it), the pulse list, the held touch's breathing and the
-+// lamp, ink, wet and wear, the drawn shape, and layers 1+ (the scene orders backdrops). Changed as 0151 did:
-+// per-corner radii, lengths in device pixels, grain from an integer hash (pcg2d) instead of `fract(sin(..))`, the new
-+// `luminosity`, and 0158's morph (a shape on its way from another rect) and mask (how much of the material shows
-+// along a gradient). The Blur tier draws frost, tint, saturation, luminosity and glow only.
- //
- // Included at the end of shaders.hlsl, so it shares its structs, helpers and registers: t0/s0 hold the pyramid, t1
- // the instances, b0/b1 the global and batch parameters. build.rs compiles `backdrop_material` and `backdrop_pyramid`.
-@@ -22,9 +24,21 @@ struct BackdropMaterial {
-     float4 surface; // grain, edge, shine, opacity
-     Hsla tint;
-     Hsla fallback;
-+    float4 glow;       // x, y (from the bounds' origin), radius, intensity
-+    float4 morph;      // the rect it morphs from: x, y (from the bounds' origin), width, height
-+    float4 morph_mask; // morph radius, morph progress, mask alpha at start, at end
-+    float4 mask;       // mask start x, y, end x, y (from the bounds' origin)
- };
- 
--// `PaintBackdrop`, 152 bytes.
-+struct BackdropGroup {
-+    uint id;
-+    float merge;
-+    uint member;
-+    uint members;
-+    Bounds bounds;
-+};
-+
-+// `PaintBackdrop`, 248 bytes.
- struct Backdrop {
-     uint order;
-     uint tier_and_corner_shape; // the tier in the low half, the corner shape in the high half
-@@ -32,6 +46,7 @@ struct Backdrop {
-     Bounds content_mask;
-     Corners corner_radii;
-     BackdropMaterial material;
-+    BackdropGroup group;
- };
- 
- // Where the pyramid sits in the frame and how much of it holds the capture (0151's `BackdropCapture`). For the
-@@ -49,6 +64,27 @@ StructuredBuffer<Backdrop> backdrops: register(t1);
- static const uint BACKDROP_TIER_FULL = 2u;
- // The light every pane shares (the source's default `lightDir`).
- static const float2 BACKDROP_LIGHT = float2(-0.5, -0.86);
-+static const uint BACKDROP_MAX_GROUP_MEMBERS = 16u;
-+// How far the glow's colour spreads across the rim (the source's default `uSpectrum`).
-+static const float BACKDROP_GLOW_SPECTRUM = 0.4;
-+
-+// A member's shape: its bounds as origin and size, and its radii, part of the way from the rect it morphs from.
-+struct BackdropShape {
-+    float4 bounds;
-+    float4 radii;
-+};
-+
-+BackdropShape backdrop_shape(Backdrop b) {
-+    float4 bounds = float4(b.bounds.origin, b.bounds.size);
-+    float4 radii = float4(b.corner_radii.top_left, b.corner_radii.top_right, b.corner_radii.bottom_right,
-+        b.corner_radii.bottom_left);
-+    float t = saturate(b.material.morph_mask.y);
-+    float4 start = float4(bounds.xy + b.material.morph.xy, b.material.morph.zw);
-+    BackdropShape shape;
-+    shape.bounds = lerp(start, bounds, t);
-+    shape.radii = lerp(b.material.morph_mask.xxxx, radii, t);
-+    return shape;
-+}
- 
- /*
- **
-@@ -157,38 +193,121 @@ float3 glass_back(float2 q, float blur, float grain, float2 px) {
- struct BackdropFragmentInput {
-     float4 position: SV_Position;
-     nointerpolation uint backdrop_id: TEXCOORD0;
-+    // The first member of its group and how many there are.
-+    nointerpolation uint first: TEXCOORD1;
-+    nointerpolation uint members: TEXCOORD2;
- };
- 
- BackdropFragmentInput backdrop_material_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_InstanceID) {
-     uint backdrop_id = batch_start_index + instance_id;
-     Backdrop backdrop = backdrops[backdrop_id];
-+    // Its shape, grown by a pixel of edge and by how far the union of n members can bulge past the nearest: merge × ln n.
-+    BackdropShape shape = backdrop_shape(backdrop);
-+    float grow = backdrop.group.merge * log(float(max(backdrop.group.members, 1u))) + 1.0;
-+    Bounds area;
-+    area.origin = shape.bounds.xy - grow;
-+    area.size = shape.bounds.zw + 2.0 * grow;
-     float2 unit_vertex = float2(float(vertex_id & 1u), 0.5 * float(vertex_id & 2u));
--    ClippedVertex vertex = clip_to_mask(unit_vertex, backdrop.bounds, backdrop.content_mask);
-+    ClippedVertex vertex = clip_to_mask(unit_vertex, area, backdrop.content_mask);
- 
-     BackdropFragmentInput output;
-     output.position = to_device_position_impl(vertex.position);
-     output.backdrop_id = backdrop_id;
-+    output.first = backdrop_id - backdrop.group.member;
-+    output.members = min(backdrop.group.members, BACKDROP_MAX_GROUP_MEMBERS);
-     return output;
- }
- 
--// Mode 0, glass, for one pane. Blur draws frost, tint, saturation and luminosity; Full adds the bezel's refraction,
--// dispersion, the dark rim and the rim light.
-+// Mode 0, glass, over the smooth union of a group's panes (one pane alone). Blur draws frost, tint, saturation,
-+// luminosity and glow; Full adds the bezel's refraction, dispersion, the dark rim and the rim light.
- float4 backdrop_material_fragment(BackdropFragmentInput input): SV_Target {
-     Backdrop backdrop = backdrops[input.backdrop_id];
--    BackdropMaterial m = backdrop.material;
-     bool full = (backdrop.tier_and_corner_shape & 0xffffu) == BACKDROP_TIER_FULL;
-     float2 p = input.position.xy;
--    float2 half_size = backdrop.bounds.size * 0.5;
--    float2 local = p - (backdrop.bounds.origin + half_size);
--    float3 dg = glass_box(local, half_size, pick_corner_radius(local, backdrop.corner_radii),
--                          backdrop.tier_and_corner_shape >> 16u);
--    float d = dg.x;
--    float2 g = dg.yz;
-+
-+    // The source's `field` in one pass: every member's distance, and a smooth union whose weights blend the
-+    // gradients (exact for this union) and the materials, so merged members share one surface and one finish. The
-+    // weights are kept relative to the nearest member so far and rescaled when a nearer one comes. A member's glow
-+    // lights the whole surface.
-+    float k_merge = max(backdrop.group.merge, 0.01);
-+    float dmin = 1e5;
-+    uint nearest = 0u;
-+    float sum = 0.0;
-+    float shown = 0.0;
-+    float bloom = 0.0;
-+    float2 g = float2(0.0, 0.0);
-+    BackdropMaterial m = (BackdropMaterial)0;
-+    float3 tint = float3(0.0, 0.0, 0.0);
-+    [loop] for (uint k = 0u; k < input.members; k++) {
-+        Backdrop member = backdrops[input.first + k];
-+        BackdropShape shape = backdrop_shape(member);
-+        float2 half_size = shape.bounds.zw * 0.5;
-+        float2 local = p - shape.bounds.xy - half_size;
-+        Corners radii;
-+        radii.top_left = shape.radii.x;
-+        radii.top_right = shape.radii.y;
-+        radii.bottom_right = shape.radii.z;
-+        radii.bottom_left = shape.radii.w;
-+        float3 dg = glass_box(local, half_size, pick_corner_radius(local, radii),
-+            member.tier_and_corner_shape >> 16u);
-+        float2 r = p - member.bounds.origin - member.material.glow.xy;
-+        float glow_radius = member.material.glow.z;
-+        bloom += member.material.glow.w * exp(-dot(r, r) / (2.0 * max(glow_radius * glow_radius, 1.0)));
-+        if (dg.x < dmin) {
-+            float rescale = exp(-(dmin - dg.x) / k_merge);
-+            sum *= rescale;
-+            g *= rescale;
-+            m.shape *= rescale;
-+            m.optics *= rescale;
-+            m.show *= rescale;
-+            m.surface *= rescale;
-+            tint *= rescale;
-+            shown *= rescale;
-+            dmin = dg.x;
-+            nearest = k;
-+        }
-+        float w = exp(-(dg.x - dmin) / k_merge);
-+        if (w < 1e-4) {
-+            continue;
-+        }
-+        sum += w;
-+        g += w * dg.yz;
-+        m.shape += w * member.material.shape;
-+        m.optics += w * member.material.optics;
-+        m.show += w * member.material.show;
-+        m.surface += w * member.material.surface;
-+        tint += w * hsla_to_rgba(member.material.tint).rgb;
-+        // The mask: how much of the material shows along its gradient.
-+        float4 ends = member.material.mask;
-+        float2 along = ends.zw - ends.xy;
-+        float at = saturate(dot(p - member.bounds.origin - ends.xy, along) / max(dot(along, along), 1e-4));
-+        shown += w * lerp(member.material.morph_mask.z, member.material.morph_mask.w, at);
-+    }
-+    // This instance draws only the pixels it is nearest (the first nearest on a tie), so a group draws each pixel
-+    // once.
-+    if (input.first + nearest != input.backdrop_id) {
-+        return float4(0.0, 0.0, 0.0, 0.0);
-+    }
-+    m.shape /= sum;
-+    m.optics /= sum;
-+    m.show /= sum;
-+    m.surface /= sum;
-+    tint /= sum;
-+    shown /= sum;
-+    g /= max(length(g), 1e-4);
-+    float d = dmin - k_merge * log(sum);
-     float cov = saturate(0.5 - d);
-     if (cov <= 0.0) {
-         return float4(0.0, 0.0, 0.0, 0.0);
-     }
-+    // The mask shrinks the frost with what shows, so its fade is a progressive blur.
-+    m.optics.w *= shown;
-+    m.surface.w *= shown;
- 
-+    float s = max(-d, 0.0);
-+    float bz = max(m.shape.x, 1.0);
-+    float t = saturate(s / bz);
-+    float u = 1.0 - t;
-     float2 o_r = float2(0.0, 0.0);
-     float2 o_g = float2(0.0, 0.0);
-     float2 o_b = float2(0.0, 0.0);
-@@ -199,10 +318,6 @@ float4 backdrop_material_fragment(BackdropFragmentInput input): SV_Target {
-         // across its whole width. A squircle, y = (1 - (1 - x)^4)^(1/4), stays nearly flat for most of the bezel and
-         // turns only at the very edge, so the lensing reads as a thin line. That is the profile system glass uses.
-         float soft = m.shape.w;
--        float s = max(-d, 0.0);
--        float bz = max(m.shape.x, 1.0);
--        float t = saturate(s / bz);
--        float u = 1.0 - t;
-         float kk = max(m.shape.y, 1.002);
-         float root = sqrt(kk * kk - u * u);
-         float sq = pow(max(1.0 - u * u * u * u, 1e-4), 0.25);
-@@ -239,6 +354,11 @@ float4 backdrop_material_fragment(BackdropFragmentInput input): SV_Target {
-         add = m.surface.z * (sp * lerp(0.9, 0.22, soft) + line_light * 0.55 + fres * lerp(1.0, 0.35, soft));
-     }
- 
-+    // Light inside the glass (the source's tap pulse): it blooms from the press point and leaves through the bezel,
-+    // the rim taking the most of it, red at its outer edge and blue at its inner.
-+    float3 rim_light = float3(pow(u, 2.0 - 0.9 * BACKDROP_GLOW_SPECTRUM), u * u, pow(u, 2.0 + 0.9 * BACKDROP_GLOW_SPECTRUM));
-+    float3 glow = bloom * (0.2 + 0.75 * rim_light);
-+
-     float blur = m.optics.w;
-     float grain = m.surface.x;
-     float3 c;
-@@ -250,11 +370,10 @@ float4 backdrop_material_fragment(BackdropFragmentInput input): SV_Target {
-     }
- 
-     // Finish: saturation, then the tint's brightness (an acrylic's luminosity), milk, stain and the dark rim.
--    float3 tint = hsla_to_rgba(m.tint).rgb;
-     c = lerp(dot(c, GRAYSCALE_FACTORS).xxx, c, m.show.z);
-     c = saturate(c + (dot(tint, GRAYSCALE_FACTORS) - dot(c, GRAYSCALE_FACTORS)) * m.show.w);
-     c = lerp(c, tint, m.show.x) * (1.0 - dim);
-     // Stained glass filters light.
--    c = c * lerp(float3(1.0, 1.0, 1.0), tint, m.show.y * cov) + add;
-+    c = c * lerp(float3(1.0, 1.0, 1.0), tint, m.show.y * cov) + add + glow;
-     return float4(c, cov * m.surface.w);
- }
 diff --git a/gpui/src/material.rs b/gpui/src/material.rs
-index 0416eb4..304bf15 100644
+index 617a351..dcc97bc 100644
 --- a/gpui/src/material.rs
 +++ b/gpui/src/material.rs
 @@ -4,9 +4,13 @@
@@ -1484,7 +496,7 @@ index 0416eb4..304bf15 100644
 +                ),
 +                crate::px(10.),
 +                progress,
-+            ),
+             ),
 +            ..pane
 +        };
 +        let grouped = PaintBackdrop {
@@ -1499,7 +511,7 @@ index 0416eb4..304bf15 100644
 +                (rect(50., 50., 10., 10.), 4.),
 +                rect(20., 20., 70., 70.),
 +                rect(20., 20., 70., 70.),
-             ),
++            ),
 +            (
 +                "at the start of a morph, the rect it grows from",
 +                morphing(0.),
@@ -1779,10 +791,10 @@ index 2342cb7..33d3e59 100644
      }
  }
 diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
-index a5a8f1f..8831dd4 100644
+index 55d38a2..08f95a5 100644
 --- a/gpui/src/scene.rs
 +++ b/gpui/src/scene.rs
-@@ -75,6 +75,9 @@ pub struct Scene {
+@@ -78,6 +78,9 @@ pub struct Scene {
      /// The clipped bounds of the native views painted so far, so a backdrop
      /// painted over one can draw solid: the renderer can't read the view.
      native_view_bounds: Vec<Bounds<ScaledPixels>>,
@@ -1792,7 +804,7 @@ index a5a8f1f..8831dd4 100644
      /// Whether the window has native views attached, shown or not. A renderer keeps
      /// what showing one needs (a blending alpha mode, its hole pipeline) while this is
      /// true, so a view that hides and shows again rebuilds nothing.
-@@ -105,6 +108,7 @@ impl Scene {
+@@ -108,6 +111,7 @@ impl Scene {
          self.backdrops.clear();
          self.custom_materials.clear();
          self.native_view_bounds.clear();
@@ -1800,20 +812,23 @@ index a5a8f1f..8831dd4 100644
          self.animations.clear();
          self.paint_animations.clear();
      }
-@@ -239,12 +243,40 @@ impl Scene {
+@@ -258,14 +262,42 @@ impl Scene {
              max_kind = max_kind.max(kind);
              max_shared_kind = max_shared_kind.min(kind.max_shared_kind());
          }
+-        let order = self
+-            .primitive_bounds
+-            .insert(bounds, max_kind, max_shared_kind);
 +        let group = match primitives.as_slice() {
 +            [Primitive::Backdrop(backdrop)] => backdrop.group.id,
 +            _ => 0,
 +        };
 +        let order = self.draw_order(group, bounds, max_kind, max_shared_kind);
-+        for primitive in primitives {
-+            self.push_primitive(primitive, order);
-+        }
-+    }
-+
+         for primitive in primitives {
+             self.push_primitive(primitive, order);
+         }
+     }
+ 
 +    /// A draw order for primitives over `bounds`. Every member of a backdrop group (`group` not 0) takes the order
 +    /// its first member took over the whole group's bounds, so the members are drawn as one batch beneath what was
 +    /// painted after the first of them.
@@ -1831,19 +846,19 @@ index a5a8f1f..8831dd4 100644
 +        {
 +            return order;
 +        }
-         let order = self
-             .primitive_bounds
-             .insert(bounds, max_kind, max_shared_kind);
--        for primitive in primitives {
--            self.push_primitive(primitive, order);
++        let order = self
++            .primitive_bounds
++            .insert(bounds, max_kind, max_shared_kind);
 +        if group != 0 {
 +            self.backdrop_group_orders.push((group, order));
-         }
++        }
 +        order
-     }
- 
++    }
++
      pub fn insert_primitive(&mut self, primitive: impl Into<Primitive>) {
-@@ -301,9 +333,11 @@ impl Scene {
+         self.try_insert_primitive(primitive.into());
+     }
+@@ -319,9 +351,11 @@ impl Scene {
                  _ => layer.primitives.push(index..index + 1),
              }
          } else {
@@ -1855,10 +870,10 @@ index a5a8f1f..8831dd4 100644
 +                _ => 0,
 +            };
 +            let order = self.draw_order(group, order_bounds, kind, kind.max_shared_kind());
-             self.push_primitive(primitive.clone(), order);
+             self.push_primitive(&primitive, order);
          }
          self.paint_operations
-@@ -391,7 +425,10 @@ impl Scene {
+@@ -471,7 +505,10 @@ impl Scene {
          self.native_views
              .sort_by_key(|native_view| native_view.order);
          self.keep_first_painted_native_views();
@@ -1870,7 +885,7 @@ index a5a8f1f..8831dd4 100644
          // Within a draw order, one batch per shader.
          sort_in_place(&mut self.custom_materials, keys, |material| {
              (material.order, material.material.shader.0 as u32)
-@@ -672,7 +709,7 @@ impl Primitive {
+@@ -776,7 +813,7 @@ impl Primitive {
      /// and for a backdrop also what it reads, which must be drawn before it.
      fn order_bounds(&self) -> Bounds<ScaledPixels> {
          match self {
@@ -1879,7 +894,7 @@ index a5a8f1f..8831dd4 100644
              Primitive::CustomMaterial(material) => material.reach_bounds(),
              _ => self.clipped_bounds(),
          }
-@@ -1673,6 +1710,8 @@ mod tests {
+@@ -1883,6 +1920,8 @@ mod tests {
          Backdrop(f32, f32),
          /// A backdrop the window draws at the Solid tier.
          SolidBackdrop(f32),
@@ -1888,7 +903,7 @@ index a5a8f1f..8831dd4 100644
          PushLayer,
          PopLayer,
      }
-@@ -1686,6 +1725,7 @@ mod tests {
+@@ -1896,6 +1935,7 @@ mod tests {
              content_mask: ContentMask { bounds: square(x) },
              corner_radii: Corners::default(),
              material: crate::BackdropMaterial::frosted(frost),
@@ -1896,7 +911,7 @@ index a5a8f1f..8831dd4 100644
          }
      }
  
-@@ -1705,6 +1745,16 @@ mod tests {
+@@ -1915,6 +1955,16 @@ mod tests {
                  scene.insert_primitive(backdrop(x, frost, MaterialTier::Full))
              }
              Paint::SolidBackdrop(x) => scene.insert_primitive(backdrop(x, 0., MaterialTier::Solid)),
@@ -1913,7 +928,7 @@ index a5a8f1f..8831dd4 100644
              Paint::PushLayer => scene.push_layer(),
              Paint::PopLayer => scene.pop_layer(),
          }
-@@ -1797,6 +1847,26 @@ mod tests {
+@@ -2007,6 +2057,26 @@ mod tests {
                  &[Underline(0.), SolidBackdrop(0.), Underline(0.)],
                  &["underlines (1)", "quads (1)", "underlines (1)"],
              ),
@@ -1941,7 +956,7 @@ index a5a8f1f..8831dd4 100644
          for (name, paints, expected) in rows {
              let mut scene = Scene::default();
 diff --git a/gpui/src/style.rs b/gpui/src/style.rs
-index 44ad93d..a41b696 100644
+index 93dce46..4bc8e52 100644
 --- a/gpui/src/style.rs
 +++ b/gpui/src/style.rs
 @@ -295,6 +295,10 @@ pub struct Style {
@@ -1955,7 +970,7 @@ index 44ad93d..a41b696 100644
      /// Box shadow of the element
      pub box_shadow: Vec<BoxShadow>,
  
-@@ -753,7 +757,9 @@ impl Style {
+@@ -774,7 +778,9 @@ impl Style {
  
          window.paint_inset_shadows(bounds, corner_radii, self.corner_shape, &self.box_shadow);
  
@@ -1966,7 +981,7 @@ index 44ad93d..a41b696 100644
  
          if self.is_border_visible() {
              let border_widths = self.border_widths.to_pixels(rem_size);
-@@ -824,6 +830,7 @@ impl Default for Style {
+@@ -845,6 +851,7 @@ impl Default for Style {
              corner_radii: Corners::default(),
              corner_shape: CornerShape::Circular,
              backdrop: None,
@@ -1975,7 +990,7 @@ index 44ad93d..a41b696 100644
              text: TextStyleRefinement::default(),
              mouse_cursor: None,
 diff --git a/gpui/src/styled.rs b/gpui/src/styled.rs
-index 0b4ebc2..295c2f2 100644
+index d2f94f7..c5e74ba 100644
 --- a/gpui/src/styled.rs
 +++ b/gpui/src/styled.rs
 @@ -516,6 +516,13 @@ pub trait Styled: Sized {
@@ -1993,21 +1008,21 @@ index 0b4ebc2..295c2f2 100644
      fn text_style(&mut self) -> &mut TextStyleRefinement {
          let style: &mut StyleRefinement = self.style();
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 23dd04e..08c5871 100644
+index ebbdc8c..4f73b3a 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -28,7 +28,9 @@ use crate::{
-     WindowVisibility, point, prelude::*, px, rems, size, transparent_black,
+@@ -35,7 +35,9 @@ use crate::gestures::{
+ use crate::interactive::{
+     PinchEvent, PointerDevice, PointerSource, TouchEvent, TouchId, TouchPhase,
  };
- 
 -use crate::{Backdrop, CornerShape, MaterialTier, PaintBackdrop, PaintCustomMaterial};
 +use crate::{
 +    Backdrop, BackdropGroup, CornerShape, MaterialTier, PaintBackdrop, PaintCustomMaterial,
 +};
- use crate::gestures::{
-     BackGestureSource, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
-     TouchGestureRecognizer,
-@@ -1516,6 +1518,8 @@ pub struct Window {
+ use anyhow::{Context as _, Result, anyhow};
+ use derive_more::{Deref, DerefMut};
+ use futures::channel::oneshot;
+@@ -1620,6 +1622,8 @@ pub struct Window {
      pub(crate) rendered_entity_stack: Vec<EntityId>,
      pub(crate) element_offset_stack: Vec<Point<Pixels>>,
      pub(crate) element_opacity: f32,
@@ -2016,7 +1031,7 @@ index 23dd04e..08c5871 100644
      pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
      pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
      /// The [`TextInputConfiguration`] most recently forwarded to the platform
-@@ -2833,6 +2837,7 @@ impl Window {
+@@ -2938,6 +2942,7 @@ impl Window {
              element_offset_stack: Vec::new(),
              content_mask_stack: Vec::new(),
              element_opacity: 1.0,
@@ -2024,15 +1039,15 @@ index 23dd04e..08c5871 100644
              requested_autoscroll: None,
              last_text_input_configuration: None,
              focused_text_input: None,
-@@ -5878,6 +5883,7 @@ impl Window {
-                     material: material
-                         .opacity(material.opacity * opacity)
-                         .scale(scale_factor),
-+                    group: self.backdrop_group,
-                 })
-             }
+@@ -6063,6 +6068,7 @@ impl Window {
+                 material: material
+                     .opacity(material.opacity * opacity)
+                     .scale(scale_factor),
++                group: self.backdrop_group,
+             }),
              Backdrop::Custom(material) => {
-@@ -5898,6 +5904,29 @@ impl Window {
+                 self.next_frame.scene.insert_primitive(PaintCustomMaterial {
+@@ -6082,6 +6088,29 @@ impl Window {
          }
      }
  
@@ -2075,3 +1090,993 @@ index cbbe564..e6c0482 100644
              }
              Primitive::CustomMaterial(material) => {
                  let factor = self.length(ScaledPixels(1.)).0;
+diff --git a/gpui_platform_apple/src/material.metal b/gpui_platform_apple/src/material.metal
+index 50128e4..ad928bd 100644
+--- a/gpui_platform_apple/src/material.metal
++++ b/gpui_platform_apple/src/material.metal
+@@ -1,5 +1,5 @@
+-// Ported from the owner's glass shader (private) @ 8bba8d9 (shader.ts: sdgBox, bend, hit, tent, back, finish and
+-// the build mode); the Parallax owner's own code, contributed under Apache-2.0.
++// Ported from the owner's glass shader (private) @ 8bba8d9 (shader.ts: sdgBox, field, bend, hit with its pulse
++// light, tent, back, finish and the build mode); the Parallax owner's own code, contributed under Apache-2.0.
+ //
+ // The backdrop material: glass and frost drawn from what the renderer drew before it. Compiled together with
+ // shaders.metal (build.rs stitches the two into one library), so it uses that file's helpers and the generated
+@@ -7,17 +7,20 @@
+ //
+ //   backdrop_downsample   one Dual Kawase step of the blur pyramid: level i + 1 from level i. Runs once per backdrop
+ //                         batch, only for the levels the batch's widest frost reads.
+-//   backdrop_material     one backdrop: the owner's glass mode for a single pane (no smooth union: groups come with
+-//                         backdrop groups), scissored to its bounds by the vertex stage.
++//   backdrop_material     one backdrop: the owner's glass mode, scissored to its shape (grown by its group's bulge)
++//                         by the vertex stage. A group's members are the panes of one smooth-union `field` (at most
++//                         16); each instance draws the pixels it is nearest, so a group draws each pixel once.
+ //
+ // Lengths are device pixels: the scene scales a material's lengths before it reaches the renderer, so the owner's
+ // `uDpr` is 1 here and the constant widths of the rim (the hairline, the dark edge) are device pixels. The maths
+ // follows the wgpu port (patch 0151, shaders_material.wgsl) line for line, so both match the shared goldens: grain
+ // hashes the pixel with integers, `luminosity` (not in the source) shifts the brightness to the tint's.
++// Patch 0158 adds the morph (a shape on its way from another rect), one glow per pane in place of the pulse list and
++// held touch (its press motion drives it, without the breathing) and a mask over how much of the material shows.
+ // Dropped from the original: the shadow (GPUI draws box shadows), stain across overlapping panes, layers, the ink
+-// canvas, water drops, damage, pulses, the held touch and the lamp (glow comes in a later patch).
++// canvas, drawn shapes, water drops, damage and the lamp.
+ 
+-// What the shaders read of a `PaintBackdrop` (gpui's material.rs): 152 bytes, rows packed at 4-byte alignment as
++// What the shaders read of a `PaintBackdrop` (gpui's material.rs): 248 bytes, rows packed at 4-byte alignment as
+ // Rust lays them out. metal_backdrop.rs checks the size.
+ struct BackdropMaterialRows {
+   packed_float4 shape;   // bezel, curve, depth, soft
+@@ -26,6 +29,18 @@ struct BackdropMaterialRows {
+   packed_float4 surface; // grain, edge, shine, opacity
+   Hsla tint;
+   Hsla fallback;
++  packed_float4 glow;       // x, y (from the bounds' origin), radius, intensity
++  packed_float4 morph;      // the rect it morphs from: x, y (from the bounds' origin), width, height
++  packed_float4 morph_mask; // morph radius, morph progress, mask alpha at start, at end
++  packed_float4 mask;       // mask start x, y, end x, y (from the bounds' origin)
++};
++
++struct BackdropGroup {
++  uint id;
++  float merge;
++  uint member;
++  uint members;
++  Bounds_ScaledPixels bounds;
+ };
+ 
+ struct BackdropInstance {
+@@ -36,14 +51,38 @@ struct BackdropInstance {
+   ContentMask_ScaledPixels content_mask;
+   Corners_ScaledPixels corner_radii;
+   BackdropMaterialRows material;
++  BackdropGroup group;
+ };
+ 
++constant uint BACKDROP_MAX_GROUP_MEMBERS = 16;
++// How far the glow's colour spreads across the rim (the source's default `uSpectrum`).
++constant float BACKDROP_GLOW_SPECTRUM = .4;
++
++// A member's shape: its bounds as origin and size, and its radii, part of the way from the rect it morphs from.
++struct BackdropShape {
++  float4 bounds;
++  float4 radii;
++};
++
++BackdropShape backdrop_shape(BackdropInstance b) {
++  float4 bounds = float4(b.bounds.origin.x, b.bounds.origin.y, b.bounds.size.width, b.bounds.size.height);
++  float4 radii = float4(b.corner_radii.top_left, b.corner_radii.top_right, b.corner_radii.bottom_right,
++                        b.corner_radii.bottom_left);
++  float4 morph = float4(b.material.morph), morph_mask = float4(b.material.morph_mask);
++  float t = clamp(morph_mask.y, 0., 1.);
++  float4 start = float4(bounds.xy + morph.xy, morph.zw);
++  return BackdropShape{mix(start, bounds, t), mix(float4(morph_mask.x), radii, t)};
++}
++
+ // MaterialTier::Full; Blur draws frost and colour only.
+ constant ushort BACKDROP_TIER_FULL = 2;
+ 
+ struct BackdropFragmentInput {
+   float4 position [[position]];
+   uint backdrop_id [[flat]];
++  // The first member of its group and how many there are.
++  uint first [[flat]];
++  uint members [[flat]];
+ };
+ 
+ constexpr sampler pyramid_sampler(filter::linear, mip_filter::linear, address::clamp_to_edge);
+@@ -81,9 +120,19 @@ vertex BackdropFragmentInput backdrop_material_vertex(
+     constant BackdropInstance *backdrops [[buffer(BackdropInputIndex_Backdrops)]],
+     constant Size_DevicePixels *viewport_size [[buffer(GlobalInputIndex_ViewportSize)]]) {
+   BackdropInstance backdrop = backdrops[backdrop_id];
++  // Its shape, grown by a pixel of edge and by how far the union of n members can bulge past the nearest: merge × ln n.
++  BackdropShape shape = backdrop_shape(backdrop);
++  float grow = backdrop.group.merge * log(float(max(backdrop.group.members, 1u))) + 1.;
++  Bounds_ScaledPixels area;
++  area.origin.x = shape.bounds.x - grow;
++  area.origin.y = shape.bounds.y - grow;
++  area.size.width = shape.bounds.z + 2. * grow;
++  area.size.height = shape.bounds.w + 2. * grow;
+   float2 unit_vertex = float2(float(vertex_id & 1u), 0.5 * float(vertex_id & 2u));
+-  ClippedVertex clipped = clip_to_mask(unit_vertex, backdrop.bounds, backdrop.content_mask.bounds);
+-  return BackdropFragmentInput{to_device_position_impl(clipped.position, viewport_size), backdrop_id};
++  ClippedVertex clipped = clip_to_mask(unit_vertex, area, backdrop.content_mask.bounds);
++  return BackdropFragmentInput{to_device_position_impl(clipped.position, viewport_size), backdrop_id,
++                               backdrop_id - backdrop.group.member,
++                               min(backdrop.group.members, BACKDROP_MAX_GROUP_MEMBERS)};
+ }
+ 
+ // Rounded box: distance in x, unit gradient in yz. Analytic, so the normal costs nothing extra. A continuous corner
+@@ -158,22 +207,77 @@ fragment float4 backdrop_material_fragment(
+     constant BackdropUniforms *u [[buffer(BackdropInputIndex_Uniforms)]],
+     texture2d<float> pyramid [[texture(BackdropInputIndex_Pyramid)]]) {
+   BackdropInstance backdrop = backdrops[input.backdrop_id];
+-  BackdropMaterialRows m = backdrop.material;
+-  float bezel = m.shape.x, curve = m.shape.y, depth = m.shape.z, soft = m.shape.w;
+-  float ior = m.optics.x, dispersion = m.optics.y, gap = m.optics.z, frost = m.optics.w;
+-  float milk = m.show.x, stain = m.show.y, saturation = m.show.z, luminosity = m.show.w;
+-  float grain = m.surface.x, edge = m.surface.y, shine = m.surface.z, opacity = m.surface.w;
+-
+   float2 p = input.position.xy;
+-  float2 half_size = float2(backdrop.bounds.size.width, backdrop.bounds.size.height) * .5;
+-  float2 local = p - float2(backdrop.bounds.origin.x, backdrop.bounds.origin.y) - half_size;
+-  float3 dg = backdrop_sdg_box(local, half_size, pick_corner_radius(local, backdrop.corner_radii),
+-                              backdrop.corner_shape);
+-  float d = dg.x;
+-  float2 g = dg.yz;
++
++  // The source's `field` in one pass: every member's distance, and a smooth union whose weights blend the gradients
++  // (exact for this union) and the materials, so merged members share one surface and one finish. The weights are
++  // kept relative to the nearest member so far and rescaled when a nearer one comes. A member's glow lights the
++  // whole surface.
++  float k_merge = max(backdrop.group.merge, .01), dmin = 1e5, sum = 0., shown = 0., bloom = 0.;
++  uint nearest = 0;
++  float2 g = 0.;
++  float4 shape_row = 0., optics = 0., show = 0., surface = 0.;
++  float3 tint = 0.;
++  for (uint k = 0; k < input.members; k++) {
++    BackdropInstance member = backdrops[input.first + k];
++    BackdropShape shape = backdrop_shape(member);
++    float2 half_size = shape.bounds.zw * .5;
++    float2 local = p - shape.bounds.xy - half_size;
++    Corners_ScaledPixels radii = {shape.radii.x, shape.radii.y, shape.radii.z, shape.radii.w};
++    float3 dg = backdrop_sdg_box(local, half_size, pick_corner_radius(local, radii), member.corner_shape);
++    BackdropMaterialRows mm = member.material;
++    float2 origin = float2(member.bounds.origin.x, member.bounds.origin.y);
++    float4 glow = float4(mm.glow);
++    float2 r = p - origin - glow.xy;
++    bloom += glow.w * exp(-dot(r, r) / (2. * max(glow.z * glow.z, 1.)));
++    if (dg.x < dmin) {
++      float rescale = exp(-(dmin - dg.x) / k_merge);
++      sum *= rescale;
++      g *= rescale;
++      shape_row *= rescale;
++      optics *= rescale;
++      show *= rescale;
++      surface *= rescale;
++      tint *= rescale;
++      shown *= rescale;
++      dmin = dg.x;
++      nearest = k;
++    }
++    float w = exp(-(dg.x - dmin) / k_merge);
++    if (w < 1e-4) continue;
++    sum += w;
++    g += w * dg.yz;
++    shape_row += w * float4(mm.shape);
++    optics += w * float4(mm.optics);
++    show += w * float4(mm.show);
++    surface += w * float4(mm.surface);
++    tint += w * hsla_to_rgba(mm.tint).rgb;
++    // The mask: how much of the material shows along its gradient.
++    float4 ends = float4(mm.mask);
++    float2 along = ends.zw - ends.xy;
++    float t = clamp(dot(p - origin - ends.xy, along) / max(dot(along, along), 1e-4), 0., 1.);
++    shown += w * mix(mm.morph_mask[2], mm.morph_mask[3], t);
++  }
++  // This instance draws only the pixels it is nearest (the first nearest on a tie), so a group draws each pixel once.
++  if (input.first + nearest != input.backdrop_id) discard_fragment();
++  shape_row /= sum;
++  optics /= sum;
++  show /= sum;
++  surface /= sum;
++  tint /= sum;
++  shown /= sum;
++  g /= max(length(g), 1e-4);
++  float d = dmin - k_merge * log(sum);
+   float cov = clamp(.5 - d, 0., 1.);
+   if (cov <= 0.) discard_fragment();
+ 
++  float bezel = shape_row.x, curve = shape_row.y, depth = shape_row.z, soft = shape_row.w;
++  // The mask shrinks the frost with what shows, so its fade is a progressive blur.
++  float ior = optics.x, dispersion = optics.y, gap = optics.z, frost = optics.w * shown;
++  float milk = show.x, stain = show.y, saturation = show.z, luminosity = show.w;
++  float grain = surface.x, edge = surface.y, shine = surface.z, opacity = surface.w * shown;
++
++  float s = max(-d, 0.), bz = max(bezel, 1.), t = clamp(s / bz, 0., 1.), w = 1. - t;
+   float2 o_r = 0., o_g = 0., o_b = 0.;
+   float dim = 0.;
+   float3 add = 0.;
+@@ -181,7 +285,7 @@ fragment float4 backdrop_material_fragment(
+     // Height profile across the bezel, flat beyond it. A circular arc meets the flat top abruptly and bends light
+     // across its whole width. A squircle, y = (1 - (1 - x)^4)^(1/4), stays nearly flat for most of the bezel and
+     // turns only at the very edge, so the lensing reads as a thin line.
+-    float s = max(-d, 0.), bz = max(bezel, 1.), t = clamp(s / bz, 0., 1.), w = 1. - t, kk = max(curve, 1.002);
++    float kk = max(curve, 1.002);
+     float root = sqrt(kk * kk - w * w), sq = pow(max(1. - w * w * w * w, 1e-4), .25);
+     float hgt = bz * mix(root - sqrt(kk * kk - 1.), sq, soft);
+     float2 tilt = g * mix(w / root, min(w * w * w / (sq * sq * sq), 6.), soft) * step(t, .9999);
+@@ -206,6 +310,10 @@ fragment float4 backdrop_material_fragment(
+     float rim = max(1. - n.z, 0.), fresnel = rim * rim * rim * .3;
+     add = float3(shine * (sp * mix(.9, .22, soft) + line * .55 + fresnel * mix(1., .35, soft)));
+   }
++  // Light inside the glass (the source's tap pulse): it blooms from the press point and leaves through the bezel,
++  // the rim taking the most of it, red at its outer edge and blue at its inner.
++  float3 rim_light = float3(pow(w, 2. - .9 * BACKDROP_GLOW_SPECTRUM), w * w, pow(w, 2. + .9 * BACKDROP_GLOW_SPECTRUM));
++  add += bloom * (.2 + .75 * rim_light);
+ 
+   float3 c;
+   if (all(o_r == o_b)) {
+@@ -216,7 +324,6 @@ fragment float4 backdrop_material_fragment(
+                backdrop_back(pyramid, u, p + o_b, frost, grain, p).b);
+   }
+   // Finish: saturation, then the tint's brightness (an acrylic's luminosity), milk, stain and the dark rim.
+-  float3 tint = hsla_to_rgba(m.tint).rgb;
+   c = mix(float3(dot(c, BACKDROP_LUMA)), c, saturation);
+   c = clamp(c + (dot(tint, BACKDROP_LUMA) - dot(c, BACKDROP_LUMA)) * luminosity, 0., 1.);
+   c = mix(c, tint, milk) * (1. - dim);
+diff --git a/gpui_platform_apple/src/metal_backdrop.rs b/gpui_platform_apple/src/metal_backdrop.rs
+index 8711099..8d1c835 100644
+--- a/gpui_platform_apple/src/metal_backdrop.rs
++++ b/gpui_platform_apple/src/metal_backdrop.rs
+@@ -511,7 +511,7 @@ fn draw_materials(
+     uniforms: &BackdropUniforms,
+     backdrops: Range<usize>,
+ ) {
+-    // SAFETY: the scene's backdrops were written to `instances` with the shader's layout (152-byte rows, checked
++    // SAFETY: the scene's backdrops were written to `instances` with the shader's layout (248-byte rows, checked
+     // by the tests), the uniforms are copied by Metal, and the pyramid lives in the renderer past the frame.
+     unsafe {
+         encoder.setVertexBuffer_offset_atIndex(
+diff --git a/gpui_platform_apple/src/metal_backdrop_tests.rs b/gpui_platform_apple/src/metal_backdrop_tests.rs
+index 8175807..eec324d 100644
+--- a/gpui_platform_apple/src/metal_backdrop_tests.rs
++++ b/gpui_platform_apple/src/metal_backdrop_tests.rs
+@@ -38,6 +38,7 @@ fn backdrop(
+         },
+         corner_radii: Corners::all(ScaledPixels(16.)),
+         material,
++        group: gpui::BackdropGroup::NONE,
+     }
+ }
+ 
+@@ -78,7 +79,7 @@ fn opaque_prepass_segments_end_at_each_backdrop() {
+ #[test]
+ fn the_shader_reads_the_rust_layouts() {
+     // material.metal's BackdropInstance and scene.h's BackdropUniforms.
+-    assert_eq!(mem::size_of::<PaintBackdrop>(), 152);
++    assert_eq!(mem::size_of::<PaintBackdrop>(), 248);
+     assert_eq!(mem::size_of::<BackdropUniforms>(), 36);
+ }
+ 
+diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
+index e11aa04..0f4a21c 100644
+--- a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
++++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
+@@ -97,6 +97,7 @@ fn glass(rect: [f32; 4], material: BackdropMaterial, target: [u32; 2]) -> PaintB
+         content_mask: whole_target(target),
+         corner_radii: Corners::all(ScaledPixels(16.)),
+         material,
++        group: gpui::BackdropGroup::NONE,
+     }
+ }
+ 
+diff --git a/gpui_renderer_d3d11/src/material.hlsl b/gpui_renderer_d3d11/src/material.hlsl
+index a9e7a6f..815bb64 100644
+--- a/gpui_renderer_d3d11/src/material.hlsl
++++ b/gpui_renderer_d3d11/src/material.hlsl
+@@ -6,11 +6,13 @@
+ // rounded box with its analytic normal, the height profile across the bezel (circular arc to squircle by `soft`),
+ // Snell at the curved top and the flat back plus the air gap, per-channel dispersion, frost from the blur pyramid (a
+ // 4-tap tent on the two nearest levels, grain jittering the sample point), saturation, milk, stain, the dark rim, and
+-// the rim light (two glints, a hairline, Fresnel). Dropped: the smooth union of up to 16 panes (one pane per instance;
+-// groups are patch 0146's), the shadow (GPUI's box shadows draw it), pulses, held touch and lamp light, ink, wet and
+-// wear, the drawn shape, and layers 1+ (the scene orders backdrops). Changed as 0151 did: per-corner radii, lengths in
+-// device pixels, grain from an integer hash (pcg2d) instead of `fract(sin(..))`, and the new `luminosity`. The Blur
+-// tier draws frost, tint, saturation and luminosity only.
++// the rim light (two glints, a hairline, Fresnel), and (patch 0158) the smooth union of up to 16 panes of a group
++// (`field`: each instance draws the pixels it is nearest, so a group draws each pixel once) and the tap pulse as one
++// glow per pane. Dropped: the shadow (GPUI's box shadows draw it), the pulse list, the held touch's breathing and the
++// lamp, ink, wet and wear, the drawn shape, and layers 1+ (the scene orders backdrops). Changed as 0151 did:
++// per-corner radii, lengths in device pixels, grain from an integer hash (pcg2d) instead of `fract(sin(..))`, the new
++// `luminosity`, and 0158's morph (a shape on its way from another rect) and mask (how much of the material shows
++// along a gradient). The Blur tier draws frost, tint, saturation, luminosity and glow only.
+ //
+ // Included at the end of shaders.hlsl, so it shares its structs, helpers and registers: t0/s0 hold the pyramid, t1
+ // the instances, b0/b1 the global and batch parameters. build.rs compiles `backdrop_material` and `backdrop_pyramid`.
+@@ -22,9 +24,21 @@ struct BackdropMaterial {
+     float4 surface; // grain, edge, shine, opacity
+     Hsla tint;
+     Hsla fallback;
++    float4 glow;       // x, y (from the bounds' origin), radius, intensity
++    float4 morph;      // the rect it morphs from: x, y (from the bounds' origin), width, height
++    float4 morph_mask; // morph radius, morph progress, mask alpha at start, at end
++    float4 mask;       // mask start x, y, end x, y (from the bounds' origin)
+ };
+ 
+-// `PaintBackdrop`, 152 bytes.
++struct BackdropGroup {
++    uint id;
++    float merge;
++    uint member;
++    uint members;
++    Bounds bounds;
++};
++
++// `PaintBackdrop`, 248 bytes.
+ struct Backdrop {
+     uint order;
+     uint tier_and_corner_shape; // the tier in the low half, the corner shape in the high half
+@@ -32,6 +46,7 @@ struct Backdrop {
+     Bounds content_mask;
+     Corners corner_radii;
+     BackdropMaterial material;
++    BackdropGroup group;
+ };
+ 
+ // Where the pyramid sits in the frame and how much of it holds the capture (0151's `BackdropCapture`). For the
+@@ -49,6 +64,27 @@ StructuredBuffer<Backdrop> backdrops: register(t1);
+ static const uint BACKDROP_TIER_FULL = 2u;
+ // The light every pane shares (the source's default `lightDir`).
+ static const float2 BACKDROP_LIGHT = float2(-0.5, -0.86);
++static const uint BACKDROP_MAX_GROUP_MEMBERS = 16u;
++// How far the glow's colour spreads across the rim (the source's default `uSpectrum`).
++static const float BACKDROP_GLOW_SPECTRUM = 0.4;
++
++// A member's shape: its bounds as origin and size, and its radii, part of the way from the rect it morphs from.
++struct BackdropShape {
++    float4 bounds;
++    float4 radii;
++};
++
++BackdropShape backdrop_shape(Backdrop b) {
++    float4 bounds = float4(b.bounds.origin, b.bounds.size);
++    float4 radii = float4(b.corner_radii.top_left, b.corner_radii.top_right, b.corner_radii.bottom_right,
++        b.corner_radii.bottom_left);
++    float t = saturate(b.material.morph_mask.y);
++    float4 start = float4(bounds.xy + b.material.morph.xy, b.material.morph.zw);
++    BackdropShape shape;
++    shape.bounds = lerp(start, bounds, t);
++    shape.radii = lerp(b.material.morph_mask.xxxx, radii, t);
++    return shape;
++}
+ 
+ /*
+ **
+@@ -157,38 +193,121 @@ float3 glass_back(float2 q, float blur, float grain, float2 px) {
+ struct BackdropFragmentInput {
+     float4 position: SV_Position;
+     nointerpolation uint backdrop_id: TEXCOORD0;
++    // The first member of its group and how many there are.
++    nointerpolation uint first: TEXCOORD1;
++    nointerpolation uint members: TEXCOORD2;
+ };
+ 
+ BackdropFragmentInput backdrop_material_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_InstanceID) {
+     uint backdrop_id = batch_start_index + instance_id;
+     Backdrop backdrop = backdrops[backdrop_id];
++    // Its shape, grown by a pixel of edge and by how far the union of n members can bulge past the nearest: merge × ln n.
++    BackdropShape shape = backdrop_shape(backdrop);
++    float grow = backdrop.group.merge * log(float(max(backdrop.group.members, 1u))) + 1.0;
++    Bounds area;
++    area.origin = shape.bounds.xy - grow;
++    area.size = shape.bounds.zw + 2.0 * grow;
+     float2 unit_vertex = float2(float(vertex_id & 1u), 0.5 * float(vertex_id & 2u));
+-    ClippedVertex vertex = clip_to_mask(unit_vertex, backdrop.bounds, backdrop.content_mask);
++    ClippedVertex vertex = clip_to_mask(unit_vertex, area, backdrop.content_mask);
+ 
+     BackdropFragmentInput output;
+     output.position = to_device_position_impl(vertex.position);
+     output.backdrop_id = backdrop_id;
++    output.first = backdrop_id - backdrop.group.member;
++    output.members = min(backdrop.group.members, BACKDROP_MAX_GROUP_MEMBERS);
+     return output;
+ }
+ 
+-// Mode 0, glass, for one pane. Blur draws frost, tint, saturation and luminosity; Full adds the bezel's refraction,
+-// dispersion, the dark rim and the rim light.
++// Mode 0, glass, over the smooth union of a group's panes (one pane alone). Blur draws frost, tint, saturation,
++// luminosity and glow; Full adds the bezel's refraction, dispersion, the dark rim and the rim light.
+ float4 backdrop_material_fragment(BackdropFragmentInput input): SV_Target {
+     Backdrop backdrop = backdrops[input.backdrop_id];
+-    BackdropMaterial m = backdrop.material;
+     bool full = (backdrop.tier_and_corner_shape & 0xffffu) == BACKDROP_TIER_FULL;
+     float2 p = input.position.xy;
+-    float2 half_size = backdrop.bounds.size * 0.5;
+-    float2 local = p - (backdrop.bounds.origin + half_size);
+-    float3 dg = glass_box(local, half_size, pick_corner_radius(local, backdrop.corner_radii),
+-                          backdrop.tier_and_corner_shape >> 16u);
+-    float d = dg.x;
+-    float2 g = dg.yz;
++
++    // The source's `field` in one pass: every member's distance, and a smooth union whose weights blend the
++    // gradients (exact for this union) and the materials, so merged members share one surface and one finish. The
++    // weights are kept relative to the nearest member so far and rescaled when a nearer one comes. A member's glow
++    // lights the whole surface.
++    float k_merge = max(backdrop.group.merge, 0.01);
++    float dmin = 1e5;
++    uint nearest = 0u;
++    float sum = 0.0;
++    float shown = 0.0;
++    float bloom = 0.0;
++    float2 g = float2(0.0, 0.0);
++    BackdropMaterial m = (BackdropMaterial)0;
++    float3 tint = float3(0.0, 0.0, 0.0);
++    [loop] for (uint k = 0u; k < input.members; k++) {
++        Backdrop member = backdrops[input.first + k];
++        BackdropShape shape = backdrop_shape(member);
++        float2 half_size = shape.bounds.zw * 0.5;
++        float2 local = p - shape.bounds.xy - half_size;
++        Corners radii;
++        radii.top_left = shape.radii.x;
++        radii.top_right = shape.radii.y;
++        radii.bottom_right = shape.radii.z;
++        radii.bottom_left = shape.radii.w;
++        float3 dg = glass_box(local, half_size, pick_corner_radius(local, radii),
++            member.tier_and_corner_shape >> 16u);
++        float2 r = p - member.bounds.origin - member.material.glow.xy;
++        float glow_radius = member.material.glow.z;
++        bloom += member.material.glow.w * exp(-dot(r, r) / (2.0 * max(glow_radius * glow_radius, 1.0)));
++        if (dg.x < dmin) {
++            float rescale = exp(-(dmin - dg.x) / k_merge);
++            sum *= rescale;
++            g *= rescale;
++            m.shape *= rescale;
++            m.optics *= rescale;
++            m.show *= rescale;
++            m.surface *= rescale;
++            tint *= rescale;
++            shown *= rescale;
++            dmin = dg.x;
++            nearest = k;
++        }
++        float w = exp(-(dg.x - dmin) / k_merge);
++        if (w < 1e-4) {
++            continue;
++        }
++        sum += w;
++        g += w * dg.yz;
++        m.shape += w * member.material.shape;
++        m.optics += w * member.material.optics;
++        m.show += w * member.material.show;
++        m.surface += w * member.material.surface;
++        tint += w * hsla_to_rgba(member.material.tint).rgb;
++        // The mask: how much of the material shows along its gradient.
++        float4 ends = member.material.mask;
++        float2 along = ends.zw - ends.xy;
++        float at = saturate(dot(p - member.bounds.origin - ends.xy, along) / max(dot(along, along), 1e-4));
++        shown += w * lerp(member.material.morph_mask.z, member.material.morph_mask.w, at);
++    }
++    // This instance draws only the pixels it is nearest (the first nearest on a tie), so a group draws each pixel
++    // once.
++    if (input.first + nearest != input.backdrop_id) {
++        return float4(0.0, 0.0, 0.0, 0.0);
++    }
++    m.shape /= sum;
++    m.optics /= sum;
++    m.show /= sum;
++    m.surface /= sum;
++    tint /= sum;
++    shown /= sum;
++    g /= max(length(g), 1e-4);
++    float d = dmin - k_merge * log(sum);
+     float cov = saturate(0.5 - d);
+     if (cov <= 0.0) {
+         return float4(0.0, 0.0, 0.0, 0.0);
+     }
++    // The mask shrinks the frost with what shows, so its fade is a progressive blur.
++    m.optics.w *= shown;
++    m.surface.w *= shown;
+ 
++    float s = max(-d, 0.0);
++    float bz = max(m.shape.x, 1.0);
++    float t = saturate(s / bz);
++    float u = 1.0 - t;
+     float2 o_r = float2(0.0, 0.0);
+     float2 o_g = float2(0.0, 0.0);
+     float2 o_b = float2(0.0, 0.0);
+@@ -199,10 +318,6 @@ float4 backdrop_material_fragment(BackdropFragmentInput input): SV_Target {
+         // across its whole width. A squircle, y = (1 - (1 - x)^4)^(1/4), stays nearly flat for most of the bezel and
+         // turns only at the very edge, so the lensing reads as a thin line. That is the profile system glass uses.
+         float soft = m.shape.w;
+-        float s = max(-d, 0.0);
+-        float bz = max(m.shape.x, 1.0);
+-        float t = saturate(s / bz);
+-        float u = 1.0 - t;
+         float kk = max(m.shape.y, 1.002);
+         float root = sqrt(kk * kk - u * u);
+         float sq = pow(max(1.0 - u * u * u * u, 1e-4), 0.25);
+@@ -239,6 +354,11 @@ float4 backdrop_material_fragment(BackdropFragmentInput input): SV_Target {
+         add = m.surface.z * (sp * lerp(0.9, 0.22, soft) + line_light * 0.55 + fres * lerp(1.0, 0.35, soft));
+     }
+ 
++    // Light inside the glass (the source's tap pulse): it blooms from the press point and leaves through the bezel,
++    // the rim taking the most of it, red at its outer edge and blue at its inner.
++    float3 rim_light = float3(pow(u, 2.0 - 0.9 * BACKDROP_GLOW_SPECTRUM), u * u, pow(u, 2.0 + 0.9 * BACKDROP_GLOW_SPECTRUM));
++    float3 glow = bloom * (0.2 + 0.75 * rim_light);
++
+     float blur = m.optics.w;
+     float grain = m.surface.x;
+     float3 c;
+@@ -250,11 +370,10 @@ float4 backdrop_material_fragment(BackdropFragmentInput input): SV_Target {
+     }
+ 
+     // Finish: saturation, then the tint's brightness (an acrylic's luminosity), milk, stain and the dark rim.
+-    float3 tint = hsla_to_rgba(m.tint).rgb;
+     c = lerp(dot(c, GRAYSCALE_FACTORS).xxx, c, m.show.z);
+     c = saturate(c + (dot(tint, GRAYSCALE_FACTORS) - dot(c, GRAYSCALE_FACTORS)) * m.show.w);
+     c = lerp(c, tint, m.show.x) * (1.0 - dim);
+     // Stained glass filters light.
+-    c = c * lerp(float3(1.0, 1.0, 1.0), tint, m.show.y * cov) + add;
++    c = c * lerp(float3(1.0, 1.0, 1.0), tint, m.show.y * cov) + add + glow;
+     return float4(c, cov * m.surface.w);
+ }
+diff --git a/gpui_renderer_wgpu/src/shaders_material.wgsl b/gpui_renderer_wgpu/src/shaders_material.wgsl
+index bf0df52..9e55072 100644
+--- a/gpui_renderer_wgpu/src/shaders_material.wgsl
++++ b/gpui_renderer_wgpu/src/shaders_material.wgsl
+@@ -1,44 +1,36 @@
+ // --- backdrop materials --- //
+ 
+ // Ported from the owner's glass shader (private) @ 8bba8d9 (`shader.ts`: the build and glass modes, `sdgBox`,
+-// `bend`, `hit`, `tent`, `back`, `finish`; `engine.ts`: the pyramid); the Parallax owner's own code, contributed
+-// under Apache-2.0. Concatenated after `shaders.wgsl` and an instance transport (`shaders_material_storage.wgsl` or
+-// `shaders_material_webgl.wgsl`), so it reuses GPUI's globals, colour and clipping helpers.
++// `field`, `bend`, `hit` with its pulse and held-touch light, `tent`, `back`, `finish`; `engine.ts`: the pyramid);
++// the Parallax owner's own code, contributed under Apache-2.0. Concatenated after `shaders.wgsl` and an instance
++// transport (`shaders_material_storage.wgsl` or `shaders_material_webgl.wgsl`), so it reuses GPUI's globals, colour
++// and clipping helpers.
+ //
+-// What changed from the source: one pane per instance (groups, layers, ink, shapes, water, damage, pulses and touch
+-// light are later work), per-corner radii, lengths in device pixels, no shadow (GPUI draws box shadows), the
+-// pyramid is captured from the frame drawn so far rather than painted once, grain hashes the pixel with integers
+-// (`pcg2d`) so every backend draws the same grain, `luminosity` is new, and the plain mode is the blit of an
+-// indirect frame.
++// What changed from the source: a group's members are the panes of one `field` (at most 16, each drawn by its own
++// instance, which keeps the pixels it is nearest), per-corner radii, a pane's shape can be on its way from another
++// rect (`morph`), one glow per pane in place of the pulse list and held touch (its press motion drives it, without
++// the breathing), a mask over how much of the material shows, lengths in device pixels, no shadow (GPUI draws box
++// shadows), the pyramid is captured from the frame drawn so far rather than painted once, grain hashes the pixel
++// with integers (`pcg2d`) so every backend draws the same grain, `luminosity` is new, and the plain mode is the
++// blit of an indirect frame. Layers, ink, drawn shapes, water and damage are not ported.
+ //
+-// Lengths are device pixels, y down. The material's four rows are the source's pane rows, reordered:
+-//   shape   bezel, curve, depth, soft
+-//   optics  ior, dispersion, gap, frost
+-//   show    milk, stain, saturation, luminosity
+-//   finish  grain, edge, shine, opacity
+-
+-struct MaterialRow {
+-    x: f32,
+-    y: f32,
+-    z: f32,
+-    w: f32,
+-}
+-
+-// `PaintBackdrop` as the scene holds it (152 bytes; `material.rs` pins the layout).
+-struct Backdrop {
+-    order: u32,
+-    // The tier in the low half, the corner shape in the high half.
+-    tier_shape: u32,
+-    bounds: Bounds,
+-    content_mask: Bounds,
+-    corner_radii: Corners,
+-    shape: MaterialRow,
+-    optics: MaterialRow,
+-    show: MaterialRow,
+-    finish: MaterialRow,
+-    tint: Hsla,
+-    fallback: Hsla,
+-}
++// Lengths are device pixels, y down. A `PaintBackdrop` record (248 bytes; `material.rs` pins the layout) is read
++// in rows of four words at these word offsets:
++const BACKDROP_WORDS: u32 = 62u;
++const ROW_HEAD: u32 = 0u; // order, tier and corner shape
++const ROW_BOUNDS: u32 = 2u;
++const ROW_CONTENT_MASK: u32 = 6u;
++const ROW_RADII: u32 = 10u; // top left, top right, bottom right, bottom left
++const ROW_SHAPE: u32 = 14u; // bezel, curve, depth, soft
++const ROW_OPTICS: u32 = 18u; // ior, dispersion, gap, frost
++const ROW_SHOW: u32 = 22u; // milk, stain, saturation, luminosity
++const ROW_FINISH: u32 = 26u; // grain, edge, shine, opacity
++const ROW_TINT: u32 = 30u; // hsla
++const ROW_GLOW: u32 = 38u; // x, y (from the bounds' origin), radius, intensity
++const ROW_MORPH: u32 = 42u; // the rect it morphs from: x, y (from the bounds' origin), width, height
++const ROW_MORPH_MASK: u32 = 46u; // morph radius, morph progress, mask alpha at start, at end
++const ROW_MASK: u32 = 50u; // mask start x, y, end x, y (from the bounds' origin)
++const ROW_GROUP: u32 = 54u; // group id, merge, member, members
+ 
+ // Where the pyramid sits in the frame and how much of it holds the capture. For the build mode it describes the
+ // level read.
+@@ -62,75 +54,68 @@ const MATERIAL_TIER_FULL: u32 = 2u;
+ // The light every pane shares (the source's default `lightDir`).
+ const LIGHT_DIRECTION: vec2<f32> = vec2<f32>(-0.5, -0.86);
+ const LUMA: vec3<f32> = vec3<f32>(0.2126, 0.7152, 0.0722);
++// How far the glow's colour spreads across the rim (the source's default `uSpectrum`).
++const GLOW_SPECTRUM: f32 = 0.4;
++const MAX_GROUP_MEMBERS: u32 = 16u;
++
++// Four words of a record from an even word: both transports hand over the records as 16-byte texels
++// (`backdrop_texel`), and a record starts on a texel or half way into one.
++fn backdrop_words(instance: u32, row: u32) -> vec4<u32> {
++    let word = instance * BACKDROP_WORDS + row;
++    let a = backdrop_texel(word / 4u);
++    if (word % 4u == 0u) {
++        return a;
++    }
++    let b = backdrop_texel(word / 4u + 1u);
++    return vec4<u32>(a.z, a.w, b.x, b.y);
++}
++
++fn backdrop_row(instance: u32, row: u32) -> vec4<f32> {
++    return bitcast<vec4<f32>>(backdrop_words(instance, row));
++}
++
++// A member's shape: its bounds as origin and size, and its radii, part of the way from the rect it morphs from.
++struct MemberShape {
++    bounds: vec4<f32>,
++    radii: vec4<f32>,
++}
++
++fn member_shape(instance: u32) -> MemberShape {
++    let bounds = backdrop_row(instance, ROW_BOUNDS);
++    let radii = backdrop_row(instance, ROW_RADII);
++    let morph = backdrop_row(instance, ROW_MORPH);
++    let morph_mask = backdrop_row(instance, ROW_MORPH_MASK);
++    let t = clamp(morph_mask.y, 0.0, 1.0);
++    let start = vec4<f32>(bounds.xy + morph.xy, morph.zw);
++    return MemberShape(mix(start, bounds, t), mix(vec4<f32>(morph_mask.x), radii, t));
++}
+ 
+ struct BackdropVarying {
+     @builtin(position) position: vec4<f32>,
+-    // Centre and half size of the pane.
+-    @location(0) @interpolate(flat) rect: vec4<f32>,
+-    @location(1) @interpolate(flat) radii: vec4<f32>,
+-    @location(2) @interpolate(flat) shape: vec4<f32>,
+-    @location(3) @interpolate(flat) optics: vec4<f32>,
+-    @location(4) @interpolate(flat) show: vec4<f32>,
+-    @location(5) @interpolate(flat) finish: vec4<f32>,
+-    @location(6) @interpolate(flat) tint: vec4<f32>,
+-    // The tier in the low half, the corner shape in the high half, as `Backdrop` holds them.
+-    @location(7) @interpolate(flat) tier_shape: u32,
+-}
+-
+-fn row(r: MaterialRow) -> vec4<f32> {
+-    return vec4<f32>(r.x, r.y, r.z, r.w);
+-}
+-
+-// Both transports hand over the records as 16-byte texels (`backdrop_texel`); a record is 38 words from word
+-// `instance_id * 38`, so it starts on a texel or half way into one.
+-fn load_backdrop(instance_id: u32) -> Backdrop {
+-    let first = instance_id * 38u;
+-    var texels: array<vec4<u32>, 11>;
+-    for (var i = 0u; i < 11u; i++) {
+-        texels[i] = backdrop_texel(first / 4u + i);
+-    }
+-    var w: array<u32, 38>;
+-    for (var n = 0u; n < 38u; n++) {
+-        let word = first % 4u + n;
+-        w[n] = texels[word / 4u][word % 4u];
+-    }
+-    var f: array<f32, 38>;
+-    for (var n = 0u; n < 38u; n++) {
+-        f[n] = bitcast<f32>(w[n]);
+-    }
+-    return Backdrop(
+-        w[0],
+-        w[1],
+-        Bounds(vec2<f32>(f[2], f[3]), vec2<f32>(f[4], f[5])),
+-        Bounds(vec2<f32>(f[6], f[7]), vec2<f32>(f[8], f[9])),
+-        Corners(f[10], f[11], f[12], f[13]),
+-        MaterialRow(f[14], f[15], f[16], f[17]),
+-        MaterialRow(f[18], f[19], f[20], f[21]),
+-        MaterialRow(f[22], f[23], f[24], f[25]),
+-        MaterialRow(f[26], f[27], f[28], f[29]),
+-        Hsla(f[30], f[31], f[32], f[33]),
+-        Hsla(f[34], f[35], f[36], f[37]),
+-    );
++    // The first member of its group, how many there are, and this instance.
++    @location(0) @interpolate(flat) group: vec3<u32>,
++    @location(1) @interpolate(flat) merge: f32,
++    @location(2) @interpolate(flat) tier: u32,
+ }
+ 
+ @vertex
+ fn vs_backdrop(@builtin(vertex_index) vertex_id: u32, @builtin(instance_index) instance_id: u32) -> BackdropVarying {
+-    let backdrop = load_backdrop(instance_id);
++    let head = backdrop_words(instance_id, ROW_HEAD);
++    let mask = backdrop_row(instance_id, ROW_CONTENT_MASK);
++    let group = backdrop_words(instance_id, ROW_GROUP);
++    let merge = bitcast<f32>(group.y);
++    let shape = member_shape(instance_id);
++    // Its shape, grown by a pixel of edge and by how far the union of n members can bulge past the nearest: merge × ln n.
++    let grow = merge * log(f32(max(group.w, 1u))) + 1.0;
++    let area = Bounds(shape.bounds.xy - grow, shape.bounds.zw + 2.0 * grow);
+     let unit_vertex = vec2<f32>(f32(vertex_id & 1u), 0.5 * f32(vertex_id & 2u));
+-    let clipped = clip_to_mask(unit_vertex, backdrop.bounds, backdrop.content_mask);
++    let clipped = clip_to_mask(unit_vertex, area, Bounds(mask.xy, mask.zw));
+ 
+     var out = BackdropVarying();
+     out.position = to_device_position_impl(clipped.position);
+-    let half_size = backdrop.bounds.size * 0.5;
+-    out.rect = vec4<f32>(backdrop.bounds.origin + half_size, half_size);
+-    let r = backdrop.corner_radii;
+-    out.radii = vec4<f32>(r.top_left, r.top_right, r.bottom_right, r.bottom_left);
+-    out.shape = row(backdrop.shape);
+-    out.optics = row(backdrop.optics);
+-    out.show = row(backdrop.show);
+-    out.finish = row(backdrop.finish);
+-    out.tint = hsla_to_rgba(backdrop.tint);
+-    out.tier_shape = backdrop.tier_shape;
++    out.group = vec3<u32>(instance_id - group.z, min(group.w, MAX_GROUP_MEMBERS), instance_id);
++    out.merge = merge;
++    out.tier = head.y & 0xffffu;
+     return out;
+ }
+ 
+@@ -206,47 +191,117 @@ fn back(q: vec2<f32>, blur: f32, grain: f32, px: vec2<f32>) -> vec3<f32> {
+ @fragment
+ fn fs_backdrop(input: BackdropVarying) -> @location(0) vec4<f32> {
+     let p = input.position.xy;
+-    let local = p - input.rect.xy;
+-    let radius = pick_corner_radius(local, Corners(input.radii.x, input.radii.y, input.radii.z, input.radii.w));
+-    let dg = sdg_box(local, input.rect.zw, radius, input.tier_shape >> 16u);
+-    let d = dg.x;
+-    let g = dg.yz;
++    let first = input.group.x;
++    let members = input.group.y;
++
++    // The source's `field` in one pass: every member's distance, and a smooth union whose weights blend the
++    // gradients (exact for this union) and the materials, so merged members share one surface and one finish. The
++    // weights are kept relative to the nearest member so far and rescaled when a nearer one comes. A member's glow
++    // lights the whole surface.
++    let k_merge = max(input.merge, 0.01);
++    var dmin = 1e5;
++    var nearest = 0u;
++    var sum = 0.0;
++    var g = vec2<f32>(0.0);
++    var shape_row = vec4<f32>(0.0);
++    var optics = vec4<f32>(0.0);
++    var show = vec4<f32>(0.0);
++    var finish = vec4<f32>(0.0);
++    var tint = vec3<f32>(0.0);
++    var shown = 0.0;
++    var bloom = 0.0;
++    for (var k = 0u; k < members; k++) {
++        let j = first + k;
++        let shape = member_shape(j);
++        let half_size = shape.bounds.zw * 0.5;
++        let local = p - shape.bounds.xy - half_size;
++        let radius = pick_corner_radius(local, Corners(shape.radii.x, shape.radii.y, shape.radii.z, shape.radii.w));
++        let dg = sdg_box(local, half_size, radius, backdrop_words(j, ROW_HEAD).y >> 16u);
++        let origin = backdrop_row(j, ROW_BOUNDS).xy;
++        let glow = backdrop_row(j, ROW_GLOW);
++        let r = p - origin - glow.xy;
++        bloom += glow.w * exp(-dot(r, r) / (2.0 * max(glow.z * glow.z, 1.0)));
++        if (dg.x < dmin) {
++            let rescale = exp(-(dmin - dg.x) / k_merge);
++            sum *= rescale;
++            g *= rescale;
++            shape_row *= rescale;
++            optics *= rescale;
++            show *= rescale;
++            finish *= rescale;
++            tint *= rescale;
++            shown *= rescale;
++            dmin = dg.x;
++            nearest = k;
++        }
++        let w = exp(-(dg.x - dmin) / k_merge);
++        if (w < 1e-4) {
++            continue;
++        }
++        sum += w;
++        g += w * dg.yz;
++        shape_row += w * backdrop_row(j, ROW_SHAPE);
++        optics += w * backdrop_row(j, ROW_OPTICS);
++        show += w * backdrop_row(j, ROW_SHOW);
++        finish += w * backdrop_row(j, ROW_FINISH);
++        let hsla = backdrop_row(j, ROW_TINT);
++        tint += w * hsla_to_rgba(Hsla(hsla.x, hsla.y, hsla.z, hsla.w)).rgb;
++        // The mask: how much of the material shows along its gradient.
++        let alphas = backdrop_row(j, ROW_MORPH_MASK).zw;
++        let ends = backdrop_row(j, ROW_MASK);
++        let along = ends.zw - ends.xy;
++        let t = clamp(dot(p - origin - ends.xy, along) / max(dot(along, along), 1e-4), 0.0, 1.0);
++        shown += w * mix(alphas.x, alphas.y, t);
++    }
++    // This instance draws only the pixels it is nearest (the first nearest on a tie), so a group draws each pixel
++    // once.
++    if (first + nearest != input.group.z) {
++        return vec4<f32>(0.0);
++    }
++    shape_row /= sum;
++    optics /= sum;
++    show /= sum;
++    finish /= sum;
++    tint /= sum;
++    shown /= sum;
++    g /= max(length(g), 1e-4);
++    let d = dmin - k_merge * log(sum);
+     let cov = clamp(0.5 - d, 0.0, 1.0);
+     if (cov <= 0.0) {
+         return vec4<f32>(0.0);
+     }
+ 
+-    let bezel = input.shape.x;
+-    let curve = input.shape.y;
+-    let depth = input.shape.z;
+-    let soft = input.shape.w;
+-    let ior = input.optics.x;
+-    let dispersion = input.optics.y;
+-    let gap = input.optics.z;
+-    let frost = input.optics.w;
+-    let milk = input.show.x;
+-    let stain = input.show.y;
+-    let saturation = input.show.z;
+-    let luminosity = input.show.w;
+-    let grain = input.finish.x;
+-    let edge = input.finish.y;
+-    let shine = input.finish.z;
+-    let opacity = input.finish.w;
+-    let tint = input.tint.rgb;
++    let bezel = shape_row.x;
++    let curve = shape_row.y;
++    let depth = shape_row.z;
++    let soft = shape_row.w;
++    let ior = optics.x;
++    let dispersion = optics.y;
++    let gap = optics.z;
++    // The mask shrinks the frost with what shows, so its fade is a progressive blur.
++    let frost = optics.w * shown;
++    let milk = show.x;
++    let stain = show.y;
++    let saturation = show.z;
++    let luminosity = show.w;
++    let grain = finish.x;
++    let edge = finish.y;
++    let shine = finish.z;
++    let opacity = finish.w * shown;
+ 
++    let s = max(-d, 0.0);
++    let bz = max(bezel, 1.0);
++    let t = clamp(s / bz, 0.0, 1.0);
++    let u = 1.0 - t;
+     var offset_r = vec2<f32>(0.0);
+     var offset_g = vec2<f32>(0.0);
+     var offset_b = vec2<f32>(0.0);
+     var dim = 0.0;
+     var add = vec3<f32>(0.0);
+-    if ((input.tier_shape & 0xffffu) == MATERIAL_TIER_FULL) {
++    if (input.tier == MATERIAL_TIER_FULL) {
+         // Height profile across the bezel, flat beyond it. A circular arc meets the flat top abruptly and bends
+         // light across its whole width. A squircle, y = (1 - (1 - x)^4)^(1/4), stays nearly flat for most of the
+         // bezel and turns only at the very edge, so the lensing reads as a thin line.
+-        let s = max(-d, 0.0);
+-        let bz = max(bezel, 1.0);
+-        let t = clamp(s / bz, 0.0, 1.0);
+-        let u = 1.0 - t;
+         let kk = max(curve, 1.002);
+         let root = sqrt(kk * kk - u * u);
+         let sq = pow(max(1.0 - u * u * u * u, 1e-4), 0.25);
+@@ -280,6 +335,10 @@ fn fs_backdrop(input: BackdropVarying) -> @location(0) vec4<f32> {
+         let fresnel = rim * rim * rim * 0.3;
+         add = vec3<f32>(shine * (sp * mix(0.9, 0.22, soft) + line * 0.55 + fresnel * mix(1.0, 0.35, soft)));
+     }
++    // Light inside the glass (the source's tap pulse): it blooms from the press point and leaves through the
++    // bezel, the rim taking the most of it, red at its outer edge and blue at its inner.
++    let rim_light = vec3<f32>(pow(u, 2.0 - 0.9 * GLOW_SPECTRUM), u * u, pow(u, 2.0 + 0.9 * GLOW_SPECTRUM));
++    add += bloom * (0.2 + 0.75 * rim_light);
+ 
+     var c: vec3<f32>;
+     if (all(offset_r == offset_b)) {
+diff --git a/gpui_renderer_wgpu/src/shaders_material_storage.wgsl b/gpui_renderer_wgpu/src/shaders_material_storage.wgsl
+index bbd2fce..1d58371 100644
+--- a/gpui_renderer_wgpu/src/shaders_material_storage.wgsl
++++ b/gpui_renderer_wgpu/src/shaders_material_storage.wgsl
+@@ -1,5 +1,5 @@
+ // Backdrop materials over the storage-buffer transport (see `shaders_storage.wgsl`). The records are read as 16-byte
+-// texels: a 152-byte struct would break GLES devices without `BUFFER_BINDINGS_NOT_16_BYTE_ALIGNED`.
++// texels: a 248-byte struct would break GLES devices without `BUFFER_BINDINGS_NOT_16_BYTE_ALIGNED`.
+ 
+ @group(1) @binding(0) var<storage, read> b_backdrop_texels: array<vec4<u32>>;
+ 
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs b/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
+index 38fc38c..e34f7b6 100644
+--- a/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
+@@ -281,9 +281,9 @@ fn backdrop_shaders_are_valid_wgsl() {
+ }
+ 
+ #[test]
+-fn backdrop_records_are_38_words() {
+-    // `shaders_material_webgl.wgsl` reads 38 words per backdrop.
+-    assert_eq!(std::mem::size_of::<gpui::PaintBackdrop>(), 38 * 4);
++fn backdrop_records_are_62_words() {
++    // `shaders_material.wgsl` reads 62 words per backdrop (`BACKDROP_WORDS`).
++    assert_eq!(std::mem::size_of::<gpui::PaintBackdrop>(), 62 * 4);
+ }
+ 
+ #[test]
+@@ -361,8 +361,9 @@ fn gpu_tier_rows() {
+     }
+ }
+ 
+-/// Measures GPU time per 1080p frame with 0, 1 and 10 glass panes, capturing every frame and reusing, and of 40
+-/// rounded quads over their shadows, per corner shape (docs/material-wgpu.md, "Numbers"). GPU time is the wait from submission to completion, averaged over 120 frames after 20 warm-up frames.
++/// Measures GPU time per 1080p frame with 0, 1, 4 and 10 glass panes, and 4 in one group (patch 0158), capturing every
++/// frame and reusing, and of 40 rounded quads over their shadows, per corner shape (docs/material-wgpu.md,
++/// "Numbers"). GPU time is the wait from submission to completion, averaged over 120 frames after 20 warm-up frames.
+ /// Run with `scripts/patch-test.sh backdrop_frame_times --ignored --nocapture`.
+ #[cfg(target_os = "linux")]
+ #[test]
+@@ -373,7 +374,7 @@ fn backdrop_frame_times() -> anyhow::Result<()> {
+         width: DevicePixels(1920),
+         height: DevicePixels(1080),
+     };
+-    let panes = |count: usize, corner_shape: CornerShape| -> Vec<gpui::PaintBackdrop> {
++    let panes = |count: usize, corner_shape: CornerShape, merge: Option<f32>| -> Vec<gpui::PaintBackdrop> {
+         let mut pane = golden_backdrop(BackdropMaterial::glass(), MaterialTier::Full);
+         pane.corner_shape = corner_shape;
+         pane.content_mask.bounds = Bounds::new(
+@@ -398,6 +399,15 @@ fn backdrop_frame_times() -> anyhow::Result<()> {
+                         ),
+                         gpui::size(320.0.into(), 360.0.into()),
+                     ),
++                    group: merge.map_or(gpui::BackdropGroup::NONE, |merge| {
++                        gpui::BackdropGroup::new(
++                            Bounds::new(
++                                gpui::point(60.0.into(), 140.0.into()),
++                                gpui::size(1800.0.into(), 800.0.into()),
++                            ),
++                            merge.into(),
++                        )
++                    }),
+                     ..pane
+                 })
+                 .collect(),
+@@ -469,18 +479,23 @@ fn backdrop_frame_times() -> anyhow::Result<()> {
+         renderer.core.adapter_info.name, renderer.core.adapter_info.backend
+     );
+     use CornerShape::{Circular, Continuous};
+-    // (row name, panes, the marker changes every frame so every batch captures, the panes' corner shape)
++    // (row name, panes, the marker changes every frame so every batch captures, the panes' corner shape, the merge
++    // of their group)
+     let glass = [
+-        ("no glass", 0, true, Circular),
+-        ("1 pane, capturing", 1, true, Circular),
+-        ("1 pane, reusing", 1, false, Circular),
+-        ("10 panes, capturing", 10, true, Circular),
+-        ("10 panes, reusing", 10, false, Circular),
+-        ("10 continuous panes, capturing", 10, true, Continuous),
+-        ("10 continuous panes, reusing", 10, false, Continuous),
++        ("no glass", 0, true, Circular, None),
++        ("1 pane, capturing", 1, true, Circular, None),
++        ("1 pane, reusing", 1, false, Circular, None),
++        ("4 panes, capturing", 4, true, Circular, None),
++        ("4 panes, reusing", 4, false, Circular, None),
++        ("4 panes in a group, capturing", 4, true, Circular, Some(24.0)),
++        ("4 panes in a group, reusing", 4, false, Circular, Some(24.0)),
++        ("10 panes, capturing", 10, true, Circular, None),
++        ("10 panes, reusing", 10, false, Circular, None),
++        ("10 continuous panes, capturing", 10, true, Continuous, None),
++        ("10 continuous panes, reusing", 10, false, Continuous, None),
+     ]
+-    .map(|(name, count, capture, corner_shape)| {
+-        let panes = panes(count, corner_shape);
++    .map(|(name, count, capture, corner_shape, merge)| {
++        let panes = panes(count, corner_shape, merge);
+         (name, [scene(&panes, 0), scene(&panes, 1)], capture)
+     });
+     // (row name, corner shape)

@@ -13,7 +13,7 @@ Tests: none, AppKit's direct touches cannot be synthesized; the rules are the SD
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
-index 8ef389b..a6cf537 100644
+index 919e01d..4cc6dbf 100644
 --- a/gpui_platform_macos/src/window/touch_recognizer.rs
 +++ b/gpui_platform_macos/src/window/touch_recognizer.rs
 @@ -8,8 +8,9 @@
@@ -100,7 +100,7 @@ index 8ef389b..a6cf537 100644
      won
 @@ -217,8 +238,8 @@ extern "C" fn handle_touches<const CALLBACK: NSUInteger>(
              let native_view = native_view_of(&window_state, touch, in_window);
-             let event = touch_event(touch, time_stamp).with_also_given_to_native_view(native_view);
+             let event = touch_event(touch, timestamp).with_also_given_to_native_view(native_view);
              let won = dispatch_touch(&window_state, event);
 -            gpui_has_one |= won || native_view.is_none();
 -            if let Some(view) = native_view.filter(|_| won) {

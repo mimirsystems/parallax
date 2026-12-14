@@ -37,8 +37,8 @@ Cadence: see the "Sync cadence" decision in [AGENTS.md](../AGENTS.md): the lates
 
 ```sh
 scripts/sync-upstream.sh                  # zed-industries/gpui main
-scripts/sync-upstream.sh 322df1c          # a commit, branch or tag (v0.3.1: a release)
-scripts/sync-upstream.sh 322df1c 0.3.1-gpui.20261209.g322df1c   # with an explicit version
+scripts/sync-upstream.sh dbda355          # a commit, branch or tag (v0.3.1: a release)
+scripts/sync-upstream.sh dbda355 0.3.1-gpui.20261214.gdbda355   # with an explicit version
 ```
 
 [`scripts/sync-upstream.sh`](../scripts/sync-upstream.sh):

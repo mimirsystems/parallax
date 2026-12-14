@@ -22,11 +22,33 @@ it with `simctl spawn`.
 
 Upstream PR: not filed yet.
 
+diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
+index d279457..47241cb 100644
+--- a/gpui/src/platform.rs
++++ b/gpui/src/platform.rs
+@@ -2212,6 +2212,17 @@ impl PlatformInputHandler {
+         }
+     }
+ 
++    /// The handler [`crate::Window::handle_input`] registers for a focused `focus_handle`, for a
++    /// backend's tests that drive its text input without painting a window.
++    #[cfg(any(test, feature = "test-support"))]
++    pub fn for_focused_field(
++        cx: AsyncWindowContext,
++        handler: Box<dyn InputHandler>,
++        focus_handle: &crate::FocusHandle,
++    ) -> Self {
++        Self::new(cx, handler).with_focus(focus_handle.id)
++    }
++
+     pub(crate) fn with_focus(mut self, focus_id: crate::FocusId) -> Self {
+         self.focus_id = Some(focus_id);
+         self
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 54f84cf..14c1888 100644
+index e38d106..12fd558 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -186,6 +186,19 @@ features = [
+@@ -182,6 +182,19 @@ features = [
  [lints.cargo]
  unused_dependencies = "allow"
  
@@ -1081,25 +1103,3 @@ index 158f1e2..f380ebb 100644
 +        println!("Flutter text input oracle passed");
      }
  }
-diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 130d9fe..0414256 100644
---- a/gpui/src/platform.rs
-+++ b/gpui/src/platform.rs
-@@ -2164,6 +2164,17 @@ impl PlatformInputHandler {
-         }
-     }
- 
-+    /// The handler [`crate::Window::handle_input`] registers for a focused `focus_handle`, for a
-+    /// backend's tests that drive its text input without painting a window.
-+    #[cfg(any(test, feature = "test-support"))]
-+    pub fn for_focused_field(
-+        cx: AsyncWindowContext,
-+        handler: Box<dyn InputHandler>,
-+        focus_handle: &crate::FocusHandle,
-+    ) -> Self {
-+        Self::new(cx, handler).with_focus(focus_handle.id)
-+    }
-+
-     pub(crate) fn with_focus(mut self, focus_id: crate::FocusId) -> Self {
-         self.focus_id = Some(focus_id);
-         self

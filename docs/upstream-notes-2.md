@@ -35,10 +35,14 @@ the upstream commit, when upstream surprises you ([AGENTS.md](../AGENTS.md), Wor
 | 2026-12-09 | gpui #290 (`322df1c`) | Windows: `WM_DISPLAYCHANGE` and the power callbacks now run from a foreground task (a broadcast can arrive mid-update), so patch 0042's settings change handler spawns a foreground task too. |
 | 2026-12-09 | gpui `322df1c` | `gpui_platform_apple`'s `build.rs` finds GPUI's sources at `../gpui`, else as the package named `gpui` in `cargo metadata`; the fork renames the package to `parallax-gpui`, so every macOS and iOS build stopped there. Patch 0174 matches the package whose library is `gpui`. |
 | 2026-12-09 | gpui #282 (`322df1c`) | The Direct3D 11 renderer gained `RenderTargetKind` (window or offscreen) and `with_target`, for a headless renderer; patches 0057 and 0163 were rebased onto it. |
-
 | 2026-12-11 | gpui `322df1c` | A content mask is a rectangle (`ContentMask { bounds }`): `overflow_hidden` on a `rounded` parent clips its children to the square box, so an `img` child keeps square corners. Round the `img` itself (its own corner radii clip its texture). |
 | 2026-12-11 | gpui `322df1c` | On macOS and iOS the background executor runs tasks on GCD's global queues, whose worker threads have 512 KiB of stack (Linux's std threads 2 MiB, Windows' pool threads 1 MiB): an asset load that recurses deeply overflows there first. rav1d needs about 1.5 MiB in a debug build, so patch 0162 decodes each AVIF on its own 8 MiB thread ([hdr-images.md](hdr-images.md)). |
+| 2026-12-14 | gpui #336, #366, #359, #398, #431 (`dbda355`) | GPUI now has what five of our patches did: AccessKit 0.25, touch time stamps, variable font weights, the priority queue on Android and the Apple build finding a renamed GPUI. Those patches are gone. |
+| 2026-12-14 | gpui #366 (`dbda355`) | GPUI clamps a touch sample stamped before the newest to the newest. Flutter's iOS and macOS trackers assert on one instead, so patch 0213 clamps before it feeds them. |
+| 2026-12-14 | gpui `dbda355` | Fragment shaders no longer read instance buffers; what they need travels in varyings. A patch that adds a per-primitive value adds a varying (0155) or a flag (0176's `TRANSFORMED_PRIMITIVE_FLAG`). |
+| 2026-12-14 | gpui #350 (`dbda355`) | A backend applies `Maximized` and `Fullscreen` inside `open_window`; `Window::new` no longer does. |
+| 2026-12-14 | gpui #291 (`dbda355`) | GPUI refuses images that decode to too many bytes (`MAX_DECODED_IMAGE_BYTES`); the HDR decode of patch 0162 has its own path and no such limit yet. |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

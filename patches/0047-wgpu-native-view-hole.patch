@@ -28,13 +28,43 @@ Why: the wgpu renderer ignored `PrimitiveBatch::NativeViews`, so no wgpu target 
 
 Upstream PR: not filed yet.
 
+diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
+index 4ba3d4a..4cde52d 100644
+--- a/gpui/src/scene.rs
++++ b/gpui/src/scene.rs
+@@ -67,6 +67,10 @@ pub struct Scene {
+     pub polychrome_sprites: Vec<PolychromeSprite>,
+     pub surfaces: Vec<PaintSurface>,
+     pub native_views: Vec<PaintNativeView>,
++    /// Whether the window has native views attached, shown or not. A renderer keeps
++    /// what showing one needs (a blending alpha mode, its hole pipeline) while this is
++    /// true, so a view that hides and shows again rebuilds nothing.
++    pub native_views_attached: bool,
+     animations: Vec<SpriteAnimation>,
+ }
+ 
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index 93c1e40..4ee1c69 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -4615,6 +4615,10 @@ impl Window {
+ 
+         self.layout_engine.as_mut().unwrap().clear();
+         self.text_system().finish_frame();
++        self.next_frame.scene.native_views_attached = self
++            .native_views
++            .iter()
++            .any(|view| view.strong_count() > 0);
+         self.next_frame.finish(&mut self.rendered_frame);
+ 
+         self.invalidator.set_phase(DrawPhase::Focus);
 diff --git a/gpui_renderer_wgpu/src/gpui_renderer_wgpu.rs b/gpui_renderer_wgpu/src/gpui_renderer_wgpu.rs
-index 29a79af..04196ee 100644
+index f094202..69091a8 100644
 --- a/gpui_renderer_wgpu/src/gpui_renderer_wgpu.rs
 +++ b/gpui_renderer_wgpu/src/gpui_renderer_wgpu.rs
-@@ -12,4 +12,6 @@ pub use wgpu_context::*;
-     any(test, feature = "bench-support", feature = "test-support")
- ))]
+@@ -9,4 +9,6 @@ pub use wgpu_atlas::*;
+ pub use wgpu_context::*;
+ #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
  pub use wgpu_renderer::WgpuHeadlessRenderer;
 -pub use wgpu_renderer::{GpuContext, WgpuRenderer, WgpuSurfaceConfig};
 +pub use wgpu_renderer::{
@@ -67,10 +97,10 @@ index 0000000..8367052
 +    return vec4<f32>(0.0);
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index feb8cde..2bb463a 100644
+index 2be7a32..dc325cd 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-@@ -17,6 +17,9 @@ use std::ops::Range;
+@@ -16,6 +16,9 @@ use std::ops::Range;
  use std::rc::Rc;
  use std::sync::Arc;
  
@@ -80,7 +110,7 @@ index feb8cde..2bb463a 100644
  const MAX_INSTANCE_BUFFER_SIZE: u64 = 256 * 1024 * 1024;
  
  const INSTANCE_TEXTURE_TEXEL_SIZE: u64 = 16;
-@@ -25,12 +28,14 @@ const INSTANCE_TEXTURE_TEXEL_SIZE: u64 = 16;
+@@ -24,12 +27,14 @@ const INSTANCE_TEXTURE_TEXEL_SIZE: u64 = 16;
  const STORAGE_BUFFER_SHADERS: &str = concat!(
      include_str!("shaders.wgsl"),
      include_str!("shaders_storage.wgsl"),
@@ -95,7 +125,7 @@ index feb8cde..2bb463a 100644
  );
  
  /// Subpixel text rendering requires dual-source blending, so it gets its own variants.
-@@ -134,7 +139,12 @@ struct WgpuPipelines {
+@@ -133,7 +138,12 @@ struct WgpuPipelines {
      poly_sprites: wgpu::RenderPipeline,
      #[allow(dead_code)]
      surfaces: wgpu::RenderPipeline,
@@ -108,7 +138,7 @@ index feb8cde..2bb463a 100644
  }
  
  /// One frame allocation of instance data, ready to bind.
-@@ -169,6 +179,8 @@ struct InstanceBindings {
+@@ -168,6 +178,8 @@ struct InstanceBindings {
      monochrome_sprites: InstanceBinding,
      subpixel_sprites: InstanceBinding,
      polychrome_sprites: InstanceBinding,
@@ -117,7 +147,7 @@ index feb8cde..2bb463a 100644
  }
  
  struct WgpuBindGroupLayouts {
-@@ -226,6 +238,11 @@ struct WgpuRendererCore {
+@@ -225,6 +237,11 @@ struct WgpuRendererCore {
      transient_attachments: bool,
      adapter_info: wgpu::AdapterInfo,
      depth_texture: Option<DepthTexture>,
@@ -127,9 +157,9 @@ index feb8cde..2bb463a 100644
 +    /// none; the platform sets it again each frame.
 +    native_view_hole_inset: ScaledPixels,
      /// Read by the headless renderer to create its render target.
-     #[cfg(all(
-         not(target_family = "wasm"),
-@@ -263,6 +280,11 @@ pub struct WgpuRenderer {
+     #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
+     target_format: wgpu::TextureFormat,
+@@ -259,6 +276,11 @@ pub struct WgpuRenderer {
      atlas: Arc<WgpuAtlas>,
      transparent_alpha_mode: wgpu::CompositeAlphaMode,
      opaque_alpha_mode: wgpu::CompositeAlphaMode,
@@ -141,7 +171,21 @@ index feb8cde..2bb463a 100644
      max_texture_size: u32,
      is_bgr: bool,
      failed_frame_count: u32,
-@@ -516,6 +538,8 @@ impl WgpuRenderer {
+@@ -290,12 +312,7 @@ impl SurfaceFormats {
+         let non_srgb = preferred
+             .into_iter()
+             .find(|format| available.contains(format))
+-            .or_else(|| {
+-                available
+-                    .iter()
+-                    .copied()
+-                    .find(|format| !format.is_srgb())
+-            });
++            .or_else(|| available.iter().copied().find(|format| !format.is_srgb()));
+         if let Some(format) = non_srgb {
+             return Some(Self {
+                 texture: format,
+@@ -566,6 +583,8 @@ impl WgpuRenderer {
              atlas,
              transparent_alpha_mode,
              opaque_alpha_mode,
@@ -150,7 +194,7 @@ index feb8cde..2bb463a 100644
              max_texture_size,
              is_bgr: false,
              failed_frame_count: 0,
-@@ -731,6 +755,7 @@ impl WgpuRendererCore {
+@@ -781,6 +800,7 @@ impl WgpuRendererCore {
          alpha_mode: wgpu::CompositeAlphaMode,
          dual_source_blending: bool,
          uses_texture_instance_data: bool,
@@ -158,7 +202,7 @@ index feb8cde..2bb463a 100644
      ) -> WgpuPipelines {
          // Diagnostic guard: verify the device actually has
          // DUAL_SOURCE_BLENDING. We have a crash report (ZED-5G1) where a
-@@ -983,6 +1008,21 @@ impl WgpuRendererCore {
+@@ -1033,6 +1053,21 @@ impl WgpuRendererCore {
              &shader_module,
          );
  
@@ -180,7 +224,7 @@ index feb8cde..2bb463a 100644
          WgpuPipelines {
              quads,
              opaque_quads,
-@@ -993,7 +1033,9 @@ impl WgpuRendererCore {
+@@ -1043,7 +1078,9 @@ impl WgpuRendererCore {
              subpixel_sprites,
              poly_sprites,
              surfaces,
@@ -190,7 +234,7 @@ index feb8cde..2bb463a 100644
          }
      }
  }
-@@ -1034,22 +1076,52 @@ impl WgpuRenderer {
+@@ -1084,22 +1121,55 @@ impl WgpuRenderer {
      }
  
      pub fn update_transparency(&mut self, transparent: bool) {
@@ -200,7 +244,6 @@ index feb8cde..2bb463a 100644
 -            self.opaque_alpha_mode
 -        };
 -        if new_alpha_mode == self.surface_config.alpha_mode {
--            return;
 +        self.transparent = transparent;
 +        self.apply_alpha_mode();
 +    }
@@ -213,15 +256,9 @@ index feb8cde..2bb463a 100644
 +    pub fn set_native_view_hole_inset(&mut self, inset: ScaledPixels) {
 +        if let Some(core) = self.core_mut() {
 +            core.native_view_hole_inset = inset;
-         }
--        self.surface_config.alpha_mode = new_alpha_mode;
--        let format = self.surface_config.format;
++        }
 +    }
- 
--        let Some(core) = self.core_mut() else {
--            return;
--        };
--        core.rebuild_pipelines(format, new_alpha_mode);
++
 +    /// Whether this surface can show native views: they show through their holes only where
 +    /// the compositor blends the window. A platform fails `NativeView::new` on `Err`, so the
 +    /// app can fall back.
@@ -242,21 +279,32 @@ index feb8cde..2bb463a 100644
 +            (false, false) => self.opaque_alpha_mode,
 +        }
 +    }
- 
++
 +    fn apply_alpha_mode(&mut self) {
 +        let alpha_mode = self.wanted_alpha_mode();
-+        let (format, attached) = (self.surface_config.format, self.native_views_attached);
++        let (format, attached) = (
++            SurfaceFormats::of(&self.surface_config).view,
++            self.native_views_attached,
++        );
 +        if let Some(core) = self.core_mut() {
 +            core.update_pipelines(format, alpha_mode, attached);
 +        }
 +        if alpha_mode == self.surface_config.alpha_mode {
-+            return;
-+        }
+             return;
+         }
+-        self.surface_config.alpha_mode = new_alpha_mode;
+-        let format = SurfaceFormats::of(&self.surface_config).view;
+-
+-        let Some(core) = self.core_mut() else {
+-            return;
+-        };
+-        core.rebuild_pipelines(format, new_alpha_mode);
+-
 +        self.surface_config.alpha_mode = alpha_mode;
          if let RendererState::Ready { surface, core } = &self.state {
              surface.configure(&core.resources.device, &self.surface_config);
          }
-@@ -1103,6 +1175,17 @@ impl WgpuRenderer {
+@@ -1153,6 +1223,17 @@ impl WgpuRenderer {
          // Android background/rotation transitions).  Attempting to acquire
          // a texture from an unconfigured surface can block indefinitely on
          // some drivers (Adreno).
@@ -274,7 +322,7 @@ index feb8cde..2bb463a 100644
          let RendererState::Ready { surface, core } = &mut self.state else {
              return false;
          };
-@@ -1197,6 +1280,7 @@ impl WgpuRendererCore {
+@@ -1248,6 +1329,7 @@ impl WgpuRendererCore {
              alpha_mode,
              dual_source_blending,
              uses_texture_instance_data,
@@ -282,15 +330,15 @@ index feb8cde..2bb463a 100644
          );
          let atlas_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
              label: Some("atlas_sampler"),
-@@ -1301,6 +1385,7 @@ impl WgpuRendererCore {
+@@ -1352,6 +1434,7 @@ impl WgpuRendererCore {
              transient_attachments: context.supports_transient_attachments(),
              adapter_info: context.adapter.get_info(),
              depth_texture: None,
 +            native_view_hole_inset: ScaledPixels(0.),
-             #[cfg(all(
-                 not(target_family = "wasm"),
-                 any(test, feature = "bench-support", feature = "test-support")
-@@ -1314,11 +1399,20 @@ impl WgpuRendererCore {
+             #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
+             target_format,
+             max_texture_size,
+@@ -1362,11 +1445,20 @@ impl WgpuRendererCore {
          &self.resources
      }
  
@@ -312,7 +360,7 @@ index feb8cde..2bb463a 100644
          self.resources.pipelines = Self::create_pipelines(
              &self.resources.device,
              &self.resources.bind_group_layouts,
-@@ -1326,6 +1420,7 @@ impl WgpuRendererCore {
+@@ -1374,6 +1466,7 @@ impl WgpuRendererCore {
              alpha_mode,
              self.dual_source_blending,
              self.uses_texture_instance_data,
@@ -320,7 +368,7 @@ index feb8cde..2bb463a 100644
          );
      }
  
-@@ -1560,8 +1655,16 @@ impl WgpuRendererCore {
+@@ -1608,8 +1701,16 @@ impl WgpuRendererCore {
                      // Surfaces are macOS-only for video playback and are not
                      // implemented by the WGPU renderer.
                      PrimitiveBatch::Surfaces(_surfaces) => {}
@@ -339,7 +387,7 @@ index feb8cde..2bb463a 100644
                  }
              }
              if let Some(queries) = queries {
-@@ -1648,6 +1751,15 @@ impl WgpuRendererCore {
+@@ -1695,6 +1796,15 @@ impl WgpuRendererCore {
                  instance_offset,
                  &scene.polychrome_sprites,
              )?,
@@ -355,7 +403,7 @@ index feb8cde..2bb463a 100644
          })
      }
  
-@@ -2128,12 +2240,8 @@ impl WgpuRenderer {
+@@ -2175,12 +2285,8 @@ impl WgpuRenderer {
          let width = (config.size.width.0 as u32).max(1);
          let height = (config.size.height.0 as u32).max(1);
  
@@ -370,22 +418,22 @@ index feb8cde..2bb463a 100644
  
          self.surface_config.width = width;
          self.surface_config.height = height;
-@@ -2155,9 +2263,11 @@ impl WgpuRenderer {
+@@ -2202,9 +2308,11 @@ impl WgpuRenderer {
                  anyhow::bail!("Cannot replace the surface: GPU resources have been released")
              }
          };
 -        if alpha_mode_changed {
--            core.rebuild_pipelines(self.surface_config.format, alpha_mode);
+-            core.rebuild_pipelines(SurfaceFormats::of(&self.surface_config).view, alpha_mode);
 -        }
 +        core.update_pipelines(
-+            self.surface_config.format,
++            SurfaceFormats::of(&self.surface_config).view,
 +            alpha_mode,
 +            self.native_views_attached,
 +        );
          surface.configure(&core.resources.device, &self.surface_config);
          self.state = RendererState::Ready { surface, core };
  
-@@ -2608,6 +2718,12 @@ impl WgpuHeadlessRenderer {
+@@ -2642,6 +2750,12 @@ impl WgpuHeadlessRenderer {
      ) -> anyhow::Result<()> {
          self.check_gpu_errors()?;
          self.ensure_render_target(size)?;
@@ -398,7 +446,7 @@ index feb8cde..2bb463a 100644
          let view = self
              .render_target
              .as_ref()
-@@ -2860,6 +2976,8 @@ impl RenderingParameters {
+@@ -2891,6 +3005,8 @@ impl RenderingParameters {
  #[cfg(test)]
  mod tests {
      use super::*;
@@ -407,6 +455,34 @@ index feb8cde..2bb463a 100644
      use gpui::{
          BorderStyle, ColorSpace, ContentMask, Corners, Edges, Hsla, MonochromeSprite, PathCurve,
          PathPaint, PathTile, Point, PolychromeSprite, Quad, Shadow, Size, SubpixelSprite,
+@@ -2907,7 +3023,26 @@ mod tests {
+         }
+     }
+ 
+-    #[cfg(all(target_os = "linux", feature = "bench-support"))]
++    /// Channels are compared with a small tolerance so the assertions hold across
++    /// drivers without pinning exact rasterizer output.
++    #[cfg(target_os = "linux")]
++    fn assert_pixel(image: &image::RgbaImage, x: u32, y: u32, expected: [u8; 4]) {
++        let actual = image.get_pixel(x, y).0;
++        assert!(
++            actual
++                .iter()
++                .zip(expected)
++                .all(|(actual, expected)| actual.abs_diff(expected) <= 3),
++            "pixel ({x}, {y}) was {actual:?}, expected {expected:?}"
++        );
++    }
++
++    #[cfg(target_os = "linux")]
++    const RED: [u8; 4] = [255, 0, 0, 255];
++    #[cfg(target_os = "linux")]
++    const BLUE: [u8; 4] = [0, 0, 255, 255];
++
++    #[cfg(target_os = "linux")]
+     fn solid_quad(x: f32, y: f32, width: f32, height: f32, color: Hsla) -> Quad {
+         let bounds = Bounds {
+             origin: Point {
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/native_view_hole.rs b/gpui_renderer_wgpu/src/wgpu_renderer/native_view_hole.rs
 new file mode 100644
 index 0000000..715851c
@@ -712,33 +788,3 @@ index 0000000..2cdc4b6
 +        assert_eq!(got[0].bounds.size, Size { width: ew.into(), height: eh.into() }, "{name}");
 +    }
 +}
-diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
-index b9f2d82..7f29057 100644
---- a/gpui/src/scene.rs
-+++ b/gpui/src/scene.rs
-@@ -64,6 +64,10 @@ pub struct Scene {
-     pub polychrome_sprites: Vec<PolychromeSprite>,
-     pub surfaces: Vec<PaintSurface>,
-     pub native_views: Vec<PaintNativeView>,
-+    /// Whether the window has native views attached, shown or not. A renderer keeps
-+    /// what showing one needs (a blending alpha mode, its hole pipeline) while this is
-+    /// true, so a view that hides and shows again rebuilds nothing.
-+    pub native_views_attached: bool,
-     animations: Vec<SpriteAnimation>,
- }
- 
-diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index f34be10..0abccbf 100644
---- a/gpui/src/window.rs
-+++ b/gpui/src/window.rs
-@@ -4458,6 +4458,10 @@ impl Window {
- 
-         self.layout_engine.as_mut().unwrap().clear();
-         self.text_system().finish_frame();
-+        self.next_frame.scene.native_views_attached = self
-+            .native_views
-+            .iter()
-+            .any(|view| view.strong_count() > 0);
-         self.next_frame.finish(&mut self.rendered_frame);
- 
-         self.invalidator.set_phase(DrawPhase::Focus);

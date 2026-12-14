@@ -25,10 +25,30 @@ keeps the real adapters answering with the root instead of re-entering their bor
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
+diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
+index 58c13de..29e81a2 100644
+--- a/gpui/src/platform.rs
++++ b/gpui/src/platform.rs
+@@ -1522,6 +1522,14 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+     /// Sent with every tree update.
+     fn a11y_native_views(&self, _nodes: &[crate::NativeViewA11yNode]) {}
+ 
++    /// Whether the adapter's activation may be answered with a frame drawn on the spot (patch 0094): true only where
++    /// the adapter asks holding no borrow that frame's `a11y_native_views` or tree update takes again, on the
++    /// window's thread. The default (macOS, Windows, iOS, Linux) answers with the root and lets the next frame bring
++    /// the rest. See `window/a11y/activation.rs`.
++    fn a11y_draws_on_activation(&self) -> bool {
++        false
++    }
++
+     #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
+     fn as_test(&mut self) -> Option<&mut TestWindow> {
+         None
 diff --git a/gpui/src/platform/test/a11y.rs b/gpui/src/platform/test/a11y.rs
+index cc214b0..837a433 100644
 --- a/gpui/src/platform/test/a11y.rs
 +++ b/gpui/src/platform/test/a11y.rs
-@@ -18,10 +18,14 @@
+@@ -18,10 +18,14 @@ pub(crate) struct TestA11y {
  impl TestWindow {
      /// Simulates a screen reader connecting: the window builds its accessibility tree from the next frame on.
      pub fn simulate_a11y_activation(&self) {
@@ -46,7 +66,7 @@ diff --git a/gpui/src/platform/test/a11y.rs b/gpui/src/platform/test/a11y.rs
      }
  
      /// Simulates the screen reader disconnecting.
-@@ -135,4 +139,27 @@
+@@ -135,4 +139,27 @@ mod tests {
          });
          assert_eq!(presses.get(), 1, "the Click reached the listener");
      }
@@ -75,9 +95,10 @@ diff --git a/gpui/src/platform/test/a11y.rs b/gpui/src/platform/test/a11y.rs
 +    }
  }
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
+index 8da9b7b..de7d455 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
-@@ -424,6 +424,11 @@
+@@ -440,6 +440,11 @@ impl PlatformWindow for TestWindow {
          self.0.lock().a11y.tree_updates.push(tree_update);
      }
  
@@ -89,26 +110,87 @@ diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
      fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
          let state = self.0.lock();
          state
-diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
---- a/gpui/src/platform.rs
-+++ b/gpui/src/platform.rs
-@@ -1601,6 +1601,14 @@
-     /// Sent with every tree update.
-     fn a11y_native_views(&self, _nodes: &[crate::NativeViewA11yNode]) {}
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index d26a80b..4066caf 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -2190,6 +2190,9 @@ impl Window {
+                 tree_id: accesskit::TreeId::ROOT,
+                 focus: ROOT_NODE_ID,
+             };
++            let tree_now = platform_window
++                .a11y_draws_on_activation()
++                .then(|| a11y::activation::TreeOnActivation::new(handle, cx.to_async()));
+             let (activation_sender, activation_receiver) = async_channel::unbounded::<()>();
+             let (deactivation_sender, deactivation_receiver) = async_channel::unbounded::<()>();
+             let (action_sender, action_receiver) =
+@@ -2201,6 +2204,12 @@ impl Window {
+                     Box::new(move || {
+                         log::info!("Accessibility activated");
+                         active_flag.store(true, SeqCst);
++                        // The whole tree where it can be drawn now, else the root (patch 0094). Drawn before the
++                        // refresh is queued, so the grafts' task it queues runs ahead of the refresh's frame.
++                        let answer = tree_now
++                            .as_ref()
++                            .and_then(a11y::activation::TreeOnActivation::get)
++                            .or_else(|| Some(initial_tree.clone()));
+                         activation_sender
+                             .try_send(())
+                             .map_err(|error| anyhow!("{error}"))
+@@ -2211,7 +2220,7 @@ impl Window {
+                                 )
+                             })
+                             .log_err();
+-                        Some(initial_tree.clone())
++                        answer
+                     })
+                 },
+                 action: Box::new(move |request| {
+@@ -4950,7 +4959,11 @@ impl Window {
+             // clear the builder state regardless
+             let tree_update = self.a11y.end_frame(frame_info);
  
-+    /// Whether the adapter's activation may be answered with a frame drawn on the spot (patch 0094): true only where
-+    /// the adapter asks holding no borrow that frame's `a11y_native_views` or tree update takes again, on the
-+    /// window's thread. The default (macOS, Windows, iOS, Linux) answers with the root and lets the next frame bring
-+    /// the rest. See `window/a11y/activation.rs`.
-+    fn a11y_draws_on_activation(&self) -> bool {
-+        false
-+    }
-+
-     #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
-     fn as_test(&mut self) -> Option<&mut TestWindow> {
-         None
+-            if should_send_a11y_update {
++            // The activation's frame keeps its tree as the answer (patch 0094).
++            let tree_update = should_send_a11y_update
++                .then(|| self.a11y.route(tree_update))
++                .flatten();
++            if let Some(tree_update) = tree_update {
+                 log::debug!(
+                     "Sending a11y tree update: {} nodes",
+                     tree_update.nodes.len()
+diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
+index bcd08f9..7004a9b 100644
+--- a/gpui/src/window/a11y.rs
++++ b/gpui/src/window/a11y.rs
+@@ -102,6 +102,7 @@
+ 
+ use crate::*;
+ 
++pub(crate) mod activation;
+ pub(crate) mod announce;
+ mod aria_sets;
+ pub(crate) mod password;
+@@ -166,6 +167,8 @@ pub(crate) struct A11y {
+     /// The grafted trees the adapter holds: sent since its tree was last new. Cleared whenever a frame's tree is not
+     /// sent, so every graft goes out again with the next one.
+     pub(crate) grafts_sent: FxHashSet<accesskit::TreeId>,
++    /// Where this frame's tree goes: the platform, or the activation's answer ([`activation`]).
++    pub(crate) destination: activation::Destination,
+     /// The window's title, used to label the root node so assistive
+     /// technology can tell windows apart.
+     window_title: Option<SharedString>,
+@@ -200,6 +203,7 @@ impl A11y {
+             native_view_nodes: Vec::new(),
+             native_view_grafts: Vec::new(),
+             grafts_sent: FxHashSet::default(),
++            destination: activation::Destination::default(),
+             window_title,
+             last_focus_without_node: None,
+             debug: debug::A11yDebug::default(),
 diff --git a/gpui/src/window/a11y/activation.rs b/gpui/src/window/a11y/activation.rs
 new file mode 100644
+index 0000000..3b8ddd2
 --- /dev/null
 +++ b/gpui/src/window/a11y/activation.rs
 @@ -0,0 +1,127 @@
@@ -239,38 +321,11 @@ new file mode 100644
 +        }
 +    }
 +}
-diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
---- a/gpui/src/window/a11y.rs
-+++ b/gpui/src/window/a11y.rs
-@@ -100,6 +100,7 @@
- 
- use crate::*;
- 
-+pub(crate) mod activation;
- pub(crate) mod announce;
- mod aria_sets;
- pub(crate) mod password;
-@@ -164,6 +165,8 @@
-     /// The grafted trees the adapter holds: sent since its tree was last new. Cleared whenever a frame's tree is not
-     /// sent, so every graft goes out again with the next one.
-     pub(crate) grafts_sent: FxHashSet<accesskit::TreeId>,
-+    /// Where this frame's tree goes: the platform, or the activation's answer ([`activation`]).
-+    pub(crate) destination: activation::Destination,
-     /// The window's title, used to label the root node so assistive
-     /// technology can tell windows apart.
-     window_title: Option<SharedString>,
-@@ -198,6 +201,7 @@
-             native_view_nodes: Vec::new(),
-             native_view_grafts: Vec::new(),
-             grafts_sent: FxHashSet::default(),
-+            destination: activation::Destination::default(),
-             window_title,
-             last_focus_without_node: None,
-             debug: debug::A11yDebug::default(),
 diff --git a/gpui/src/window/native_view/a11y/tests.rs b/gpui/src/window/native_view/a11y/tests.rs
+index 904f832..faad185 100644
 --- a/gpui/src/window/native_view/a11y/tests.rs
 +++ b/gpui/src/window/native_view/a11y/tests.rs
-@@ -405,3 +405,27 @@
+@@ -405,3 +405,27 @@ fn a_grafted_password_is_masked(cx: &mut TestAppContext) {
          .collect();
      assert_eq!(values, vec!["\u{2022}".repeat(7)]);
  }
@@ -298,58 +353,11 @@ diff --git a/gpui/src/window/native_view/a11y/tests.rs b/gpui/src/window/native_
 +        .collect();
 +    assert_eq!(trees, vec![TreeId::ROOT, tree_id(view_id)]);
 +}
-diff --git a/gpui/src/window.rs b/gpui/src/window.rs
---- a/gpui/src/window.rs
-+++ b/gpui/src/window.rs
-@@ -1868,6 +1868,9 @@
-                 tree_id: accesskit::TreeId::ROOT,
-                 focus: ROOT_NODE_ID,
-             };
-+            let tree_now = platform_window
-+                .a11y_draws_on_activation()
-+                .then(|| a11y::activation::TreeOnActivation::new(handle, cx.to_async()));
-             let (activation_sender, activation_receiver) = async_channel::unbounded::<()>();
-             let (deactivation_sender, deactivation_receiver) = async_channel::unbounded::<()>();
-             let (action_sender, action_receiver) =
-@@ -1879,6 +1882,12 @@
-                     Box::new(move || {
-                         log::info!("Accessibility activated");
-                         active_flag.store(true, SeqCst);
-+                        // The whole tree where it can be drawn now, else the root (patch 0094). Drawn before the
-+                        // refresh is queued, so the grafts' task it queues runs ahead of the refresh's frame.
-+                        let answer = tree_now
-+                            .as_ref()
-+                            .and_then(a11y::activation::TreeOnActivation::get)
-+                            .or_else(|| Some(initial_tree.clone()));
-                         activation_sender
-                             .try_send(())
-                             .map_err(|error| anyhow!("{error}"))
-@@ -1889,7 +1898,7 @@
-                                 )
-                             })
-                             .log_err();
--                        Some(initial_tree.clone())
-+                        answer
-                     })
-                 },
-                 action: Box::new(move |request| {
-@@ -4517,7 +4526,11 @@
-             // clear the builder state regardless
-             let tree_update = self.a11y.end_frame(frame_info);
- 
--            if should_send_a11y_update {
-+            // The activation's frame keeps its tree as the answer (patch 0094).
-+            let tree_update = should_send_a11y_update
-+                .then(|| self.a11y.route(tree_update))
-+                .flatten();
-+            if let Some(tree_update) = tree_update {
-                 log::debug!(
-                     "Sending a11y tree update: {} nodes",
-                     tree_update.nodes.len()
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
+index d123f1a..e759b7c 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -1198,6 +1198,11 @@
+@@ -1206,6 +1206,11 @@ impl PlatformWindow for WebWindow {
          }
      }
  

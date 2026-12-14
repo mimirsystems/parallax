@@ -28,7 +28,7 @@ third_party/flutter/PORTED.md).
 Upstream PR: not filed yet.
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 21db052..1062e60 100644
+index 9d59118..4713433 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -6,7 +6,18 @@
@@ -88,37 +88,41 @@ index 21db052..1062e60 100644
  /// The portable recognizer behind raw touch input: it watches the
  /// [`TouchEvent`] stream for one touch at a time and resolves it into either
  /// a tap or a pan, following the competition model described in the module
-@@ -680,8 +683,9 @@ impl TouchGestureRecognizer {
+@@ -687,8 +690,9 @@ impl TouchGestureRecognizer {
                      false
                  };
                  if matches!(self.state, TouchGestureState::Idle) {
 -                    let mut velocity_tracker = VelocityTracker::default();
--                    velocity_tracker.push(now, event.position);
+-                    velocity_tracker.push(sampled_at, event.position);
 +                    let mut velocity_tracker =
 +                        VelocityTracker::with_kind(self.tuning.velocity_tracker);
-+                    velocity_tracker.add_position(now, event.position);
++                    velocity_tracker.add_position(sampled_at, event.position);
                      let touch = ActiveTouch {
                          id: event.id,
                          device: event.device,
-@@ -722,7 +726,7 @@ impl TouchGestureRecognizer {
+@@ -729,7 +733,9 @@ impl TouchGestureRecognizer {
                      long_press_offered,
                      touch_drag_offered,
                  } if touch.id == event.id => {
--                    touch.velocity_tracker.push(now, event.position);
-+                    touch.velocity_tracker.add_position(now, event.position);
+-                    touch.velocity_tracker.push(sampled_at, event.position);
++                    touch
++                        .velocity_tracker
++                        .add_position(sampled_at, event.position);
                      touch.last_position = event.position;
                      let accumulated = event.position - touch.start_position;
                      if accumulated.magnitude() > f64::from(self.tuning.touch_slop) {
-@@ -774,7 +778,7 @@ impl TouchGestureRecognizer {
+@@ -781,7 +787,9 @@ impl TouchGestureRecognizer {
                      if raw_delta != Point::default() {
                          touch.last_movement = raw_delta;
                      }
--                    touch.velocity_tracker.push(now, event.position);
-+                    touch.velocity_tracker.add_position(now, event.position);
+-                    touch.velocity_tracker.push(sampled_at, event.position);
++                    touch
++                        .velocity_tracker
++                        .add_position(sampled_at, event.position);
                      touch.last_position = event.position;
                      let mut target = event.predicted_position.unwrap_or(event.position);
                      let mut delta = target - touch.emitted_position;
-@@ -864,21 +868,10 @@ impl TouchGestureRecognizer {
+@@ -876,21 +884,10 @@ impl TouchGestureRecognizer {
                      // The release deliberately contributes no velocity
                      // sample: it usually repeats the last movement's position
                      // with a later timestamp, which would dilute the
@@ -130,7 +134,7 @@ index 21db052..1062e60 100644
 -                            .velocity_tracker
 -                            .latest_sample_time()
 -                            .is_none_or(|latest| {
--                                now.duration_since(latest) > VELOCITY_ASSUME_STOPPED_GAP
+-                                sampled_at.duration_since(latest) > VELOCITY_ASSUME_STOPPED_GAP
 -                            });
 -                    let mut velocity = if finger_stopped {
 -                        Point::default()
@@ -140,11 +144,11 @@ index 21db052..1062e60 100644
 +                    // estimate. A release long after the last movement
 +                    // means the finger had already stopped: the tracker
 +                    // reports zero, so nothing flings.
-+                    let mut velocity = touch.velocity_tracker.get_velocity(now);
++                    let mut velocity = touch.velocity_tracker.get_velocity(sampled_at);
                      match axis {
                          Axis::Vertical => velocity.x = 0.,
                          Axis::Horizontal => velocity.y = 0.,
-@@ -1120,107 +1113,6 @@ fn scroll_event(
+@@ -1152,112 +1149,6 @@ fn scroll_event(
      }
  }
  
@@ -155,7 +159,12 @@ index 21db052..1062e60 100644
 -}
 -
 -impl VelocityTracker {
+-    /// Records a sample. A time earlier than the newest sample's is taken as
+-    /// the newest sample's, so sample times never run backwards.
 -    fn push(&mut self, time: Instant, position: Point<Pixels>) {
+-        let time = self
+-            .latest_sample_time()
+-            .map_or(time, |latest| time.max(latest));
 -        self.samples.push_back((time, position));
 -        while self.samples.len() > VELOCITY_MAX_SAMPLES {
 -            self.samples.pop_front();
@@ -252,7 +261,7 @@ index 21db052..1062e60 100644
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -2106,16 +1998,16 @@ mod tests {
+@@ -2143,16 +2034,16 @@ mod tests {
          // A uniformly accelerating flick: position grows quadratically, so
          // the speed at the newest sample (2·k·t) is twice the window
          // average (k·t). The estimator must report the former.
@@ -272,7 +281,7 @@ index 21db052..1062e60 100644
          let release_speed = 2. * 1000. * 0.096;
          assert!(
              (velocity.y - release_speed).abs() < 1.,
-@@ -2130,13 +2022,13 @@ mod tests {
+@@ -2237,13 +2128,13 @@ mod tests {
          // Fast motion, then a hold longer than the stopped-finger gap, then
          // a slow nudge: only the motion after the pause describes the
          // release.
@@ -613,7 +622,7 @@ index 0000000..6b463d4
 +}
 diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_tracker.rs
 new file mode 100644
-index 0000000..51a9033
+index 0000000..c0692ce
 --- /dev/null
 +++ b/gpui/src/gestures/velocity_tracker.rs
 @@ -0,0 +1,289 @@
@@ -1255,7 +1264,7 @@ index 0000000..6aa1a13
 +];
 diff --git a/gpui/src/gestures/velocity_tracker_test.rs b/gpui/src/gestures/velocity_tracker_test.rs
 new file mode 100644
-index 0000000..8fa8450
+index 0000000..8016591
 --- /dev/null
 +++ b/gpui/src/gestures/velocity_tracker_test.rs
 @@ -0,0 +1,297 @@

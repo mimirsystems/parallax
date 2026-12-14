@@ -25,137 +25,8 @@ No cfg in core: the hook is the same on every platform and each backend decides 
 
 Upstream PR: not filed yet.
 
-diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 06c9a5a..54f84cf 100644
---- a/gpui_platform_ios/Cargo.toml
-+++ b/gpui_platform_ios/Cargo.toml
-@@ -141,6 +141,10 @@ features = [
-     "UICornerConfiguration",
-     "UICornerRadius",
-     "UIEvent",
-+    "UIFeedbackGenerator",
-+    "UIImpactFeedbackGenerator",
-+    "UINotificationFeedbackGenerator",
-+    "UISelectionFeedbackGenerator",
-     "UIGeometry",
-     "UIGestureRecognizer",
-     "UIPanGestureRecognizer",
-diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 0ca4cd3..a49cc22 100644
---- a/gpui_platform_ios/src/ios/window.rs
-+++ b/gpui_platform_ios/src/ios/window.rs
-@@ -58,6 +58,15 @@ use std::{
- 
- const KEYBOARD_DISMISS_DISTANCE: Pixels = px(24.);
- 
-+// AudioToolbox's system sounds, for `Haptic::Vibrate` (no objc2 crate is
-+// vendored for AudioToolbox; the one function is declared here).
-+#[link(name = "AudioToolbox", kind = "framework")]
-+unsafe extern "C" {
-+    fn AudioServicesPlaySystemSound(sound: u32);
-+}
-+/// `kSystemSoundID_Vibrate` (AudioServices.h).
-+const K_SYSTEM_SOUND_ID_VIBRATE: u32 = 0x0000_0FFF;
-+
- #[derive(Clone, Copy)]
- struct KeyboardDismissTouch {
-     id: TouchId,
-@@ -1042,6 +1051,47 @@ impl PlatformWindow for IosWindow {
-         self.hide_keyboard();
-     }
- 
-+    // Ported from flutter/flutter engine/src/flutter/shell/platform/darwin/ios/
-+    // framework/Source/FlutterPlatformPlugin.mm (`vibrateHapticFeedback:`) @ 3.50.1
-+    // (ae9b586f34a8443573f82ef57c3bf914a908cbf7). Copyright 2014 The Flutter
-+    // Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
-+    // A fresh generator per call, as Flutter's; the match is exhaustive, one arm
-+    // per Flutter branch.
-+    #[allow(
-+        deprecated,
-+        reason = "Flutter's initWithStyle:, deprecated by iOS 17.5's feedbackGeneratorWithStyle:forView:"
-+    )]
-+    fn perform_haptic(&self, haptic: gpui::Haptic) {
-+        use gpui::Haptic;
-+        use objc2_ui_kit::{
-+            UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UINotificationFeedbackGenerator,
-+            UINotificationFeedbackType, UISelectionFeedbackGenerator,
-+        };
-+        let main_thread = self.view.mtm();
-+        let impact = |style| {
-+            UIImpactFeedbackGenerator::initWithStyle(
-+                UIImpactFeedbackGenerator::alloc(main_thread),
-+                style,
-+            )
-+            .impactOccurred()
-+        };
-+        let notification =
-+            |kind| UINotificationFeedbackGenerator::new(main_thread).notificationOccurred(kind);
-+        match haptic {
-+            // SAFETY: a C call taking a system sound id; it has no other inputs.
-+            Haptic::Vibrate => unsafe { AudioServicesPlaySystemSound(K_SYSTEM_SOUND_ID_VIBRATE) },
-+            Haptic::LightImpact => impact(UIImpactFeedbackStyle::Light),
-+            Haptic::MediumImpact => impact(UIImpactFeedbackStyle::Medium),
-+            Haptic::HeavyImpact => impact(UIImpactFeedbackStyle::Heavy),
-+            Haptic::SelectionClick => {
-+                UISelectionFeedbackGenerator::new(main_thread).selectionChanged()
-+            }
-+            Haptic::SuccessNotification => notification(UINotificationFeedbackType::Success),
-+            Haptic::WarningNotification => notification(UINotificationFeedbackType::Warning),
-+            Haptic::ErrorNotification => notification(UINotificationFeedbackType::Error),
-+        }
-+    }
-+
-     fn text_input_state_changed(&self, change: TextInputStateChange) {
-         self.text_input_view.state_changed(change);
-     }
-diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 34bca7d..7f49e11 100644
---- a/gpui_platform_web/src/window.rs
-+++ b/gpui_platform_web/src/window.rs
-@@ -826,6 +826,41 @@ impl PlatformWindow for WebWindow {
-         }
-     }
- 
-+    // Ported from flutter/flutter engine/src/flutter/lib/web_ui/lib/src/engine/
-+    // platform_dispatcher.dart (`HapticFeedback.vibrate`, `_getHapticFeedbackDuration`)
-+    // and safe_browser_api.dart (`vibrate`) @ 3.50.1
-+    // (ae9b586f34a8443573f82ef57c3bf914a908cbf7). Copyright 2014 The Flutter
-+    // Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
-+    // Browsers without `navigator.vibrate` (Safari) play nothing, as in Flutter web.
-+    fn perform_haptic(&self, haptic: gpui::Haptic) {
-+        use gpui::Haptic;
-+        #[allow(non_upper_case_globals, reason = "Flutter's names")]
-+        const vibrateLongPress: u32 = 50;
-+        #[allow(non_upper_case_globals, reason = "Flutter's names")]
-+        const vibrateLightImpact: u32 = 10;
-+        #[allow(non_upper_case_globals, reason = "Flutter's names")]
-+        const vibrateMediumImpact: u32 = 20;
-+        #[allow(non_upper_case_globals, reason = "Flutter's names")]
-+        const vibrateHeavyImpact: u32 = 30;
-+        #[allow(non_upper_case_globals, reason = "Flutter's names")]
-+        const vibrateSelectionClick: u32 = 10;
-+        // Kind -> milliseconds; exhaustive, so a new kind can't be missed.
-+        let duration_ms = match haptic {
-+            Haptic::LightImpact => vibrateLightImpact,
-+            Haptic::MediumImpact => vibrateMediumImpact,
-+            Haptic::HeavyImpact => vibrateHeavyImpact,
-+            Haptic::SelectionClick => vibrateSelectionClick,
-+            Haptic::SuccessNotification => vibrateMediumImpact,
-+            Haptic::WarningNotification => vibrateMediumImpact,
-+            Haptic::ErrorNotification => vibrateHeavyImpact,
-+            Haptic::Vibrate => vibrateLongPress,
-+        };
-+        let navigator = self.inner.browser_window.navigator();
-+        if js_sys::Reflect::has(&navigator, &JsValue::from_str("vibrate")).unwrap_or(false) {
-+            navigator.vibrate_with_duration(duration_ms);
-+        }
-+    }
-+
-     fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
-         self.inner.viewport.borrow().visible_bounds
-     }
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index c9c6ac5..b591a99 100644
+index f053fd6..40f820c 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -163,6 +163,33 @@ pub struct GestureTuning {
@@ -202,10 +73,10 @@ index c9c6ac5..b591a99 100644
      }
  }
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 9816595..7f2e86f 100644
+index c2c7e36..ddb64e5 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1533,6 +1533,10 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1454,6 +1454,10 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
  
      fn play_system_bell(&self) {}
  
@@ -217,10 +88,10 @@ index 9816595..7f2e86f 100644
      fn a11y_init(&self, _callbacks: A11yCallbacks) {}
  
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index 503d754..90f7467 100644
+index 51888cd..7949285 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
-@@ -49,6 +49,7 @@ pub(crate) struct TestWindowState {
+@@ -51,6 +51,7 @@ pub(crate) struct TestWindowState {
      insets_callback: Option<Box<dyn FnMut(WindowInsets)>>,
      virtual_keyboard_requests: usize,
      virtual_keyboard_dismissals: usize,
@@ -228,7 +99,7 @@ index 503d754..90f7467 100644
      composition_ends: usize,
      moved_callback: Option<Box<dyn FnMut()>>,
      display_changed_callback: Option<Box<dyn FnMut()>>,
-@@ -125,6 +126,7 @@ impl TestWindow {
+@@ -146,6 +147,7 @@ impl TestWindow {
              insets: WindowInsets::default(),
              insets_callback: None,
              virtual_keyboard_requests: 0,
@@ -236,7 +107,7 @@ index 503d754..90f7467 100644
              virtual_keyboard_dismissals: 0,
              composition_ends: 0,
              moved_callback: None,
-@@ -238,6 +240,11 @@ impl TestWindow {
+@@ -259,6 +261,11 @@ impl TestWindow {
          self.0.lock().virtual_keyboard_dismissals
      }
  
@@ -248,7 +119,7 @@ index 503d754..90f7467 100644
      /// How many times GPUI ended a composition on the platform ([`PlatformWindow::end_composition`]).
      pub fn composition_ends(&self) -> usize {
          self.0.lock().composition_ends
-@@ -413,6 +420,10 @@ impl PlatformWindow for TestWindow {
+@@ -438,6 +445,10 @@ impl PlatformWindow for TestWindow {
          self.0.lock().virtual_keyboard_dismissals += 1;
      }
  
@@ -260,10 +131,10 @@ index 503d754..90f7467 100644
          self.0.lock().bounds
      }
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index f2bacf1..ca58f05 100644
+index 5312bee..8f94ab8 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -3988,6 +3988,14 @@ impl Window {
+@@ -4401,6 +4401,14 @@ impl Window {
              .fling_velocity(cx.background_executor().now())
      }
  
@@ -278,7 +149,7 @@ index f2bacf1..ca58f05 100644
      /// Restarts touch recognition with the tuning a test passes, in place of
      /// the platform's.
      #[cfg(test)]
-@@ -6839,6 +6847,12 @@ impl Window {
+@@ -7378,6 +7386,12 @@ impl Window {
                      if !claimed {
                          self.long_press_capture = None;
                      }
@@ -291,7 +162,7 @@ index f2bacf1..ca58f05 100644
                  }
                  if ended {
                      self.long_press_capture = None;
-@@ -10957,6 +10971,57 @@ mod tests {
+@@ -11811,6 +11825,57 @@ mod tests {
          }
      }
  
@@ -349,3 +220,132 @@ index f2bacf1..ca58f05 100644
      #[gpui::test]
      fn stale_default_prevention_does_not_claim_long_press(cx: &mut TestAppContext) {
          let phases = Rc::new(RefCell::new(Vec::new()));
+diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
+index ece8a91..e38d106 100644
+--- a/gpui_platform_ios/Cargo.toml
++++ b/gpui_platform_ios/Cargo.toml
+@@ -137,6 +137,10 @@ features = [
+     "UICornerConfiguration",
+     "UICornerRadius",
+     "UIEvent",
++    "UIFeedbackGenerator",
++    "UIImpactFeedbackGenerator",
++    "UINotificationFeedbackGenerator",
++    "UISelectionFeedbackGenerator",
+     "UIGeometry",
+     "UIGestureRecognizer",
+     "UIPanGestureRecognizer",
+diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
+index dfc1705..e923142 100644
+--- a/gpui_platform_ios/src/ios/window.rs
++++ b/gpui_platform_ios/src/ios/window.rs
+@@ -58,6 +58,15 @@ use std::{
+ 
+ const KEYBOARD_DISMISS_DISTANCE: Pixels = px(24.);
+ 
++// AudioToolbox's system sounds, for `Haptic::Vibrate` (no objc2 crate is
++// vendored for AudioToolbox; the one function is declared here).
++#[link(name = "AudioToolbox", kind = "framework")]
++unsafe extern "C" {
++    fn AudioServicesPlaySystemSound(sound: u32);
++}
++/// `kSystemSoundID_Vibrate` (AudioServices.h).
++const K_SYSTEM_SOUND_ID_VIBRATE: u32 = 0x0000_0FFF;
++
+ #[derive(Clone, Copy)]
+ struct KeyboardDismissTouch {
+     id: TouchId,
+@@ -1047,6 +1056,47 @@ impl PlatformWindow for IosWindow {
+         self.hide_keyboard();
+     }
+ 
++    // Ported from flutter/flutter engine/src/flutter/shell/platform/darwin/ios/
++    // framework/Source/FlutterPlatformPlugin.mm (`vibrateHapticFeedback:`) @ 3.50.1
++    // (ae9b586f34a8443573f82ef57c3bf914a908cbf7). Copyright 2014 The Flutter
++    // Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
++    // A fresh generator per call, as Flutter's; the match is exhaustive, one arm
++    // per Flutter branch.
++    #[allow(
++        deprecated,
++        reason = "Flutter's initWithStyle:, deprecated by iOS 17.5's feedbackGeneratorWithStyle:forView:"
++    )]
++    fn perform_haptic(&self, haptic: gpui::Haptic) {
++        use gpui::Haptic;
++        use objc2_ui_kit::{
++            UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UINotificationFeedbackGenerator,
++            UINotificationFeedbackType, UISelectionFeedbackGenerator,
++        };
++        let main_thread = self.view.mtm();
++        let impact = |style| {
++            UIImpactFeedbackGenerator::initWithStyle(
++                UIImpactFeedbackGenerator::alloc(main_thread),
++                style,
++            )
++            .impactOccurred()
++        };
++        let notification =
++            |kind| UINotificationFeedbackGenerator::new(main_thread).notificationOccurred(kind);
++        match haptic {
++            // SAFETY: a C call taking a system sound id; it has no other inputs.
++            Haptic::Vibrate => unsafe { AudioServicesPlaySystemSound(K_SYSTEM_SOUND_ID_VIBRATE) },
++            Haptic::LightImpact => impact(UIImpactFeedbackStyle::Light),
++            Haptic::MediumImpact => impact(UIImpactFeedbackStyle::Medium),
++            Haptic::HeavyImpact => impact(UIImpactFeedbackStyle::Heavy),
++            Haptic::SelectionClick => {
++                UISelectionFeedbackGenerator::new(main_thread).selectionChanged()
++            }
++            Haptic::SuccessNotification => notification(UINotificationFeedbackType::Success),
++            Haptic::WarningNotification => notification(UINotificationFeedbackType::Warning),
++            Haptic::ErrorNotification => notification(UINotificationFeedbackType::Error),
++        }
++    }
++
+     fn text_input_state_changed(&self, change: TextInputStateChange) {
+         self.text_input_view.state_changed(change);
+     }
+diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
+index c382d76..eaa8e59 100644
+--- a/gpui_platform_web/src/window.rs
++++ b/gpui_platform_web/src/window.rs
+@@ -828,6 +828,41 @@ impl PlatformWindow for WebWindow {
+         }
+     }
+ 
++    // Ported from flutter/flutter engine/src/flutter/lib/web_ui/lib/src/engine/
++    // platform_dispatcher.dart (`HapticFeedback.vibrate`, `_getHapticFeedbackDuration`)
++    // and safe_browser_api.dart (`vibrate`) @ 3.50.1
++    // (ae9b586f34a8443573f82ef57c3bf914a908cbf7). Copyright 2014 The Flutter
++    // Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
++    // Browsers without `navigator.vibrate` (Safari) play nothing, as in Flutter web.
++    fn perform_haptic(&self, haptic: gpui::Haptic) {
++        use gpui::Haptic;
++        #[allow(non_upper_case_globals, reason = "Flutter's names")]
++        const vibrateLongPress: u32 = 50;
++        #[allow(non_upper_case_globals, reason = "Flutter's names")]
++        const vibrateLightImpact: u32 = 10;
++        #[allow(non_upper_case_globals, reason = "Flutter's names")]
++        const vibrateMediumImpact: u32 = 20;
++        #[allow(non_upper_case_globals, reason = "Flutter's names")]
++        const vibrateHeavyImpact: u32 = 30;
++        #[allow(non_upper_case_globals, reason = "Flutter's names")]
++        const vibrateSelectionClick: u32 = 10;
++        // Kind -> milliseconds; exhaustive, so a new kind can't be missed.
++        let duration_ms = match haptic {
++            Haptic::LightImpact => vibrateLightImpact,
++            Haptic::MediumImpact => vibrateMediumImpact,
++            Haptic::HeavyImpact => vibrateHeavyImpact,
++            Haptic::SelectionClick => vibrateSelectionClick,
++            Haptic::SuccessNotification => vibrateMediumImpact,
++            Haptic::WarningNotification => vibrateMediumImpact,
++            Haptic::ErrorNotification => vibrateHeavyImpact,
++            Haptic::Vibrate => vibrateLongPress,
++        };
++        let navigator = self.inner.browser_window.navigator();
++        if js_sys::Reflect::has(&navigator, &JsValue::from_str("vibrate")).unwrap_or(false) {
++            navigator.vibrate_with_duration(duration_ms);
++        }
++    }
++
+     fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
+         self.inner.viewport.borrow().visible_bounds
+     }

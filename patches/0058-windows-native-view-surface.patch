@@ -26,7 +26,7 @@ any of 100 screenshots while the view slides, nor after a resize; one surface co
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index a18f7bc..9f80f7c 100644
+index 3199c09..9382cdd 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
 @@ -69,6 +69,7 @@ use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};

@@ -17,18 +17,6 @@ Test: `text_input_configuration_and_focus_state_are_forwarded_on_change` (input.
 
 Upstream PR: not filed yet.
 
-diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index 5464d6f..604df9f 100644
---- a/gpui_platform_ios/src/ios/text_input.rs
-+++ b/gpui_platform_ios/src/ios/text_input.rs
-@@ -882,6 +882,7 @@ pub(super) mod tests {
-             autocapitalize: Autocapitalize::Sentences,
-             suggestions: true,
-             input_action: TextInputAction::Search,
-+            ..Default::default()
-         });
-         assert_eq!(view.autocorrectionType(), UITextAutocorrectionType::Yes);
-         assert_eq!(
 diff --git a/gpui/src/input.rs b/gpui/src/input.rs
 index 815ea92..268f604 100644
 --- a/gpui/src/input.rs
@@ -57,10 +45,10 @@ index 815ea92..268f604 100644
          };
          let window = cx.add_window({
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index ae10f6d..c511b5f 100644
+index c80f7f6..c2b4207 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -2647,6 +2647,68 @@ pub struct TextInputConfiguration {
+@@ -2695,6 +2695,68 @@ pub struct TextInputConfiguration {
      pub suggestions: bool,
      /// The action advertised on a software keyboard's confirm ("enter") key.
      pub input_action: TextInputAction,
@@ -129,3 +117,15 @@ index ae10f6d..c511b5f 100644
  }
  
  /// Automatic capitalization applied by software keyboards.
+diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
+index 5464d6f..604df9f 100644
+--- a/gpui_platform_ios/src/ios/text_input.rs
++++ b/gpui_platform_ios/src/ios/text_input.rs
+@@ -882,6 +882,7 @@ pub(super) mod tests {
+             autocapitalize: Autocapitalize::Sentences,
+             suggestions: true,
+             input_action: TextInputAction::Search,
++            ..Default::default()
+         });
+         assert_eq!(view.autocorrectionType(), UITextAutocorrectionType::Yes);
+         assert_eq!(

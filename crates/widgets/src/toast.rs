@@ -996,7 +996,7 @@ impl Toasts {
         cx: &mut Context<Self>,
     ) {
         let now = event
-            .time_stamp
+            .timestamp
             .unwrap_or_else(|| cx.background_executor().now());
         match event.phase {
             TouchPhase::Started => self.press(id, event.position, PointerDevice::Touch, window, cx),

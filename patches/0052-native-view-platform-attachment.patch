@@ -10,10 +10,10 @@ must come from gpui_linux, and it needs the view's platform state to do so.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index daa0aaa..35213aa 100644
+index 19ed1c5..5f12a24 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
-@@ -188,6 +188,13 @@ impl NativeView {
+@@ -196,6 +196,13 @@ impl NativeView {
              .map(|hitbox| hitbox.bounds)
      }
  

@@ -3,8 +3,8 @@
 Upstream GPUI builds one AccessKit tree per window ([window/a11y.rs](../upstream/gpui/src/window/a11y.rs)) and
 hands it to AccessKit's adapters, all Parallax fork crates ([accesskit-fork-crates.md](accesskit-fork-crates.md)):
 `accesskit_unix` 0.24 on `accesskit_atspi_common` 0.21 on Linux (X11 and Wayland), `accesskit_macos` 0.27 on macOS
-and `accesskit_windows` 0.35 on Windows (AccessKit 0.25's line, patch 0000-accesskit-0.25).
-Last full audit: Wave 17 (Zed `ec7624f`), with [a11y-checks.md](a11y-checks.md)'s dumps; native views:
+and `accesskit_windows` 0.35 on Windows (AccessKit 0.25's line, as GPUI).
+Last full audit: Zed `ec7624f` (2026-11-28), with [a11y-checks.md](a11y-checks.md)'s dumps; native views:
 [desktop-a11y-native-views.md](desktop-a11y-native-views.md).
 
 ## Per OS
@@ -49,7 +49,7 @@ What the patches fix:
 
 ## macOS owner check
 
-Not prepared on the owner's Mac now (its Wave 17 check folder was removed); a fresh check would: grant Accessibility to
+Not prepared on the owner's Mac now (its check folder was removed); a fresh check would: grant Accessibility to
 Terminal once, run `scripts/a11y-checks.sh --record macos` to write `scripts/a11y-expected/ax/`, then VoiceOver
 through upstream's example and `native-view` (the view read in order). ssh has no Accessibility (TCC) grant, so
 agents only build there.

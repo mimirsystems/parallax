@@ -21,7 +21,7 @@ Why: a docs page, a homepage or a gallery shows many live GPUI views among its H
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 0c33526..9b1cec0 100644
+index 93760d1..685fbe2 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -1,7 +1,7 @@
@@ -52,10 +52,10 @@ index 0c33526..9b1cec0 100644
 +#[cfg(target_family = "wasm")]
  pub use window::WebWindow;
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index b049b27..f9d630d 100644
+index 6486e96..7dd6035 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -42,9 +42,8 @@ pub struct WebPlatform {
+@@ -41,9 +41,8 @@ pub struct WebPlatform {
      active_display: Rc<dyn PlatformDisplay>,
      callbacks: RefCell<WebPlatformCallbacks>,
      backend_preference: WebBackendPreference,
@@ -67,7 +67,7 @@ index b049b27..f9d630d 100644
      cursor_visible: Rc<Cell<bool>>,
      last_cursor_css: Rc<Cell<&'static str>>,
      gestures: Rc<WebGestures>,
-@@ -116,17 +115,26 @@ struct PreparedWebWindow {
+@@ -115,17 +114,26 @@ struct PreparedWebWindow {
      surface: wgpu::Surface<'static>,
  }
  
@@ -100,7 +100,7 @@ index b049b27..f9d630d 100644
      ReopeningUnsupported,
      UnsupportedWindowKind(&'static str),
      /// Graphics initialization has not completed yet; retrying after it
-@@ -240,9 +248,7 @@ impl WebPlatform {
+@@ -237,9 +245,7 @@ impl WebPlatform {
              active_display,
              callbacks: RefCell::new(WebPlatformCallbacks::default()),
              backend_preference,
@@ -111,7 +111,7 @@ index b049b27..f9d630d 100644
              cursor_visible,
              last_cursor_css,
              gestures,
-@@ -386,9 +392,7 @@ impl Platform for WebPlatform {
+@@ -379,9 +385,7 @@ impl Platform for WebPlatform {
      }
  
      fn run(&self, on_finish_launching: Box<dyn 'static + FnOnce()>) {
@@ -122,7 +122,7 @@ index b049b27..f9d630d 100644
          let browser_window = self.browser_window.clone();
          let backend_preference = self.backend_preference;
          wasm_bindgen_futures::spawn_local(async move {
-@@ -398,14 +402,20 @@ impl Platform for WebPlatform {
+@@ -391,14 +395,20 @@ impl Platform for WebPlatform {
                          "Browser graphics initialized successfully with {:?}",
                          context.backend()
                      );
@@ -147,7 +147,7 @@ index b049b27..f9d630d 100644
                  }
              }
          });
-@@ -459,50 +469,41 @@ impl Platform for WebPlatform {
+@@ -452,45 +462,39 @@ impl Platform for WebPlatform {
              }
          }
  
@@ -189,6 +189,7 @@ index b049b27..f9d630d 100644
 +        };
          let canvas_for_cleanup = canvas.clone();
  
+         let window_bounds = params.window_bounds;
          let window = WebWindow::new(
              handle,
              params,
@@ -204,12 +205,13 @@ index b049b27..f9d630d 100644
              self.a11y_host.borrow().clone(),
          );
          match window {
--            Ok(window) => {
+             Ok(window) => {
 -                self.window_lifecycle.set(WebWindowLifecycle::Open);
 -                *self.active_window.borrow_mut() = Some(handle);
--                Ok(Box::new(window))
--            }
-+            Ok(window) => Ok(Box::new(window)),
+                 match window_bounds {
+                     gpui::WindowBounds::Maximized(_) => window.zoom(),
+                     gpui::WindowBounds::Fullscreen(_) => window.toggle_fullscreen(),
+@@ -501,7 +505,6 @@ impl Platform for WebPlatform {
              Err(error) => {
                  let canvas: &web_sys::Element = canvas_for_cleanup.as_ref();
                  canvas.remove();
@@ -217,7 +219,7 @@ index b049b27..f9d630d 100644
                  Err(error)
              }
          }
-@@ -1001,7 +1002,7 @@ fn lifecycle_listeners(
+@@ -1000,7 +1003,7 @@ fn lifecycle_listeners(
          .collect()
  }
  
@@ -228,7 +230,7 @@ index b049b27..f9d630d 100644
      };
 diff --git a/gpui_platform_web/src/web_windows.rs b/gpui_platform_web/src/web_windows.rs
 new file mode 100644
-index 0000000..30fd8c9
+index 0000000..bf136fb
 --- /dev/null
 +++ b/gpui_platform_web/src/web_windows.rs
 @@ -0,0 +1,104 @@
@@ -337,7 +339,7 @@ index 0000000..30fd8c9
 +    })
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 41f2162..1d91c5b 100644
+index 578dc53..d8f59e5 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
 @@ -2,8 +2,8 @@ use crate::display::WebDisplay;

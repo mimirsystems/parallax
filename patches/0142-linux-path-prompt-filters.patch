@@ -17,10 +17,10 @@ run by scripts/patch-test.sh in parallax-gpui-linux's lib tests.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_linux/src/linux/platform.rs b/gpui_platform_linux/src/linux/platform.rs
-index 58d44c3..481701d 100644
+index 58cd704..71c587b 100644
 --- a/gpui_platform_linux/src/linux/platform.rs
 +++ b/gpui_platform_linux/src/linux/platform.rs
-@@ -61,6 +61,78 @@ pub(crate) const KEYRING_LABEL: &str = "zed-github-account";
+@@ -53,6 +53,78 @@ pub(crate) const KEYRING_LABEL: &str = "zed-github-account";
  const FILE_PICKER_PORTAL_MISSING: &str =
      "Couldn't open file picker due to missing xdg-desktop-portal implementation.";
  
@@ -99,7 +99,7 @@ index 58d44c3..481701d 100644
  #[derive(Default)]
  pub(crate) struct PlatformHandlers {
      pub(crate) open_urls: Option<Box<dyn FnMut(Vec<String>)>>,
-@@ -956,11 +1028,19 @@ impl Platform for LinuxPlatform {
+@@ -937,11 +1009,19 @@ impl Platform for LinuxPlatform {
      fn prompt_for_paths(
          &self,
          options: PathPromptOptions,
@@ -120,7 +120,7 @@ index 58d44c3..481701d 100644
  
          #[cfg(any(feature = "wayland", feature = "x11"))]
          let identifier = self.connection.borrow().window_identifier();
-@@ -981,6 +1061,7 @@ impl Platform for LinuxPlatform {
+@@ -962,6 +1042,7 @@ impl Platform for LinuxPlatform {
                      .accept_label(options.prompt.as_ref().map(gpui::SharedString::as_str))
                      .multiple(options.multiple)
                      .directory(options.directories)
@@ -128,7 +128,7 @@ index 58d44c3..481701d 100644
                      .send()
                      .await
                  {
-@@ -1017,11 +1098,20 @@ impl Platform for LinuxPlatform {
+@@ -998,11 +1079,20 @@ impl Platform for LinuxPlatform {
          &self,
          directory: &Path,
          suggested_name: Option<&str>,
@@ -150,7 +150,7 @@ index 58d44c3..481701d 100644
  
          #[cfg(any(feature = "wayland", feature = "x11"))]
          let identifier = self.connection.borrow().window_identifier();
-@@ -1038,6 +1128,7 @@ impl Platform for LinuxPlatform {
+@@ -1019,6 +1109,7 @@ impl Platform for LinuxPlatform {
                              .identifier(identifier.await)
                              .modal(true)
                              .title("Save File")

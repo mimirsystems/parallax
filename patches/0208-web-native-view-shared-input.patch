@@ -19,10 +19,10 @@ taken out of the `wheel` listener, four functions visible to the crate.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 73d37f0..712232b 100644
+index bf1991d..c412945 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -134,7 +134,7 @@ pub(crate) struct TouchIds {
+@@ -133,7 +133,7 @@ pub(crate) struct TouchIds {
  }
  
  impl TouchIds {
@@ -31,7 +31,7 @@ index 73d37f0..712232b 100644
          let next = self.next.checked_add(1)?;
          let touch_id = TouchId(self.next);
          self.next = next;
-@@ -142,11 +142,11 @@ impl TouchIds {
+@@ -141,11 +141,11 @@ impl TouchIds {
          Some(touch_id)
      }
  
@@ -45,28 +45,15 @@ index 73d37f0..712232b 100644
          self.active.remove(&pointer_id)
      }
  }
-@@ -684,37 +684,40 @@ impl WebWindowInner {
+@@ -683,39 +683,42 @@ impl WebWindowInner {
          let this = Rc::clone(self);
          self.listen_non_passive("wheel", move |event: JsValue| {
              let event: web_sys::WheelEvent = event.unchecked_into();
-+            let position = mouse_position_in_element(event.as_ref());
-+            if this.share_wheel(&event, this.scroll_event(&event, position)) {
-+                event.prevent_default();
-+            }
-+        })
-+    }
- 
+-
 -            let mouse_event: &web_sys::MouseEvent = event.as_ref();
 -            let position = mouse_position_in_element(mouse_event);
 -            let modifiers = modifiers_from_wheel_event(mouse_event, is_mac_platform(this.os));
-+    /// A wheel event at `position` in the window as GPUI's, its modifiers noted.
-+    pub(crate) fn scroll_event(
-+        &self,
-+        event: &web_sys::WheelEvent,
-+        position: Point<Pixels>,
-+    ) -> ScrollEvent {
-+        let modifiers = modifiers_from_wheel_event(event.as_ref(), is_mac_platform(self.os));
- 
+-
 -            let delta_mode = event.delta_mode();
 -            let delta = if delta_mode == 1 {
 -                ScrollDelta::Lines(point(-event.delta_x() as f32, -event.delta_y() as f32))
@@ -76,22 +63,15 @@ index 73d37f0..712232b 100644
 -                    px(-event.delta_y() as f32),
 -                ))
 -            };
-+        let delta_mode = event.delta_mode();
-+        let delta = if delta_mode == 1 {
-+            ScrollDelta::Lines(point(-event.delta_x() as f32, -event.delta_y() as f32))
-+        } else {
-+            ScrollDelta::Pixels(point(
-+                px(-event.delta_x() as f32),
-+                px(-event.delta_y() as f32),
-+            ))
-+        };
- 
+-
 -            {
 -                let mut current_state = this.state.borrow_mut();
 -                current_state.modifiers = modifiers;
--            }
-+        self.state.borrow_mut().modifiers = modifiers;
- 
++            let position = mouse_position_in_element(event.as_ref());
++            if this.share_wheel(&event, this.scroll_event(&event, position)) {
++                event.prevent_default();
+             }
+-
 -            this.share_wheel(
 -                &event,
 -                ScrollEvent {
@@ -102,7 +82,29 @@ index 73d37f0..712232b 100644
 -                    source: ScrollSource::Pointer,
 -                },
 -            );
--        })
+         })
+     }
+ 
++    /// A wheel event at `position` in the window as GPUI's, its modifiers noted.
++    pub(crate) fn scroll_event(
++        &self,
++        event: &web_sys::WheelEvent,
++        position: Point<Pixels>,
++    ) -> ScrollEvent {
++        let modifiers = modifiers_from_wheel_event(event.as_ref(), is_mac_platform(self.os));
++
++        let delta_mode = event.delta_mode();
++        let delta = if delta_mode == 1 {
++            ScrollDelta::Lines(point(-event.delta_x() as f32, -event.delta_y() as f32))
++        } else {
++            ScrollDelta::Pixels(point(
++                px(-event.delta_x() as f32),
++                px(-event.delta_y() as f32),
++            ))
++        };
++
++        self.state.borrow_mut().modifiers = modifiers;
++
 +        ScrollEvent {
 +            position,
 +            delta,
@@ -110,10 +112,12 @@ index 73d37f0..712232b 100644
 +            touch_phase: TouchPhase::Moved,
 +            source: ScrollSource::Pointer,
 +        }
-     }
- 
++    }
++
      fn register_context_menu(self: &Rc<Self>) -> EventListenerHandle {
-@@ -1470,7 +1473,7 @@ const MAX_PREDICTION_LEAD_MS: f64 = 10.;
+         self.listen("contextmenu", move |event: JsValue| {
+             let event: web_sys::Event = event.unchecked_into();
+@@ -1448,7 +1451,7 @@ const MAX_PREDICTION_LEAD_MS: f64 = 10.;
  /// are unreliable across browsers (their target may be detached), so the
  /// position is derived from the client-coordinate delta against the parent
  /// event, anchored to the parent's element-relative `position`.
@@ -123,7 +127,7 @@ index 73d37f0..712232b 100644
      position: Point<Pixels>,
  ) -> Option<Point<Pixels>> {
 diff --git a/gpui_platform_web/src/gestures_shared_with_page.rs b/gpui_platform_web/src/gestures_shared_with_page.rs
-index 4befd86..5dc98ec 100644
+index 906afc5..3e71502 100644
 --- a/gpui_platform_web/src/gestures_shared_with_page.rs
 +++ b/gpui_platform_web/src/gestures_shared_with_page.rs
 @@ -46,7 +46,7 @@ const POINTER_INPUT: [(&str, PointerInput); 3] = [
@@ -148,10 +152,12 @@ index 4befd86..5dc98ec 100644
              .unwrap_or(PointerInput::IslandOnly)
      }
  
+-    /// Gives a wheel event to the window's content, to the page, or to whichever the gesture went to at its start.
+-    pub(crate) fn share_wheel(&self, event: &web_sys::WheelEvent, scroll: ScrollEvent) {
 +    /// A wheel event as a step of its scroll.
 +    pub(crate) fn wheel_scroll_step(event: &web_sys::WheelEvent, scroll: &ScrollEvent) -> WheelScrollStep {
 +        WheelScrollStep {
-+            time_stamp: event_time_stamp(event).unwrap_or_else(Instant::now),
++            timestamp: event_sampled_at(event).unwrap_or_else(Instant::now),
 +            position: scroll.position,
 +            // Only its direction counts.
 +            delta: scroll.delta.pixel_delta(px(1.)),
@@ -163,7 +169,8 @@ index 4befd86..5dc98ec 100644
 +    /// Whether a finger's drag over a native view that doesn't want it is kept from the page around the canvas. Its
 +    /// element has a `touch-action` of its own, so this says for both axes what the canvas's says for it.
 +    pub(crate) fn keeps_drag_from_page(&self, travel: Point<Pixels>) -> bool {
-+        match self.pointer_input() {
+         match self.pointer_input() {
+-            PointerInput::PageOnly => {}
 +            PointerInput::PageOnly => false,
 +            PointerInput::IslandOnly => true,
 +            PointerInput::SharedWithPage => {
@@ -173,12 +180,10 @@ index 4befd86..5dc98ec 100644
 +        }
 +    }
 +
-     /// Gives a wheel event to the window's content, to the page, or to whichever the gesture went to at its start.
--    pub(crate) fn share_wheel(&self, event: &web_sys::WheelEvent, scroll: ScrollEvent) {
++    /// Gives a wheel event to the window's content, to the page, or to whichever the gesture went to at its start.
 +    /// True when the browser is to do nothing by it.
 +    pub(crate) fn share_wheel(&self, event: &web_sys::WheelEvent, scroll: ScrollEvent) -> bool {
-         match self.pointer_input() {
--            PointerInput::PageOnly => {}
++        match self.pointer_input() {
 +            PointerInput::PageOnly => false,
              PointerInput::IslandOnly => {
 -                event.prevent_default();
@@ -187,7 +192,7 @@ index 4befd86..5dc98ec 100644
              }
              PointerInput::SharedWithPage => {
 -                let step = WheelScrollStep {
--                    time_stamp: event_time_stamp(event).unwrap_or_else(Instant::now),
+-                    timestamp: event_sampled_at(event).unwrap_or_else(Instant::now),
 -                    position: scroll.position,
 -                    // Only its direction counts.
 -                    delta: scroll.delta.pixel_delta(px(1.)),
@@ -264,9 +269,6 @@ index b343d13..03073d0 100644
          ) => to(current, Send::Nothing),
 -        (TouchRelease, Over::View | Over::Window, Hit::Canvas | Hit::Cover | Hit::Element) => {
 -            to(PointerTarget::Views, Send::Nothing)
--        }
--        (Hover | Press | Wheel | Release, Over::View, Hit::Canvas | Hit::Element) => {
--            to(PointerTarget::Views, Send::Nothing)
 +        (
 +            TouchRelease,
 +            Over::View | Over::ViewUnderWindowScroll | Over::Window,
@@ -276,6 +278,9 @@ index b343d13..03073d0 100644
 +        (Wheel, Over::ViewUnderWindowScroll, Hit::Canvas | Hit::Cover | Hit::Element) => {
 +            to(PointerTarget::Views, Send::Canvas)
          }
+-        (Hover | Press | Wheel | Release, Over::View, Hit::Canvas | Hit::Element) => {
+-            to(PointerTarget::Views, Send::Nothing)
+-        }
 -        (Hover | Press | Wheel | Release, Over::View, Hit::Cover) => {
 +        (Hover | Press | Wheel | Release, Over::View, Hit::Canvas | Hit::Element)
 +        | (
@@ -681,7 +686,7 @@ index 76c1657..ace2114 100644
  }
 diff --git a/gpui_platform_web/src/native_views/shared_input.rs b/gpui_platform_web/src/native_views/shared_input.rs
 new file mode 100644
-index 0000000..4c4f008
+index 0000000..3dbf139
 --- /dev/null
 +++ b/gpui_platform_web/src/native_views/shared_input.rs
 @@ -0,0 +1,303 @@
@@ -693,7 +698,7 @@ index 0000000..4c4f008
 +//! iframe's document tells its parent nothing: over one, all of it is the iframe's.
 +
 +use super::{NativeViewId, NativeViewPointerInput, NativeViews, WebWindowInner, send_copy};
-+use crate::events::{event_time_stamp, predicted_pointer_position};
++use crate::events::{event_sampled_at, predicted_pointer_position};
 +use crate::native_view_layout::{
 +    self, DragOwner, ElementHears, FingerHolder, Over, PointerKind, finger_touch_step,
 +};
@@ -859,7 +864,7 @@ index 0000000..4c4f008
 +        self.dispatch_input(PlatformInput::Touch(
 +            TouchEvent::new(touch, phase, position)
 +                .with_predicted_position(predicted)
-+                .with_time_stamp(event_time_stamp(event))
++                .with_timestamp(event_sampled_at(event))
 +                .with_also_given_to_native_view(Some(view)),
 +        ))
 +        .is_some_and(|result| result.default_prevented)

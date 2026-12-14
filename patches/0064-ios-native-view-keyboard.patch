@@ -130,7 +130,7 @@ index fda3fc2..f577522 100644
      #[test]
      fn the_screen_resamples_while_turning_and_under_display_zoom() {
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index 67ee86b..14ba9fd 100644
+index 74af80e..4568c5f 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -1,3 +1,4 @@
@@ -162,7 +162,7 @@ index 67ee86b..14ba9fd 100644
              reconciling_responder: Cell::new(false),
              update_pending: Cell::new(false),
              configuration_changed: Cell::new(false),
-@@ -966,6 +970,20 @@ impl TextInputView {
+@@ -967,6 +971,20 @@ impl TextInputView {
          self.refresh_keyboard();
      }
  
@@ -184,7 +184,7 @@ index 67ee86b..14ba9fd 100644
          // Taking the handler during draw must not clear this identity: the
          // replacement adapter can still represent the same focused document.
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 4feb8e8..b6e69a1 100644
+index 63550cb..a63818b 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -18,7 +18,7 @@ use super::keyboard_inset::{
@@ -196,7 +196,7 @@ index 4feb8e8..b6e69a1 100644
  use super::text_input::TextInputView;
  use super::{CallbackSlot, IosDisplay, platform::IosPlatformState};
  use gpui::{
-@@ -1396,6 +1396,11 @@ impl PlatformWindow for IosWindow {
+@@ -1402,6 +1402,11 @@ impl PlatformWindow for IosWindow {
          gpui::NativeViewInput::Window
      }
  
@@ -209,7 +209,7 @@ index 4feb8e8..b6e69a1 100644
          self.renderer.lock().sprite_atlas().clone()
      }
 diff --git a/gpui_platform_ios/src/ios/window/native_views.rs b/gpui_platform_ios/src/ios/window/native_views.rs
-index a4fc5e9..35e855a 100644
+index fe5aea2..d9a02b6 100644
 --- a/gpui_platform_ios/src/ios/window/native_views.rs
 +++ b/gpui_platform_ios/src/ios/window/native_views.rs
 @@ -21,6 +21,7 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};

@@ -32,24 +32,24 @@ reactivated), which panicked before the focus rule.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/Cargo.toml b/gpui/Cargo.toml
-index b84e8ed..6a26311 100644
+index dcd0819..58f4af0 100644
 --- a/gpui/Cargo.toml
 +++ b/gpui/Cargo.toml
-@@ -575,6 +575,9 @@ version = "1.2.0"
+@@ -567,6 +567,9 @@ version = "1.2.0"
  version = "1.1.0"
  optional = true
  
 +[dev-dependencies.accesskit_consumer]
 +version = "0.39"
 +
- [build-dependencies.embed-resource]
- version = "3.0"
- optional = true
+ [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies.async-channel]
+ version = "2.5"
+ default-features = false
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 344c198..ffc2adf 100644
+index 1fcd3e0..58c13de 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1600,6 +1600,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1517,6 +1517,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// Inform the adapter of updated window bounds.
      fn a11y_update_window_bounds(&self) {}
  
@@ -62,10 +62,10 @@ index 344c198..ffc2adf 100644
      fn as_test(&mut self) -> Option<&mut TestWindow> {
          None
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 1f22368..2133e5c 100644
+index c5e077b..21a85d5 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -83,7 +83,7 @@ mod prompts;
+@@ -82,7 +82,7 @@ mod prompts;
  pub use a11y::A11ySubtreeBuilder;
  pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
  use native_view::NativeViewState;
@@ -73,8 +73,8 @@ index 1f22368..2133e5c 100644
 +pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
  mod native_view_input;
  pub mod native_view_placement;
- use native_view_input::Occlusion;
-@@ -4793,7 +4793,10 @@ impl Window {
+ pub use native_view_input::NativeViewInput;
+@@ -4948,7 +4948,10 @@ impl Window {
                      "Sending a11y tree update: {} nodes",
                      tree_update.nodes.len()
                  );
@@ -85,7 +85,7 @@ index 1f22368..2133e5c 100644
              }
          }
      }
-@@ -8478,6 +8481,9 @@ impl Window {
+@@ -8690,6 +8693,9 @@ impl Window {
  
      #[cfg(not(target_family = "wasm"))]
      pub(crate) fn handle_a11y_action(&mut self, request: accesskit::ActionRequest, cx: &mut App) {
@@ -96,10 +96,10 @@ index 1f22368..2133e5c 100644
          // mutably, then restore them afterward.
          if let Some(mut listeners) = self.a11y.action_listeners.remove(&request.target_node) {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index 1450d02..130f946 100644
+index 11557f3..1372aa3 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -154,6 +154,13 @@ pub(crate) struct A11y {
+@@ -155,6 +155,13 @@ pub(crate) struct A11y {
      pub(crate) action_listeners: FxHashMap<NodeId, Vec<(Action, A11yActionListener)>>,
      /// This frame's scroll containers, for the scroll actions ([`scroll`]).
      pub(crate) scroll_containers: FxHashMap<NodeId, scroll::ScrollContainer>,
@@ -113,7 +113,7 @@ index 1450d02..130f946 100644
      /// The window's title, used to label the root node so assistive
      /// technology can tell windows apart.
      window_title: Option<SharedString>,
-@@ -185,6 +192,9 @@ impl A11y {
+@@ -186,6 +193,9 @@ impl A11y {
              node_bounds: FxHashMap::default(),
              action_listeners: FxHashMap::default(),
              scroll_containers: FxHashMap::default(),
@@ -123,7 +123,7 @@ index 1450d02..130f946 100644
              window_title,
              last_focus_without_node: None,
              debug: debug::A11yDebug::default(),
-@@ -220,6 +230,10 @@ impl A11y {
+@@ -221,6 +231,10 @@ impl A11y {
      /// for more commentary.
      pub(crate) fn sync_active_flag(&mut self) {
          self.active_this_frame = self.is_enabled() && self.active_flag.load(Ordering::SeqCst);
@@ -134,7 +134,7 @@ index 1450d02..130f946 100644
      }
  
      pub(crate) fn is_enabled(&self) -> bool {
-@@ -286,6 +300,8 @@ impl A11y {
+@@ -287,6 +301,8 @@ impl A11y {
          self.node_bounds.clear();
          self.action_listeners.clear();
          self.scroll_containers.clear();
@@ -143,7 +143,7 @@ index 1450d02..130f946 100644
          self.nodes.begin_frame(self.window_title.as_ref());
      }
  
-@@ -480,6 +496,10 @@ impl A11yNodeBuilder {
+@@ -481,6 +497,10 @@ impl A11yNodeBuilder {
          true
      }
  
@@ -155,7 +155,7 @@ index 1450d02..130f946 100644
          self.nodes_stack.last_mut()
      }
 diff --git a/gpui/src/window/a11y/debug.rs b/gpui/src/window/a11y/debug.rs
-index 525d46c..dc96f0b 100644
+index 0d50f9d..a8745c6 100644
 --- a/gpui/src/window/a11y/debug.rs
 +++ b/gpui/src/window/a11y/debug.rs
 @@ -279,6 +279,9 @@ fn node_to_json(
@@ -169,7 +169,7 @@ index 525d46c..dc96f0b 100644
          aria.insert("clips_children".into(), json!(true));
      }
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index a77e790..6fab508 100644
+index 11e3734..864794a 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
 @@ -6,6 +6,9 @@ use crate::{

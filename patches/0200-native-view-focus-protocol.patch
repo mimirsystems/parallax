@@ -14,10 +14,10 @@ Windows' `NavigateFocus` / `TakeFocusRequested` and Chromium's `TakeFocus`.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 75bb466..ac863a1 100644
+index 44e5484..f707bb4 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -2761,7 +2761,11 @@ impl Interactivity {
+@@ -2773,7 +2773,11 @@ impl Interactivity {
                          style.overflow_mask(bounds, window.rem_size()),
                          |window| {
                              let hitbox = if self.should_insert_hitbox(&style, window, cx) {
@@ -30,7 +30,7 @@ index 75bb466..ac863a1 100644
                              } else {
                                  None
                              };
-@@ -2794,6 +2798,7 @@ impl Interactivity {
+@@ -2806,6 +2810,7 @@ impl Interactivity {
  
      fn should_insert_hitbox(&self, style: &Style, window: &Window, cx: &App) -> bool {
          self.hitbox_behavior != HitboxBehavior::Normal
@@ -39,10 +39,10 @@ index 75bb466..ac863a1 100644
              || style.mouse_cursor.is_some()
              || self.group.is_some()
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index e7efa51..7177d7b 100644
+index c1f8093..f8d46fe 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1460,9 +1460,14 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1377,9 +1377,14 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      fn can_show_native_views_above_gpui_content(&self) -> bool {
          false
      }
@@ -60,7 +60,7 @@ index e7efa51..7177d7b 100644
      /// Registers the callback that decides whether a mouse event at a
      /// position belongs to a native view instead of the window's content.
      fn on_hit_test_native_view(
-@@ -1500,6 +1505,13 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1417,6 +1422,13 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// Registers the callback invoked when the user moves keyboard input to
      /// a native view through the platform, such as by clicking in it.
      fn on_native_view_focused(&self, _callback: Box<dyn FnMut(crate::NativeViewId)>) {}
@@ -75,7 +75,7 @@ index e7efa51..7177d7b 100644
      /// that has keyboard input, which returns whether it used the key.
      ///
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index e40d00b..20ba6f5 100644
+index b802a45..973343a 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
 @@ -777,8 +777,12 @@ impl PlatformWindow for TestWindow {
@@ -94,7 +94,7 @@ index e40d00b..20ba6f5 100644
  
      fn on_key_down_before_native_view(&self, callback: Box<dyn FnMut(KeyDownEvent) -> bool>) {
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index b51757a..8928b4d 100644
+index dbad33c..e60e13f 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
 @@ -93,8 +93,13 @@ pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId
@@ -111,7 +111,7 @@ index b51757a..8928b4d 100644
  use native_view_input::Occlusion;
  pub use native_view_input::NativeViewInputSupport;
  mod native_view_scroll;
-@@ -892,6 +897,8 @@ pub struct Hitbox {
+@@ -901,6 +906,8 @@ pub struct Hitbox {
      pub(crate) space: HitSpace,
      /// Set for a native view with rounded corners, which the mouse must be inside too.
      pub(crate) native_view_style: Option<NativeViewStyle>,
@@ -120,7 +120,7 @@ index b51757a..8928b4d 100644
  }
  
  impl Hitbox {
-@@ -1687,8 +1694,7 @@ pub struct Window {
+@@ -1725,8 +1732,7 @@ pub struct Window {
      next_hitbox_id: HitboxId,
      native_views: Vec<std::rc::Weak<NativeViewState>>,
      next_native_view_id: u64,
@@ -130,7 +130,7 @@ index b51757a..8928b4d 100644
      pub(crate) next_tooltip_id: TooltipId,
      pub(crate) tooltip_bounds: Option<TooltipBounds>,
      pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
-@@ -2899,6 +2905,17 @@ impl Window {
+@@ -2937,6 +2943,17 @@ impl Window {
                      .log_err();
              })
          });
@@ -148,7 +148,7 @@ index b51757a..8928b4d 100644
          platform_window.on_move_tab_to_new_window({
              let mut cx = cx.to_async();
              Box::new(move || {
-@@ -3018,7 +3035,7 @@ impl Window {
+@@ -3057,7 +3074,7 @@ impl Window {
              next_hitbox_id: HitboxId(0),
              native_views: Vec::new(),
              next_native_view_id: 0,
@@ -157,7 +157,7 @@ index b51757a..8928b4d 100644
              next_tooltip_id: TooltipId::default(),
              tooltip_bounds: None,
              dirty_views: FxHashSet::default(),
-@@ -3328,7 +3345,8 @@ impl Window {
+@@ -3374,7 +3391,8 @@ impl Window {
  
          self.end_composition_before_focusing_native_view(handle.id, cx);
          self.focus = Some(handle.id);
@@ -167,7 +167,7 @@ index b51757a..8928b4d 100644
          self.focus_generation = self.focus_generation.wrapping_add(1);
          self.clear_pending_keystrokes(cx);
  
-@@ -3347,7 +3365,7 @@ impl Window {
+@@ -3393,7 +3411,7 @@ impl Window {
              self.focus_generation = self.focus_generation.wrapping_add(1);
          }
          self.focus = None;
@@ -176,7 +176,7 @@ index b51757a..8928b4d 100644
          self.refresh();
      }
  
-@@ -3363,9 +3381,7 @@ impl Window {
+@@ -3409,9 +3427,7 @@ impl Window {
              return;
          }
  
@@ -187,7 +187,7 @@ index b51757a..8928b4d 100644
      }
  
      /// Move focus to previous tab stop.
-@@ -3374,9 +3390,7 @@ impl Window {
+@@ -3420,9 +3436,7 @@ impl Window {
              return;
          }
  
@@ -198,17 +198,17 @@ index b51757a..8928b4d 100644
      }
  
      /// Accessor for the text system.
-@@ -4667,7 +4681,7 @@ impl Window {
-         if self.platform_window.prepare_frame() {
+@@ -4749,7 +4763,7 @@ impl Window {
              self.refresh();
          }
+         self.can_use_subpixel_rendering = can_use_subpixel_rendering(self.platform_window.as_ref());
 -        self.sync_native_view_focus();
 +        self.sync_native_view_focus(cx);
          // A field that focus left (blur, another element) ends its IME composition before this
          // draw drops its input handler, so its marked text becomes plain text and no stale composing
          // range reaches the next input session; the platform then ends its IME's side. A tap's
-@@ -5106,6 +5120,8 @@ impl Window {
-                 paint: Instant::now().duration_since(paint_start),
+@@ -5190,6 +5204,8 @@ impl Window {
+                 paint: self.window_profiler.now().duration_since(paint_start),
              });
  
 +        self.settle_native_views_under_modal(cx);
@@ -216,7 +216,7 @@ index b51757a..8928b4d 100644
          // a11y may have been activated/deactivated halfway through the frame
          let a11y_active_start_of_frame = self.a11y.is_active();
          self.a11y.sync_active_flag();
-@@ -7035,6 +7051,7 @@ impl Window {
+@@ -7162,6 +7178,7 @@ impl Window {
              dispatch_node: self.next_frame.dispatch_tree.active_node_id(),
              space: self.hit_space(),
              native_view_style: None,
@@ -224,7 +224,7 @@ index b51757a..8928b4d 100644
          };
          self.next_frame.hitboxes.push(hitbox.clone());
          hitbox
-@@ -8009,7 +8026,9 @@ impl Window {
+@@ -8160,7 +8177,9 @@ impl Window {
          // Where the window gets a focused native view's keys, the view's element
          // hears each first, as the view itself does on macOS, and key bindings
          // get what it leaves (`native_view_key_order`).

@@ -32,11 +32,11 @@ Rust API plus a wasm32 libc shim; rav1d 1.1.0 does not build for wasm32-unknown-
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/Cargo.toml b/gpui/Cargo.toml
-index 9ab6448..cfeb2c4 100644
+index 9df82af..428d816 100644
 --- a/gpui/Cargo.toml
 +++ b/gpui/Cargo.toml
-@@ -359,6 +359,18 @@ version = "0.9.2"
- version = "=0.3.1-gpui.20261209.g322df1c"
+@@ -361,6 +361,18 @@ version = "0.9.2"
+ version = "=0.3.1-gpui.20261214.gdbda355"
  package = "gpui_http_client"
  
 +[dependencies.half]
@@ -51,11 +51,11 @@ index 9ab6448..cfeb2c4 100644
 +features = ["bitdepth_8", "bitdepth_16"]
 +package = "sqzer-rav1d"
 +
- [dependencies.icu_segmenter]
- version = "2.3.0"
+ [dependencies.icu_properties]
+ version = "2.4.0"
  features = ["compiled_data"]
 diff --git a/gpui/src/assets.rs b/gpui/src/assets.rs
-index 6d36300..b6fd199 100644
+index 4ed03f0..5611293 100644
 --- a/gpui/src/assets.rs
 +++ b/gpui/src/assets.rs
 @@ -1,4 +1,4 @@
@@ -82,7 +82,15 @@ index 6d36300..b6fd199 100644
  }
  
  impl PartialEq for RenderImage {
-@@ -65,6 +69,32 @@ impl RenderImage {
+@@ -54,6 +58,7 @@ impl PartialEq for RenderImage {
+             id,
+             scale_factor: _,
+             data: _,
++            hdr: _,
+         } = self;
+         *id == other.id
+     }
+@@ -70,6 +75,32 @@ impl RenderImage {
              id: ImageId(NEXT_ID.fetch_add(1, SeqCst)),
              scale_factor: 1.0,
              data: data.into(),
@@ -116,10 +124,10 @@ index 6d36300..b6fd199 100644
      }
  
 diff --git a/gpui/src/elements/img.rs b/gpui/src/elements/img.rs
-index 161bbf3..598c9ae 100644
+index 6ce242d..72f145d 100644
 --- a/gpui/src/elements/img.rs
 +++ b/gpui/src/elements/img.rs
-@@ -650,6 +650,10 @@ impl Asset for ImageAssetLoader {
+@@ -652,6 +652,10 @@ impl Asset for ImageAssetLoader {
                  }
              };
  
@@ -129,12 +137,12 @@ index 161bbf3..598c9ae 100644
 +            }
              if let Ok(format) = image::guess_format(&bytes) {
                  let data = match format {
-                     ImageFormat::Gif => decode_gif_image(&bytes)?,
+                     ImageFormat::Gif => {
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index 14a1459..41d43c0 100644
+index 7010f78..cc53303 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -40,6 +40,7 @@ mod elements;
+@@ -47,6 +47,7 @@ mod elements;
  mod executor;
  mod geometry;
  mod hdr;
@@ -142,7 +150,7 @@ index 14a1459..41d43c0 100644
  mod gestures;
  mod global;
  mod input;
-@@ -136,6 +137,7 @@ pub use elements::*;
+@@ -128,6 +129,7 @@ pub use elements::*;
  pub use executor::*;
  pub use geometry::*;
  pub use hdr::*;
@@ -1478,18 +1486,18 @@ index 0000000..4f95354
 +    })
 +}
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 4728954..d46178f 100644
+index a15f700..c2b9b37 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -37,6 +37,7 @@ pub(crate) type PlatformScreenCaptureFrame = ();
- pub(crate) type PlatformScreenCaptureFrame =
-     objc2_core_foundation::CFRetained<objc2_core_video::CVImageBuffer>;
+@@ -20,6 +20,7 @@ mod test;
+ #[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
+ mod visual_test;
  
 +use crate::GpuTier;
  use crate::{
      Action, AnyWindowHandle, App, AsyncWindowContext, BackgroundExecutor, Bounds, Corners,
      DEFAULT_WINDOW_SIZE, DevicePixels, DispatchEventResult, Edges, ExternalDragPayload, Font,
-@@ -46,7 +47,6 @@ use crate::{
+@@ -29,7 +30,6 @@ use crate::{
      RenderSvgParams, Scene, ShapedGlyph, ShapedRun, SharedString, Size, SvgRenderer,
      SystemWindowTab, Task, Window, WindowControlArea, hash, point, px, size,
  };
@@ -1497,7 +1505,7 @@ index 4728954..d46178f 100644
  #[cfg(any(target_os = "linux", target_os = "freebsd"))]
  use anyhow::bail;
  use anyhow::{Context as _, Result};
-@@ -2018,6 +2018,10 @@ impl AtlasKey {
+@@ -1935,6 +1935,10 @@ impl AtlasKey {
                  }
              }
              AtlasKey::Svg(_) => AtlasTextureKind::Monochrome,
@@ -1508,7 +1516,7 @@ index 4728954..d46178f 100644
              AtlasKey::Image(_) => AtlasTextureKind::Polychrome,
          }
      }
-@@ -2229,6 +2233,7 @@ impl AtlasBackend for HeadlessAtlasBackend {
+@@ -2146,6 +2150,7 @@ impl AtlasBackend for HeadlessAtlasBackend {
          let bytes_per_pixel = match kind {
              AtlasTextureKind::Monochrome => 1,
              AtlasTextureKind::Polychrome | AtlasTextureKind::Subpixel => 4,
@@ -1516,7 +1524,7 @@ index 4728954..d46178f 100644
          };
          let bytes = (size.width.0.max(0) as usize)
              .saturating_mul(size.height.0.max(0) as usize)
-@@ -2360,6 +2365,8 @@ pub enum AtlasTextureKind {
+@@ -2277,6 +2282,8 @@ pub enum AtlasTextureKind {
      Monochrome = 0,
      Polychrome = 1,
      Subpixel = 2,
@@ -1525,7 +1533,7 @@ index 4728954..d46178f 100644
  }
  
  #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-@@ -3972,6 +3979,10 @@ impl Image {
+@@ -3944,6 +3951,10 @@ impl Image {
  
      /// Convert the clipboard image to an `ImageData` object.
      pub fn to_image_data(&self, svg_renderer: SvgRenderer) -> Result<Arc<RenderImage>> {
@@ -1533,10 +1541,10 @@ index 4728954..d46178f 100644
 +        if let Some(image) = crate::hdr_image::decode_hdr(&self.bytes)? {
 +            return Ok(Arc::new(image));
 +        }
-         let frames = match self.format {
-             ImageFormat::Gif => decode_gif_image(&self.bytes)?,
-             ImageFormat::Png => decode_static_image(&self.bytes, image::ImageFormat::Png)?,
-@@ -4187,6 +4198,7 @@ mod atlas_tests {
+         let max_bytes = MAX_DECODED_IMAGE_BYTES;
+         let max_frame_bytes = MAX_DECODED_ANIMATION_FRAME_BYTES;
+         let decode_static = |format| decode_static_image(&self.bytes, format, max_bytes);
+@@ -4286,6 +4297,7 @@ mod atlas_tests {
          AtlasKey::Image(RenderImageParams {
              image_id: crate::ImageId(image_id),
              frame_index: 0,
@@ -1545,7 +1553,7 @@ index 4728954..d46178f 100644
      }
  
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index e4100c4..3732b40 100644
+index f4771cd..2899059 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
 @@ -6,6 +6,7 @@ use crate::Inspector;
@@ -1556,7 +1564,7 @@ index e4100c4..3732b40 100644
  use crate::{
      Action, AnyDrag, AnyElement, AnyImageCache, AnyTooltip, AnyView, App, AppContext, Arena, Asset,
      AsyncWindowContext, AtlasKey, AtlasTextureId, AtlasTile, AvailableSpace, Background,
-@@ -1263,6 +1264,31 @@ impl Frame {
+@@ -1272,6 +1273,31 @@ impl Frame {
  
  const MAX_INACTIVE_IMAGE_ATLAS_BYTES: usize = 64 * 1024 * 1024;
  
@@ -1588,7 +1596,7 @@ index e4100c4..3732b40 100644
  struct ResidentImageTile {
      texture_id: AtlasTextureId,
      bytes: usize,
-@@ -1298,18 +1324,23 @@ impl WindowImageAtlasCache {
+@@ -1307,18 +1333,23 @@ impl WindowImageAtlasCache {
      fn record_painted(
          &mut self,
          data: &Arc<RenderImage>,
@@ -1617,7 +1625,7 @@ index e4100c4..3732b40 100644
          let evict_when_inactive =
              frame_count > 1 && bytes.saturating_mul(frame_count) > self.max_inactive_bytes;
          self.resident_tiles.insert(
-@@ -1330,11 +1361,19 @@ impl WindowImageAtlasCache {
+@@ -1339,11 +1370,19 @@ impl WindowImageAtlasCache {
          rendered_painted: &[RenderImageParams],
          next_painted: &[RenderImageParams],
      ) {
@@ -1642,7 +1650,7 @@ index e4100c4..3732b40 100644
              if rendered_painted.contains(&params) || next_painted.contains(&params) {
                  if let Some(tile) = self.resident_tiles.get_mut(&params) {
                      tile.evict_when_inactive = true;
-@@ -1566,6 +1605,7 @@ pub struct Window {
+@@ -1601,6 +1640,7 @@ pub struct Window {
      is_minimizable: bool,
      sprite_atlas: Arc<dyn PlatformAtlas>,
      image_atlas_cache: WindowImageAtlasCache,
@@ -1650,7 +1658,7 @@ index e4100c4..3732b40 100644
      last_atlas_scale_factor: f32,
      text_system: Rc<WindowTextSystem>,
      glyph_cache: WindowGlyphCache,
-@@ -2890,6 +2930,7 @@ impl Window {
+@@ -2928,6 +2968,7 @@ impl Window {
              is_minimizable,
              sprite_atlas,
              image_atlas_cache: WindowImageAtlasCache::new(MAX_INACTIVE_IMAGE_ATLAS_BYTES),
@@ -1658,7 +1666,7 @@ index e4100c4..3732b40 100644
              last_atlas_scale_factor: scale_factor,
              text_system,
              glyph_cache: WindowGlyphCache::new(),
-@@ -4698,6 +4739,42 @@ impl Window {
+@@ -4782,6 +4823,42 @@ impl Window {
              self.sprite_atlas.as_ref(),
              &self.rendered_frame.painted_images,
          );
@@ -1701,7 +1709,7 @@ index e4100c4..3732b40 100644
          let current_focus_path = self.rendered_frame.focus_path();
          let current_window_active = self.rendered_frame.window_active;
          let mut focus_before_listeners = self.focus;
-@@ -6457,25 +6534,57 @@ impl Window {
+@@ -6584,25 +6661,57 @@ impl Window {
              return Ok(());
          }
  
@@ -1769,7 +1777,7 @@ index e4100c4..3732b40 100644
              })?
              .expect("Callback above only returns Some");
  
-@@ -6489,7 +6598,7 @@ impl Window {
+@@ -6616,7 +6725,7 @@ impl Window {
  
          self.next_frame.painted_images.push(params);
          self.image_atlas_cache
@@ -1778,7 +1786,7 @@ index e4100c4..3732b40 100644
  
          let visible_bounds_snapped = self.snap_bounds(visible_bounds);
  
-@@ -6612,6 +6721,7 @@ impl Window {
+@@ -6739,6 +6848,7 @@ impl Window {
              .contains(&AtlasKey::from(RenderImageParams {
                  image_id,
                  frame_index,
@@ -1786,7 +1794,7 @@ index e4100c4..3732b40 100644
              }))
      }
  
-@@ -6624,6 +6734,7 @@ impl Window {
+@@ -6751,6 +6861,7 @@ impl Window {
                      &RenderImageParams {
                          image_id: data.id,
                          frame_index,
@@ -1794,7 +1802,7 @@ index e4100c4..3732b40 100644
                      }
                      .into(),
                  )
-@@ -13273,22 +13384,24 @@ mod tests {
+@@ -13694,22 +13805,24 @@ mod tests {
          let params_a = crate::RenderImageParams {
              image_id: image_a.id,
              frame_index: 0,
@@ -1821,7 +1829,7 @@ index e4100c4..3732b40 100644
          cache.finish_frame(&atlas, &[params_b]);
  
          assert!(atlas.contains(&AtlasKey::from(params_a)));
-@@ -13435,6 +13548,109 @@ mod tests {
+@@ -13856,6 +13969,109 @@ mod tests {
          }
      }
  
@@ -1974,10 +1982,10 @@ index 9ad76e2..274c92c 100644
      scene.finish();
      scene
 diff --git a/gpui_platform_apple/src/metal_atlas.rs b/gpui_platform_apple/src/metal_atlas.rs
-index 05950d6..a0e78eb 100644
+index 4679839..6019233 100644
 --- a/gpui_platform_apple/src/metal_atlas.rs
 +++ b/gpui_platform_apple/src/metal_atlas.rs
-@@ -55,6 +55,7 @@ impl MetalAtlas {
+@@ -57,6 +57,7 @@ impl MetalAtlas {
              supports_shared_storage,
              monochrome_textures: AtlasTextureList::default(),
              polychrome_textures: AtlasTextureList::default(),
@@ -1985,7 +1993,7 @@ index 05950d6..a0e78eb 100644
              next_texture_generation: 0,
              next_frame_id: 0,
              in_flight_frames: Vec::new(),
-@@ -109,6 +110,7 @@ struct MetalAtlasTextures {
+@@ -111,6 +112,7 @@ struct MetalAtlasTextures {
      supports_shared_storage: bool,
      monochrome_textures: AtlasTextureList<MetalAtlasTexture>,
      polychrome_textures: AtlasTextureList<MetalAtlasTexture>,
@@ -1993,7 +2001,7 @@ index 05950d6..a0e78eb 100644
      next_texture_generation: u64,
      next_frame_id: u64,
      in_flight_frames: Vec<u64>,
-@@ -165,6 +167,7 @@ impl AtlasBackend for MetalAtlasTextures {
+@@ -167,6 +169,7 @@ impl AtlasBackend for MetalAtlasTextures {
          let textures = match id.kind {
              AtlasTextureKind::Monochrome => &mut self.monochrome_textures,
              AtlasTextureKind::Polychrome => &mut self.polychrome_textures,
@@ -2001,7 +2009,7 @@ index 05950d6..a0e78eb 100644
              AtlasTextureKind::Subpixel => unreachable!(),
          };
  
-@@ -241,6 +244,7 @@ impl MetalAtlasTextures {
+@@ -243,6 +246,7 @@ impl MetalAtlasTextures {
              let textures = match entry.texture_id.kind {
                  AtlasTextureKind::Monochrome => &mut self.monochrome_textures,
                  AtlasTextureKind::Polychrome => &mut self.polychrome_textures,
@@ -2009,7 +2017,7 @@ index 05950d6..a0e78eb 100644
                  AtlasTextureKind::Subpixel => unreachable!(),
              };
              if let Some(texture) = textures
-@@ -272,6 +276,7 @@ impl MetalAtlasTextures {
+@@ -274,6 +278,7 @@ impl MetalAtlasTextures {
              let textures = match texture_kind {
                  AtlasTextureKind::Monochrome => &mut self.monochrome_textures,
                  AtlasTextureKind::Polychrome => &mut self.polychrome_textures,
@@ -2017,7 +2025,7 @@ index 05950d6..a0e78eb 100644
                  AtlasTextureKind::Subpixel => unreachable!(),
              };
  
-@@ -321,6 +326,11 @@ impl MetalAtlasTextures {
+@@ -323,6 +328,11 @@ impl MetalAtlasTextures {
                  usage = MTLTextureUsage::ShaderRead;
                  bytes_per_pixel = 4usize;
              }
@@ -2029,7 +2037,7 @@ index 05950d6..a0e78eb 100644
              AtlasTextureKind::Subpixel => unreachable!(),
          }
          let pixel_bytes = (size.width.0 as usize)
-@@ -344,6 +354,7 @@ impl MetalAtlasTextures {
+@@ -346,6 +356,7 @@ impl MetalAtlasTextures {
          let texture_list = match kind {
              AtlasTextureKind::Monochrome => &mut self.monochrome_textures,
              AtlasTextureKind::Polychrome => &mut self.polychrome_textures,
@@ -2037,7 +2045,7 @@ index 05950d6..a0e78eb 100644
              AtlasTextureKind::Subpixel => unreachable!(),
          };
  
-@@ -378,6 +389,7 @@ impl MetalAtlasTextures {
+@@ -380,6 +391,7 @@ impl MetalAtlasTextures {
          let textures = match id.kind {
              AtlasTextureKind::Monochrome => &self.monochrome_textures,
              AtlasTextureKind::Polychrome => &self.polychrome_textures,
@@ -2045,7 +2053,7 @@ index 05950d6..a0e78eb 100644
              AtlasTextureKind::Subpixel => unreachable!(),
          };
          textures.textures.get(id.index as usize)?.as_ref()
-@@ -488,6 +500,7 @@ impl<'a> AtlasUpload<'a> {
+@@ -490,6 +502,7 @@ impl<'a> AtlasUpload<'a> {
          let bytes_per_pixel = match kind {
              AtlasTextureKind::Monochrome => 1,
              AtlasTextureKind::Polychrome => 4,
@@ -2053,7 +2061,7 @@ index 05950d6..a0e78eb 100644
              AtlasTextureKind::Subpixel => unreachable!(),
          };
          let bytes_per_row = (size.width.0 as usize)
-@@ -689,6 +702,7 @@ mod tests {
+@@ -643,6 +656,7 @@ mod tests {
          for (kind, bytes_per_pixel) in [
              (AtlasTextureKind::Monochrome, 1),
              (AtlasTextureKind::Polychrome, 4),
@@ -2061,7 +2069,7 @@ index 05950d6..a0e78eb 100644
          ] {
              let texture = state.backend.push_texture(
                  size(DevicePixels(8), DevicePixels(8)),
-@@ -938,6 +952,7 @@ mod tests {
+@@ -830,6 +844,7 @@ mod tests {
          AtlasKey::Image(gpui::RenderImageParams {
              image_id: gpui::ImageId(image_id),
              frame_index,
@@ -2165,7 +2173,7 @@ index 2ac8733..f537c7e 100644
 +    }
 +}
 diff --git a/gpui_renderer_d3d11/src/directx_atlas.rs b/gpui_renderer_d3d11/src/directx_atlas.rs
-index 0bb1efb..34a8c6f 100644
+index d68cc2f..fc1eb09 100644
 --- a/gpui_renderer_d3d11/src/directx_atlas.rs
 +++ b/gpui_renderer_d3d11/src/directx_atlas.rs
 @@ -7,7 +7,7 @@ use windows::Win32::Graphics::{
@@ -2245,7 +2253,7 @@ index 0bb1efb..34a8c6f 100644
              AtlasTextureKind::Subpixel => &self.subpixel_textures,
          };
          textures.textures.get(id.index as usize)?.as_ref()
-@@ -439,6 +451,7 @@ mod tests {
+@@ -442,6 +454,7 @@ mod tests {
          AtlasKey::Image(RenderImageParams {
              image_id: ImageId(image_id),
              frame_index: 0,
@@ -2254,7 +2262,7 @@ index 0bb1efb..34a8c6f 100644
      }
  
 diff --git a/gpui_renderer_wgpu/src/wgpu_atlas.rs b/gpui_renderer_wgpu/src/wgpu_atlas.rs
-index 29fe202..cd1a9bd 100644
+index 42c8ac5..44bdc0f 100644
 --- a/gpui_renderer_wgpu/src/wgpu_atlas.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_atlas.rs
 @@ -439,9 +439,11 @@ impl WgpuAtlasTextures {
@@ -2269,7 +2277,7 @@ index 29fe202..cd1a9bd 100644
              _ => 4usize,
          };
          let byte_size = (size.width.0 as usize)
-@@ -560,6 +562,7 @@ struct WgpuAtlasStorage {
+@@ -559,6 +561,7 @@ struct WgpuAtlasStorage {
      monochrome_textures: AtlasTextureList<WgpuAtlasTexture>,
      subpixel_textures: AtlasTextureList<WgpuAtlasTexture>,
      polychrome_textures: AtlasTextureList<WgpuAtlasTexture>,
@@ -2277,7 +2285,7 @@ index 29fe202..cd1a9bd 100644
  }
  
  impl ops::Index<AtlasTextureKind> for WgpuAtlasStorage {
-@@ -569,6 +572,7 @@ impl ops::Index<AtlasTextureKind> for WgpuAtlasStorage {
+@@ -568,6 +571,7 @@ impl ops::Index<AtlasTextureKind> for WgpuAtlasStorage {
              AtlasTextureKind::Monochrome => &self.monochrome_textures,
              AtlasTextureKind::Subpixel => &self.subpixel_textures,
              AtlasTextureKind::Polychrome => &self.polychrome_textures,
@@ -2285,7 +2293,7 @@ index 29fe202..cd1a9bd 100644
          }
      }
  }
-@@ -579,6 +583,7 @@ impl ops::IndexMut<AtlasTextureKind> for WgpuAtlasStorage {
+@@ -578,6 +582,7 @@ impl ops::IndexMut<AtlasTextureKind> for WgpuAtlasStorage {
              AtlasTextureKind::Monochrome => &mut self.monochrome_textures,
              AtlasTextureKind::Subpixel => &mut self.subpixel_textures,
              AtlasTextureKind::Polychrome => &mut self.polychrome_textures,
@@ -2293,7 +2301,7 @@ index 29fe202..cd1a9bd 100644
          }
      }
  }
-@@ -602,6 +607,11 @@ impl WgpuAtlasStorage {
+@@ -601,6 +606,11 @@ impl WgpuAtlasStorage {
                  .textures
                  .iter()
                  .any(Option::is_some)
@@ -2305,7 +2313,7 @@ index 29fe202..cd1a9bd 100644
      }
  }
  
-@@ -641,6 +651,7 @@ impl WgpuAtlasTexture {
+@@ -640,6 +650,7 @@ impl WgpuAtlasTexture {
          match self.format {
              wgpu::TextureFormat::R8Unorm => 1,
              wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm => 4,
@@ -2313,7 +2321,7 @@ index 29fe202..cd1a9bd 100644
              _ => 4,
          }
      }
-@@ -718,6 +729,7 @@ mod tests {
+@@ -716,6 +727,7 @@ mod tests {
          let key = AtlasKey::Image(RenderImageParams {
              image_id: ImageId(1),
              frame_index: 0,
@@ -2321,15 +2329,7 @@ index 29fe202..cd1a9bd 100644
          });
          let size = Size {
              width: DevicePixels(1),
-@@ -752,6 +764,7 @@ mod tests {
-             AtlasKey::Image(RenderImageParams {
-                 image_id: ImageId(image_id),
-                 frame_index: 0,
-+                headroom: gpui::HeadroomStep::SDR,
-             })
-         };
-         let insert = |key: AtlasKey, size: Size<DevicePixels>| {
-@@ -793,6 +806,7 @@ mod tests {
+@@ -744,6 +756,7 @@ mod tests {
              AtlasKey::Image(RenderImageParams {
                  image_id: ImageId(image_id),
                  frame_index: 0,
@@ -2337,7 +2337,7 @@ index 29fe202..cd1a9bd 100644
              })
          };
          let insert = |key: AtlasKey| {
-@@ -862,10 +876,12 @@ mod tests {
+@@ -813,10 +826,12 @@ mod tests {
          let wide_key = AtlasKey::Image(RenderImageParams {
              image_id: ImageId(1),
              frame_index: 0,
@@ -2350,7 +2350,7 @@ index 29fe202..cd1a9bd 100644
          });
  
          let wide_tile = atlas
-@@ -909,6 +925,7 @@ mod tests {
+@@ -860,6 +875,7 @@ mod tests {
              AtlasKey::Image(RenderImageParams {
                  image_id: ImageId(image_id),
                  frame_index: 0,
@@ -2358,7 +2358,7 @@ index 29fe202..cd1a9bd 100644
              })
          };
          let insert = |key: AtlasKey, size: Size<DevicePixels>| {
-@@ -961,10 +978,12 @@ mod tests {
+@@ -912,10 +928,12 @@ mod tests {
          let keeper_key = AtlasKey::Image(RenderImageParams {
              image_id: ImageId(1),
              frame_index: 0,
@@ -2371,35 +2371,11 @@ index 29fe202..cd1a9bd 100644
          });
          let small = Size {
              width: DevicePixels(32),
-@@ -1005,6 +1024,7 @@ mod tests {
-             let key = AtlasKey::Image(RenderImageParams {
-                 image_id: ImageId(index + 1),
-                 frame_index: 0,
-+                headroom: gpui::HeadroomStep::SDR,
-             });
-             let tile = atlas
-                 .get_or_insert_with(key, &mut || {
-@@ -1019,6 +1039,7 @@ mod tests {
-             atlas.remove(&AtlasKey::Image(RenderImageParams {
-                 image_id: ImageId(index + 1),
-                 frame_index: 0,
-+                headroom: gpui::HeadroomStep::SDR,
-             }));
-         }
- 
-@@ -1027,6 +1048,7 @@ mod tests {
-                 AtlasKey::Image(RenderImageParams {
-                     image_id: ImageId(total + 1),
-                     frame_index: 0,
-+                    headroom: gpui::HeadroomStep::SDR,
-                 }),
-                 &mut || Ok(Some((tiny, Cow::Borrowed(&[255u8, 0, 0, 255])))),
-             )?
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index 6075f1a..ab11d83 100644
+index 388fbe7..c1eb888 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-@@ -3447,6 +3447,7 @@ mod tests {
+@@ -3490,6 +3490,7 @@ mod tests {
  
      mod backdrop;
      mod custom_material;

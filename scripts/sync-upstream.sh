@@ -54,6 +54,20 @@ mkdir -p "$scratch/stage" "$scratch/upstream"
 git -C "$checkout" archive HEAD Cargo.toml Cargo.lock LICENSE-APACHE README.md crates | tar -x -C "$scratch/stage"
 sed -i -E "/^\[workspace.package\]/,/^\[/ { s/^version = \".*\"$/version = \"$version\"/; s/^publish = false$/publish = true/; }
     /^[a-z0-9_]+ = \{ path = \"crates\// s/version = \"=[^\"]*\"/version = \"=$version\"/" "$scratch/stage/Cargo.toml"
+# A git dependency GPUI gives no version can't be packaged: ours is the version crates.io has (`unversioned`: name
+# version). Crates GPUI never publishes are left out (`unpublished`).
+unversioned=(
+    "wasm_thread 0.3.3" # GPUI #397: its fork only silences a start-up warning of the `multithreaded` web feature
+)
+unpublished=(gpui_visual_tests)
+for row in "${unversioned[@]}"; do
+    read -r name dep_version <<< "$row"
+    sed -i -E "/^$name = \{ git = / { /version = /! s/^$name = \{ /&version = \"$dep_version\", / }" "$scratch/stage/Cargo.toml"
+done
+for name in "${unpublished[@]}"; do
+    rm -rf "$scratch/stage/crates/$name"
+    sed -i "/^    \"crates\/$name\",$/d" "$scratch/stage/Cargo.toml"
+done
 mapfile -t manifests < <(find "$scratch/stage/crates" -name Cargo.toml | LC_ALL=C sort)
 for manifest in "${manifests[@]}"; do
     awk '/^\[/ { skip = ($0 ~ /dev-dependencies\]$/) } !skip' "$manifest" > "$manifest.new"

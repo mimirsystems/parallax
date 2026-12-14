@@ -11,10 +11,10 @@ upstream's example heading `aria_level(1)` was level 2 to Narrator.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index dfdb717..31f78cd 100644
+index ea32513..245f520 100644
 --- a/gpui/src/elements/div.rs
 +++ b/gpui/src/elements/div.rs
-@@ -1530,7 +1530,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+@@ -1542,7 +1542,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -23,20 +23,21 @@ index dfdb717..31f78cd 100644
      fn aria_level(mut self, level: usize) -> Self {
          self.interactivity().aria.level = Some(level);
          self
-@@ -4030,10 +4030,10 @@ impl Interactivity {
+@@ -4085,10 +4085,10 @@ impl Interactivity {
          if let Some(orientation) = self.aria.orientation {
              node.set_orientation(orientation);
          }
-+        // ARIA counts from 1, AccessKit from 0.
-         if let Some(level) = self.aria.level {
+-        if let Some(level) = self.aria.level {
 -            node.set_level(level);
+-        }
+         // ARIA counts from 1, AccessKit from 0.
++        if let Some(level) = self.aria.level {
 +            node.set_level(level.saturating_sub(1));
-         }
--        // ARIA counts from 1, AccessKit from 0.
++        }
          if let Some(position) = self.aria.position_in_set {
              node.set_position_in_set(position.saturating_sub(1));
          }
-@@ -5844,6 +5844,15 @@ mod tests {
+@@ -6134,6 +6134,15 @@ mod tests {
          assert_eq!(node.position_in_set(), Some(0));
      }
  

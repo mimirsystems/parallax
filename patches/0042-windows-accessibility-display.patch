@@ -70,7 +70,7 @@ index 0000000..04f7fef
 +    }
 +}
 diff --git a/gpui_platform_windows/src/gpui_platform_windows.rs b/gpui_platform_windows/src/gpui_platform_windows.rs
-index 1a83336..197c2be 100644
+index 70e4450..9dc8a0a 100644
 --- a/gpui_platform_windows/src/gpui_platform_windows.rs
 +++ b/gpui_platform_windows/src/gpui_platform_windows.rs
 @@ -1,5 +1,6 @@
@@ -81,10 +81,10 @@ index 1a83336..197c2be 100644
  mod destination_list;
  mod dialog;
 diff --git a/gpui_platform_windows/src/platform.rs b/gpui_platform_windows/src/platform.rs
-index 35728ab..6ccfa54 100644
+index fb05c91..7282b8e 100644
 --- a/gpui_platform_windows/src/platform.rs
 +++ b/gpui_platform_windows/src/platform.rs
-@@ -101,6 +101,8 @@ pub(crate) struct WindowsPlatformState {
+@@ -100,6 +100,8 @@ pub(crate) struct WindowsPlatformState {
      pub(crate) draw_coordinator: Rc<DrawCoordinator>,
      graphics: RefCell<Option<GraphicsSession>>,
      low_power_mode_enabled: Cell<bool>,
@@ -93,7 +93,7 @@ index 35728ab..6ccfa54 100644
  }
  
  #[derive(Default)]
-@@ -116,6 +118,7 @@ struct PlatformCallbacks {
+@@ -115,6 +117,7 @@ struct PlatformCallbacks {
      system_wake: Cell<Option<Box<dyn FnMut()>>>,
      low_power_mode_change: Cell<Option<Box<dyn FnMut()>>>,
      displays_changed: Cell<Option<Box<dyn FnMut()>>>,
@@ -101,7 +101,7 @@ index 35728ab..6ccfa54 100644
  }
  
  impl WindowsPlatformState {
-@@ -132,6 +135,7 @@ impl WindowsPlatformState {
+@@ -131,6 +134,7 @@ impl WindowsPlatformState {
              draw_coordinator: Rc::new(DrawCoordinator::new()),
              graphics: RefCell::new(None),
              low_power_mode_enabled: Cell::new(false),
@@ -109,7 +109,7 @@ index 35728ab..6ccfa54 100644
              menus: RefCell::new(Vec::new()),
          }
      }
-@@ -908,6 +912,21 @@ impl Platform for WindowsPlatform {
+@@ -896,6 +900,21 @@ impl Platform for WindowsPlatform {
          }
      }
  
@@ -131,7 +131,7 @@ index 35728ab..6ccfa54 100644
      fn on_power_mode_change(&self, callback: Box<dyn FnMut()>) {
          self.inner
              .state
-@@ -1249,6 +1268,7 @@ impl WindowsPlatformInner {
+@@ -1238,6 +1257,7 @@ impl WindowsPlatformInner {
                  self.handle_gpui_events(msg, wparam, lparam)
              }
              WM_POWERBROADCAST => self.handle_power_broadcast(wparam, lparam),
@@ -139,7 +139,7 @@ index 35728ab..6ccfa54 100644
              WM_DISPLAYCHANGE => self.handle_display_change(),
              WM_QUERYENDSESSION => Some(1),
              WM_ENDSESSION if wparam.0 != 0 => self.handle_end_session(),
-@@ -1296,6 +1316,25 @@ impl WindowsPlatformInner {
+@@ -1285,6 +1305,25 @@ impl WindowsPlatformInner {
          Some(0)
      }
  
@@ -165,7 +165,7 @@ index 35728ab..6ccfa54 100644
      fn handle_end_session(&self) -> Option<isize> {
          let mut shutdown_completed = false;
          self.with_callback(
-@@ -1678,6 +1717,26 @@ fn file_open_dialog(
+@@ -1666,6 +1705,26 @@ fn file_open_dialog(
      Ok(Some(paths))
  }
  

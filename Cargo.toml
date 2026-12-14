@@ -12,20 +12,20 @@ license = "Apache-2.0"
 repository = "https://github.com/xuckless/parallax"
 
 [workspace.dependencies]
-gpui = { package = "parallax-gpui", version = "=0.3.1-parallax.0.gpui.20261209.7.g322df1c" }
+gpui = { package = "parallax-gpui", version = "=0.3.1-parallax.0.gpui.20261214.1.gdbda355" }
 # No default features: `multithreaded` (gpui_web threads) needs nightly and affects only wasm32. See AGENTS.md, Web threading.
 # `wayland` and `x11` are off by default upstream; without them Linux starts headless and draws nothing.
 # `font-kit` is off by default upstream too; without it macOS uses GPUI's NoopTextSystem and draws no text.
-gpui_platform = { package = "parallax-gpui-platform", version = "=0.3.1-parallax.0.gpui.20261209.7.g322df1c", default-features = false, features = ["font-kit", "wayland", "x11"] }
-gpui_wgpu = { package = "parallax-gpui-wgpu", version = "=0.3.1-parallax.0.gpui.20261209.7.g322df1c" }
+gpui_platform = { package = "parallax-gpui-platform", version = "=0.3.1-parallax.0.gpui.20261214.1.gdbda355", default-features = false, features = ["font-kit", "wayland", "x11"] }
+gpui_wgpu = { package = "parallax-gpui-wgpu", version = "=0.3.1-parallax.0.gpui.20261214.1.gdbda355" }
 # The web backend itself: parallax-web's semantics tree plugs into its accessibility host (patch 0077).
-gpui_web = { package = "parallax-gpui-web", version = "=0.3.1-parallax.0.gpui.20261209.7.g322df1c" }
+gpui_web = { package = "parallax-gpui-web", version = "=0.3.1-parallax.0.gpui.20261214.1.gdbda355" }
 # iOS only: the backend itself, whose accessibility host parallax-ios fills (patch 0082).
-gpui_ios = { package = "parallax-gpui-ios", version = "=0.3.1-parallax.0.gpui.20261209.7.g322df1c" }
+gpui_ios = { package = "parallax-gpui-ios", version = "=0.3.1-parallax.0.gpui.20261214.1.gdbda355" }
 # Linux only: a Wayland native view's buffers, `NativeViewBuffers` (examples/native-view).
-gpui_linux = { package = "parallax-gpui-linux", version = "=0.3.1-parallax.0.gpui.20261209.7.g322df1c" }
+gpui_linux = { package = "parallax-gpui-linux", version = "=0.3.1-parallax.0.gpui.20261214.1.gdbda355" }
 # Windows only: GPUI's DirectComposition device for hosted visuals (examples/native-view, `--view webview2`).
-gpui_windows = { package = "parallax-gpui-windows", version = "=0.3.1-parallax.0.gpui.20261209.7.g322df1c" }
+gpui_windows = { package = "parallax-gpui-windows", version = "=0.3.1-parallax.0.gpui.20261214.1.gdbda355" }
 parallax-android = { path = "crates/android", version = "0.9.0" }
 parallax-ext = { path = "crates/ext", version = "0.9.0" }
 parallax-motion = { path = "crates/motion", version = "0.9.0" }

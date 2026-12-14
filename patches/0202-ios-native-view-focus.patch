@@ -32,7 +32,7 @@ index 4568c5f..1aa654e 100644
          }
  
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index a2d56ec..857a311 100644
+index 21bba85..6e2b938 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -14,6 +14,7 @@ use super::events::*;
@@ -52,7 +52,7 @@ index a2d56ec..857a311 100644
  use super::text_input::TextInputView;
  use super::{CallbackSlot, IosDisplay, platform::IosPlatformState};
  use gpui::{
-@@ -452,6 +453,7 @@ pub(crate) struct IosWindowState {
+@@ -451,6 +452,7 @@ pub(crate) struct IosWindowState {
      renderer: Mutex<MetalRenderer>,
      /// The app's views shown beneath GPUI's (native_views.rs).
      native_views: RefCell<native_views::NativeViews>,
@@ -60,7 +60,7 @@ index a2d56ec..857a311 100644
      /// Whether UIKit is turning the window (`viewWillTransitionToSize:…` to its completion).
      rotation: Cell<Rotation>,
      /// The accessibility host GPUI's view forwards to (a11y.rs).
-@@ -649,6 +651,7 @@ impl IosWindow {
+@@ -648,6 +650,7 @@ impl IosWindow {
              key_repeat_timer: RefCell::default(),
              renderer: Mutex::new(renderer),
              native_views: RefCell::default(),
@@ -68,7 +68,7 @@ index a2d56ec..857a311 100644
              rotation: Cell::new(Rotation::Settled),
              a11y: RefCell::new(a11y::WindowA11y::new(platform.a11y_host.borrow().clone())),
              status_bar,
-@@ -715,7 +718,19 @@ impl IosWindowState {
+@@ -714,7 +717,19 @@ impl IosWindowState {
                  )
              }
          });
@@ -89,7 +89,7 @@ index a2d56ec..857a311 100644
      }
  
      // Ported from flutter/flutter engine/src/flutter/shell/platform/darwin/ios/framework/Source/
-@@ -726,6 +741,7 @@ impl IosWindowState {
+@@ -725,6 +740,7 @@ impl IosWindowState {
      // Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
      /// Turns a keyboard notification into the inset's target and starts the animation toward it.
      fn handle_keyboard_notification(&self, name: NotificationName, notification: &NSNotification) {
@@ -97,15 +97,15 @@ index a2d56ec..857a311 100644
          let user_info = notification.userInfo();
          let value = |key: &NSString| user_info.as_ref().and_then(|info| info.objectForKey(key));
          let rect = |key: &NSString| {
-@@ -1188,6 +1204,7 @@ impl IosWindowState {
+@@ -1190,6 +1206,7 @@ impl IosWindowState {
  
      /// Notify the window when its UIKit scene becomes active or inactive.
-     pub fn notify_active_status_change(&self, is_active: bool) {
+     pub(super) fn notify_active_status_change(&self, is_active: bool) {
 +        let is_active = is_active && !self.host_app_has_keyboard();
          log::info!("GPUI iOS: Window active status changed to: {}", is_active);
  
          if !is_active && self.key_responder.borrow().repeating_key().is_some() {
-@@ -1418,7 +1435,7 @@ impl PlatformWindow for IosWindow {
+@@ -1424,7 +1441,7 @@ impl PlatformWindow for IosWindow {
      }
  
      fn is_active(&self) -> bool {
@@ -114,7 +114,7 @@ index a2d56ec..857a311 100644
      }
  
      fn is_hovered(&self) -> bool {
-@@ -1540,9 +1557,22 @@ impl PlatformWindow for IosWindow {
+@@ -1546,9 +1563,22 @@ impl PlatformWindow for IosWindow {
          gpui::NativeViewInputSupport::TouchesHandedOverByWindow
      }
  

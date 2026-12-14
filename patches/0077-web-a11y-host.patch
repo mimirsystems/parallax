@@ -19,6 +19,66 @@ Chromium, turns semantics on through the placeholder and checks Chromium's acces
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index 21a85d5..a88fcf2 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -89,7 +89,6 @@ pub use native_view_input::NativeViewInput;
+ use native_view_input::Occlusion;
+ 
+ use self::a11y::A11y;
+-#[cfg(not(target_family = "wasm"))]
+ use self::a11y::ROOT_NODE_ID;
+ use crate::util::{
+     atomic_incr_if_not_zero, ceil_to_device_pixel, floor_to_device_pixel, round_half_toward_zero,
+@@ -2178,7 +2177,8 @@ impl Window {
+         let can_use_subpixel_rendering = can_use_subpixel_rendering(platform_window.as_ref());
+         let a11y_active_flag = Arc::new(AtomicBool::new(false));
+ 
+-        #[cfg(not(target_family = "wasm"))]
++        // The web's adapter is the host gpui_web hands the tree to (parallax-web's semantics DOM), so the tree is
++        // built there too; `try_send` because wasm has no `send_blocking` (the channels are unbounded).
+         if !accessibility_force_disabled {
+             let mut initial_root_node = accesskit::Node::new(accesskit::Role::Window);
+             if let Some(title) = &initial_window_title {
+@@ -2202,7 +2202,8 @@ impl Window {
+                         log::info!("Accessibility activated");
+                         active_flag.store(true, SeqCst);
+                         activation_sender
+-                            .send_blocking(())
++                            .try_send(())
++                            .map_err(|error| anyhow!("{error}"))
+                             .with_context(|| {
+                                 format!(
+                                     "queuing accessibility activation for window {:?}",
+@@ -2215,7 +2216,8 @@ impl Window {
+                 },
+                 action: Box::new(move |request| {
+                     action_sender
+-                        .send_blocking(request)
++                        .try_send(request)
++                        .map_err(|error| anyhow!("{error}"))
+                         .with_context(|| {
+                             format!(
+                                 "queuing accessibility action for window {:?}",
+@@ -2230,7 +2232,8 @@ impl Window {
+                         log::info!("Accessibility deactivated");
+                         active_flag.store(false, SeqCst);
+                         deactivation_sender
+-                            .send_blocking(())
++                            .try_send(())
++                            .map_err(|error| anyhow!("{error}"))
+                             .with_context(|| {
+                                 format!(
+                                     "queuing accessibility deactivation for window {:?}",
+@@ -8691,7 +8694,6 @@ impl Window {
+             .push((action, Box::new(listener)));
+     }
+ 
+-    #[cfg(not(target_family = "wasm"))]
+     pub(crate) fn handle_a11y_action(&mut self, request: accesskit::ActionRequest, cx: &mut App) {
+         if self.route_a11y_action_to_native_view(&request, cx) {
+             return;
 diff --git a/gpui_platform_web/src/a11y_host.rs b/gpui_platform_web/src/a11y_host.rs
 new file mode 100644
 index 0000000..b382b62
@@ -55,7 +115,7 @@ index 0000000..b382b62
 +/// Makes the host for each window the platform opens.
 +pub type A11yHostFactory = Rc<dyn Fn(A11yHostWindow) -> Box<dyn A11yHost>>;
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index c586b9b..95a8602 100644
+index 3b1c11a..4cc0f4b 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -3,6 +3,8 @@
@@ -77,10 +137,10 @@ index c586b9b..95a8602 100644
  pub use dispatcher::WebDispatcher;
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index d7b3470..3b513f9 100644
+index 8d01752..3b7a3df 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -53,6 +53,8 @@ pub struct WebPlatform {
+@@ -52,6 +52,8 @@ pub struct WebPlatform {
      _lifecycle_listeners: Vec<EventListenerHandle>,
      /// `change` on each of [`ACCESSIBILITY_DISPLAY_QUERIES`], once the app asks.
      accessibility_display_listeners: RefCell<Vec<EventListenerHandle>>,
@@ -89,7 +149,7 @@ index d7b3470..3b513f9 100644
  }
  
  /// The CSS media queries that carry the OS's settings: (reduce motion, reduce transparency). Browsers without
-@@ -248,9 +250,16 @@ impl WebPlatform {
+@@ -245,9 +247,16 @@ impl WebPlatform {
              lifecycle,
              _lifecycle_listeners: lifecycle_listeners,
              accessibility_display_listeners: RefCell::new(Vec::new()),
@@ -106,7 +166,7 @@ index d7b3470..3b513f9 100644
      /// Returns an HTTP client that runs browser Fetch operations on this platform's main thread.
      pub fn fetch_http_client(&self) -> FetchHttpClient {
          FetchHttpClient::new(self.foreground_executor.to_send())
-@@ -481,6 +490,7 @@ impl Platform for WebPlatform {
+@@ -475,6 +484,7 @@ impl Platform for WebPlatform {
              self.browser_window.clone(),
              self.window_lifecycle.clone(),
              self.active_window.clone(),
@@ -115,10 +175,10 @@ index d7b3470..3b513f9 100644
          match window {
              Ok(window) => {
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 041cfc0..3cabe21 100644
+index acfa42e..fd2c9aa 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -112,6 +112,7 @@ pub struct WebWindow {
+@@ -113,6 +113,7 @@ pub struct WebWindow {
      _safe_area_observer: Option<web_sys::ResizeObserver>,
      _safe_area_observer_closure: Closure<dyn FnMut(js_sys::Array)>,
      _event_listeners: WebEventListeners,
@@ -126,7 +186,7 @@ index 041cfc0..3cabe21 100644
  }
  
  impl WebWindow {
-@@ -161,6 +162,7 @@ impl WebWindow {
+@@ -162,6 +163,7 @@ impl WebWindow {
          browser_window: web_sys::Window,
          lifecycle: Rc<Cell<WebWindowLifecycle>>,
          active_window: Rc<RefCell<Option<AnyWindowHandle>>>,
@@ -134,7 +194,7 @@ index 041cfc0..3cabe21 100644
      ) -> anyhow::Result<Self> {
          let document = browser_window
              .document()
-@@ -281,6 +283,14 @@ impl WebWindow {
+@@ -283,6 +285,14 @@ impl WebWindow {
                  }
              };
  
@@ -149,7 +209,7 @@ index 041cfc0..3cabe21 100644
          Ok(Self {
              inner,
              display,
-@@ -292,6 +302,7 @@ impl WebWindow {
+@@ -294,6 +304,7 @@ impl WebWindow {
              _event_listeners: event_listeners,
              _safe_area_observer: safe_area_observer,
              _safe_area_observer_closure: safe_area_observer_closure,
@@ -157,7 +217,7 @@ index 041cfc0..3cabe21 100644
          })
      }
  
-@@ -1160,6 +1171,24 @@ impl PlatformWindow for WebWindow {
+@@ -1168,6 +1179,24 @@ impl PlatformWindow for WebWindow {
              .supports_dual_source_blending()
      }
  
@@ -182,63 +242,3 @@ index 041cfc0..3cabe21 100644
      fn gpu_specs(&self) -> Option<GpuSpecs> {
          self.inner.state.borrow().renderer.gpu_specs()
      }
-diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 2d05bb6..120f57c 100644
---- a/gpui/src/window.rs
-+++ b/gpui/src/window.rs
-@@ -87,7 +87,6 @@ use native_view_input::Occlusion;
- pub use native_view_input::NativeViewInput;
- 
- use self::a11y::A11y;
--#[cfg(not(target_family = "wasm"))]
- use self::a11y::ROOT_NODE_ID;
- use crate::util::{
-     atomic_incr_if_not_zero, ceil_to_device_pixel, floor_to_device_pixel, round_half_toward_zero,
-@@ -1856,7 +1855,8 @@ impl Window {
-         let accessibility_force_disabled = cx.accessibility_force_disabled;
-         let a11y_active_flag = Arc::new(AtomicBool::new(false));
- 
--        #[cfg(not(target_family = "wasm"))]
-+        // The web's adapter is the host gpui_web hands the tree to (parallax-web's semantics DOM), so the tree is
-+        // built there too; `try_send` because wasm has no `send_blocking` (the channels are unbounded).
-         if !accessibility_force_disabled {
-             let mut initial_root_node = accesskit::Node::new(accesskit::Role::Window);
-             if let Some(title) = &initial_window_title {
-@@ -1880,7 +1880,8 @@ impl Window {
-                         log::info!("Accessibility activated");
-                         active_flag.store(true, SeqCst);
-                         activation_sender
--                            .send_blocking(())
-+                            .try_send(())
-+                            .map_err(|error| anyhow!("{error}"))
-                             .with_context(|| {
-                                 format!(
-                                     "queuing accessibility activation for window {:?}",
-@@ -1893,7 +1894,8 @@ impl Window {
-                 },
-                 action: Box::new(move |request| {
-                     action_sender
--                        .send_blocking(request)
-+                        .try_send(request)
-+                        .map_err(|error| anyhow!("{error}"))
-                         .with_context(|| {
-                             format!(
-                                 "queuing accessibility action for window {:?}",
-@@ -1908,7 +1910,8 @@ impl Window {
-                         log::info!("Accessibility deactivated");
-                         active_flag.store(false, SeqCst);
-                         deactivation_sender
--                            .send_blocking(())
-+                            .try_send(())
-+                            .map_err(|error| anyhow!("{error}"))
-                             .with_context(|| {
-                                 format!(
-                                     "queuing accessibility deactivation for window {:?}",
-@@ -8154,7 +8157,6 @@ impl Window {
-             .push((action, Box::new(listener)));
-     }
- 
--    #[cfg(not(target_family = "wasm"))]
-     pub(crate) fn handle_a11y_action(&mut self, request: accesskit::ActionRequest, cx: &mut App) {
-         if self.route_a11y_action_to_native_view(&request, cx) {
-             return;

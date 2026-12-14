@@ -7,7 +7,7 @@ rule 11). They are built from [`upstream/`](../upstream/) + patches at each sync
 ## What they are
 
 One fork crate per vendored crate of [zed-industries/gpui](https://github.com/zed-industries/gpui) (19 at
-`322df1c`, `parallax-gpui-d3d11` among them), named by the `forks` table in [`fork-crates.sh`](../scripts/fork-crates.sh):
+`dbda355`, `parallax-gpui-d3d11` among them), named by the `forks` table in [`fork-crates.sh`](../scripts/fork-crates.sh):
 `gpui` → `parallax-gpui`, `gpui_platform_ios` → `parallax-gpui-ios`, `gpui_renderer_wgpu` → `parallax-gpui-wgpu`, ….
 The names predate GPUI's renames of its platform, renderer and scheduler crates and are kept, so a sync never renames
 a published crate; a crate a sync adds needs a row. That is the one product-name exception to patch rule 9: the name

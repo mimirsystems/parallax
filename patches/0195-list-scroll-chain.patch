@@ -10,10 +10,10 @@ Why: a list inside a scrolling page moved together with the page, under a wheel,
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/elements/list.rs b/gpui/src/elements/list.rs
-index 6ebfcc1..5c250ae 100644
+index 9c7fb80..20eed0b 100644
 --- a/gpui/src/elements/list.rs
 +++ b/gpui/src/elements/list.rs
-@@ -885,24 +885,29 @@ impl StateInner {
+@@ -925,24 +925,29 @@ impl StateInner {
          scroll_top.item_ix..cursor.start().count + 1
      }
  
@@ -45,7 +45,7 @@ index 6ebfcc1..5c250ae 100644
          let new_scroll_top = (self.scroll_top(scroll_top) - delta.y)
              .max(px(0.))
              .min(scroll_max);
-@@ -935,6 +940,12 @@ impl StateInner {
+@@ -975,6 +980,12 @@ impl StateInner {
          }
  
          cx.notify(current_view);
@@ -58,7 +58,7 @@ index 6ebfcc1..5c250ae 100644
      }
  
      fn logical_scroll_top(&self) -> ListOffset {
-@@ -1679,14 +1690,18 @@ impl Element for List {
+@@ -1730,14 +1741,18 @@ impl Element for List {
              if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
                  accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
                  let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
@@ -79,7 +79,7 @@ index 6ebfcc1..5c250ae 100644
              }
          });
  
-@@ -1985,6 +2000,61 @@ mod test {
+@@ -2042,6 +2057,61 @@ mod test {
          assert_eq!(offset.offset_in_item, px(0.));
      }
  

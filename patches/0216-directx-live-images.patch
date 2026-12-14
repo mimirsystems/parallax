@@ -45,7 +45,7 @@ index 401d160..8c5b32a 100644
          let mut desc = D3D11_TEXTURE2D_DESC::default();
          // SAFETY: `desc` is a valid place for the description of a live texture.
 diff --git a/gpui_renderer_d3d11/build.rs b/gpui_renderer_d3d11/build.rs
-index 6ad891c..2286b7e 100644
+index db93614..e3a69ca 100644
 --- a/gpui_renderer_d3d11/build.rs
 +++ b/gpui_renderer_d3d11/build.rs
 @@ -5,7 +5,7 @@ use std::{
@@ -66,7 +66,7 @@ index 6ad891c..2286b7e 100644
      "rounded_native_view",
      "backdrop_material",
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index bd49727..c8bf6fe 100644
+index fe2047b..49800c5 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
 @@ -72,6 +72,7 @@ use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shade
@@ -86,7 +86,7 @@ index bd49727..c8bf6fe 100644
      native_view_holes: HolePipelines,
      backdrops: directx_backdrop::BackdropPipelines,
      /// Custom materials (the app's material shaders, patch 0154), compiled on the device these pipelines belong to.
-@@ -600,6 +603,7 @@ impl D3D11Renderer {
+@@ -602,6 +605,7 @@ impl D3D11Renderer {
                  hdr_output::format(self.output),
              )?;
          }
@@ -94,7 +94,7 @@ index bd49727..c8bf6fe 100644
          let mut quad_cursor: u32 = 0;
          let mut path_tile_cursor = 0;
          for batch in scene.batches() {
-@@ -640,6 +644,7 @@ impl D3D11Renderer {
+@@ -642,6 +646,7 @@ impl D3D11Renderer {
                  PrimitiveBatch::PolychromeSprites { texture_id, range } => {
                      self.draw_polychrome_sprites(*texture_id, range.start, range.len())
                  }
@@ -102,7 +102,7 @@ index bd49727..c8bf6fe 100644
                  PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range.clone()]),
                  PrimitiveBatch::NativeViews(range) => self.draw_native_view_holes(scene, range.clone()),
                  // A batch that reads the backdrop: backdrops, and custom materials whose shader reads it.
-@@ -1290,6 +1295,7 @@ impl DirectXRenderPipelines {
+@@ -1292,6 +1297,7 @@ impl DirectXRenderPipelines {
              16,
              create_blend_state(device)?,
          )?;
@@ -110,7 +110,7 @@ index bd49727..c8bf6fe 100644
          let opaque_quad_pipeline = OpaqueQuadPipeline::new(device)?;
          let native_view_holes = HolePipelines::new(device)?;
          let backdrops = directx_backdrop::BackdropPipelines::new(device, format)?;
-@@ -1305,6 +1311,7 @@ impl DirectXRenderPipelines {
+@@ -1307,6 +1313,7 @@ impl DirectXRenderPipelines {
              mono_sprites,
              subpixel_sprites,
              poly_sprites,
@@ -118,7 +118,7 @@ index bd49727..c8bf6fe 100644
              native_view_holes,
              backdrops,
              custom_materials: Default::default(),
-@@ -2097,6 +2104,7 @@ pub(crate) mod shader_resources {
+@@ -2099,6 +2106,7 @@ pub(crate) mod shader_resources {
          MonochromeSprite,
          SubpixelSprite,
          PolychromeSprite,
@@ -126,7 +126,7 @@ index bd49727..c8bf6fe 100644
          NativeView,
          RoundedNativeView,
          BackdropMaterial,
-@@ -2146,6 +2154,8 @@ pub(crate) mod shader_resources {
+@@ -2148,6 +2156,8 @@ pub(crate) mod shader_resources {
              (ShaderModule::PolychromeSprite, ShaderStage::Fragment) => {
                  compiled_shader!("polychrome_sprite_ps")
              }
@@ -551,10 +551,10 @@ index 0000000..a85fe66
 +    }
 +}
 diff --git a/gpui_renderer_d3d11/src/shaders.hlsl b/gpui_renderer_d3d11/src/shaders.hlsl
-index 16499e7..2b16296 100644
+index 05d0c4f..02539fd 100644
 --- a/gpui_renderer_d3d11/src/shaders.hlsl
 +++ b/gpui_renderer_d3d11/src/shaders.hlsl
-@@ -1603,6 +1603,127 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
+@@ -1605,6 +1605,127 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
      return color;
  }
  

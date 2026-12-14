@@ -17,10 +17,10 @@ with and without its own SetValue listener).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 514cd8c..c9cf6c0 100644
+index f0de324..d26a80b 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -8184,6 +8184,11 @@ impl Window {
+@@ -8721,6 +8721,11 @@ impl Window {
              }
          }
  
@@ -33,10 +33,10 @@ index 514cd8c..c9cf6c0 100644
          match request.action {
              accesskit::Action::Click => {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index fcac46e..4895ca3 100644
+index dee9a7c..bcd08f9 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -103,6 +103,7 @@ use crate::*;
+@@ -105,6 +105,7 @@ use crate::*;
  pub(crate) mod announce;
  mod aria_sets;
  pub(crate) mod password;
@@ -44,7 +44,7 @@ index fcac46e..4895ca3 100644
  pub use password::PASSWORD_MASKING_CHARACTER;
  pub(crate) mod debug;
  pub(crate) mod scroll;
-@@ -406,6 +407,8 @@ pub(crate) struct A11yNodeBuilder {
+@@ -408,6 +409,8 @@ pub(crate) struct A11yNodeBuilder {
      seen_ids: FxHashSet<NodeId>,
      /// Each node's parent this frame, for `ScrollIntoView` to find the scroll containers around a node.
      parents: FxHashMap<NodeId, NodeId>,
@@ -53,7 +53,7 @@ index fcac46e..4895ca3 100644
      /// The node that GPUI considers focused. Note that this may be different to
      /// what is reported to accesskit - see [`Self::active_descendant`]
      focus: Option<NodeId>,
-@@ -426,6 +429,7 @@ impl A11yNodeBuilder {
+@@ -428,6 +431,7 @@ impl A11yNodeBuilder {
              all_nodes: Vec::new(),
              seen_ids: FxHashSet::default(),
              parents: FxHashMap::default(),
@@ -61,7 +61,7 @@ index fcac46e..4895ca3 100644
              focus: None,
              active_descendant: None,
              #[cfg(debug_assertions)]
-@@ -455,9 +459,10 @@ impl A11yNodeBuilder {
+@@ -457,9 +461,10 @@ impl A11yNodeBuilder {
      }
  
      /// What every node added this frame, pushed or a leaf, goes through once: the frame's records of it (its parent
@@ -73,7 +73,7 @@ index fcac46e..4895ca3 100644
          if let Some(parent) = self.ids_stack.last() {
              self.parents.insert(id, *parent);
          }
-@@ -524,6 +529,7 @@ impl A11yNodeBuilder {
+@@ -526,6 +531,7 @@ impl A11yNodeBuilder {
          self.nodes_stack.clear();
          self.seen_ids.clear();
          self.parents.clear();

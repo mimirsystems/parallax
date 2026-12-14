@@ -20,10 +20,10 @@ the page but not a later toast; not modal hides nothing) and `aria_modal_blocks_
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index a67f33c..be65e79 100644
+index 9d0a051..415cacd 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -106,6 +106,7 @@ mod aria_sets;
+@@ -109,6 +109,7 @@ pub(crate) mod form;
  #[cfg(test)]
  mod form_tests;
  pub(crate) mod password;
@@ -31,7 +31,7 @@ index a67f33c..be65e79 100644
  mod relations;
  mod set_value;
  pub use password::PASSWORD_MASKING_CHARACTER;
-@@ -649,6 +650,7 @@ impl A11yNodeBuilder {
+@@ -652,6 +653,7 @@ impl A11yNodeBuilder {
              focus,
          };
          self.relations.apply(&mut update);
@@ -40,7 +40,7 @@ index a67f33c..be65e79 100644
          password::mask_passwords(&mut update);
  
 diff --git a/gpui/src/window/a11y/announce.rs b/gpui/src/window/a11y/announce.rs
-index 3758ae8..3968ad7 100644
+index 566e062..57a893d 100644
 --- a/gpui/src/window/a11y/announce.rs
 +++ b/gpui/src/window/a11y/announce.rs
 @@ -121,7 +121,7 @@ impl Announcements {
@@ -54,7 +54,7 @@ index 3758ae8..3968ad7 100644
      let mut stack = vec![root];
 diff --git a/gpui/src/window/a11y/modal.rs b/gpui/src/window/a11y/modal.rs
 new file mode 100644
-index 0000000..26ef23b
+index 0000000..92a7df7
 --- /dev/null
 +++ b/gpui/src/window/a11y/modal.rs
 @@ -0,0 +1,161 @@
@@ -106,7 +106,7 @@ index 0000000..26ef23b
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
-+    use accesskit::{Node, Role, Tree, TreeId};
++    use accesskit::{Node, Role, TreeId, TreeInfo};
 +
 +    const PAGE: NodeId = NodeId(1);
 +    const BUTTON: NodeId = NodeId(2);
@@ -137,7 +137,7 @@ index 0000000..26ef23b
 +                (FIELD, Node::new(Role::TextInput)),
 +                (TOAST, Node::new(Role::Status)),
 +            ],
-+            tree: Some(Tree::new(ROOT_NODE_ID)),
++            tree: Some(TreeInfo::new(ROOT_NODE_ID)),
 +            tree_id: TreeId::ROOT,
 +            focus: FIELD,
 +        }
