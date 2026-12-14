@@ -5,13 +5,16 @@
 
 use std::ffi::c_void;
 use std::fs::File;
-use std::os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::MetadataExt;
 use std::ptr::NonNull;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 
-use parallax::gpui::{App, Bounds, NativeView, Size, Task, Window};
+use parallax::gpui::{
+    App, BackgroundExecutor, Bounds, DevicePixels, LiveImageDmabuf, LiveImageDmabufPlane,
+    LiveImageFrame, NativeView, Size, Task, Window, point, size,
+};
 use parallax::linux::{Committed, NativeViewBuffers};
 use wayland_client::protocol::{wl_buffer, wl_callback, wl_shm, wl_surface};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, event_created_child};
@@ -19,12 +22,21 @@ use wayland_protocols::wp::linux_dmabuf::zv1::client::zwp_linux_buffer_params_v1
 
 use super::hub::{DmabufFormat, Events, Hub, Line, Wire};
 use crate::life::ScreenProximity;
+use crate::{PictureForGlassChanged, TakePictureForGlass};
 
 /// GPUI places a view a moment after the inlay hears it is in sight; a picture that came too early is tried again
 /// after this.
 const AGAIN: Duration = Duration::from_millis(16);
 /// Buffers of the current size kept for reuse: past what any producer rotates through.
 const KEPT: usize = 12;
+/// How long a picture for glass waits for the GPU that draws it, in milliseconds: past any frame that is on its way.
+const DRAWN_WITHIN: i32 = 100;
+
+/// All of a picture, in fractions.
+const WHOLE: Bounds<f32> = Bounds {
+    origin: point(0., 0.),
+    size: size(1., 1.),
+};
 
 /// What the view tells its kind, from any thread and with no lock held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +49,8 @@ pub enum Told {
     Refused,
 }
 
-/// Dropped when the compositor no longer reads the picture: what gives a buffer back to its producer.
+/// Dropped when neither the compositor nor the glass over the view reads the picture: what gives a buffer back to its
+/// producer.
 pub type Hold = Box<dyn Send>;
 
 /// A picture in memory the GPU drew it into.
@@ -67,6 +80,7 @@ pub enum Alpha {
 pub struct View {
     frames: Frames,
     proxy: NonNull<c_void>,
+    background: BackgroundExecutor,
     _again: Task<()>,
 }
 
@@ -94,6 +108,10 @@ struct State {
     next: u64,
     drawn: Drawn,
     pace: Pace,
+    /// What of each picture the view shows, in fractions.
+    part: Bounds<f32>,
+    /// Hears of each new picture, for the glass over the view.
+    changed: Option<PictureForGlassChanged>,
 }
 
 /// Whether `Told::Drawn` has been said.
@@ -117,8 +135,11 @@ struct Buffer {
     /// `None` while the compositor is still importing the dmabuf.
     proxy: Option<wl_buffer::WlBuffer>,
     reader: Reader,
-    hold: Option<Hold>,
+    hold: Option<SharedHold>,
 }
+
+/// The compositor's and the glass's: the last one to drop it gives the buffer back.
+type SharedHold = Arc<Mutex<Hold>>;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Reader {
@@ -127,7 +148,8 @@ enum Reader {
 }
 
 enum Memory {
-    Shared(Mapping, Alpha),
+    /// Locked by who writes it or copies it for glass.
+    Shared(Arc<Mutex<Mapping>>, Alpha),
     Direct(Key),
 }
 
@@ -135,7 +157,7 @@ enum Memory {
 struct Key {
     format: DmabufFormat,
     planes: Vec<(u64, u32, u32)>,
-    _held: Vec<OwnedFd>,
+    held: Vec<OwnedFd>,
 }
 
 /// Which buffer an event is about.
@@ -167,6 +189,8 @@ impl View {
                 next: 0,
                 drawn: Drawn::No,
                 pace: Pace::Idle,
+                part: WHOLE,
+                changed: None,
             }),
             missed,
             told: Box::new(told),
@@ -184,6 +208,7 @@ impl View {
         Ok(Self {
             frames,
             proxy,
+            background: cx.background_executor().clone(),
             _again: task,
         })
     }
@@ -205,9 +230,23 @@ impl View {
 
     /// Shows only `part` of each picture (fractions), stretched over the view.
     pub fn part(&self, part: Bounds<f32>) {
-        if let Some(view) = &self.frames.0.state().view {
+        let mut state = self.frames.0.state();
+        state.part = part;
+        if let Some(view) = &state.view {
             view.set_part(part);
         }
+        state.say_changed();
+    }
+
+    /// `InlayImplementedInRust::picture_for_glass`: the picture that shows, a dmabuf as it is and pixels as a small copy.
+    pub fn picture_for_glass(&self, changed: PictureForGlassChanged) -> TakePictureForGlass {
+        self.frames.0.state().changed = Some(changed);
+        let (frames, background) = (self.frames(), self.background.clone());
+        Box::new(move |wanted| {
+            let taken = frames.0.state().latest_for_glass(wanted);
+            let background = background.clone();
+            Box::pin(async move { background.spawn(async move { taken?.frame() }).await })
+        })
     }
 
     /// `InlayImplementedInRust::screen_proximity_changed`. `Visible` also comes when GPUI paints again a view it had
@@ -236,6 +275,7 @@ impl View {
         let inner = &self.frames.0;
         let mut state = inner.state();
         (state.latest, state.drawn) = (None, Drawn::No);
+        state.say_changed();
         let freed = state.let_go();
         drop(state);
         drop(freed);
@@ -316,7 +356,7 @@ impl Frames {
             });
             let past = match known {
                 Some(buffer) => {
-                    let past = buffer.hold.replace(hold);
+                    let past = buffer.hold.replace(Arc::new(Mutex::new(hold)));
                     let id = buffer.id;
                     state.latest = Some(id);
                     past
@@ -347,16 +387,17 @@ impl Frames {
                         memory: Memory::Direct(Key {
                             format: picture.format,
                             planes,
-                            _held: held,
+                            held,
                         }),
                         proxy: None,
                         reader: Reader::Free,
-                        hold: Some(hold),
+                        hold: Some(Arc::new(Mutex::new(hold))),
                     });
                     state.latest = Some(id);
                     None
                 }
             };
+            state.say_changed();
             (past, state.let_go())
         };
         drop(freed);
@@ -384,17 +425,18 @@ impl Frames {
             });
             at.map(|at| state.buffers.swap_remove(at))
         };
-        let mut buffer = match free {
+        let buffer = match free {
             Some(buffer) => buffer,
             None => inner.share(size, alpha)?,
         };
-        if let Memory::Shared(mapping, _) = &mut buffer.memory {
-            draw(mapping.bytes());
+        if let Memory::Shared(mapping, _) = &buffer.memory {
+            draw(locked(mapping).bytes());
         }
         let freed = {
             let mut state = inner.state();
             state.latest = Some(buffer.id);
             state.buffers.push(buffer);
+            state.say_changed();
             state.let_go()
         };
         drop(freed);
@@ -411,7 +453,7 @@ impl State {
 
     /// The holds on pictures that are neither read nor the latest, to drop outside the lock: their producers may
     /// answer at once.
-    fn let_go(&mut self) -> Vec<Hold> {
+    fn let_go(&mut self) -> Vec<SharedHold> {
         let latest = self.latest;
         self.buffers
             .iter_mut()
@@ -419,6 +461,141 @@ impl State {
             .filter_map(|buffer| buffer.hold.take())
             .collect()
     }
+
+    fn say_changed(&self) {
+        if let Some(changed) = &self.changed {
+            changed.send();
+        }
+    }
+
+    /// What the view shows, held for a picture of which `wanted` is enough. `None` while it shows nothing, or if its
+    /// descriptors can't be doubled.
+    fn latest_for_glass(&self, wanted: Size<DevicePixels>) -> Option<Taken> {
+        let buffer = (self.buffers.iter()).find(|buffer| Some(buffer.id) == self.latest)?;
+        let (size, part) = (buffer.size, self.part);
+        Some(match &buffer.memory {
+            Memory::Shared(mapping, alpha) => Taken::Pixels {
+                memory: mapping.clone(),
+                alpha: *alpha,
+                size,
+                part,
+                wanted,
+            },
+            Memory::Direct(key) => {
+                let planes = key.held.iter().zip(&key.planes);
+                let planes = planes.map(|(fd, &(_, offset, stride))| {
+                    Ok(LiveImageDmabufPlane {
+                        fd: fd.try_clone()?,
+                        offset,
+                        stride,
+                    })
+                });
+                let planes = planes.collect::<std::io::Result<Vec<_>>>().ok()?;
+                let DmabufFormat { fourcc, modifier } = key.format;
+                let size = size.map(DevicePixels);
+                let dmabuf = LiveImageDmabuf::new(size, fourcc, modifier, planes);
+                Taken::Dmabuf(dmabuf, part, buffer.hold.clone())
+            }
+        })
+    }
+}
+
+/// A picture on its way to the glass, off the main thread.
+enum Taken {
+    Dmabuf(LiveImageDmabuf, Bounds<f32>, Option<SharedHold>),
+    Pixels {
+        memory: Arc<Mutex<Mapping>>,
+        alpha: Alpha,
+        size: Size<i32>,
+        part: Bounds<f32>,
+        wanted: Size<DevicePixels>,
+    },
+}
+
+impl Taken {
+    fn frame(self) -> Option<LiveImageFrame> {
+        match self {
+            Self::Dmabuf(dmabuf, part, hold) => {
+                for plane in &dmabuf.planes {
+                    let mut drawn = libc::pollfd {
+                        fd: plane.fd.as_raw_fd(),
+                        events: libc::POLLIN,
+                        revents: 0,
+                    };
+                    // Readable once the GPU has drawn it (linux/dma-buf.h's implicit fences), which the compositor waits
+                    // for and GPUI's renderer does not. A driver without such fences says so at once.
+                    // SAFETY: one descriptor, open for the whole call.
+                    unsafe { libc::poll(&raw mut drawn, 1, DRAWN_WITHIN) };
+                }
+                Some(LiveImageFrame::from_dmabuf(dmabuf, Box::new(hold)).part(part))
+            }
+            Self::Pixels {
+                memory,
+                alpha,
+                size,
+                part,
+                wanted,
+            } => {
+                // How many pixels each way make one of the copy.
+                let across = size.width as f32 * part.size.width / wanted.width.0 as f32;
+                let down = size.height as f32 * part.size.height / wanted.height.0 as f32;
+                let step = (across.min(down) as usize).max(1);
+                let (copied, mut pixels) = {
+                    let mut mapping = locked(&memory);
+                    shrunk(mapping.bytes(), size.map(|side| side as usize), step)
+                };
+                if alpha == Alpha::Opaque {
+                    pixels
+                        .iter_mut()
+                        .skip(3)
+                        .step_by(4)
+                        .for_each(|alpha| *alpha = 255);
+                }
+                let bytes_per_row = copied.width as u32 * 4;
+                let copied = copied.map(|side| DevicePixels(side as i32));
+                let frame = LiveImageFrame::bgra8(copied, bytes_per_row, pixels);
+                let frame = frame.inspect_err(|error| log::error!("inlay: no glass: {error}"));
+                Some(frame.ok()?.part(part))
+            }
+        }
+    }
+}
+
+/// `pixels` (four bytes each, rows without gaps) with each `step` by `step` of them averaged into one; what is left
+/// over at the right and bottom edge goes.
+fn shrunk(pixels: &[u8], from: Size<usize>, step: usize) -> (Size<usize>, Vec<u8>) {
+    let step = step.min(from.width).min(from.height);
+    let to = size(from.width / step, from.height / step);
+    if step == 1 {
+        return (to, pixels.to_vec());
+    }
+    let mut sums = vec![0u32; to.width * 4];
+    let mut out = Vec::with_capacity(to.width * to.height * 4);
+    for rows in pixels.chunks_exact(from.width * 4 * step) {
+        sums.fill(0);
+        for row in rows.chunks_exact(from.width * 4) {
+            for (sum, block) in sums
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(row.chunks_exact(step * 4))
+            {
+                for pixel in block.as_chunks::<4>().0 {
+                    for (sum, value) in sum.iter_mut().zip(pixel) {
+                        *sum += u32::from(*value);
+                    }
+                }
+            }
+        }
+        let count = (step * step) as u32;
+        out.extend(sums.iter().map(|sum| (sum / count) as u8));
+    }
+    (to, out)
+}
+
+/// Plain bytes: what a panic left is still whole.
+fn locked(mapping: &Mutex<Mapping>) -> MutexGuard<'_, Mapping> {
+    mapping.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Inner {
@@ -460,7 +637,7 @@ impl Inner {
         Ok(Buffer {
             id,
             size,
-            memory: Memory::Shared(mapping, alpha),
+            memory: Memory::Shared(Arc::new(Mutex::new(mapping)), alpha),
             proxy: Some(proxy),
             reader: Reader::Free,
             hold: None,

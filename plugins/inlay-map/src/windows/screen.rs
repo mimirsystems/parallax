@@ -12,7 +12,7 @@ use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_QUERY_DESC, D3D11_QUERY_EVENT, ID3D11Device1, ID3D11Query, ID3D11Texture2D,
 };
-use windows::Win32::Graphics::Dxgi::{IDXGIDevice, IDXGISwapChain1};
+use windows::Win32::Graphics::Dxgi::IDXGIDevice;
 use windows::core::{BOOL, Error, Interface as _, Result};
 
 /// One on screen, one ready, one being drawn, as MapLibre's guide advises.
@@ -25,11 +25,11 @@ pub struct Screen {
     copied: ID3D11Query,
     swap_chain: Option<SwapChain>,
     /// For the swap chain, once its first frame is in it. `None` from then on.
-    shows: Option<async_channel::Sender<IDXGISwapChain1>>,
+    shows: Option<async_channel::Sender<SwapChain>>,
 }
 
 impl Screen {
-    pub fn new(shows: async_channel::Sender<IDXGISwapChain1>) -> Outcome<Self, String> {
+    pub fn new(shows: async_channel::Sender<SwapChain>) -> Outcome<Self, String> {
         let (device, copied, gpu) =
             direct3d().map_err(|error| format!("no Direct3D device: {error}"))?;
         // The textures can be shared only on one GPU.
@@ -101,7 +101,7 @@ impl Screen {
         // Waits for the display, so a map that always has more to draw keeps its pace.
         screen.present().map_err(|error| error.to_string())?;
         if let Some(shows) = self.shows.take() {
-            shows.try_send(screen.chain.clone()).ok();
+            shows.try_send(screen.clone()).ok();
         }
         Ok(())
     }
@@ -109,7 +109,7 @@ impl Screen {
     /// Copies a finished frame into the swap chain, and waits until that is done.
     fn copy(&mut self, frame: HANDLE, size: [u32; 2]) -> Result<()> {
         let screen = match &mut self.swap_chain {
-            Some(screen) => screen,
+            Some(screen) => &*screen,
             none => none.insert(SwapChain::new(&self.device.cast()?, size)?),
         };
         let buffer = screen.buffer(size)?;

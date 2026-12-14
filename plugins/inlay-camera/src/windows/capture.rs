@@ -9,10 +9,9 @@
 use std::sync::mpsc::{self, TryRecvError, TrySendError};
 
 use parallax_inlay::InlayEventSender;
-use parallax_inlay::windows::{Canvas, MediaFoundation, Pixels};
+use parallax_inlay::windows::{Canvas, MediaFoundation, Pixels, SwapChain};
 use windows::Devices::Enumeration::{DeviceInformation, Panel};
 use windows::Win32::Foundation::E_ACCESSDENIED;
-use windows::Win32::Graphics::Dxgi::IDXGISwapChain1;
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::core::{Error, HSTRING, Interface as _, PWSTR, Result};
@@ -32,7 +31,7 @@ pub enum Order {
 
 /// What it draws into: a new one when the camera is another, or the GPU was lost.
 pub struct Picture {
-    pub swap_chain: IDXGISwapChain1,
+    pub swap_chain: SwapChain,
     pub size: [u32; 2],
     pub mirrored: bool,
 }
@@ -321,7 +320,7 @@ impl Open {
         }
     }
 
-    /// A sample's rows, top first and without gaps. As the sample's `VideoBufferLock`.
+    /// A sample's rows, top first and without gaps, opaque: a camera leaves the fourth byte as it was. As the sample's `VideoBufferLock`.
     fn read(&self, sample: &IMFSample) -> Result<Vec<u8>> {
         let [width, height] = self.size.map(|length| length as usize);
         let row = width * 4;
@@ -363,6 +362,9 @@ impl Open {
                     }
                 }
             }
+        }
+        for pixel in bytes.as_chunks_mut::<4>().0 {
+            pixel[3] = 255;
         }
         Ok(bytes)
     }

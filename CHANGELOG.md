@@ -10,11 +10,11 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 ### Added
 
 - Glass over an inlay (video, camera, web page, map, PDF, controls) bends and blurs what the OS draws there, on iOS,
-  macOS and Android. Pictures of it are taken only while glass lies over it; protected video keeps the fallback
+  macOS, Android, Linux and Windows (not yet run on a PC), and over a video, camera or map on the web. Pictures of it are taken only while glass lies over it; protected video keeps the fallback
   colour. An app's own native view gives its picture with `NativeView::set_picture_for_glass`.
 - `gpui::LiveImage` and `live_image()`: video, camera, 3D and HDR frames that show without drawing the window again, from
   memory (8-bit, or linear half floats tone mapped on the GPU), Core Video buffers, dmabufs or browser elements (fork
-  patches 0214 and 0215; [live-images.md](docs/live-images.md)).
+  patches 0214 to 0216; [live-images.md](docs/live-images.md)).
 
 ### Fixed
 

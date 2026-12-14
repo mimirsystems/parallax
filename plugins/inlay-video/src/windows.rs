@@ -5,7 +5,7 @@
 mod controls;
 mod engine;
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::os::windows::io::{AsRawHandle as _, OwnedHandle};
@@ -17,7 +17,8 @@ use ::windows::core::Result as Com;
 use parallax::gpui::{App, Global, Pixels, Size, Window};
 use parallax_inlay::WireReader;
 use parallax_inlay::{
-    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, ScreenProximity, windows,
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    ScreenProximity, TakePictureForGlass, windows,
 };
 
 use crate::{VideoFit, VideoPlayerCommand, VideoPlayerProps, VideoViewProps};
@@ -79,6 +80,7 @@ pub fn video_view(
         player: RefCell::default(),
         told: Cell::new(false),
         size: Cell::default(),
+        changed: OnceCell::new(),
     }))
 }
 
@@ -113,8 +115,12 @@ impl Player {
             }
             Notice::Drawn => {
                 self.drawn.set(true);
-                self.with_view(|view| view.tell_drawn(self));
+                self.with_view(|view| {
+                    view.tell_drawn(self);
+                    view.changed();
+                });
             }
+            Notice::Moved => self.with_view(View::changed),
             Notice::Playing(playing) => {
                 self.props.borrow_mut().playing = playing;
                 self.name(playing);
@@ -202,6 +208,8 @@ struct View {
     told: Cell<bool>,
     /// Device px.
     size: Cell<[f64; 2]>,
+    /// For the glass over it, once the view is in a window.
+    changed: OnceCell<PictureForGlassChanged>,
 }
 
 impl View {
@@ -239,13 +247,22 @@ impl View {
     }
 
     fn clear(&self) {
+        self.changed();
         if let Err(error) = self.shown.show(None).and_then(|()| self.shown.commit()) {
             log::error!("inlay-video: {error}");
         }
     }
 
+    /// Something else shows here than the video's next picture.
+    fn changed(&self) {
+        if let Some(changed) = self.changed.get() {
+            changed.send();
+        }
+    }
+
     /// Shows `player`'s swap chain, once it has one.
     fn show(&self, player: &Player) {
+        self.changed();
         let shown = (|| {
             let picture = player.picture.borrow();
             let Some(picture) = &*picture else {
@@ -280,6 +297,30 @@ impl View {
 impl InlayImplementedInRust for View {
     fn native_view_pointer(&self) -> Option<NonNull<c_void>> {
         self.shown.pointer()
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        self.changed.set(changed).ok();
+        let this = self.this.clone();
+        Some(Box::new(move |wanted| {
+            let this = this.clone();
+            Box::pin(async move {
+                let (to, picture) = async_channel::bounded(1);
+                {
+                    let view = this.upgrade()?;
+                    let player = view.player.borrow();
+                    let player = player.as_ref().filter(|player| view.has(player))?;
+                    let size = [wanted.width.0, wanted.height.0].map(|side| side.max(1) as u32);
+                    let fit = view.props.borrow().fit;
+                    (player.engine).tell(Change::PictureForGlass(size, fit, to));
+                }
+                let taken = picture.recv().await.ok()?;
+                if taken.again {
+                    this.upgrade()?.changed();
+                }
+                taken.picture
+            })
+        }))
     }
 
     fn apply_props(

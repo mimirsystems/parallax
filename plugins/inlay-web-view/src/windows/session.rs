@@ -29,6 +29,7 @@ use windows::Win32::UI::WindowsAndMessaging::{HCURSOR, SetCursor};
 use windows::core::{Error, HSTRING, IUnknown, Interface as _, PWSTR, Result};
 
 use super::View;
+use super::screencast::Screencast;
 use crate::session::{self, PAGE, SETTINGS};
 use crate::{
     JavascriptResult, JavascriptToEvaluate, WebPageState, WebSessionCommand, WebSessionEvent,
@@ -79,6 +80,8 @@ pub struct Session {
     scripts: RefCell<Vec<HSTRING>>,
     /// WebView2's own user agent, kept once the app sets another: WebView2 takes an empty one for no change.
     agent: RefCell<Option<HSTRING>>,
+    /// The page's pictures for the glass over its view, once there is a page.
+    pub screencast: RefCell<Option<Rc<Screencast>>>,
     /// Which ways the page can scroll under the pointer.
     pub scrollable: ScrollableEdges,
 }
@@ -126,6 +129,7 @@ impl Session {
             focused: Cell::new(false),
             scripts: RefCell::default(),
             agent: RefCell::default(),
+            screencast: RefCell::default(),
             scrollable: ScrollableEdges::default(),
         })
     }
@@ -268,6 +272,14 @@ impl Session {
     fn open(&self, page: Page) -> Result<()> {
         self.listen(&page)?;
         self.set(&page)?;
+        let this = self.this.clone();
+        let pictures = Screencast::new(&page.webview, move || {
+            if let Some(session) = this.upgrade() {
+                session.with_view(View::changed);
+            }
+        })
+        .inspect_err(|error| log::warn!("inlay-web-view: no glass over the page: {error}"));
+        self.screencast.replace(pictures.ok());
         let waited = match self.life.replace(Life::New) {
             Life::Starting(waited) => waited,
             Life::New | Life::Opening(..) | Life::Ready(_) | Life::Failed => Vec::new(),
@@ -738,7 +750,7 @@ impl Session {
     }
 
     /// By address: also true of a view that is being dropped.
-    fn shows(&self, view: &View) -> bool {
+    pub fn shows(&self, view: &View) -> bool {
         let shown = self.shown.borrow();
         shown
             .last()
@@ -749,6 +761,7 @@ impl Session {
     pub fn show(&self, view: &View) {
         self.forget(view);
         self.shown.borrow_mut().push(view.this.clone());
+        view.changed();
         if matches!(*self.life.borrow(), Life::Failed) {
             view.event_sender.view_failed("WebView2 is not running");
             return;

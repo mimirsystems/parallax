@@ -17,6 +17,10 @@ widgets: WinUI controls were considered and dropped (owner, 2026-12-11).
   kind took the event.
 - Work that can wait (Media Foundation, PDFium, MapLibre) has a thread of its own: orders in through a channel, events
   out through the `InlayEventSender`. Dropping the view ends it.
+- **Glass over a view** refracts a copy of what it shows. Camera, PDF and map: `View::picture_for_glass` copies the swap
+  chain's presented buffer into a texture shared with GPUI. Video asks the engine for its frame, which Microsoft documents
+  only for an engine that presents nothing itself: if it refuses, the glass has its fallback colour. Web is DevTools'
+  screencast ([screencast.rs](../plugins/inlay-web-view/src/windows/screencast.rs)), small JPEGs.
 - A lost GPU: GPUI's loss sends `event::GRAPHICS_DEVICE_LOST`, which destroys the view, pooled or not, and the next
   frame makes another. Objects live on: the video's engine and the camera make their own devices again.
 
@@ -69,5 +73,5 @@ widgets: WinUI controls were considered and dropped (owner, 2026-12-11).
   the page around it.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

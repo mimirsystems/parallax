@@ -10,10 +10,12 @@ use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::rc::{Rc, Weak};
 
-use ::windows::core::Interface as _;
-use parallax::gpui::{App, Pixels, Size, Window};
+use parallax::gpui::{App, Bounds, Pixels, Size, Window, point, size};
 use parallax_inlay::WireReader;
-use parallax_inlay::{Error, InlayEventSender, InlayImplementedInRust, LiveInlays, windows};
+use parallax_inlay::{
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    TakePictureForGlass, windows,
+};
 
 use crate::{CameraPreviewProps, CameraSessionCommand, CameraSessionProps};
 use capture::{Capture, Order, Picture};
@@ -118,7 +120,7 @@ impl View {
     /// Shows `camera`'s swap chain, once it has one, which has a picture in it by then.
     fn show(&self, camera: &Camera) {
         let shown = camera.picture.borrow().as_ref().map(|picture| {
-            self.shown.show(Some(&picture.swap_chain.cast()?))?;
+            self.shown.show_swap_chain(&picture.swap_chain)?;
             self.place(camera, picture)?;
             self.shown.commit()
         });
@@ -143,17 +145,22 @@ impl View {
     /// Covers the view with the picture, zoomed about its centre; GPUI's clip crops it. A camera that faces the person
     /// shows them as a mirror does.
     fn place(&self, camera: &Camera, picture: &Picture) -> ::windows::core::Result<()> {
-        let (view, size) = (self.size.get(), picture.size.map(f64::from));
+        let (view, pixels) = (self.size.get(), picture.size.map(f64::from));
         if view.iter().any(|length| *length < 1.) {
             return Ok(());
         }
         let scale =
-            (view[0] / size[0]).max(view[1] / size[1]) * capture::zoom(&camera.props.borrow());
-        let [x, y] = [0, 1].map(|axis| (view[axis] - size[axis] * scale) / 2.);
+            (view[0] / pixels[0]).max(view[1] / pixels[1]) * capture::zoom(&camera.props.borrow());
+        let [x, y] = [0, 1].map(|axis| (view[axis] - pixels[axis] * scale) / 2.);
         let (x, across) = match picture.mirrored {
-            true => (x + size[0] * scale, -scale),
+            true => (x + pixels[0] * scale, -scale),
             false => (x, scale),
         };
+        let shown = [across * pixels[0], scale * pixels[1]];
+        self.shown.part(Bounds::new(
+            point((-x / shown[0]) as f32, (-y / shown[1]) as f32),
+            size((view[0] / shown[0]) as f32, (view[1] / shown[1]) as f32),
+        ));
         self.shown
             .place([x as f32, y as f32], [across as f32, scale as f32])
     }
@@ -162,6 +169,10 @@ impl View {
 impl InlayImplementedInRust for View {
     fn native_view_pointer(&self) -> Option<NonNull<c_void>> {
         self.shown.pointer()
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        Some(self.shown.picture_for_glass(changed))
     }
 
     fn apply_props(

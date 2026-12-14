@@ -7,6 +7,12 @@ What is behind the kinds of [inlay-media.md](inlay-media.md) on the web: Rust on
 the element moves into, with `moveBefore` where the browser has it; elsewhere a moved page loads again and a video
 leaves picture in picture. Without a view the element waits in a hidden `<parallax-parked>`.
 
+**Glass over a view.** The app's glass refracts a video, the camera and a map: the browser copies them to a small
+`<canvas>` (`VideoForGlass`, `DrawnCanvasForGlass` in [web.rs](../plugins/inlay/src/web.rs)), a video at each picture it
+plays, a map right after it draws. The browser lets no page read an `<iframe>`, so over a web page or a PDF the glass
+has its fallback colour. So it does over a video from another site that came without CORS (a warning in the console).
+A map's markers and buttons are page elements over its canvas, and not in its picture.
+
 ## Web
 
 An `<iframe>`: [web.rs](../plugins/inlay-web-view/src/web.rs). **The browser hides another site's page from the app:**
@@ -60,5 +66,5 @@ The browser's viewer in an `<iframe>`: [web.rs](../plugins/inlay-pdf/src/web.rs)
 a viewer gives `loading_failed`; Safari on iOS shows the first page.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

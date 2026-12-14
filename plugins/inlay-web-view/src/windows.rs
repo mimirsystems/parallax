@@ -2,22 +2,24 @@
 //! view the DirectComposition visual on GPUI's own device it renders into, so there is no child window. WebView2 takes
 //! no mouse input of its own there: the view sends it on.
 
+mod screencast;
 mod session;
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::rc::{Rc, Weak};
 
 use ::windows::Win32::Foundation::{HWND, RECT};
 use parallax::gpui::{
-    App, Edges, Modifiers, MouseButton, NativeViewFocusAnswer, NativeViewFocusEntry,
-    NativeViewTabStops, NavigationDirection, Pixels, PlatformInput, Point, ScrollDelta,
-    ScrollTowards, Size, Window,
+    App, BackgroundExecutor, Edges, Modifiers, MouseButton, NativeViewFocusAnswer,
+    NativeViewFocusEntry, NativeViewTabStops, NavigationDirection, Pixels, PlatformInput, Point,
+    ScrollDelta, ScrollTowards, Size, SvgRenderer, Window,
 };
 use parallax_inlay::WireReader;
 use parallax_inlay::{
-    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, ScreenProximity, windows,
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    ScreenProximity, TakePictureForGlass, windows,
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 
@@ -36,8 +38,9 @@ pub fn web_session(
 pub fn web_view(
     event_sender: InlayEventSender,
     window: &mut Window,
-    _: &mut App,
+    cx: &mut App,
 ) -> Result<Rc<dyn InlayImplementedInRust>, Error> {
+    let readers = (cx.background_executor().clone(), cx.svg_renderer());
     let shown = windows::View::new("web_view", &event_sender, window)?;
     let hwnd = windows::hwnd("web_view", window)?;
     Ok(Rc::new_cyclic(|this| View {
@@ -49,6 +52,8 @@ pub fn web_view(
         session: RefCell::default(),
         place: Cell::default(),
         visible: Cell::new(true),
+        changed: OnceCell::new(),
+        readers,
     }))
 }
 
@@ -63,6 +68,10 @@ struct View {
     session: RefCell<Option<Rc<Session>>>,
     place: Cell<Place>,
     visible: Cell<bool>,
+    /// For the glass over it, once the view is in a window.
+    changed: OnceCell<PictureForGlassChanged>,
+    /// What the page's pictures are decoded with.
+    readers: (BackgroundExecutor, SvgRenderer),
 }
 
 #[derive(Clone, Copy, Default)]
@@ -99,6 +108,13 @@ impl View {
         self.props.borrow().transparent_background
     }
 
+    /// The page shows something else.
+    fn changed(&self) {
+        if let Some(changed) = self.changed.get() {
+            changed.send();
+        }
+    }
+
     fn with_session(&self, tell: impl FnOnce(&Session)) {
         let session = self.session.borrow().clone();
         if let Some(session) = session {
@@ -123,6 +139,26 @@ impl View {
 impl InlayImplementedInRust for View {
     fn native_view_pointer(&self) -> Option<NonNull<c_void>> {
         self.shown.pointer()
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        self.changed.set(changed).ok();
+        let this = self.this.clone();
+        Some(Box::new(move |wanted| {
+            let this = this.clone();
+            Box::pin(async move {
+                let (screencast, (background, svg_renderer)) = {
+                    let view = this.upgrade()?;
+                    let session = view.session.borrow().clone()?;
+                    let screencast = session.screencast.borrow().clone();
+                    (
+                        screencast.filter(|_| session.shows(&view))?,
+                        view.readers.clone(),
+                    )
+                };
+                screencast.take(wanted, background, svg_renderer).await
+            })
+        }))
     }
 
     fn apply_props(
