@@ -38,6 +38,15 @@ into scroll events, and the only clue it leaves is the window-wide `last_input_w
   `pointerType == "touch"` as a touch), so they read as `Mouse`. Fixing that needs a device field on mouse events,
   which means ~95 struct literals across every backend. That is why 0003 is a per-dispatch query, not a field.
 
+## Which finger (patch 0213)
+
+`Window::current_touch_id() -> Option<TouchId>` is the finger behind the event being dispatched, set and put back with
+the pointer source: the touch itself, or a press, click, long press (also when its timer fires), touch drag, pinch or
+scroll made from one, up to the last step of the fling it left. A scroll by several fingers names the one that started
+it; a pinch, the one that moved, came or left. It is `None` for a mouse, a key, render and after the event returns. A
+widget that keeps state for a press compares it, so a second finger can't end the first one's
+([0213-gestures-for-every-finger.patch](../patches/0213-gestures-for-every-finger.patch)).
+
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

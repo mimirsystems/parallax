@@ -1,0 +1,364 @@
+Which finger an event comes from.
+
+What (gpui core): `Window::current_touch_id`, the id of the touch whose event is being dispatched, or whose press, click,
+long press, touch drag, pinch or scroll it is, to the last step of the fling it left. It sits beside `pointer_source`
+(patch 0003) and is set, saved and put back with it, as one value (`EventSource`). The recognizer names each gesture's
+touch where it named only its device.
+
+Why a patch: a widget that keeps state for a press or a drag needs to tell two fingers apart, and the gesture events
+have no id. A field on them would break apps that build them (docs/api-stability.md).
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
+index d3589f4..648e7e7 100644
+--- a/gpui/src/gestures.rs
++++ b/gpui/src/gestures.rs
+@@ -798,9 +798,25 @@ struct CompletedTap {
+ /// time — each tick evaluates it and emits the increment — so a stalled
+ /// frame simply resumes further along the same curve. The fling ends on the
+ /// first tick its simulation is done at, as Flutter's ballistic scroll does.
++/// The touch a gesture was recognized from. It can be gone by then, as a fling's is.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) struct TouchSource {
++    pub(crate) id: TouchId,
++    pub(crate) device: PointerDevice,
++}
++
++impl From<&TouchEvent> for TouchSource {
++    fn from(event: &TouchEvent) -> Self {
++        Self {
++            id: event.id,
++            device: event.device,
++        }
++    }
++}
++
+ struct Momentum {
+-    /// The device of the touch that flung.
+-    device: PointerDevice,
++    /// The touch that flung.
++    touch: TouchSource,
+     /// Where the pan started; synthesized scroll events keep hit-testing
+     /// there so momentum stays with the container the gesture began on.
+     position: Point<Pixels>,
+@@ -856,17 +872,17 @@ impl TouchGestureRecognizer {
+         event: &TouchEvent,
+         now: Instant,
+         target: TapTarget,
+-    ) -> SmallVec<[(PointerDevice, RecognizedTouchGesture); 2]> {
++    ) -> SmallVec<[(TouchSource, RecognizedTouchGesture); 2]> {
+         let flung_by = match event.phase {
+-            TouchPhase::Started => self.momentum.as_ref().map(|momentum| momentum.device),
++            TouchPhase::Started => self.momentum.as_ref().map(|momentum| momentum.touch),
+             TouchPhase::Moved | TouchPhase::Ended | TouchPhase::Cancelled => None,
+         };
+         let mut gestures = self.handle_event_at(event, now, target).into_iter();
+         // A touch that catches a fling closes the fling's scroll first.
+-        let fling_end = flung_by.and_then(|device| Some((device, gestures.next()?)));
++        let fling_end = flung_by.and_then(|touch| Some((touch, gestures.next()?)));
+         fling_end
+             .into_iter()
+-            .chain(gestures.map(|gesture| (event.device, gesture)))
++            .chain(gestures.map(|gesture| (TouchSource::from(event), gesture)))
+             .collect()
+     }
+ 
+@@ -1195,7 +1211,10 @@ impl TouchGestureRecognizer {
+                                 0.
+                             };
+                             self.momentum = Some(Momentum {
+-                                device: touch.device,
++                                touch: TouchSource {
++                                    id: touch.id,
++                                    device: touch.device,
++                                },
+                                 position: touch.start_position,
+                                 direction,
+                                 simulation,
+@@ -1262,7 +1281,7 @@ impl TouchGestureRecognizer {
+     pub(crate) fn pending_long_press(
+         &self,
+         now: Instant,
+-    ) -> Option<(TouchId, PointerDevice, Duration)> {
++    ) -> Option<(TouchSource, Duration)> {
+         let TouchGestureState::Pending {
+             touch,
+             deadline,
+@@ -1274,8 +1293,10 @@ impl TouchGestureRecognizer {
+             return None;
+         };
+         Some((
+-            touch.id,
+-            touch.device,
++            TouchSource {
++                id: touch.id,
++                device: touch.device,
++            },
+             deadline.saturating_duration_since(now),
+         ))
+     }
+@@ -1424,9 +1445,9 @@ impl TouchGestureRecognizer {
+     pub(crate) fn tick_momentum(
+         &mut self,
+         now: Instant,
+-    ) -> Option<(PointerDevice, RecognizedTouchGesture)> {
+-        let device = self.momentum.as_ref()?.device;
+-        Some((device, self.tick_momentum_at(now)?))
++    ) -> Option<(TouchSource, RecognizedTouchGesture)> {
++        let touch = self.momentum.as_ref()?.touch;
++        Some((touch, self.tick_momentum_at(now)?))
+     }
+ 
+     fn tick_momentum_at(&mut self, now: Instant) -> Option<RecognizedTouchGesture> {
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index f10b537..5113bf2 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -34,7 +34,7 @@ use crate::{
+ };
+ use crate::gestures::{
+     BackGestureSource, NativeViewTouches, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
+-    TouchGestureRecognizer,
++    TouchGestureRecognizer, TouchSource,
+ };
+ use crate::interactive::{
+     PinchEvent, PointerDevice, PointerSource, TouchEvent, TouchId, TouchPhase,
+@@ -1733,8 +1733,7 @@ pub struct Window {
+     /// Whether the app takes back presses ([`Window::set_framework_handles_back`]).
+     framework_handles_back: FrameworkHandlesBack,
+     touch_prediction_enabled: bool,
+-    /// `Some` only while a pointer event is being dispatched.
+-    pointer_source: Option<PointerSource>,
++    event_source: EventSource,
+     /// Where each touch in progress goes, decided when it started.
+     touch_routes: FxHashMap<TouchId, TouchRoute>,
+     /// The touches shared with a native view, each from its start to its end.
+@@ -2112,6 +2111,28 @@ enum TouchRoute {
+     Claimed(GlobalElementId),
+ }
+ 
++/// What the event being dispatched came from. Only a dispatch sets it, and puts back what it found.
++#[derive(Clone, Copy, Default)]
++struct EventSource {
++    /// `None` for an event without a pointer.
++    pointer: Option<PointerSource>,
++    /// `None` for an event no touch made.
++    touch: Option<TouchId>,
++}
++
++impl EventSource {
++    /// A gesture's, synthesized from `touch`.
++    fn recognized(touch: TouchSource) -> Self {
++        Self {
++            pointer: Some(PointerSource {
++                device: touch.device,
++                synthesized: true,
++            }),
++            touch: Some(touch.id),
++        }
++    }
++}
++
+ /// The pointer behind each platform input: one arm per variant, so a new
+ /// variant must pick its row. Keys, and a back gesture driven by a key,
+ /// carry no pointer. Gestures the core recognizes from touches are not
+@@ -3076,7 +3097,7 @@ impl Window {
+             vertical_scroll_room: Default::default(),
+             framework_handles_back: FrameworkHandlesBack::default(),
+             touch_prediction_enabled: true,
+-            pointer_source: None,
++            event_source: EventSource::default(),
+             touch_routes: FxHashMap::default(),
+             native_view_touches: NativeViewTouches::default(),
+             wheel_scroll: WheelScrollOwner::default(),
+@@ -4666,7 +4687,16 @@ impl Window {
+     /// recognized from a touch; `None` at any other time (during key events,
+     /// render, or after the event returns).
+     pub fn pointer_source(&self) -> Option<PointerSource> {
+-        self.pointer_source
++        self.event_source.pointer
++    }
++
++    /// The finger (or pen) whose event is being dispatched: a touch itself, or
++    /// a press, click, long press, touch drag, pinch or scroll made from one,
++    /// up to the last step of the fling it left. `None` at any other time. A
++    /// scroll by several fingers names the one that started it; a pinch, the
++    /// one that moved, came or left.
++    pub fn current_touch_id(&self) -> Option<TouchId> {
++        self.event_source.touch
+     }
+ 
+     /// The current state of the keyboard's capslock
+@@ -7397,7 +7427,13 @@ impl Window {
+         self.default_prevented = false;
+ 
+         // Restored afterwards, so a nested dispatch cannot leave a stale value.
+-        let outer_pointer_source = mem::replace(&mut self.pointer_source, pointer_source(&event));
++        let outer_event_source = mem::replace(
++            &mut self.event_source,
++            EventSource {
++                pointer: pointer_source(&event),
++                touch: event.touch_event().map(|touch| touch.id),
++            },
++        );
+ 
+         let event = match event {
+             // Track the mouse position with our own state, since accessing the platform
+@@ -7542,7 +7578,7 @@ impl Window {
+         // Must run after the move is dispatched: the platform owns the gesture afterwards, so this
+         // is the last chance for drag listeners to see the pointer leave and reset their state.
+         self.promote_external_drag_to_platform(&event, cx);
+-        self.pointer_source = outer_pointer_source;
++        self.event_source = outer_event_source;
+ 
+         let caused_invalidation = self.invalidator.update_count() > update_count_before;
+         if caused_invalidation {
+@@ -7649,12 +7685,12 @@ impl Window {
+             self.touch_gestures.tuning().touch_slop,
+         );
+         for cancelled in &step.won {
+-            for (device, gesture) in self.touch_gestures.handle_event(cancelled, now, None) {
+-                self.dispatch_recognized_touch_gesture(gesture, device, cx);
++            for (touch, gesture) in self.touch_gestures.handle_event(cancelled, now, None) {
++                self.dispatch_recognized_touch_gesture(gesture, touch, cx);
+             }
+         }
+         if let Some((owner, changes)) = step.pinch {
+-            self.dispatch_touch_pinch(owner, changes, event.device, cx);
++            self.dispatch_touch_pinch(owner, changes, event.into(), cx);
+         }
+         if !step.to_recognizer {
+             return;
+@@ -7682,7 +7718,7 @@ impl Window {
+             && holds_scroll
+             && let Some(hold) = self.touch_gestures.hold(event.id)
+         {
+-            recognized_gestures.push((event.device, hold));
++            recognized_gestures.push((TouchSource::from(&event), hold));
+         }
+         if event.phase == crate::TouchPhase::Started
+             && let Some(touch) = self.native_view_touches.get_mut(event.id)
+@@ -7692,7 +7728,7 @@ impl Window {
+         if event.phase == crate::TouchPhase::Started
+             && let Some(touch_drag) = self.touch_gestures.offer_touch_drag(event.id)
+         {
+-            self.dispatch_recognized_touch_gesture(touch_drag, event.device, cx);
++            self.dispatch_recognized_touch_gesture(touch_drag, (&event).into(), cx);
+         }
+         if event.phase == crate::TouchPhase::Started
+             && self
+@@ -7703,9 +7739,9 @@ impl Window {
+             self.long_press_capture = None;
+         }
+         let mut tapped = false;
+-        for (device, gesture) in recognized_gestures {
++        for (touch, gesture) in recognized_gestures {
+             tapped |= matches!(gesture, RecognizedTouchGesture::Tap { .. });
+-            self.dispatch_recognized_touch_gesture(gesture, device, cx);
++            self.dispatch_recognized_touch_gesture(gesture, touch, cx);
+         }
+         if event.phase == crate::TouchPhase::Started {
+             self.schedule_long_press_timer(cx);
+@@ -7732,26 +7768,24 @@ impl Window {
+     fn draw_before_touch_release(&mut self, cx: &mut App) {
+         if self.invalidator.is_dirty() {
+             // Render sees no pointer source, as outside dispatch.
+-            let pointer_source = self.pointer_source.take();
++            let event_source = mem::take(&mut self.event_source);
+             self.draw(cx).clear(cx);
+-            self.pointer_source = pointer_source;
++            self.event_source = event_source;
+         }
+     }
+ 
+     /// Dispatches a touch pinch's events for `owner` to the mouse listeners,
+-    /// synthesized from `device`, each hit-tested at its focal point; the
++    /// synthesized from `touch`, each hit-tested at its focal point; the
+     /// mouse stays where it was.
+     fn dispatch_touch_pinch(
+         &mut self,
+         owner: GlobalElementId,
+         changes: Vec<PinchChange>,
+-        device: PointerDevice,
++        touch: TouchSource,
+         cx: &mut App,
+     ) {
+-        let outer_pointer_source = self.pointer_source.replace(PointerSource {
+-            device,
+-            synthesized: true,
+-        });
++        let outer_event_source =
++            mem::replace(&mut self.event_source, EventSource::recognized(touch));
+         let mouse_position = self.mouse_position;
+         for change in changes {
+             let event = PinchEvent {
+@@ -7767,22 +7801,20 @@ impl Window {
+             self.dispatch_mouse_event(&event, cx);
+         }
+         self.mouse_position = mouse_position;
+-        self.pointer_source = outer_pointer_source;
++        self.event_source = outer_event_source;
+     }
+ 
+-    /// `device` is that of the touch the gesture was recognized from, so a pen
+-    /// and a finger down together each label their own gestures.
++    /// `touch` is the one the gesture was recognized from, so a pen and a
++    /// finger down together each label their own gestures.
+     fn dispatch_recognized_touch_gesture(
+         &mut self,
+         gesture: RecognizedTouchGesture,
+-        device: PointerDevice,
++        touch: TouchSource,
+         cx: &mut App,
+     ) {
+         // Timers (long press, momentum) dispatch outside `dispatch_event`.
+-        let outer_pointer_source = self.pointer_source.replace(PointerSource {
+-            device,
+-            synthesized: true,
+-        });
++        let outer_event_source =
++            mem::replace(&mut self.event_source, EventSource::recognized(touch));
+         match gesture {
+             RecognizedTouchGesture::Scroll(scroll_wheel) => {
+                 self.mouse_position = scroll_wheel.position;
+@@ -7843,12 +7875,12 @@ impl Window {
+         // touch from the scale recognizer too.
+         self.pinch
+             .touch_recognizer_claimed(self.touch_gestures.claim());
+-        self.pointer_source = outer_pointer_source;
++        self.event_source = outer_event_source;
+     }
+ 
+     fn schedule_long_press_timer(&mut self, cx: &mut App) {
+         self.long_press_timer.take();
+-        let Some((touch_id, device, duration)) = self
++        let Some((touch, duration)) = self
+             .touch_gestures
+             .pending_long_press(cx.background_executor().now())
+         else {
+@@ -7858,8 +7890,8 @@ impl Window {
+             cx.background_executor.timer(duration).await;
+             cx.update(move |window, cx| {
+                 window.long_press_timer.take();
+-                if let Some(gesture) = window.touch_gestures.offer_long_press(touch_id) {
+-                    window.dispatch_recognized_touch_gesture(gesture, device, cx);
++                if let Some(gesture) = window.touch_gestures.offer_long_press(touch.id) {
++                    window.dispatch_recognized_touch_gesture(gesture, touch, cx);
+                 }
+             })
+             .with_context(|| {
+@@ -7874,11 +7906,11 @@ impl Window {
+ 
+     fn schedule_touch_momentum_tick(&mut self) {
+         self.on_next_frame(|window, cx| {
+-            if let Some((device, gesture)) = window
++            if let Some((touch, gesture)) = window
+                 .touch_gestures
+                 .tick_momentum(cx.background_executor().now())
+             {
+-                window.dispatch_recognized_touch_gesture(gesture, device, cx);
++                window.dispatch_recognized_touch_gesture(gesture, touch, cx);
+             }
+             if window.touch_gestures.has_momentum() {
+                 window.schedule_touch_momentum_tick();
