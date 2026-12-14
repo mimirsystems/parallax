@@ -4,7 +4,7 @@
 //! Markers kept by id and telling only the person's moves are ported from expo/exact packages/maps/web/index.js
 //! @ dab9715. Copyright (c) 2026 650 Industries, Inc. (Expo). MIT, see third_party/exact/LICENSE.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -13,14 +13,17 @@ use std::rc::{Rc, Weak};
 use js_sys::{JSON, Promise};
 use parallax::gpui::{App, Edges, Hsla, Rgba, SharedString, Window};
 use parallax_inlay::WireReader;
-use parallax_inlay::{Error, InlayEventSender, InlayImplementedInRust, LiveInlays};
+use parallax_inlay::{
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    TakePictureForGlass,
+};
 use serde_json::{Value as Json, json};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Event, HtmlElement};
 
 use crate::{MapCamera, MapCoordinate, MapMarker, MapViewCommand, MapViewEvent, MapViewProps};
-use parallax_inlay::web::{self as dom, Listener};
+use parallax_inlay::web::{self as dom, DrawnCanvasForGlass, Listener};
 
 #[wasm_bindgen]
 extern "C" {
@@ -69,6 +72,7 @@ pub fn map_view(
         markers: RefCell::default(),
         person: RefCell::default(),
         on: RefCell::default(),
+        glass: OnceCell::new(),
     });
     let this = Rc::downgrade(&view);
     spawn_local(async move {
@@ -140,6 +144,8 @@ struct View {
     person: RefCell<Option<Person>>,
     /// What the map calls, kept for as long as it may.
     on: RefCell<Vec<Call>>,
+    /// Its pictures for the glass over it, once the view is in a window.
+    glass: OnceCell<Rc<DrawnCanvasForGlass>>,
 }
 
 #[derive(Default)]
@@ -180,7 +186,7 @@ type Call = Closure<dyn Fn(JsValue)>;
 type Does = fn(&View, JsValue);
 
 /// What the map's events do. Extend with a row per event.
-const EVENTS: [(&str, Does); 5] = [
+const EVENTS: [(&str, Does); 6] = [
     ("moveend", View::moved),
     ("click", |view, event| {
         if let Some(at) = place(&dom::get(&event, "lngLat")) {
@@ -190,6 +196,12 @@ const EVENTS: [(&str, Does); 5] = [
     ("style.load", |view, _| {
         view.turn(Map::Styled);
         view.draw();
+    }),
+    ("render", |view, _| {
+        let canvas = view.call("getCanvas", &[]).map(JsValue::dyn_into);
+        if let (Some(glass), Some(Ok(canvas))) = (view.glass.get(), canvas) {
+            glass.drawn(&canvas);
+        }
     }),
     // Everything in sight is there.
     ("load", |view, _| view.event_sender.first_frame_drawn()),
@@ -601,6 +613,22 @@ fn css(color: Hsla) -> String {
 impl InlayImplementedInRust for View {
     fn native_view_pointer(&self) -> Option<NonNull<c_void>> {
         dom::pointer(&self.place)
+    }
+
+    /// The markers are elements of the page over the map's canvas, which the pictures don't have.
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        let glass = self.glass.get_or_init(|| DrawnCanvasForGlass::new(changed));
+        let (this, glass) = (self.this.clone(), glass.clone());
+        Some(Box::new(move |wanted| {
+            let (this, glass) = (this.clone(), glass.clone());
+            Box::pin(async move {
+                let view = this.upgrade()?;
+                view.map()?;
+                glass
+                    .take(wanted, || drop(view.call("triggerRepaint", &[])))
+                    .await
+            })
+        }))
     }
 
     fn apply_props(&self, mask: u64, from: &mut WireReader, _: &LiveInlays) -> Option<()> {

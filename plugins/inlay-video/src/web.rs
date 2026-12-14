@@ -5,7 +5,7 @@
 //! packages/expo-video/src/{VideoPlayer,VideoView}.web.tsx @ 0252412. Copyright (c) 2015-present 650 Industries, Inc.
 //! (aka Expo). MIT, see third_party/expo/LICENSE.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::rc::{Rc, Weak};
@@ -14,7 +14,8 @@ use js_sys::{Object, Promise};
 use parallax::gpui::{App, Window};
 use parallax_inlay::WireReader;
 use parallax_inlay::{
-    Error, InlayEventSender, InlayId, InlayImplementedInRust, LiveInlays, ScreenProximity,
+    Error, InlayEventSender, InlayId, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    ScreenProximity, TakePictureForGlass,
 };
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -25,7 +26,7 @@ use crate::{
     VideoSize, VideoViewCommand, VideoViewEvent, VideoViewProps, VideoViewWithControlsEvent,
     VideoViewWithControlsProps,
 };
-use parallax_inlay::web::{self as dom, Listener};
+use parallax_inlay::web::{self as dom, Listener, ObjectFit, VideoForGlass};
 
 /// `readyState` from which the frame at the current time is there.
 const HAVE_CURRENT_DATA: u16 = 2;
@@ -268,6 +269,7 @@ impl Player {
             self.video.set_src(&props.media_address);
         }
         self.video.load();
+        self.with_view(View::changed);
         if !props.http_headers.is_empty() {
             log::warn!("inlay-video: a browser sends no headers of the app's with a video");
         }
@@ -373,6 +375,13 @@ impl Props {
         })
     }
 
+    fn fit(&self) -> VideoFit {
+        match self {
+            Self::Picture(props) => props.fit,
+            Self::Controls(props) => props.fit,
+        }
+    }
+
     fn player(&self) -> InlayId {
         match self {
             Self::Picture(props) => props.player,
@@ -388,6 +397,8 @@ struct View {
     place: HtmlElement,
     props: RefCell<Props>,
     player: RefCell<Option<Rc<Player>>>,
+    /// For the glass over it, once the view is in a window.
+    changed: OnceCell<PictureForGlassChanged>,
 }
 
 impl View {
@@ -403,6 +414,7 @@ impl View {
             place,
             props: RefCell::new(props),
             player: RefCell::default(),
+            changed: OnceCell::new(),
         }))
     }
 
@@ -430,11 +442,11 @@ impl View {
     }
 
     fn dress(&self, player: &Player) {
-        let (fit, auto) = match &*self.props.borrow() {
-            Props::Picture(props) => (props.fit, props.auto_picture_in_picture),
-            Props::Controls(props) => (props.fit, false),
+        let auto = match &*self.props.borrow() {
+            Props::Picture(props) => props.auto_picture_in_picture,
+            Props::Controls(_) => false,
         };
-        let fit = match fit {
+        let fit = match self.props.borrow().fit() {
             VideoFit::Contain => "contain",
             VideoFit::Cover => "cover",
             VideoFit::Fill => "fill",
@@ -442,21 +454,32 @@ impl View {
         player.video.style().set_property("object-fit", fit).ok();
         // Safari's; other browsers have nothing that starts it without the person.
         dom::set(&player.video, "autoPictureInPicture", &auto.into());
+        self.changed();
+    }
+
+    /// Something else shows here than the video's next picture.
+    fn changed(&self) {
+        if let Some(changed) = self.changed.get() {
+            changed.send();
+        }
+    }
+
+    /// Whether the player's element is here: the last view made has it.
+    fn has(&self, player: &Player) -> bool {
+        let views = player.views.borrow();
+        views.last().is_some_and(|last| last.ptr_eq(&self.this))
     }
 
     fn leave(&self) {
         let Some(player) = self.player.take() else {
             return;
         };
-        let had = player
-            .views
-            .borrow()
-            .last()
-            .is_some_and(|last| last.ptr_eq(&self.this));
+        let had = self.has(&player);
         player
             .views
             .borrow_mut()
             .retain(|view| !view.ptr_eq(&self.this));
+        self.changed();
         if !had {
             return;
         }
@@ -468,6 +491,7 @@ impl View {
     }
 
     fn drawn(&self) {
+        self.changed();
         self.event_sender.first_frame_drawn();
     }
 
@@ -487,6 +511,24 @@ impl View {
 impl InlayImplementedInRust for View {
     fn native_view_pointer(&self) -> Option<NonNull<c_void>> {
         dom::pointer(&self.place)
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        self.changed.set(changed.clone()).ok();
+        let (this, glass) = (self.this.clone(), VideoForGlass::new(changed));
+        let take = move |view: Rc<Self>, wanted| {
+            let player = (view.player.borrow().clone()).filter(|player| view.has(player))?;
+            let fit = match view.props.borrow().fit() {
+                VideoFit::Contain => ObjectFit::Contain,
+                VideoFit::Cover => ObjectFit::Cover,
+                VideoFit::Fill => ObjectFit::Fill,
+            };
+            glass.take(&player.video, fit, false, wanted)
+        };
+        Some(Box::new(move |wanted| {
+            let picture = this.upgrade().and_then(|view| take(view, wanted));
+            Box::pin(std::future::ready(picture))
+        }))
     }
 
     fn apply_props(

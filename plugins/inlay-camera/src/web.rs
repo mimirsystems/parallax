@@ -6,7 +6,7 @@
 //! useWebCameraStream,useWebBarcodeScanner}.ts @ 0252412. Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
 //! MIT, see third_party/expo/LICENSE.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr::NonNull;
@@ -15,7 +15,10 @@ use std::rc::{Rc, Weak};
 use js_sys::{Array, Function, Object, Promise, Reflect};
 use parallax::gpui::{App, Window};
 use parallax_inlay::WireReader;
-use parallax_inlay::{Error, InlayEventSender, InlayImplementedInRust, LiveInlays};
+use parallax_inlay::{
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    TakePictureForGlass,
+};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
@@ -27,7 +30,7 @@ use crate::{
     BarcodeFormat, CameraFacing, CameraPreviewProps, CameraSessionCommand, CameraSessionEvent,
     CameraSessionProps, ScannedBarcode,
 };
-use parallax_inlay::web::{self as dom, Listener};
+use parallax_inlay::web::{self as dom, Listener, ObjectFit, VideoForGlass};
 
 /// The spec's formats → BarcodeDetector's.
 const FORMATS: [(BarcodeFormat, &str); 8] = [
@@ -89,6 +92,7 @@ pub fn camera_session(
             video,
             props: RefCell::default(),
             life: RefCell::new(Life::Off),
+            mirrored: Cell::new(false),
             turn: Cell::new(0),
             looks: Cell::new(0),
             views: RefCell::default(),
@@ -107,6 +111,7 @@ pub fn camera_preview(
         event_sender,
         place,
         camera: RefCell::default(),
+        changed: OnceCell::new(),
     }))
 }
 
@@ -116,6 +121,8 @@ struct Camera {
     video: HtmlVideoElement,
     props: RefCell<CameraSessionProps>,
     life: RefCell<Life>,
+    /// People expect a mirror of themselves.
+    mirrored: Cell<bool>,
     /// Counts what was asked of the browser: a stream that comes for an older turn is ended.
     turn: Cell<u32>,
     /// Counts the scans: an older one ends.
@@ -199,9 +206,10 @@ impl Camera {
 
     fn show(&self, stream: &MediaStream, light: Light) -> Result<(), JsValue> {
         self.video.set_src_object(Some(stream));
-        // People expect a mirror of themselves; a computer's camera doesn't say which way it looks, and faces them.
+        // A computer's camera doesn't say which way it looks, and faces people.
         let settings: JsValue = light.0.get_settings().into();
         let away = dom::get(&settings, "facingMode").as_string().as_deref() == Some("environment");
+        self.mirrored.set(!away);
         let mirror = if away { "" } else { "scaleX(-1)" };
         self.video.style().set_property("transform", mirror)?;
         let this = self.this.clone();
@@ -437,6 +445,8 @@ struct View {
     /// The box; the camera's `<video>` is its one child while this view has it.
     place: HtmlElement,
     camera: RefCell<Option<Rc<Camera>>>,
+    /// For the glass over it, once the view is in a window.
+    changed: OnceCell<PictureForGlassChanged>,
 }
 
 impl View {
@@ -450,22 +460,33 @@ impl View {
     }
 
     fn drawn(&self) {
+        self.changed();
         self.event_sender.first_frame_drawn();
+    }
+
+    /// Something else shows here than the camera's next picture.
+    fn changed(&self) {
+        if let Some(changed) = self.changed.get() {
+            changed.send();
+        }
+    }
+
+    /// Whether the camera's element is here: the last preview made has it.
+    fn has(&self, camera: &Camera) -> bool {
+        let views = camera.views.borrow();
+        views.last().is_some_and(|last| last.ptr_eq(&self.this))
     }
 
     fn leave(&self) {
         let Some(camera) = self.camera.take() else {
             return;
         };
-        let had = camera
-            .views
-            .borrow()
-            .last()
-            .is_some_and(|last| last.ptr_eq(&self.this));
+        let had = self.has(&camera);
         camera
             .views
             .borrow_mut()
             .retain(|view| !view.ptr_eq(&self.this));
+        self.changed();
         if !had {
             return;
         }
@@ -483,6 +504,20 @@ impl View {
 impl InlayImplementedInRust for View {
     fn native_view_pointer(&self) -> Option<NonNull<c_void>> {
         dom::pointer(&self.place)
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        self.changed.set(changed.clone()).ok();
+        let (this, glass) = (self.this.clone(), VideoForGlass::new(changed));
+        let take = move |view: Rc<Self>, wanted| {
+            let camera = (view.camera.borrow().clone()).filter(|camera| view.has(camera))?;
+            let mirrored = camera.mirrored.get();
+            glass.take(&camera.video, ObjectFit::Cover, mirrored, wanted)
+        };
+        Some(Box::new(move |wanted| {
+            let picture = this.upgrade().and_then(|view| take(view, wanted));
+            Box::pin(std::future::ready(picture))
+        }))
     }
 
     fn apply_props(
