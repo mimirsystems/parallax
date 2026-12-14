@@ -1204,7 +1204,11 @@ fn list_body<S: ListOwner>(
                 .with_sizing_behavior(ListSizingBehavior::Infer)
                 .w_full()
                 .min_h_0()
-                .max_h(max_height),
+                .max_h(max_height)
+                // The sheet takes a drag past the top, as from its own body (dialog.rs).
+                .when(surface == OverlaySurface::Sheet, |this| {
+                    this.overscroll(gpui::overscroll::Overscroll::None)
+                }),
         );
     let list = div()
         .relative()

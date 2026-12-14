@@ -31,6 +31,7 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0208](../patches/0208-web-native-view-shared-input.patch) | Web: a DOM element shares the wheel and a finger's drags with GPUI's page around it (needs 0197, 0206, 0207) ([native-view-web-input.md](native-view-web-input.md)) |
 | [0210](../patches/0210-native-view-gesture-owner.patch) | A gesture shared with a native view has one owner, however many fingers join it: two undecided fingers are the view's pinch, and an extra finger never flips a decided gesture; the touch keeps the view it started on ([native-view-shared-input.md](native-view-shared-input.md#touches-a-view-shares-with-gpui)) |
 | [0211](../patches/0211-repeated-flings-speed-up.patch) | iOS: quick flings in a row speed up as `UIScrollView`'s do (it replaced 0209) ([scroll-physics.md](scroll-physics.md#repeated-flings)) |
+| [0212](../patches/0212-lists-overscroll.patch) | `list` and `uniform_list` overscroll as `div` scroll containers do, and one of several nested scroll views moves with a pan ([overscroll-lists.md](overscroll-lists.md)) |
 | [0213](../patches/0213-gestures-for-every-finger.patch) | `Window::current_touch_id`: which finger an event, or a gesture made from one, comes from ([pointer-source.md](pointer-source.md#which-finger-patch-0213)) |
 
 ---

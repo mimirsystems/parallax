@@ -61,22 +61,20 @@ parallax::set_gesture_tuning(cx, tuning);
 
 - GPUI has no scale transform for every primitive, so the stretch moves children but does not resize them; a
   container with one child stretches only by moving it.
-- `uniform_list` (it starts with `.overscroll(Overscroll::None)`) and `list` stop hard: their visible range
-  assumes an in-range offset.
 - A trackpad's platform momentum that outlasts the axis's own fling scrolls on, clamped (GPUI's scroll events
   carry no momentum phase).
-- Nested containers each overscroll on their own axes; a pan reaches every container under its start (upstream
-  routing), so same-axis nesting moves both. `OverscrollIndicatorNotification` has no receiver (every indicator
-  shows). The glow tracks the pan's start across the axis (scroll events carry the start position).
+- `OverscrollIndicatorNotification` has no receiver (every indicator shows). The glow tracks the pan's start across the
+  axis (scroll events carry the start position).
+
+`list`, `uniform_list` and nested scroll views: [overscroll-lists.md](overscroll-lists.md).
 
 ## Tests
 
 `overscroll::scroll_position::tests::touch_overscroll_follows_flutter`: one row per behaviour, replaying a touch,
 wheel or trackpad trace ([gesture-recognizers.md](gesture-recognizers.md#trace-format)) through the test platform
 with `gpui::play_trace`, a frame every 16 ms, and checking the offsets, the stretch (a row's rendered position), the
-painted glows and taps. Run `scripts/patch-test.sh
-touch_overscroll` ([patch-tests.md](patch-tests.md)). To add a behaviour, add a row.
+painted glows and taps. Run `scripts/patch-test.sh touch_overscroll` ([patch-tests.md](patch-tests.md)).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

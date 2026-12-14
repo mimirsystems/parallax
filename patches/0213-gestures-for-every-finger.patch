@@ -11,10 +11,10 @@ for is still there; the gesture events have no id. A field on them would break a
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index d3589f4..648e7e7 100644
+index 5e33be5..4b3727e 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -798,9 +798,25 @@ struct CompletedTap {
+@@ -802,9 +802,25 @@ struct CompletedTap {
  /// time — each tick evaluates it and emits the increment — so a stalled
  /// frame simply resumes further along the same curve. The fling ends on the
  /// first tick its simulation is done at, as Flutter's ballistic scroll does.
@@ -42,7 +42,7 @@ index d3589f4..648e7e7 100644
      /// Where the pan started; synthesized scroll events keep hit-testing
      /// there so momentum stays with the container the gesture began on.
      position: Point<Pixels>,
-@@ -856,17 +872,17 @@ impl TouchGestureRecognizer {
+@@ -862,17 +878,17 @@ impl TouchGestureRecognizer {
          event: &TouchEvent,
          now: Instant,
          target: TapTarget,
@@ -64,7 +64,7 @@ index d3589f4..648e7e7 100644
              .collect()
      }
  
-@@ -1195,7 +1211,10 @@ impl TouchGestureRecognizer {
+@@ -1215,7 +1231,10 @@ impl TouchGestureRecognizer {
                                  0.
                              };
                              self.momentum = Some(Momentum {
@@ -76,7 +76,7 @@ index d3589f4..648e7e7 100644
                                  position: touch.start_position,
                                  direction,
                                  simulation,
-@@ -1262,7 +1281,7 @@ impl TouchGestureRecognizer {
+@@ -1283,7 +1302,7 @@ impl TouchGestureRecognizer {
      pub(crate) fn pending_long_press(
          &self,
          now: Instant,
@@ -85,7 +85,7 @@ index d3589f4..648e7e7 100644
          let TouchGestureState::Pending {
              touch,
              deadline,
-@@ -1274,8 +1293,10 @@ impl TouchGestureRecognizer {
+@@ -1295,8 +1314,10 @@ impl TouchGestureRecognizer {
              return None;
          };
          Some((
@@ -98,7 +98,7 @@ index d3589f4..648e7e7 100644
              deadline.saturating_duration_since(now),
          ))
      }
-@@ -1424,9 +1445,9 @@ impl TouchGestureRecognizer {
+@@ -1458,9 +1479,9 @@ impl TouchGestureRecognizer {
      pub(crate) fn tick_momentum(
          &mut self,
          now: Instant,
@@ -112,7 +112,7 @@ index d3589f4..648e7e7 100644
  
      fn tick_momentum_at(&mut self, now: Instant) -> Option<RecognizedTouchGesture> {
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index f10b537..26ec8e3 100644
+index a6aa52b..5605f12 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
 @@ -34,7 +34,7 @@ use crate::{
@@ -124,7 +124,7 @@ index f10b537..26ec8e3 100644
  };
  use crate::interactive::{
      PinchEvent, PointerDevice, PointerSource, TouchEvent, TouchId, TouchPhase,
-@@ -1733,8 +1733,7 @@ pub struct Window {
+@@ -1736,8 +1736,7 @@ pub struct Window {
      /// Whether the app takes back presses ([`Window::set_framework_handles_back`]).
      framework_handles_back: FrameworkHandlesBack,
      touch_prediction_enabled: bool,
@@ -134,7 +134,7 @@ index f10b537..26ec8e3 100644
      /// Where each touch in progress goes, decided when it started.
      touch_routes: FxHashMap<TouchId, TouchRoute>,
      /// The touches shared with a native view, each from its start to its end.
-@@ -2112,6 +2111,28 @@ enum TouchRoute {
+@@ -2116,6 +2115,28 @@ enum TouchRoute {
      Claimed(GlobalElementId),
  }
  
@@ -163,7 +163,7 @@ index f10b537..26ec8e3 100644
  /// The pointer behind each platform input: one arm per variant, so a new
  /// variant must pick its row. Keys, and a back gesture driven by a key,
  /// carry no pointer. Gestures the core recognizes from touches are not
-@@ -3076,7 +3097,7 @@ impl Window {
+@@ -3080,7 +3101,7 @@ impl Window {
              vertical_scroll_room: Default::default(),
              framework_handles_back: FrameworkHandlesBack::default(),
              touch_prediction_enabled: true,
@@ -172,7 +172,7 @@ index f10b537..26ec8e3 100644
              touch_routes: FxHashMap::default(),
              native_view_touches: NativeViewTouches::default(),
              wheel_scroll: WheelScrollOwner::default(),
-@@ -4666,7 +4687,24 @@ impl Window {
+@@ -4676,7 +4697,24 @@ impl Window {
      /// recognized from a touch; `None` at any other time (during key events,
      /// render, or after the event returns).
      pub fn pointer_source(&self) -> Option<PointerSource> {
@@ -198,7 +198,7 @@ index f10b537..26ec8e3 100644
      }
  
      /// The current state of the keyboard's capslock
-@@ -7397,7 +7435,13 @@ impl Window {
+@@ -7407,7 +7445,13 @@ impl Window {
          self.default_prevented = false;
  
          // Restored afterwards, so a nested dispatch cannot leave a stale value.
@@ -213,7 +213,7 @@ index f10b537..26ec8e3 100644
  
          let event = match event {
              // Track the mouse position with our own state, since accessing the platform
-@@ -7542,7 +7586,7 @@ impl Window {
+@@ -7552,7 +7596,7 @@ impl Window {
          // Must run after the move is dispatched: the platform owns the gesture afterwards, so this
          // is the last chance for drag listeners to see the pointer leave and reset their state.
          self.promote_external_drag_to_platform(&event, cx);
@@ -222,7 +222,7 @@ index f10b537..26ec8e3 100644
  
          let caused_invalidation = self.invalidator.update_count() > update_count_before;
          if caused_invalidation {
-@@ -7649,12 +7693,12 @@ impl Window {
+@@ -7659,12 +7703,12 @@ impl Window {
              self.touch_gestures.tuning().touch_slop,
          );
          for cancelled in &step.won {
@@ -238,7 +238,7 @@ index f10b537..26ec8e3 100644
          }
          if !step.to_recognizer {
              return;
-@@ -7682,7 +7726,7 @@ impl Window {
+@@ -7692,7 +7736,7 @@ impl Window {
              && holds_scroll
              && let Some(hold) = self.touch_gestures.hold(event.id)
          {
@@ -247,7 +247,7 @@ index f10b537..26ec8e3 100644
          }
          if event.phase == crate::TouchPhase::Started
              && let Some(touch) = self.native_view_touches.get_mut(event.id)
-@@ -7692,7 +7736,7 @@ impl Window {
+@@ -7702,7 +7746,7 @@ impl Window {
          if event.phase == crate::TouchPhase::Started
              && let Some(touch_drag) = self.touch_gestures.offer_touch_drag(event.id)
          {
@@ -256,7 +256,7 @@ index f10b537..26ec8e3 100644
          }
          if event.phase == crate::TouchPhase::Started
              && self
-@@ -7703,9 +7747,9 @@ impl Window {
+@@ -7713,9 +7757,9 @@ impl Window {
              self.long_press_capture = None;
          }
          let mut tapped = false;
@@ -268,7 +268,7 @@ index f10b537..26ec8e3 100644
          }
          if event.phase == crate::TouchPhase::Started {
              self.schedule_long_press_timer(cx);
-@@ -7732,26 +7776,24 @@ impl Window {
+@@ -7742,26 +7786,24 @@ impl Window {
      fn draw_before_touch_release(&mut self, cx: &mut App) {
          if self.invalidator.is_dirty() {
              // Render sees no pointer source, as outside dispatch.
@@ -301,7 +301,7 @@ index f10b537..26ec8e3 100644
          let mouse_position = self.mouse_position;
          for change in changes {
              let event = PinchEvent {
-@@ -7767,22 +7809,20 @@ impl Window {
+@@ -7777,22 +7819,20 @@ impl Window {
              self.dispatch_mouse_event(&event, cx);
          }
          self.mouse_position = mouse_position;
@@ -330,7 +330,7 @@ index f10b537..26ec8e3 100644
          match gesture {
              RecognizedTouchGesture::Scroll(scroll_wheel) => {
                  self.mouse_position = scroll_wheel.position;
-@@ -7843,12 +7883,12 @@ impl Window {
+@@ -7853,12 +7893,12 @@ impl Window {
          // touch from the scale recognizer too.
          self.pinch
              .touch_recognizer_claimed(self.touch_gestures.claim());
@@ -345,7 +345,7 @@ index f10b537..26ec8e3 100644
              .touch_gestures
              .pending_long_press(cx.background_executor().now())
          else {
-@@ -7858,8 +7898,8 @@ impl Window {
+@@ -7868,8 +7908,8 @@ impl Window {
              cx.background_executor.timer(duration).await;
              cx.update(move |window, cx| {
                  window.long_press_timer.take();
@@ -356,7 +356,7 @@ index f10b537..26ec8e3 100644
                  }
              })
              .with_context(|| {
-@@ -7874,11 +7914,11 @@ impl Window {
+@@ -7884,11 +7924,11 @@ impl Window {
  
      fn schedule_touch_momentum_tick(&mut self) {
          self.on_next_frame(|window, cx| {

@@ -1,0 +1,1417 @@
+`list` and `uniform_list` overscroll, and one of several nested scroll views moves with a pan.
+
+What (gpui core):
+- `uniform_list` no longer opts out: its offset may be past an edge while the overscroll moves it, and its rows are the
+  edge's, placed that much further (and stretched).
+- `List` gets `overscroll(..)` and the `AxisPosition` of patch 0017. Its offset, an item and a distance into it, stays in
+  range; what goes past an edge is kept beside it (`elements/list/overscroll.rs`). Rows that are not measured count as
+  high as the others on average, Flutter's `_extrapolateMaxScrollOffset` (a port), and `AxisPosition::advance` and
+  `correct` run Flutter's order: move, lay out, correct.
+- `window/scroll_pan.rs`: the scroll views under a pan offer to scroll with it, and one gets it: the innermost with room,
+  else the outermost. Before, a page and the list in it both moved, or the page flung when the list did. Measured with
+  nested `UIScrollView`s.
+
+Why a patch: the rows' places, the offsets and the physics are all private to GPUI's elements.
+
+A view that stops hard (`Overscroll::None`, the default outside iOS, macOS and Android) works as before.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
+index 06d1dd9..4ab6420 100644
+--- a/gpui/src/elements/div.rs
++++ b/gpui/src/elements/div.rs
+@@ -16,8 +16,8 @@
+ //! constructed by combining these two systems into an all-in-one element.
+ 
+ use crate::overscroll::{
+-    AxisDirection, AxisExtents, DragSource, DragStep, GLOW_COLOR, Overscroll, OverscrollPosition,
+-    ScrollInput, stretch_displacement,
++    AxisDirection, AxisExtents, DragStep, Overscroll, OverscrollPosition, ScrollInput,
++    stretch_displacement,
+ };
+ use crate::{
+     Action, AnyDrag, AnyElement, AnyTooltip, AnyView, App, BackGestureEvent, Bounds, ClickEvent,
+@@ -31,7 +31,7 @@ use crate::{
+     Task, TooltipId, TouchClickEvent, TouchEvent, TouchPhase, Visibility, Window,
+     WindowControlArea, point, px, size,
+ };
+-use crate::{ContentMask, Hsla, PathBuilder, rgb};
++use crate::{Along as _, Axis, ScrollerId};
+ use gpui_util::{ResultExt, collections::FxHashMap};
+ use refineable::Refineable;
+ use smallvec::SmallVec;
+@@ -1739,8 +1739,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+     /// What this container does when a touch or trackpad drags or flings it
+     /// past an edge, in place of the window's
+     /// [`GestureTuning::overscroll`](crate::GestureTuning::overscroll);
+-    /// `Overscroll::None` opts it out. A `uniform_list` starts with `None`:
+-    /// its visible range assumes an in-range offset.
++    /// `Overscroll::None` opts it out.
+     fn overscroll(mut self, overscroll: Overscroll) -> Self {
+         self.interactivity().overscroll = Some(overscroll);
+         self
+@@ -2406,21 +2405,8 @@ impl Element for Div {
+                         child.paint(window, cx);
+                     }
+ 
+-                    // Material 2's overscroll glow, over the children.
+-                    let glows = overscroll_position
+-                        .as_ref()
+-                        .map(|position| position.borrow().glow_shapes(bounds));
+-                    for glow in glows.into_iter().flatten() {
+-                        let mut path = PathBuilder::fill();
+-                        path.add_polygon(&glow.outline, true);
+-                        let Ok(path) = path.build() else {
+-                            continue;
+-                        };
+-                        let color = Hsla::from(rgb(GLOW_COLOR)).opacity(glow.opacity);
+-                        window
+-                            .with_content_mask(Some(ContentMask { bounds: glow.clip }), |window| {
+-                                window.paint_path(path, color)
+-                            });
++                    if let Some(position) = &overscroll_position {
++                        position.borrow().paint_glows(bounds, window);
+                     }
+                 },
+             )
+@@ -3920,7 +3906,15 @@ impl Interactivity {
+                 let offset = scroll_offset.clone();
+                 crate::note_vertical_scroll_room(&hitbox, move || (offset.borrow().y, max.y), window);
+             }
++            let scroller = ScrollerId::of(&scroll_offset);
+             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
++                if phase == DispatchPhase::Capture && hitbox.should_handle_scroll(window) {
++                    window.offer_to_scroll(event, scroller, overscroll, |axis| {
++                        let offset = scroll_offset.borrow().along(axis);
++                        (overflow.along(axis) == Overflow::Scroll)
++                            .then(|| (offset, max.along(axis)))
++                    });
++                }
+                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
+                     let mut scroll_offset = scroll_offset.borrow_mut();
+                     let scroll_offset = &mut *scroll_offset;
+@@ -3967,64 +3961,47 @@ impl Interactivity {
+                         .as_ref()
+                         .filter(|_| overscroll != Overscroll::None);
+                     let now = cx.background_executor().now();
++                    let pan_scrolls = window.pan_scrolls(scroller);
+                     let input = overscrolling.map(|position| {
+                         let input = position.borrow().scroll_input(
+                             event.source,
+                             event.touch_phase,
+                             event.delta.precise(),
++                            pan_scrolls,
+                         );
+                         (position, input)
+                     });
+                     if let Some((position, input @ (ScrollInput::Touch | ScrollInput::Trackpad))) =
+                         input
+                     {
+-                        let velocity = window.touch_fling_velocity(cx);
+-                        let pan = event.position - hitbox.origin;
+                         let OverscrollPosition { x, y } = &mut *position.borrow_mut();
+                         let axes = [
+-                            (
+-                                x,
+-                                overflow.x,
+-                                delta_x,
+-                                velocity.x,
+-                                pan.y,
+-                                AxisDirection::Right,
+-                            ),
+-                            (
+-                                y,
+-                                overflow.y,
+-                                delta_y,
+-                                velocity.y,
+-                                pan.x,
+-                                AxisDirection::Down,
+-                            ),
++                            (x, Axis::Horizontal, delta_x, AxisDirection::Right),
++                            (y, Axis::Vertical, delta_y, AxisDirection::Down),
+                         ];
+                         let offsets = [&mut scroll_offset.x, &mut scroll_offset.y];
+-                        for ((axis, overflow, delta, velocity, cross, direction), offset) in
++                        for ((position, axis, delta, direction), offset) in
+                             axes.into_iter().zip(offsets)
+                         {
+-                            if overflow != Overflow::Scroll {
++                            if overflow.along(axis) != Overflow::Scroll {
+                                 continue;
+                             }
+-                            let source = if input == ScrollInput::Touch {
+-                                DragSource::Touch {
+-                                    velocity: f64::from(velocity),
+-                                }
+-                            } else {
+-                                DragSource::Trackpad
+-                            };
+-                            let step = DragStep {
+-                                phase: event.touch_phase,
+-                                delta: delta.to_f64(),
+-                                source,
+-                                cross_axis_offset: cross.to_f64(),
+-                            };
+-                            axis.handle_drag(step, offset, &tuning, overscroll, direction, now);
++                            let step = DragStep::new(
++                                event,
++                                input,
++                                axis,
++                                delta,
++                                hitbox.origin,
++                                pan_scrolls,
++                                window,
++                                cx,
++                            );
++                            position.handle_drag(step, offset, &tuning, overscroll, direction, now);
+                         }
+                         // The stretch can change without the offset.
+                         cx.notify(current_view);
+-                    } else if let Some((_, ScrollInput::Momentum)) = input {
+-                        // The axes fling themselves.
++                    } else if let Some((_, ScrollInput::Momentum | ScrollInput::OfAnother)) = input {
++                        // The axes fling themselves, or another container moves.
+                     } else {
+                         // A wheel stops a drag or fling and never overscrolls,
+                         // as in Flutter.
+diff --git a/gpui/src/elements/list.rs b/gpui/src/elements/list.rs
+index 79cab3f..8267bb3 100644
+--- a/gpui/src/elements/list.rs
++++ b/gpui/src/elements/list.rs
+@@ -10,13 +10,18 @@
+ use crate::{
+     Along as _, AnyElement, App, AvailableSpace, Axis, Bounds, ContentMask, DispatchPhase, Edges,
+     Element, EntityId, FocusHandle, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId,
+-    Overflow, Pixels, Point, ScrollDelta, ScrollEvent, Size, Style, StyleRefinement, Styled,
++    Overflow, Pixels, Point, ScrollDelta, ScrollEvent, ScrollerId, Size, Style, StyleRefinement, Styled,
+     TouchEvent, TouchPhase, Window, point, px, size,
+ };
+ use refineable::Refineable as _;
+ use std::{cell::RefCell, collections::VecDeque, ops::Range, rc::Rc};
+ use sum_tree::{Bias, SumTree};
+ 
++use crate::overscroll::{Overscroll, ScrollInput};
++
++mod overscroll;
++use overscroll::ListOverscroll;
++
+ type RenderItemFn = dyn FnMut(usize, &mut Window, &mut App) -> AnyElement + 'static;
+ 
+ /// Construct a new list element
+@@ -30,6 +35,7 @@ pub fn list(
+         style: StyleRefinement::default(),
+         sizing_behavior: ListSizingBehavior::default(),
+         a11y: ListA11y::default(),
++        overscroll: None,
+     }
+ }
+ 
+@@ -40,6 +46,8 @@ pub struct List {
+     style: StyleRefinement,
+     sizing_behavior: ListSizingBehavior,
+     a11y: ListA11y,
++    /// `None` takes the window's gesture tuning.
++    overscroll: Option<Overscroll>,
+ }
+ 
+ /// What a list shows assistive technology: with an id and a role it gets a node that reports its scroll position
+@@ -58,6 +66,13 @@ impl List {
+         self
+     }
+ 
++    /// What the list does when a touch or a trackpad drags or flings it past its edge, instead of the window's
++    /// [`GestureTuning::overscroll`](crate::GestureTuning::overscroll); [`Overscroll::None`] opts out.
++    pub fn overscroll(mut self, overscroll: Overscroll) -> Self {
++        self.overscroll = Some(overscroll);
++        self
++    }
++
+     /// Give the list an element id, which (with a [`role`](Self::role)) puts it in the accessibility tree.
+     pub fn id(mut self, id: impl Into<crate::ElementId>) -> Self {
+         self.a11y.id = Some(id.into());
+@@ -100,6 +115,7 @@ struct StateInner {
+     measuring_behavior: ListMeasuringBehavior,
+     item_measurement_ready: Option<Box<dyn Fn(usize, &App) -> bool>>,
+     follow_state: FollowState,
++    overscroll: ListOverscroll,
+ }
+ 
+ #[derive(Clone, Copy)]
+@@ -114,6 +130,8 @@ struct ScrollAnchor {
+ enum PendingScroll {
+     Absolute(Pixels),
+     Proportional(f32),
++    /// This far above the item's end, for one that scrolls in from above.
++    FromEnd(Pixels),
+ }
+ 
+ enum ScrollAnchorMode {
+@@ -320,7 +338,7 @@ struct ListItemSummary {
+     count: usize,
+     height: Pixels,
+     has_focus_handles: bool,
+-    has_unknown_height: bool,
++    unknown_heights: usize,
+ }
+ 
+ #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+@@ -350,6 +368,7 @@ impl ListState {
+             measuring_behavior: ListMeasuringBehavior::default(),
+             item_measurement_ready: None,
+             follow_state: FollowState::default(),
++            overscroll: ListOverscroll::default(),
+         })))
+     }
+ 
+@@ -410,7 +429,7 @@ impl ListState {
+         let mut state = self.0.borrow_mut();
+         state.reset = true;
+         state.measuring_behavior.reset();
+-        state.set_scroll_anchor(None);
++        state.scroll_by_app(None);
+         state.scrollbar_drag_start_height = None;
+         state.items = Self::unmeasured_items(count, size_hint);
+     }
+@@ -496,7 +515,7 @@ impl ListState {
+         let state = self.0.borrow();
+         let bounds = state.last_layout_bounds?;
+         let summary = state.items.summary();
+-        if summary.has_unknown_height {
++        if summary.unknown_heights > 0 {
+             return None;
+         }
+         let padding = state.last_padding.unwrap_or_default();
+@@ -595,7 +614,7 @@ impl ListState {
+             offset_in_item: new_pixel_offset - cursor.start().height,
+         };
+         drop(cursor);
+-        state.set_scroll_anchor(Some(scroll_top));
++        state.scroll_by_app(Some(scroll_top));
+     }
+ 
+     /// Scroll the list to the very end (past the last item).
+@@ -607,7 +626,7 @@ impl ListState {
+     pub fn scroll_to_end(&self) {
+         let state = &mut *self.0.borrow_mut();
+         let item_count = state.items.summary().count;
+-        state.set_scroll_anchor(Some(ListOffset {
++        state.scroll_by_app(Some(ListOffset {
+             item_ix: item_count,
+             offset_in_item: px(0.),
+         }));
+@@ -631,7 +650,7 @@ impl ListState {
+                 state.follow_state = FollowState::Tail { is_following: true };
+                 if matches!(mode, FollowMode::Tail) {
+                     let item_count = state.items.summary().count;
+-                    state.set_scroll_anchor(Some(ListOffset {
++                    state.scroll_by_app(Some(ListOffset {
+                         item_ix: item_count,
+                         offset_in_item: px(0.),
+                     }));
+@@ -688,7 +707,7 @@ impl ListState {
+             state.follow_state.stop_following();
+         }
+ 
+-        state.set_scroll_anchor(Some(scroll_top));
++        state.scroll_by_app(Some(scroll_top));
+     }
+ 
+     /// Scroll the list to the given item, such that the item is fully visible.
+@@ -720,7 +739,7 @@ impl ListState {
+             }
+         }
+ 
+-        state.set_scroll_anchor(Some(scroll_top));
++        state.scroll_by_app(Some(scroll_top));
+     }
+ 
+     /// Get the bounds for the given item in window coordinates, if it's
+@@ -745,6 +764,7 @@ impl ListState {
+             && cursor.start().count == ix
+         {
+             let top = bounds.top() + cursor.start().height - scroll_top;
++            let top = top + state.overscroll.row_displacement(top, size.height, bounds);
+             return Some(Bounds::from_corners(
+                 point(bounds.left() + padding.left, top),
+                 point(bounds.right() - padding.right, top + size.height),
+@@ -922,6 +942,21 @@ impl StateInner {
+             self.follow_state.stop_following();
+         }
+ 
++        self.report_scrolled(scroll_top, height, window, cx);
++        cx.notify(current_view);
++        let [old, new] = [old_scroll_top, new_scroll_top].map(|top| point(px(0.), -top));
++        let max = point(px(0.), scroll_max);
++        window.note_scroll_container_moved(old, new, max);
++        super::reveal::moved_within(event_delta, old, new, max)
++    }
++
++    fn report_scrolled(
++        &mut self,
++        scroll_top: &ListOffset,
++        height: Pixels,
++        window: &mut Window,
++        cx: &mut App,
++    ) {
+         if let Some(handler) = self.scroll_handler.as_mut() {
+             let visible_range = Self::visible_range(&self.items, height, scroll_top);
+             handler(
+@@ -938,12 +973,6 @@ impl StateInner {
+                 cx,
+             );
+         }
+-
+-        cx.notify(current_view);
+-        let [old, new] = [old_scroll_top, new_scroll_top].map(|top| point(px(0.), -top));
+-        let max = point(px(0.), scroll_max);
+-        window.note_scroll_container_moved(old, new, max);
+-        super::reveal::moved_within(event_delta, old, new, max)
+     }
+ 
+     fn logical_scroll_top(&self) -> ListOffset {
+@@ -990,6 +1019,12 @@ impl StateInner {
+         self.scroll_anchor.is_some_and(|anchor| anchor.provisional)
+     }
+ 
++    /// A scroll that is not the list's axis's, which it stops ([`ListOverscroll`]).
++    fn scroll_by_app(&mut self, position: Option<ListOffset>) {
++        self.set_scroll_anchor(position);
++        self.overscroll.scrolled_by_app();
++    }
++
+     fn set_scroll_anchor(&mut self, position: Option<ListOffset>) {
+         let Some(position) = position else {
+             self.scroll_anchor = None;
+@@ -1000,7 +1035,7 @@ impl StateInner {
+             .and_then(|anchor| anchor.pending)
+             .filter(|_| position.item_ix < self.items.summary().count)
+             .and_then(|pending| match (pending, self.is_provisional()) {
+-                (PendingScroll::Absolute(_), _) | (_, true) => {
++                (PendingScroll::Absolute(_) | PendingScroll::FromEnd(_), _) | (_, true) => {
+                     Some(PendingScroll::Absolute(position.offset_in_item))
+                 }
+                 (PendingScroll::Proportional(_), false) => {
+@@ -1131,6 +1166,9 @@ impl StateInner {
+                     scroll_top.offset_in_item = match pending {
+                         PendingScroll::Absolute(offset) => offset.min(element_size.height),
+                         PendingScroll::Proportional(fraction) => element_size.height * fraction,
++                        PendingScroll::FromEnd(distance) => {
++                            (element_size.height - distance).max(px(0.))
++                        }
+                     };
+                     anchor.position = scroll_top;
+                 }
+@@ -1328,8 +1366,11 @@ impl StateInner {
+                 let mut item_origin = bounds.origin + Point::new(padding.left, padding.top);
+                 item_origin.y -= layout_response.scroll_top.offset_in_item;
+                 for item in &mut layout_response.item_layouts {
++                    let displaced =
++                        (self.overscroll).row_displacement(item_origin.y, item.size.height, bounds);
++                    let placed_at = item_origin + point(px(0.), displaced);
+                     window.with_content_mask(Some(ContentMask { bounds }), |window| {
+-                        item.element.prepaint_at(item_origin, window, cx);
++                        item.element.prepaint_at(placed_at, window, cx);
+                     });
+ 
+                     if let Some(autoscroll_bounds) = window.take_autoscroll()
+@@ -1337,7 +1378,7 @@ impl StateInner {
+                     {
+                         if autoscroll_bounds.top() < bounds.top() {
+                             let mut item_ix = item.index;
+-                            let mut offset_in_item = autoscroll_bounds.top() - item_origin.y;
++                            let mut offset_in_item = autoscroll_bounds.top() - placed_at.y;
+ 
+                             // The requested top can sit above this item's own
+                             // top. Walk into earlier items so the offset stays
+@@ -1373,7 +1414,7 @@ impl StateInner {
+                             let mut height = bounds.size.height - padding.top - padding.bottom;
+ 
+                             // Account for the height of the element down until the autoscroll bottom.
+-                            height -= autoscroll_bounds.bottom() - item_origin.y;
++                            height -= autoscroll_bounds.bottom() - placed_at.y;
+ 
+                             // Keep decreasing the scroll top until we fill all the available space.
+                             while height > Pixels::ZERO {
+@@ -1434,7 +1475,7 @@ impl StateInner {
+         if dragged_to_end && matches!(self.follow_state, FollowState::Tail { .. }) {
+             self.follow_state = FollowState::Tail { is_following: true };
+             let item_count = self.items.summary().count;
+-            self.set_scroll_anchor(Some(ListOffset {
++            self.scroll_by_app(Some(ListOffset {
+                 item_ix: item_count,
+                 offset_in_item: px(0.),
+             }));
+@@ -1444,9 +1485,9 @@ impl StateInner {
+         self.follow_state.stop_following();
+ 
+         if self.alignment == ListAlignment::Bottom && new_scroll_top == scroll_max {
+-            self.set_scroll_anchor(None);
++            self.scroll_by_app(None);
+         } else {
+-            self.set_scroll_anchor(Some(self.list_offset_at_y(new_scroll_top)));
++            self.scroll_by_app(Some(self.list_offset_at_y(new_scroll_top)));
+         }
+     }
+ }
+@@ -1612,6 +1653,11 @@ impl Element for List {
+             state.measuring_behavior.reset();
+         }
+ 
++        let tuning = window.gesture_tuning();
++        let overscroll = self.overscroll.unwrap_or(tuning.overscroll);
++        let now = cx.background_executor().now();
++        state.settle_overscroll(overscroll, now);
++
+         let mut autoscroll = true;
+         let layout = loop {
+             match state.prepaint_items(
+@@ -1624,7 +1670,8 @@ impl Element for List {
+             ) {
+                 Ok(layout) => break layout,
+                 Err(autoscroll_request) => {
+-                    state.set_scroll_anchor(Some(autoscroll_request));
++                    state.scroll_by_app(Some(autoscroll_request));
++                    state.settle_overscroll(overscroll, now);
+                     autoscroll = false;
+                 }
+             }
+@@ -1632,7 +1679,14 @@ impl Element for List {
+ 
+         state.last_layout_bounds = Some(bounds);
+         state.last_padding = Some(padding);
++        if overscroll != Overscroll::None {
++            state.correct_overscroll(bounds, &tuning, window.scale_factor(), now);
++            if state.overscroll.past_edge != px(0.) {
++                window.end_fling_streak();
++            }
++        }
+         drop(state_ref);
++        self.state.animate_overscroll(window.current_view(), window);
+         if let Some(id) = id {
+             let scale = window.scale_factor();
+             window.a11y.report_scroll(
+@@ -1675,12 +1729,17 @@ impl Element for List {
+         // horizontal drag competing in a row can win
+         // (`Window::scroll_container_under_touch`).
+         let hitbox = prepaint.hitbox.clone();
++        let scroller = ScrollerId::of(&self.state.0);
++        let touched = self.state.clone();
+         window.on_mouse_event(move |event: &TouchEvent, phase, window, _| {
+             if phase == DispatchPhase::Bubble
+                 && event.phase == TouchPhase::Started
+                 && hitbox.is_hovered(window)
+             {
+                 window.leave_touch_to_gestures(event.id);
++                if touched.0.borrow().overscroll.position.holds_touch() {
++                    window.hold_scroll(event.id);
++                }
+                 window.scroll_container_under_touch(event.id, false, true);
+             }
+         });
+@@ -1693,8 +1752,40 @@ impl Element for List {
+             },
+             window,
+         );
++        let overscroll = self.overscroll;
+         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
++            if phase == DispatchPhase::Capture && hitbox_id.should_handle_scroll(window) {
++                window.offer_to_scroll(event, scroller, overscroll, |axis| {
++                    let state = list_state.0.borrow();
++                    let (scrolled, max) = state.estimated_scroll();
++                    let offset = state.overscroll.past_edge - scrolled;
++                    (axis == Axis::Vertical).then_some((offset, max))
++                });
++            }
+             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
++                let overscroll = overscroll.unwrap_or(window.gesture_tuning().overscroll);
++                if overscroll != Overscroll::None {
++                    let mut state = list_state.0.borrow_mut();
++                    let input = state.overscroll.position.scroll_input(
++                        event.source,
++                        event.touch_phase,
++                        event.delta.precise(),
++                        window.pan_scrolls(scroller),
++                    );
++                    match input {
++                        ScrollInput::Touch | ScrollInput::Trackpad => {
++                            let moved = state.drag(event, input, overscroll, scroller, window, cx);
++                            cx.notify(current_view);
++                            if moved {
++                                cx.stop_propagation();
++                            }
++                            return;
++                        }
++                        // The list flings itself, or another container moves.
++                        ScrollInput::Momentum | ScrollInput::OfAnother => return,
++                        ScrollInput::Wheel => state.overscroll.scrolled_by_app(),
++                    }
++                }
+                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
+                 let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
+                 let moved = list_state.0.borrow_mut().scroll(
+@@ -1716,6 +1807,7 @@ impl Element for List {
+             for item in &mut prepaint.layout.item_layouts {
+                 item.element.paint(window, cx);
+             }
++            self.state.0.borrow().overscroll.position.paint_glows(bounds, window);
+         });
+     }
+ }
+@@ -1749,7 +1841,7 @@ impl sum_tree::Item for ListItem {
+                     px(0.)
+                 },
+                 has_focus_handles: focus_handle.is_some(),
+-                has_unknown_height: size_hint.is_none(),
++                unknown_heights: usize::from(size_hint.is_none()),
+             },
+             ListItem::Measured {
+                 size, focus_handle, ..
+@@ -1757,7 +1849,7 @@ impl sum_tree::Item for ListItem {
+                 count: 1,
+                 height: size.height,
+                 has_focus_handles: focus_handle.is_some(),
+-                has_unknown_height: false,
++                unknown_heights: 0,
+             },
+         }
+     }
+@@ -1772,7 +1864,7 @@ impl sum_tree::ContextLessSummary for ListItemSummary {
+         self.count += summary.count;
+         self.height += summary.height;
+         self.has_focus_handles |= summary.has_focus_handles;
+-        self.has_unknown_height |= summary.has_unknown_height;
++        self.unknown_heights += summary.unknown_heights;
+     }
+ }
+ 
+diff --git a/gpui/src/elements/list/overscroll.rs b/gpui/src/elements/list/overscroll.rs
+new file mode 100644
+index 0000000..f1aef94
+--- /dev/null
++++ b/gpui/src/elements/list/overscroll.rs
+@@ -0,0 +1,256 @@
++// Ported from flutter/flutter packages/flutter/lib/src/widgets/sliver.dart (`_extrapolateMaxScrollOffset`) @ 3.50.1
++// (ae9b586f34a8443573f82ef57c3bf914a908cbf7). Copyright 2014 The Flutter Authors. BSD-3-Clause, see
++// third_party/flutter/LICENSE.
++//! How a list goes past its edges. Its axis is a scroll container's (`overscroll/scroll_position.rs`); this maps that
++//! axis's pixels to the list's items. The list's own offset, an item and a distance into it, stays in range, and what
++//! the axis goes past an edge is kept beside it and moves the rows where they are placed.
++//!
++//! Rows are measured as they come near. One that was not counts as high as the measured ones are on average, so the
++//! axis has a whole list to fling through; what a layout measures then corrects the axis, which moves nothing on
++//! screen. Flutter's order: the axis moves before the layout, the layout corrects it.
++
++use super::*;
++use crate::overscroll::{
++    AxisDirection, AxisExtents, DragStep, Overscroll, OverscrollPosition, ScrollInput,
++    stretch_displacement,
++};
++use crate::{GestureTuning, ScrollerId};
++use gpui_scheduler::Instant;
++use std::mem;
++
++/// What a list's overscroll keeps between frames.
++#[derive(Default)]
++pub(super) struct ListOverscroll {
++    /// Its vertical axis moves the list.
++    pub(super) position: OverscrollPosition,
++    /// Where that axis is: GPUI's scroll offset, which is negative as the list scrolls on.
++    offset: Pixels,
++    /// How far the rows are moved past an edge: down at the list's start, up (negative) at its end.
++    pub(super) past_edge: Pixels,
++    /// When the axis moved last.
++    moved_at: Option<Instant>,
++    /// Whether the list was scrolled by other means since: that stops the axis where it was put.
++    scrolled_by_app: bool,
++}
++
++impl ListOverscroll {
++    pub(super) fn scrolled_by_app(&mut self) {
++        self.scrolled_by_app = true;
++    }
++
++    /// How far a row of `height` at `top`, where the layout puts it in the list at `bounds`, is moved.
++    pub(super) fn row_displacement(
++        &self,
++        top: Pixels,
++        height: Pixels,
++        bounds: Bounds<Pixels>,
++    ) -> Pixels {
++        let stretch = stretch_displacement(
++            self.position.y.stretch_strength(),
++            (top + height / 2.).to_f64(),
++            bounds.top().to_f64(),
++            bounds.bottom().to_f64(),
++        );
++        self.past_edge + px(stretch as f32)
++    }
++}
++
++/// A distance from the list's first row, where a row of unknown height counts as `row` high.
++struct EstimatedHeight {
++    distance: Pixels,
++    row: Pixels,
++}
++
++impl ListItemSummary {
++    fn estimated_height(&self, row: Pixels) -> Pixels {
++        self.height + row * self.unknown_heights
++    }
++}
++
++impl sum_tree::SeekTarget<'_, ListItemSummary, ListItemSummary> for EstimatedHeight {
++    fn cmp(&self, other: &ListItemSummary, _: ()) -> std::cmp::Ordering {
++        Ord::cmp(&self.distance, &other.estimated_height(self.row))
++    }
++}
++
++impl StateInner {
++    /// How high a row counts that was not measured: the measured ones' average.
++    fn estimated_row_height(&self) -> Pixels {
++        let summary = self.items.summary();
++        match summary.count - summary.unknown_heights {
++            0 => px(0.),
++            measured => summary.height / measured as f32,
++        }
++    }
++
++    /// How far the list is scrolled, in range, and how far it can be.
++    pub(super) fn estimated_scroll(&self) -> (Pixels, Pixels) {
++        let row = self.estimated_row_height();
++        let padding = self.last_padding.unwrap_or_default();
++        let viewport = self.last_layout_bounds.unwrap_or_default().size.height;
++        let content = self.items.summary().estimated_height(row) + padding.top + padding.bottom;
++        let max = (content - viewport).max(px(0.));
++        let top = self.logical_scroll_top();
++        let (start, ..) =
++            (self.items).find::<ListItemSummary, _>((), &Count(top.item_ix), Bias::Right);
++        let scrolled = start.estimated_height(row) + top.offset_in_item;
++        (scrolled.clamp(px(0.), max), max)
++    }
++
++    /// The axis's offset: its own while it moves the list, else what the list is at.
++    fn axis_offset(&mut self, now: Instant) -> Pixels {
++        let at_list = -self.estimated_scroll().0;
++        if mem::take(&mut self.overscroll.scrolled_by_app) {
++            // Flutter's `jumpTo`: what moved it stops there.
++            self.overscroll.past_edge = px(0.);
++            self.overscroll.position.y.stop(at_list, now);
++        }
++        if self.overscroll.position.y.is_moving() {
++            self.overscroll.offset
++        } else {
++            at_list + self.overscroll.past_edge
++        }
++    }
++
++    /// Puts the list where the axis went. Whether that moved its rows within its range.
++    fn follow_axis(&mut self, offset: Pixels, now: Instant) -> bool {
++        let (old, max) = self.estimated_scroll();
++        let new = (-offset).clamp(px(0.), max);
++        self.overscroll.offset = offset;
++        self.overscroll.past_edge = offset + new;
++        self.overscroll.moved_at = Some(now);
++        if new == old {
++            return false;
++        }
++        if self.alignment == ListAlignment::Bottom && new == max {
++            self.set_scroll_anchor(None);
++            return true;
++        }
++        let row = self.estimated_row_height();
++        let distance = EstimatedHeight { distance: new, row };
++        let (start, end, item) = (self.items).find::<ListItemSummary, _>((), &distance, Bias::Right);
++        // A row that comes in from above is measured only now: the one under it stays where it is.
++        let enters_unmeasured = new < old && item.is_some_and(|item| item.size().is_none());
++        let from_end = PendingScroll::FromEnd(end.estimated_height(row) - new);
++        self.set_scroll_anchor(Some(ListOffset {
++            item_ix: start.count,
++            offset_in_item: new - start.estimated_height(row),
++        }));
++        if enters_unmeasured && let Some(anchor) = &mut self.scroll_anchor {
++            anchor.pending = Some(from_end);
++        }
++        true
++    }
++
++    /// A touch's or a trackpad's step over a list at `origin`. Whether it moved the list within its range.
++    pub(super) fn drag(
++        &mut self,
++        event: &ScrollEvent,
++        input: ScrollInput,
++        overscroll: Overscroll,
++        scroller: ScrollerId,
++        window: &mut Window,
++        cx: &mut App,
++    ) -> bool {
++        // As for a wheel: no row is measured after a reset.
++        let Some(bounds) = self.last_layout_bounds.filter(|_| !self.reset) else {
++            return false;
++        };
++        let delta = event.delta.pixel_delta(px(20.));
++        let step = DragStep::new(
++            event,
++            input,
++            Axis::Vertical,
++            delta.y,
++            bounds.origin,
++            window.pan_scrolls(scroller),
++            window,
++            cx,
++        );
++        if step.delta > 0. {
++            self.follow_state.stop_following();
++        }
++        let now = cx.background_executor().now();
++        let (old, max) = self.estimated_scroll();
++        let mut offset = self.axis_offset(now);
++        let tuning = window.gesture_tuning();
++        let direction = AxisDirection::Down;
++        (self.overscroll.position.y).handle_drag(
++            step,
++            &mut offset,
++            &tuning,
++            overscroll,
++            direction,
++            now,
++        );
++        if self.follow_axis(offset, now) {
++            self.report_scrolled(&self.logical_scroll_top(), bounds.size.height, window, cx);
++        }
++        let [old, new, max] = [-old, -self.estimated_scroll().0, max].map(|y| point(px(0.), y));
++        window.note_scroll_container_moved(old, new, max);
++        crate::elements::reveal::moved_within(delta, old, new, max)
++    }
++
++    /// A frame of a fling, a spring back or an indicator, before the layout.
++    fn animate(&mut self, window: &mut Window, cx: &mut App) {
++        let Some(bounds) = self.last_layout_bounds else {
++            return;
++        };
++        let now = cx.background_executor().now();
++        let mut offset = self.axis_offset(now);
++        let physics = window.gesture_tuning().scroll_physics;
++        self.overscroll
++            .position
++            .y
++            .advance(&mut offset, physics, now);
++        if self.follow_axis(offset, now) {
++            self.report_scrolled(&self.logical_scroll_top(), bounds.size.height, window, cx);
++        }
++    }
++
++    /// Before the rows are placed: a list scrolled by other means, or one that doesn't overscroll, is where it is put.
++    pub(super) fn settle_overscroll(&mut self, overscroll: Overscroll, now: Instant) {
++        match overscroll {
++            Overscroll::None => self.overscroll = ListOverscroll::default(),
++            Overscroll::Bounce | Overscroll::Stretch | Overscroll::Glow => {
++                self.axis_offset(now);
++            }
++        }
++    }
++
++    /// After a layout at `bounds`: the axis goes on in what it measured.
++    pub(super) fn correct_overscroll(
++        &mut self,
++        bounds: Bounds<Pixels>,
++        tuning: &GestureTuning,
++        scale: f32,
++        now: Instant,
++    ) {
++        let (scrolled, max) = self.estimated_scroll();
++        let mut offset = self.overscroll.past_edge - scrolled;
++        let extents = AxisExtents {
++            max_scroll_extent: max.to_f64(),
++            viewport: bounds.size.height.to_f64(),
++            cross_extent: bounds.size.width.to_f64(),
++            scale: f64::from(scale),
++        };
++        let moved_at = self.overscroll.moved_at.unwrap_or(now);
++        let physics = tuning.scroll_physics;
++        (self.overscroll.position.y).correct(extents, &mut offset, physics, moved_at);
++        self.overscroll.offset = offset;
++    }
++}
++
++impl ListState {
++    /// While its axis animates, moves the list in each next frame and draws `view` again.
++    pub(super) fn animate_overscroll(&self, view: EntityId, window: &mut Window) {
++        if !self.0.borrow().overscroll.position.y.is_animating() {
++            return;
++        }
++        let list = self.clone();
++        window.on_next_frame(move |window, cx| {
++            list.0.borrow_mut().animate(window, cx);
++            cx.notify(view);
++        });
++    }
++}
+diff --git a/gpui/src/elements/uniform_list.rs b/gpui/src/elements/uniform_list.rs
+index 50ce941..ee2f414 100644
+--- a/gpui/src/elements/uniform_list.rs
++++ b/gpui/src/elements/uniform_list.rs
+@@ -7,13 +7,14 @@
+ use crate::{
+     AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, Entity,
+     GlobalElementId, Hitbox, InspectorElementId, InteractiveElement, Interactivity, IntoElement,
+-    IsZero, LayoutId, ListSizingBehavior, Overflow, Pixels, Point, ScrollHandle, Size,
+-    StyleRefinement, Styled, Window, point, px, size,
++    LayoutId, ListSizingBehavior, Overflow, Pixels, Point, ScrollHandle, Size, StyleRefinement,
++    Styled, Window, point, px, size,
+ };
+ use smallvec::SmallVec;
+ use std::{cell::RefCell, cmp, ops::Range, rc::Rc};
+ 
+ use super::ListHorizontalSizingBehavior;
++use crate::overscroll::stretch_displacement;
+ 
+ /// uniform_list provides lazy rendering for a set of items that are of uniform height.
+ /// When rendered into a container with overflow-y: hidden and a fixed (or max) height,
+@@ -46,9 +47,6 @@ where
+         interactivity: Interactivity {
+             element_id: Some(id),
+             base_style: Box::new(base_style),
+-            // Its visible range assumes an in-range offset: a hard stop
+-            // (`StatefulInteractiveElement::overscroll`).
+-            overscroll: Some(crate::overscroll::Overscroll::None),
+             ..Interactivity::new()
+         },
+         scroll_handle: None,
+@@ -393,6 +391,7 @@ impl Element for UniformList {
+             handle.deferred_scroll_to_item.take()
+         });
+ 
++        let overscroll_position = self.interactivity.overscroll_position.clone();
+         self.interactivity.prepaint(
+             global_id,
+             inspector_id,
+@@ -411,22 +410,6 @@ impl Element for UniformList {
+                 if self.item_count > 0 {
+                     let content_height = item_height * self.item_count;
+ 
+-                    let is_scrolled_vertically = !scroll_offset.y.is_zero();
+-                    let max_scroll_offset = padded_bounds.size.height - content_height;
+-
+-                    if is_scrolled_vertically && scroll_offset.y < max_scroll_offset {
+-                        shared_scroll_offset.borrow_mut().y = max_scroll_offset;
+-                        scroll_offset.y = max_scroll_offset;
+-                    }
+-
+-                    let content_width = content_size.width + padding.left + padding.right;
+-                    let is_scrolled_horizontally =
+-                        can_scroll_horizontally && !scroll_offset.x.is_zero();
+-                    if is_scrolled_horizontally && content_width <= padded_bounds.size.width {
+-                        shared_scroll_offset.borrow_mut().x = Pixels::ZERO;
+-                        scroll_offset.x = Pixels::ZERO;
+-                    }
+-
+                     if let Some(DeferredScrollToItem {
+                         mut item_index,
+                         mut strategy,
+@@ -485,6 +468,18 @@ impl Element for UniformList {
+                         scroll_offset = *updated_scroll_offset
+                     }
+ 
++                    // The container leaves the offset past an edge only while its overscroll moves it. The rows to
++                    // show are the ones at the edge, placed that much further.
++                    let max_scroll_offset =
++                        Point::from(content_size - padded_bounds.size).max(&Point::default());
++                    let placed_offset = scroll_offset;
++                    scroll_offset = scroll_offset
++                        .max(&-max_scroll_offset)
++                        .min(&Point::default());
++                    let past_edge = placed_offset - scroll_offset;
++                    let stretch = (overscroll_position.as_ref())
++                        .map_or(0., |position| position.borrow().y.stretch_strength());
++
+                     let scroll_top = -scroll_offset.y.to_f64();
+                     let item_height_f64 = item_height.to_f64();
+                     let first_visible_element_ix =
+@@ -512,7 +507,15 @@ impl Element for UniformList {
+                         for (mut item, ix) in items.into_iter().zip(visible_range.clone()) {
+                             let item_top = item_height_f64 * ix as f64 - scroll_top;
+                             let item_origin = padded_bounds.origin
+-                                + point(scroll_offset.x, Pixels::from(item_top));
++                                + point(scroll_offset.x, Pixels::from(item_top))
++                                + past_edge;
++                            let stretched = stretch_displacement(
++                                stretch,
++                                (item_origin.y + item_height / 2.).to_f64(),
++                                bounds.top().to_f64(),
++                                bounds.bottom().to_f64(),
++                            );
++                            let item_origin = item_origin + point(px(0.), px(stretched as f32));
+ 
+                             let available_width = if can_scroll_horizontally {
+                                 padded_bounds.size.width + scroll_offset.x.abs()
+@@ -545,7 +548,7 @@ impl Element for UniformList {
+                                 AvailableSpace::Definite(bounds.size.height),
+                             );
+                             decoration.layout_as_root(available_space, window, cx);
+-                            decoration.prepaint_at(bounds.origin, window, cx);
++                            decoration.prepaint_at(bounds.origin + past_edge, window, cx);
+                             frame_state.decorations.push(decoration);
+                         }
+                     });
+@@ -566,6 +569,7 @@ impl Element for UniformList {
+         window: &mut Window,
+         cx: &mut App,
+     ) {
++        let overscroll_position = self.interactivity.overscroll_position.clone();
+         self.interactivity.paint(
+             global_id,
+             inspector_id,
+@@ -580,6 +584,9 @@ impl Element for UniformList {
+                 for decoration in &mut request_layout.decorations {
+                     decoration.paint(window, cx);
+                 }
++                if let Some(position) = &overscroll_position {
++                    position.borrow().paint_glows(bounds, window);
++                }
+             },
+         )
+     }
+diff --git a/gpui/src/overscroll.rs b/gpui/src/overscroll.rs
+index 8e6c1bd..6cfd1f2 100644
+--- a/gpui/src/overscroll.rs
++++ b/gpui/src/overscroll.rs
+@@ -9,6 +9,5 @@ mod scroll_position;
+ pub use overscroll_indicator::*;
+ pub use scroll_position::Overscroll;
+ pub(crate) use scroll_position::{
+-    AxisExtents, DragSource, DragStep, GLOW_COLOR, OverscrollPosition, ScrollInput,
+-    stretch_displacement,
++    AxisExtents, DragStep, OverscrollPosition, ScrollInput, stretch_displacement,
+ };
+diff --git a/gpui/src/overscroll/scroll_position.rs b/gpui/src/overscroll/scroll_position.rs
+index fc41b71..e8a9541 100644
+--- a/gpui/src/overscroll/scroll_position.rs
++++ b/gpui/src/overscroll/scroll_position.rs
+@@ -13,6 +13,8 @@
+ // Flutter's `pixels` negated, and a touch or trackpad scroll's delta is Flutter's drag delta. A hold is a drag from
+ // the first pixel (the touch recognizer's `Caught` touch), so `HoldScrollActivity` is the drag's start.
+ 
++use std::mem;
++
+ use gpui_scheduler::Instant;
+ 
+ use super::{
+@@ -22,8 +24,8 @@ use super::{
+ use crate::gestures::VelocityTracker;
+ use crate::physics::{Simulation, precisionErrorTolerance};
+ use crate::{
+-    Bounds, GestureTuning, Pixels, Point, ScrollMetrics, ScrollPhysics, ScrollSource, TouchPhase,
+-    point, px,
++    Along as _, App, Axis, Bounds, ContentMask, GestureTuning, Hsla, PathBuilder, Pixels, Point,
++    ScrollEvent, ScrollMetrics, ScrollPhysics, ScrollSource, TouchPhase, Window, point, px, rgb,
+ };
+ 
+ /// What a scroll container does past its edge when a touch or trackpad drags or flings it there. The physics
+@@ -119,6 +121,40 @@ pub(crate) struct DragStep {
+     pub cross_axis_offset: f64,
+ }
+ 
++impl DragStep {
++    /// What `event`, taken as `input` (a touch or a trackpad), tells the axis of a container at `origin` that it would
++    /// move by `delta`. One whose pan moves another container ([`Window::pan_scrolls`]) ends here: a container that
++    /// held still for it springs back.
++    pub(crate) fn new(
++        event: &ScrollEvent,
++        input: ScrollInput,
++        axis: Axis,
++        delta: Pixels,
++        origin: Point<Pixels>,
++        pan_scrolls: bool,
++        window: &Window,
++        cx: &App,
++    ) -> Self {
++        let (phase, delta) = if pan_scrolls {
++            (event.touch_phase, delta.to_f64())
++        } else {
++            (TouchPhase::Cancelled, 0.0)
++        };
++        Self {
++            phase,
++            delta,
++            source: if input == ScrollInput::Touch {
++                DragSource::Touch {
++                    velocity: f64::from(window.touch_fling_velocity(cx).along(axis)),
++                }
++            } else {
++                DragSource::Trackpad
++            },
++            cross_axis_offset: (event.position - origin).along(axis.invert()).to_f64(),
++        }
++    }
++}
++
+ /// How a container takes a scroll event.
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ pub(crate) enum ScrollInput {
+@@ -129,6 +165,8 @@ pub(crate) enum ScrollInput {
+     /// The platform's momentum after a trackpad pan: ignored, the axes fling themselves (Flutter's macOS embedder
+     /// skips momentum events, "the framework will generate scroll momentum").
+     Momentum,
++    /// A trackpad pan, or its momentum, that moves another container ([`Window::pan_scrolls`]): ignored.
++    OfAnother,
+     /// A wheel: it stops a drag or fling and moves within the extents (Flutter's `PointerScrollEvent`).
+     Wheel,
+ }
+@@ -145,6 +183,53 @@ impl AxisPosition {
+     ) {
+         let mut pixels = -offset.to_f64();
+         self.follow_jump(*offset, pixels, physics, now);
++        self.apply_new_dimensions(extents, pixels, false, physics, now);
++        self.tick(&mut pixels, physics, now);
++        self.write(offset, pixels);
++    }
++
++    /// For content measured while it is laid out (a `List`), in Flutter's order: this moves the axis before the
++    /// layout, by the last one's extents, and [`Self::correct`] follows it.
++    pub(crate) fn advance(&mut self, offset: &mut Pixels, physics: ScrollPhysics, now: Instant) {
++        let mut pixels = -offset.to_f64();
++        self.tick(&mut pixels, physics, now);
++        self.write(offset, pixels);
++    }
++
++    /// The layout's new extents, and `offset`, where what it measured put the content it showed (Flutter's
++    /// `correctBy`): that moves nothing on screen, and a fling goes on from there. `now` is when the axis last moved.
++    /// A difference that is only rounding keeps what the axis had, or a spring would start again every frame.
++    pub(crate) fn correct(
++        &mut self,
++        extents: AxisExtents,
++        offset: &mut Pixels,
++        physics: ScrollPhysics,
++        now: Instant,
++    ) {
++        let same = |old: f64, new: f64| (old - new).abs() < 0.125;
++        let in_place = same(self.written.to_f64(), offset.to_f64());
++        if in_place
++            && self.metrics.is_some_and(|old| {
++                same(old.max_scroll_extent, extents.max_scroll_extent)
++                    && same(old.viewport_dimension, extents.viewport)
++            })
++        {
++            *offset = self.written;
++            return;
++        }
++        self.written = *offset;
++        self.apply_new_dimensions(extents, -offset.to_f64(), !in_place, physics, now);
++    }
++
++    /// `applyNewDimensions`: other extents, or a corrected position, restart the activity's ballistic.
++    fn apply_new_dimensions(
++        &mut self,
++        extents: AxisExtents,
++        pixels: f64,
++        corrected: bool,
++        physics: ScrollPhysics,
++        now: Instant,
++    ) {
+         let metrics = ScrollMetrics {
+             min_scroll_extent: 0.0,
+             max_scroll_extent: extents.max_scroll_extent,
+@@ -158,7 +243,7 @@ impl AxisPosition {
+         });
+         self.metrics = Some(metrics);
+         self.cross_extent = extents.cross_extent;
+-        if resized {
++        if resized || corrected {
+             // ScrollActivity.applyNewDimensions per activity.
+             match &self.activity {
+                 Activity::Idle => self.go_ballistic(0.0, pixels, physics, now),
+@@ -173,8 +258,6 @@ impl AxisPosition {
+                 }
+             }
+         }
+-        self.tick(&mut pixels, physics, now);
+-        self.write(offset, pixels);
+     }
+ 
+     /// Whether the physics, not the layout, owns `pixels`: while dragged or flung it may be out of range.
+@@ -245,7 +328,7 @@ impl AxisPosition {
+                         || metrics.min_scroll_extent != metrics.max_scroll_extent
+                 });
+                 if accepts {
+-                    self.indicator = match (overscroll, std::mem::take(&mut self.indicator)) {
++                    self.indicator = match (overscroll, mem::take(&mut self.indicator)) {
+                         (Overscroll::Stretch, Indicator::Stretch(stretch)) => {
+                             Indicator::Stretch(stretch)
+                         }
+@@ -500,16 +583,16 @@ pub(crate) struct OverscrollPosition {
+ 
+ /// Material 2's default light theme's `colorScheme.secondary` (`Colors.blue`), the colour
+ /// `MaterialScrollBehavior` gives the glow; GPUI has no theme.
+-pub(crate) const GLOW_COLOR: u32 = 0x2196F3;
++const GLOW_COLOR: u32 = 0x2196F3;
+ 
+ /// Segments of the glow's circle outline.
+ const GLOW_SEGMENTS: usize = 64;
+ 
+ /// One glow to draw: its circle, as an outline, clipped to `clip`, in [`GLOW_COLOR`] at `opacity`.
+-pub(crate) struct GlowShape {
+-    pub clip: Bounds<Pixels>,
+-    pub outline: Vec<Point<Pixels>>,
+-    pub opacity: f32,
++struct GlowShape {
++    clip: Bounds<Pixels>,
++    outline: Vec<Point<Pixels>>,
++    opacity: f32,
+ }
+ 
+ impl OverscrollPosition {
+@@ -521,12 +604,13 @@ impl OverscrollPosition {
+     }
+ 
+     /// How this container takes a scroll event: `precise` is a pixel delta, `phase` its platform phase (a
+-    /// trackpad's start, move and end; a wheel's are all moves).
++    /// trackpad's start, move and end; a wheel's are all moves), `pan_scrolls` [`Window::pan_scrolls`].
+     pub(crate) fn scroll_input(
+         &self,
+         source: ScrollSource,
+         phase: TouchPhase,
+         precise: bool,
++        pan_scrolls: bool,
+     ) -> ScrollInput {
+         let axes = [&self.x, &self.y];
+         let trackpad_drag = axes
+@@ -540,14 +624,30 @@ impl OverscrollPosition {
+             (ScrollSource::Pointer, true, TouchPhase::Started) => ScrollInput::Trackpad,
+             (ScrollSource::Pointer, true, _) if trackpad_drag => ScrollInput::Trackpad,
+             (ScrollSource::Pointer, true, TouchPhase::Moved) if ballistic => ScrollInput::Momentum,
++            (ScrollSource::Pointer, _, _) if !pan_scrolls => ScrollInput::OfAnother,
+             (ScrollSource::Pointer, _, _) => ScrollInput::Wheel,
+         }
+     }
+ 
++    /// Draws Material 2's overscroll glow over a container at `bounds`, after its children.
++    pub(crate) fn paint_glows(&self, bounds: Bounds<Pixels>, window: &mut Window) {
++        for glow in self.glow_shapes(bounds) {
++            let mut path = PathBuilder::fill();
++            path.add_polygon(&glow.outline, true);
++            let Ok(path) = path.build() else {
++                continue;
++            };
++            let color = Hsla::from(rgb(GLOW_COLOR)).opacity(glow.opacity);
++            window.with_content_mask(Some(ContentMask { bounds: glow.clip }), |window| {
++                window.paint_path(path, color)
++            });
++        }
++    }
++
+     /// The glows to draw over a container at `bounds`, as `_GlowingOverscrollIndicatorPainter` does: each
+     /// controller paints its edge as if it were the top, mirrored for a trailing edge and transposed for a
+     /// horizontal axis. To add an edge, add a row.
+-    pub(crate) fn glow_shapes(&self, bounds: Bounds<Pixels>) -> Vec<GlowShape> {
++    fn glow_shapes(&self, bounds: Bounds<Pixels>) -> Vec<GlowShape> {
+         // (glow, transposed: horizontal axis, mirrored: trailing edge)
+         let edges = [
+             (self.y.glow().map(|glow| &glow.leading), false, false),
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index ec3dd0d..a6aa52b 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -107,6 +107,9 @@ use native_view_scroll::WheelScrollOwner;
+ pub use native_view_scroll::ScrollTowards;
+ mod native_view_style;
+ mod native_view_touch;
++mod scroll_pan;
++use scroll_pan::ScrollPan;
++pub(crate) use scroll_pan::ScrollerId;
+ pub use native_view_style::{
+     DragAxes, NativeViewPointerInput, NativeViewScrollGroup, NativeViewStacking, NativeViewStyle, PaintNativeViewStyle,
+ };
+@@ -1740,6 +1743,7 @@ pub struct Window {
+     /// The touches shared with a native view, each from its start to its end.
+     native_view_touches: NativeViewTouches,
+     wheel_scroll: WheelScrollOwner,
++    scroll_pan: ScrollPan,
+     /// Which touches the element pinching now has (Flutter's arena for its scale recognizer).
+     pinch: PinchArena,
+     long_press_timer: Option<Task<()>>,
+@@ -3080,6 +3084,7 @@ impl Window {
+             touch_routes: FxHashMap::default(),
+             native_view_touches: NativeViewTouches::default(),
+             wheel_scroll: WheelScrollOwner::default(),
++            scroll_pan: ScrollPan::default(),
+             pinch: PinchArena::Idle,
+             long_press_timer: None,
+             long_press_capture: None,
+diff --git a/gpui/src/window/native_view_scroll.rs b/gpui/src/window/native_view_scroll.rs
+index 0cbb8eb..d81951e 100644
+--- a/gpui/src/window/native_view_scroll.rs
++++ b/gpui/src/window/native_view_scroll.rs
+@@ -134,7 +134,10 @@ impl Window {
+             self.wheel_scroll.view = self.native_view_having_scroll(&step);
+         }
+         self.wheel_scroll.page_moved = false;
++        let now = cx.background_executor().now();
++        self.scroll_pan.begin(event.touch_phase, now);
+         self.dispatch_mouse_event(event, cx);
++        self.scroll_pan.decide(event.touch_phase, now);
+         let scrolled = !cx.propagate_event || self.wheel_scroll.page_moved;
+         if self.give_unused_scroll_to_view(event.position, scrolled) && forwarded {
+             cx.propagate_event = true;
+diff --git a/gpui/src/window/scroll_pan.rs b/gpui/src/window/scroll_pan.rs
+new file mode 100644
+index 0000000..2aaa5b0
+--- /dev/null
++++ b/gpui/src/window/scroll_pan.rs
+@@ -0,0 +1,156 @@
++//! Which scroll view a pan moves, where several lie under it: one, for the whole pan, as with nested
++//! `UIScrollView`s. It is the innermost that can still move the way the pan sets out. Where none can, it is the
++//! outermost that has anything to scroll, and goes past its edge. A view that reaches its edge on the way overscrolls
++//! and doesn't pass the rest on.
++//!
++//! Only views that overscroll look at this. One that stops hard at its edges takes every step it can and leaves the
++//! others to the views around it (elements/reveal.rs), as in a browser.
++
++use super::Window;
++use crate::{
++    Along as _, Axis, Pixels, ScrollEvent, TouchPhase, overscroll::Overscroll, px,
++    wheel_scroll_decision::MAX_TIME_BETWEEN_PHASE_ENDED_AND_MOMENTUM_PHASE_BEGAN,
++};
++use gpui_scheduler::Instant;
++use std::rc::Rc;
++
++/// A scroll view, by the state it scrolls: that outlives the view's elements, which are new every frame.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) struct ScrollerId(*const ());
++
++impl ScrollerId {
++    pub(crate) fn of<T>(scrolled: &Rc<T>) -> Self {
++        Self(Rc::as_ptr(scrolled).cast())
++    }
++}
++
++/// What a view could do with a pan, the least first.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
++pub(super) enum Offer {
++    /// Go past an edge of a content that fits it.
++    OverscrollFittingContent,
++    /// Go past the edge it is at.
++    Overscroll,
++    Scroll,
++}
++
++/// The pan of a finger or a trackpad under way. `begin` and `decide` are its only transitions, before and after each
++/// scroll event.
++#[derive(Clone, Copy, Debug, Default)]
++pub(super) enum ScrollPan {
++    /// None: a mouse's wheel moves every view that can take it, in turn.
++    #[default]
++    None,
++    /// It hasn't moved yet: every scroll view under it holds still for it.
++    Open,
++    /// Its first movement is being dispatched: the views under it offer to scroll, the outermost first.
++    Offered {
++        best: ScrollerId,
++        offer: Offer,
++    },
++    Owned(ScrollerId),
++    /// The finger lifted, and the platform's momentum may follow it. The last event came `at`.
++    Lifted {
++        owner: ScrollerId,
++        at: Instant,
++    },
++}
++
++impl ScrollPan {
++    /// The view that scrolls with it.
++    fn owner(self) -> Option<ScrollerId> {
++        match self {
++            Self::None | Self::Open => None,
++            Self::Offered { best: owner, .. } | Self::Owned(owner) | Self::Lifted { owner, .. } => {
++                Some(owner)
++            }
++        }
++    }
++
++    pub(super) fn begin(&mut self, phase: TouchPhase, now: Instant) {
++        *self = match (phase, *self) {
++            (TouchPhase::Started, _) => Self::Open,
++            (_, Self::Lifted { at, .. })
++                if now.saturating_duration_since(at)
++                    > MAX_TIME_BETWEEN_PHASE_ENDED_AND_MOMENTUM_PHASE_BEGAN =>
++            {
++                Self::None
++            }
++            (_, pan) => pan,
++        }
++    }
++
++    pub(super) fn decide(&mut self, phase: TouchPhase, now: Instant) {
++        *self = match (phase, *self, self.owner()) {
++            (TouchPhase::Cancelled, _, _) => Self::None,
++            (TouchPhase::Ended, _, Some(owner)) | (_, Self::Lifted { .. }, Some(owner)) => {
++                Self::Lifted { owner, at: now }
++            }
++            (TouchPhase::Ended, _, None) => Self::None,
++            (_, _, Some(owner)) => Self::Owned(owner),
++            (_, pan, None) => pan,
++        }
++    }
++}
++
++impl Window {
++    /// In the capture phase of `event`, which the outer views hear first: the view offers to scroll with the pan.
++    /// `scrolled` gives its offset (zero or negative in range) and how far that can go along an axis it scrolls on, `overscroll`
++    /// what it does at its edges.
++    pub(crate) fn offer_to_scroll(
++        &mut self,
++        event: &ScrollEvent,
++        scroller: ScrollerId,
++        overscroll: Option<Overscroll>,
++        scrolled: impl FnOnce(Axis) -> Option<(Pixels, Pixels)>,
++    ) {
++        let delta = event.delta.pixel_delta(px(1.));
++        let axis = if delta.x.abs() > delta.y.abs() {
++            Axis::Horizontal
++        } else {
++            Axis::Vertical
++        };
++        let delta = delta.along(axis);
++        let best = match self.scroll_pan {
++            ScrollPan::None | ScrollPan::Owned(_) | ScrollPan::Lifted { .. } => return,
++            ScrollPan::Open => None,
++            ScrollPan::Offered { offer, .. } => Some(offer),
++        };
++        if delta == px(0.) {
++            return;
++        }
++        let Some((offset, max)) = scrolled(axis) else {
++            return;
++        };
++        // One that is past an edge was caught there: it goes on from there.
++        let past_edge = offset > px(0.) || offset < -max;
++        let has_room = past_edge
++            || if delta < px(0.) {
++                offset > -max
++            } else {
++                offset < px(0.)
++            };
++        let overscrolls =
++            overscroll.unwrap_or(self.gesture_tuning().overscroll) != Overscroll::None;
++        let offer = match (has_room, overscrolls, max > px(0.)) {
++            (true, ..) => Offer::Scroll,
++            (false, true, true) => Offer::Overscroll,
++            (false, true, false) => Offer::OverscrollFittingContent,
++            (false, false, _) => return,
++        };
++        // The outer of two that could only go past their edges has the pan; else the inner of two equals.
++        if best.is_none_or(|best| offer > best || (offer == best && offer != Offer::Overscroll)) {
++            self.scroll_pan = ScrollPan::Offered {
++                best: scroller,
++                offer,
++            };
++        }
++    }
++
++    /// Whether the pan being dispatched moves `scroller`, once that is decided; before, it may move any.
++    pub(crate) fn pan_scrolls(&self, scroller: ScrollerId) -> bool {
++        self.scroll_pan
++            .owner()
++            .is_none_or(|owner| owner == scroller)
++    }
++}
