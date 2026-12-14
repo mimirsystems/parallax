@@ -102,7 +102,7 @@ fn open(cx: &mut TestAppContext, build: Build) -> (&mut VisualTestContext, Rc<Co
     (cx, counters)
 }
 
-fn frames(cx: &mut VisualTestContext, ms: u64) {
+pub(crate) fn frames(cx: &mut VisualTestContext, ms: u64) {
     for _ in 0..ms / 16 {
         cx.executor().advance_clock(Duration::from_millis(16));
         cx.run_until_parked();
@@ -116,13 +116,13 @@ fn live(cx: &mut VisualTestContext) -> Vec<Node> {
     update.nodes.into_iter().map(|(_, node)| node).collect()
 }
 
-fn find(cx: &mut VisualTestContext, label: &str) -> Option<Node> {
+pub(crate) fn find(cx: &mut VisualTestContext, label: &str) -> Option<Node> {
     live(cx)
         .into_iter()
         .find(|node| node.label() == Some(label))
 }
 
-fn centre(cx: &mut VisualTestContext, label: &str) -> gpui::Point<gpui::Pixels> {
+pub(crate) fn centre(cx: &mut VisualTestContext, label: &str) -> gpui::Point<gpui::Pixels> {
     let bounds = find(cx, label)
         .and_then(|node| node.bounds())
         .expect("a node with bounds");

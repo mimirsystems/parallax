@@ -74,7 +74,7 @@ fn frames(cx: &mut VisualTestContext, ms: u64) {
     }
 }
 
-fn find(cx: &mut VisualTestContext, label: &str) -> Node {
+pub(crate) fn find(cx: &mut VisualTestContext, label: &str) -> Node {
     let update = cx.a11y_tree_updates().pop().expect("a tree update");
     update
         .nodes
@@ -85,7 +85,7 @@ fn find(cx: &mut VisualTestContext, label: &str) -> Node {
 }
 
 /// A row's grip (its trailing end, inside the focus ring) and its height, in window px.
-fn grip(cx: &mut VisualTestContext, label: &str) -> (gpui::Point<gpui::Pixels>, f32) {
+pub(crate) fn grip(cx: &mut VisualTestContext, label: &str) -> (gpui::Point<gpui::Pixels>, f32) {
     let bounds = find(cx, label).bounds().expect("bounds");
     let scale = cx.update(|window, _| window.scale_factor()) as f64;
     let y = ((bounds.y0 + bounds.y1) / 2. / scale) as f32;

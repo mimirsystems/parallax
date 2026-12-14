@@ -335,4 +335,6 @@ pub fn init(cx: &mut App) {
 }
 
 #[cfg(test)]
+mod many_fingers_tests;
+#[cfg(test)]
 mod test_support;
