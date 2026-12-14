@@ -4865,6 +4865,7 @@ dependencies = [
  "usvg 0.49.0",
  "uuid",
  "waker-fn",
+ "web-sys",
  "web-time",
  "windows 0.62.2",
  "zed-scap",

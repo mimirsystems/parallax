@@ -1,0 +1,27 @@
+GPUI's manifest change for patches/0214-live-images.patch, which patch-paths.sh cannot translate:
+the browser objects a live image frame can be (web-sys), and Direct3D 11 for its texture (windows).
+sync-fork.sh translates the patch with --fork and appends this file's diff (docs/patch-translation.md).
+Change it only when the patch's Cargo.toml hunk changes.
+
+diff --git a/crates/gpui/Cargo.toml b/crates/gpui/Cargo.toml
+--- a/crates/gpui/Cargo.toml
++++ b/crates/gpui/Cargo.toml
+@@ -152,6 +152,7 @@
+ getrandom = { version = "0.3.4", features = ["wasm_js"] }
+ uuid = { workspace = true, features = ["js"] }
+ jiff = { workspace = true, features = ["js"] }
++web-sys = { workspace = true, features = ["HtmlCanvasElement", "HtmlVideoElement", "ImageBitmap"] }
+ 
+ 
+ [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+@@ -171,6 +172,10 @@
+ [target.'cfg(target_os = "windows")'.dependencies]
+ naga = { version = "30.0.1", features = ["hlsl-out"] }
+ windows = { workspace = true, features = [
++    "Win32_Graphics_Direct3D",
++    "Win32_Graphics_Direct3D11",
++    "Win32_Graphics_Dxgi",
++    "Win32_Graphics_Dxgi_Common",
+     "Win32_System_Power",
+     "Win32_System_RemoteDesktop",
+     "Win32_System_WindowsProgramming",
