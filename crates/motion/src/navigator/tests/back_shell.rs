@@ -411,7 +411,7 @@ fn line(from: (f32, f32), to: (f32, f32), n: usize) -> Vec<(gpui::TouchPhase, f3
 /// do, and the others are not disturbed by it. Each row plays the lanes of a swipe (`S`), a finger dragging the page
 /// (`D`) and fingers that only add noise (`N`); the routes after all of them, and what the page heard from the drag's
 /// fingers, must equal the runs with only the swipe's or only the drag's lanes (the others' ticks kept, so time is the
-/// same). (name, swipe waits, a lane's owner, lane, popped when alone)
+/// same); a drag that lands after the swipe started isn't heard. (name, swipe waits, a lane's owner, lane, popped when alone)
 fn back_swipe_rows(cx: &mut TestAppContext, with_a_drag: bool) -> Vec<String> {
     use gpui::TouchPhase::{Cancelled, Ended, Started};
     // Which group a lane belongs to, for the run that keeps only that group.
@@ -577,6 +577,12 @@ fn back_swipe_rows(cx: &mut TestAppContext, with_a_drag: bool) -> Vec<String> {
         }
         let (routes_alone, _) = play(cx, lanes, &|who| who == Who::Swipe);
         let (_, heard_alone) = play(cx, lanes, &|who| who == Who::Drag);
+        // A page ignores the fingers that land once a swipe moves it (`PageInput::ignore`, Flutter's
+        // `userGestureInProgress`).
+        let expected = match lanes[0].0 {
+            Who::Swipe => Vec::new(),
+            Who::Drag | Who::Noise => heard_alone.clone(),
+        };
         let (routes, heard) = play(cx, lanes, &|_| true);
         let has_swipe = lanes.iter().any(|(who, _)| *who == Who::Swipe);
         if has_swipe && routes != routes_alone {
@@ -589,9 +595,9 @@ fn back_swipe_rows(cx: &mut TestAppContext, with_a_drag: bool) -> Vec<String> {
                 "{name}: the swipe alone left {routes_alone} routes"
             ));
         }
-        if has_drag && heard != heard_alone {
+        if has_drag && heard != expected {
             failures.push(format!(
-                "{name}: the page heard {heard:?}, the drag alone {heard_alone:?}"
+                "{name}: the page heard {heard:?}, not {expected:?}"
             ));
         }
         if has_drag && heard_alone.is_empty() {
@@ -609,11 +615,7 @@ fn a_back_swipe_and_fingers_that_only_tap_or_drag_elsewhere_leave_each_other_alo
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
-/// Open: inside a navigator the innermost hitbox under every touch is the navigator's own, so fingers count as on one
-/// target and the second finger's drag, or the swipe after another finger's drag, never starts (patch 0213's
-/// `landing`). Runs with `--include-ignored`; fails until that is settled.
 #[gpui::test]
-#[ignore = "open: every finger inside a navigator lands on the navigator's own hitbox"]
 fn a_back_swipe_and_another_fingers_drag_leave_each_other_alone(cx: &mut TestAppContext) {
     let failures = back_swipe_rows(cx, true);
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));

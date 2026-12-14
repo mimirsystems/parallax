@@ -1,6 +1,7 @@
 pub mod parallax_platform
 pub mod parallax_platform::behaviour
 pub use parallax_platform::behaviour::Haptic
+pub use parallax_platform::behaviour::MultitouchDragStrategy
 pub use parallax_platform::behaviour::Overscroll
 pub enum parallax_platform::behaviour::ComposingUndo
 pub parallax_platform::behaviour::ComposingUndo::Kept
@@ -220,6 +221,7 @@ pub parallax_platform::behaviour::Behaviour::composing_undo: parallax_platform::
 pub parallax_platform::behaviour::Behaviour::haptics: parallax_platform::behaviour::Haptics
 pub parallax_platform::behaviour::Behaviour::max_length: parallax_platform::behaviour::MaxLengthEnforcement
 pub parallax_platform::behaviour::Behaviour::min_touch_target: gpui::geometry::Pixels
+pub parallax_platform::behaviour::Behaviour::multitouch_drag_strategy: gpui::gestures::multitouch_drag::MultitouchDragStrategy
 pub parallax_platform::behaviour::Behaviour::overscroll: gpui::overscroll::scroll_position::Overscroll
 pub parallax_platform::behaviour::Behaviour::page_transitions: parallax_motion::transitions::PageTransitions
 pub parallax_platform::behaviour::Behaviour::primary_input: parallax_platform::behaviour::PrimaryInput

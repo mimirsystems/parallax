@@ -280,7 +280,7 @@ index efa612e..8dbfafa 100644
                      }
                  }
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 5e33be5..3f63036 100644
+index 5e33be5..3674a59 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -30,21 +30,27 @@ use gpui_scheduler::Instant;
@@ -443,8 +443,12 @@ index 5e33be5..3f63036 100644
  }
  
  /// A pending touch's drag offer: the touch-down dispatch offers it once.
-@@ -763,19 +789,19 @@ enum TouchDragOffer {
- /// What a tap lands on: the bounds of the innermost hitbox under the touch
+@@ -760,22 +786,22 @@ enum TouchDragOffer {
+     Offered(DragArena),
+ }
+ 
+-/// What a tap lands on: the bounds of the innermost hitbox under the touch
++/// What a tap lands on: the bounds of the smallest hitbox under the touch
  /// where it starts, `None` when it hits none. Flutter counts double taps per
  /// recognizer, so per widget; GPUI's one recognizer per window counts them per
 -/// target instead.
@@ -3548,10 +3552,10 @@ index 20936bc..e470040 100644
                              );
 diff --git a/gpui/src/gestures/touch_gesture.rs b/gpui/src/gestures/touch_gesture.rs
 new file mode 100644
-index 0000000..5ecbd12
+index 0000000..2dacadc
 --- /dev/null
 +++ b/gpui/src/gestures/touch_gesture.rs
-@@ -0,0 +1,406 @@
+@@ -0,0 +1,410 @@
 +//! The gestures under way, any number at once: each has its own fingers, state, long-press timer, scroll and fling.
 +//!
 +//! A finger starts a gesture of its own, so fingers on different targets tap, press, drag and scroll independently
@@ -3804,6 +3808,10 @@ index 0000000..5ecbd12
 +        let TouchGestureState::Panning { axis, .. } = gesture.state else {
 +            return;
 +        };
++        if gesture.moves.is_none() && gesture.under.listener.is_none() {
++            // It scrolls nothing known, so a finger on a switch or a button has nothing to lose its press to.
++            return;
++        }
 +        let mut joining: SmallVec<[DragPointers; 1]> = SmallVec::new();
 +        for other in 0..self.gestures.len() {
 +            let joins = matches!(
@@ -4005,7 +4013,7 @@ index ee5e5cd..fcce010 100644
      }
  }
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index a6aa52b..de251ee 100644
+index a6aa52b..36c7ef6 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
 @@ -33,8 +33,8 @@ use crate::{
@@ -4217,14 +4225,14 @@ index a6aa52b..de251ee 100644
 -        self.long_press_capture = Some(entity.entity_id());
 +        self.release_long_press_capture();
 +        (self.long_press_captures).push((self.current_touch_id(), entity.entity_id()));
-+    }
-+
-+    fn release_long_press_capture(&mut self) {
-+        let touch = self.current_touch_id();
-+        self.long_press_captures.retain(|(of, _)| *of != touch);
      }
  
 -    /// Returns whether the given entity has captured the current long press.
++    fn release_long_press_capture(&mut self) {
++        let touch = self.current_touch_id();
++        self.long_press_captures.retain(|(of, _)| *of != touch);
++    }
++
 +    /// Returns whether the given entity has captured the current long press:
 +    /// the one whose event is being dispatched, or any while none is.
      pub fn has_long_press_capture<T: 'static>(&self, entity: &Entity<T>) -> bool {
@@ -4373,20 +4381,22 @@ index a6aa52b..de251ee 100644
              }
          };
          if claimed && event.phase != TouchPhase::Started {
-@@ -7651,20 +7716,37 @@ impl Window {
+@@ -7651,20 +7716,39 @@ impl Window {
              return;
          }
          let now = cx.background_executor().now();
 -        let step = self.pinch.handle_event(
-+        // The innermost hitbox under the touch: taps count per target.
++        // The smallest hitbox under the touch, the innermost of equal ones: taps count per target, and so do the
++        // fingers on one. A layer over the whole page, as a navigator's, is no target of its own.
 +        let frame = &self.rendered_frame;
-+        let target = frame.hit_test(event.position).ids.first().and_then(|id| {
-+            frame
-+                .hitboxes
-+                .iter()
-+                .find(|hitbox| hitbox.id == *id)
-+                .map(|hitbox| hitbox.bounds)
-+        });
++        let under_touch = frame.hit_test(event.position).ids;
++        let target = (under_touch.iter())
++            .filter_map(|id| frame.hitboxes.iter().find(|hitbox| hitbox.id == *id))
++            .map(|hitbox| hitbox.bounds)
++            .min_by(|a, b| {
++                let area = |bounds: &Bounds<Pixels>| bounds.size.width.0 * bounds.size.height.0;
++                area(a).total_cmp(&area(b))
++            });
 +        let gestures = &self.touch_gestures;
 +        let step = self.pinches.handle_event(
              event,
@@ -4417,7 +4427,7 @@ index a6aa52b..de251ee 100644
          }
          if !step.to_recognizer {
              return;
-@@ -7673,65 +7755,27 @@ impl Window {
+@@ -7673,65 +7757,27 @@ impl Window {
          if !self.touch_prediction_enabled {
              event.predicted_position = None;
          }
@@ -4497,7 +4507,7 @@ index a6aa52b..de251ee 100644
      }
  
      /// The platform's touch-release handler may inspect the input handler
-@@ -7742,26 +7786,24 @@ impl Window {
+@@ -7742,26 +7788,24 @@ impl Window {
      fn draw_before_touch_release(&mut self, cx: &mut App) {
          if self.invalidator.is_dirty() {
              // Render sees no pointer source, as outside dispatch.
@@ -4530,7 +4540,7 @@ index a6aa52b..de251ee 100644
          let mouse_position = self.mouse_position;
          for change in changes {
              let event = PinchEvent {
-@@ -7777,27 +7819,29 @@ impl Window {
+@@ -7777,27 +7821,29 @@ impl Window {
              self.dispatch_mouse_event(&event, cx);
          }
          self.mouse_position = mouse_position;
@@ -4568,7 +4578,7 @@ index a6aa52b..de251ee 100644
              }
              RecognizedTouchGesture::Tap { down, up } => {
                  self.mouse_position = up.position;
-@@ -7812,9 +7856,9 @@ impl Window {
+@@ -7812,9 +7858,9 @@ impl Window {
                  self.default_prevented = false;
                  let started = touch_drag.phase == crate::TouchPhase::Started;
                  self.dispatch_mouse_event(&touch_drag, cx);
@@ -4580,7 +4590,7 @@ index a6aa52b..de251ee 100644
                  }
              }
              RecognizedTouchGesture::LongPress(long_press) => {
-@@ -7833,9 +7877,10 @@ impl Window {
+@@ -7833,9 +7879,10 @@ impl Window {
                  self.dispatch_mouse_event(&long_press, cx);
                  if started {
                      let claimed = self.default_prevented;
@@ -4594,7 +4604,7 @@ index a6aa52b..de251ee 100644
                      }
                      // Flutter's widgets play `Feedback.forLongPress` when they
                      // handle a long press; claiming it is GPUI's handling.
-@@ -7845,31 +7890,27 @@ impl Window {
+@@ -7845,31 +7892,27 @@ impl Window {
                      }
                  }
                  if ended {
@@ -4636,7 +4646,7 @@ index a6aa52b..de251ee 100644
                  }
              })
              .with_context(|| {
-@@ -7879,20 +7920,23 @@ impl Window {
+@@ -7879,20 +7922,23 @@ impl Window {
                  )
              })
              .log_err();
@@ -4669,7 +4679,7 @@ index a6aa52b..de251ee 100644
          });
      }
  
-@@ -12280,7 +12324,7 @@ mod tests {
+@@ -12280,7 +12326,7 @@ mod tests {
              window
                  .update(cx, |_, window, _| {
                      assert_eq!(
@@ -4678,7 +4688,7 @@ index a6aa52b..de251ee 100644
                          response == LongPressResponse::PreventDefault
                      );
                  })
-@@ -12289,7 +12333,7 @@ mod tests {
+@@ -12289,7 +12335,7 @@ mod tests {
              dispatch_touch(window, cx, TouchId(1), TouchPhase::Ended, 2.);
              window
                  .update(cx, |_, window, _| {

@@ -3,7 +3,7 @@
 **TL;DR:** any number of fingers work at the same time. Two people can scroll two lists, hold a button and pinch a photo
 on one screen, and none of it disturbs the rest. Apps and widgets do nothing for it.
 
-A finger belongs to what it landed on. Two fingers on different things are two gestures; fingers on one list scroll it
+A finger belongs to what it landed on: the smallest hitbox under it, so a layer over the whole page doesn't count. Two fingers on different things are two gestures; fingers on one list scroll it
 together; fingers on one `on_pinch` element pinch it. A list you flung keeps gliding while you fling, tap or pan
 something else, and only a finger on that list stops it.
 
@@ -67,11 +67,9 @@ The widgets and the platforms, in the harnesses CI already runs:
   window, one row each. A lane per finger plays on a fake clock; every instance must end where it ends when only its own
   fingers play. Scenarios: a second, third and fifth finger on one widget, tapping, dragging, lifting before or after,
   or cancelled; two widgets dragged at once, lifting in either order, one cancelled half way. A zoom view's extra
-  fingers join its pinch, so its row is two views double tapped at once. `open_scenarios` (ignored) holds what fails
-  today.
+  fingers join its pinch, so its row is two views double tapped at once.
 - `parallax-motion`, `navigator/tests/back_shell.rs`: Cupertino's back swipe with other fingers tapping or dragging
-  elsewhere. Another finger's drag on the page is the ignored test: inside a navigator every touch lands on the
-  navigator's own hitbox, so fingers count as one target.
+  elsewhere, and with another finger's drag on the page, which hears no finger that lands once the swipe moves it.
 - Android: `NativeViewTouchDispatcherTest.severalFingersGoToTheirOwnViews` (two views and the page, three fingers,
   lifting in two orders, a reused id, a rejected palm, a full cancel, a lost end) and `pointer.rs` `several_fingers`
   (the id of every touch).

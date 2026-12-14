@@ -787,27 +787,9 @@ const ROWS: &[Row] = &[
     },
 ];
 
-/// Scenarios that fail today, by row: a finger lands on a switch while another is still inside the slop, and the
-/// first's drag never wins (no touch drag event reaches the switch again, for either finger). The second test runs
-/// them; it fails until that is fixed, and the first then needs the row removed here.
-const OPEN: &[(&str, &[&str])] = &[(
-    "switch",
-    &[
-        "a second finger drags it, lifts first",
-        "a second finger drags it, lifts last",
-        "a third and fourth finger, lifting first",
-        "five fingers, the others lifting last",
-        "a second finger is cancelled",
-    ],
-)];
-
-fn is_open(row: &Row, scenario: &Scenario) -> bool {
-    OPEN.iter()
-        .any(|(name, scenarios)| *name == row.name && scenarios.contains(&scenario.name.as_str()))
-}
-
-/// Runs every scenario of the rows (or only the open ones) and lists what differs.
-fn run(cx: &mut TestAppContext, open: bool) -> Vec<String> {
+/// Each finger's widget ends where it does when only its own fingers play.
+#[gpui::test]
+fn every_widget_keeps_each_finger_its_own(cx: &mut TestAppContext) {
     let mut failures = Vec::new();
     for row in ROWS {
         let initial = {
@@ -818,7 +800,7 @@ fn run(cx: &mut TestAppContext, open: bool) -> Vec<String> {
             let Opened { slots, .. } = (row.open)(cx);
             scenarios(&slots, row.extras)
         };
-        for scenario in all.iter().filter(|scenario| is_open(row, scenario) == open) {
+        for scenario in &all {
             // What each instance ends at when only its own fingers play.
             let mut alone = initial;
             for (slot, end) in alone.iter_mut().enumerate() {
@@ -842,18 +824,5 @@ fn run(cx: &mut TestAppContext, open: bool) -> Vec<String> {
             }
         }
     }
-    failures
-}
-
-#[gpui::test]
-fn every_widget_keeps_each_finger_its_own(cx: &mut TestAppContext) {
-    let failures = run(cx, false);
-    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
-}
-
-#[gpui::test]
-#[ignore = "open: a second finger landing on a switch while the first is under the slop"]
-fn open_scenarios(cx: &mut TestAppContext) {
-    let failures = run(cx, true);
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
