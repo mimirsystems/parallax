@@ -26,7 +26,8 @@ are tables in `native_view_layout.rs`). The other way round, a canvas in an HTML
   `touchcancel` and no more. With nothing around it that scrolls, the drag stays the element's.
 - **Several fingers** on one element are one gesture, as in core (`Contest`, patch [0210](../patches/0210-native-view-gesture-owner.patch)):
   the first finger decides whether the element or GPUI has it, and a later one never flips it back; two before either is
-  decided are the element's pinch.
+  decided are the element's pinch. A finger whose end the browser never sent is cancelled by the next start with its id,
+  or by the next first finger (patch [0220](../patches/0220-web-lost-touch-ends.patch)).
 - **What neither wants** goes on to the HTML page around the canvas as `data-gpui-pointer-input` says.
 - An element that handles a kept axis by script sets its own `touch-action`, as on any page: else the browser takes the drag.
 

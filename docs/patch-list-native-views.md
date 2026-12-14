@@ -32,6 +32,7 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0209](../patches/0209-repeated-flings-carry-momentum.patch) | iOS: a fling over one that is still moving adds to its speed, Flutter's `carriedMomentum` ([scroll-physics.md](scroll-physics.md)) |
 | [0210](../patches/0210-native-view-gesture-owner.patch) | A gesture shared with a native view has one owner, however many fingers join it: two undecided fingers are the view's pinch, and an extra finger never flips a decided gesture; the touch keeps the view it started on ([native-view-shared-input.md](native-view-shared-input.md#touches-a-view-shares-with-gpui)) |
 | [0213](../patches/0213-gestures-for-every-finger.patch) | `Window::current_touch_id`: which finger an event, or a gesture made from one, comes from ([pointer-source.md](pointer-source.md#which-finger-patch-0213)) |
+| [0220](../patches/0220-web-lost-touch-ends.patch) | Web: a finger whose end never came is cancelled by the next start; every finger can tap a text field ([native-view-web-input.md](native-view-web-input.md)) |
 
 ---
 *Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
