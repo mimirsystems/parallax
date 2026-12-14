@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 
 import android.content.Context;
 import android.os.SystemClock;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import androidx.test.core.app.ApplicationProvider;
@@ -63,6 +64,27 @@ public class NativeViewTouchDispatcherTest {
   /** {action, x, y} in GPUI view pixels; the hit test finds the view inside its bounds. */
   private static int[] at(int action, int x, int y) {
     return new int[] {action, x, y};
+  }
+
+  /** One finger's event, or the second finger's with both at (x, y). */
+  private static MotionEvent motion(long time, int action, int x, int y) {
+    boolean second =
+        action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP;
+    if (!second) {
+      return MotionEvent.obtain(time, time, action, x, y, 0);
+    }
+    MotionEvent.PointerProperties[] properties = new MotionEvent.PointerProperties[2];
+    MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[2];
+    for (int i = 0; i < 2; i++) {
+      properties[i] = new MotionEvent.PointerProperties();
+      properties[i].id = i;
+      coords[i] = new MotionEvent.PointerCoords();
+      coords[i].x = x;
+      coords[i].y = y;
+    }
+    int indexed = action | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+    return MotionEvent.obtain(
+        time, time, indexed, 2, properties, coords, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
   }
 
   /** A dispatcher over a NativeViews holding `view` at (LEFT, TOP) with touch mode `mode`. */
@@ -165,7 +187,7 @@ public class NativeViewTouchDispatcherTest {
       long time = SystemClock.uptimeMillis();
       int gpui = 0;
       for (int[] event : (int[][]) row[2]) {
-        MotionEvent motion = MotionEvent.obtain(time, time, event[0], event[1], event[2], 0);
+        MotionEvent motion = motion(time, event[0], event[1], event[2]);
         gpui += dispatcher.handleTouchEvent(motion) ? 0 : 1;
         motion.recycle();
       }

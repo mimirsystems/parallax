@@ -294,6 +294,12 @@ parallax-android includes code ported from AndroidX (https://github.com/androidx
 ViewPager.java canScroll), licensed under the Apache License 2.0 (LICENSE-ANDROIDX in parallax-android,
 third_party/androidx/LICENSE, third_party/androidx/PORTED.md). Copyright 2018 The Android Open Source Project.
 
+parallax-android includes code ported from Android's frameworks/base
+(https://android.googlesource.com/platform/frameworks/base @ android-14.0.0_r1: MotionEvent.java split), licensed under
+the Apache License 2.0 (LICENSE-ANDROID-FRAMEWORKS-BASE in parallax-android,
+third_party/android-frameworks-base/LICENSE, third_party/android-frameworks-base/PORTED.md). Copyright 2007 The Android
+Open Source Project.
+
 parallax-widgets includes code ported from AndroidX (https://github.com/androidx/androidx @
 5086ec67fb0ed9263046241f1efff502af9cf5ba: graphics/graphics-shapes' rounded polygons, cubics, measuring, feature
 mapping and morphs and their tests; compose/material3's MaterialShapes, LoadingIndicator and its tokens, and
