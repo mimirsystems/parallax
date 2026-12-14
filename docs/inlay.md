@@ -63,8 +63,7 @@ Enums, records and events may grow in a patch release: build records with `new` 
   and the camera are the page's. The rest is shared: controls keep the drags they live by, a map both, a web page and a
   PDF none. On Windows and Wayland the inlay's element passes on what the policy grants: an event a shared view
   doesn't use goes on to the page. A press belongs to the view it went down on: if that view is replaced, or the policy
-  stops giving the view the pointer, the press ends at once with a `MouseUp` and a `MouseExited` before the next frame,
-  so the next view never inherits a button it did not see go down.
+  stops giving it the pointer, that view hears a `MouseUp` and a `MouseExited`, and a new view hears nothing of it.
 - **Light and dark.** OS views follow the app's theme, not the OS's setting.
 - **Refused changes.** A switch flips itself before the app hears of it. An event that `updates_prop` updates the
   engine's copy, so an app that keeps the old value has it sent back.

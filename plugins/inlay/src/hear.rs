@@ -24,38 +24,6 @@ pub(crate) struct Heard {
     pub pointer_input: NativeViewPointerInput,
 }
 
-/// Who may hear the pointer that starts on the view, from `NativeViewPointerInput`: the page alone, both, or the view
-/// alone. One value, so "the view hears it" and "nothing else does" cannot disagree. This is the forwarded mouse's
-/// capture, not touch arbitration: a shared touch's one owner is GPUI core's `Contest` (patch 0210).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum PointerFor {
-    /// `PageOnly`: the view takes no pointer input.
-    #[default]
-    Page,
-    /// `SharedWithPage`: the view hears it, and what it doesn't use goes on.
-    Both,
-    /// `ViewOnly`: the view hears it and nothing else does.
-    View,
-}
-
-impl PointerFor {
-    fn of(pointer_input: NativeViewPointerInput) -> Self {
-        match pointer_input {
-            NativeViewPointerInput::PageOnly => Self::Page,
-            NativeViewPointerInput::SharedWithPage { .. } => Self::Both,
-            NativeViewPointerInput::ViewOnly => Self::View,
-        }
-    }
-
-    fn hears(self) -> bool {
-        self != Self::Page
-    }
-
-    fn alone(self) -> bool {
-        self == Self::View
-    }
-}
-
 /// What the view was last told, kept while its element is.
 #[derive(Default)]
 struct Told {
@@ -64,9 +32,9 @@ struct Told {
     view: RefCell<Option<Weak<dyn InlayImplementedInRust>>>,
     placed: Cell<Option<Placed>>,
     focused: Cell<bool>,
-    /// Who the pointer was for the last time the view was heard.
-    pointer_for: Cell<PointerFor>,
-    /// Whether the view was last told the pointer is over it.
+    /// Whether the pointer was the view's to hear.
+    takes_pointer: Cell<bool>,
+    /// Whether the view heard the pointer since it last heard it leave: it leaves once.
     inside: Cell<bool>,
     /// The buttons pressed on the view and still down: until the last is released it hears the pointer everywhere.
     held: RefCell<Vec<MouseButton>>,
@@ -85,18 +53,19 @@ struct Ear {
 }
 
 impl Ear {
-    fn place(self: &Rc<Self>, bounds: Bounds<Pixels>, window: &Window, cx: &mut App) {
+    fn place(&self, bounds: Bounds<Pixels>, window: &Window, cx: &mut App) {
         let scale = window.scale_factor();
         let before = self.told.placed.replace(Some(Placed { bounds, scale }));
         let view = Rc::downgrade(&self.rust);
         let told = self.told.view.replace(Some(view.clone()));
-        let same = before.filter(|_| told.is_some_and(|told| told.ptr_eq(&view)));
+        let same = before.filter(|_| told.as_ref().is_some_and(|told| told.ptr_eq(&view)));
         if same.is_none() {
-            // A press belongs to the view it went down on. A view that replaces that one starts with no button held,
-            // so the press ends here instead of reaching it as an up or a move it never saw go down.
+            // A press ends with the view it went down on, if that one is still kept: the new one never saw it.
             let held = self.told.held.take();
-            if !held.is_empty() {
-                self.end_press(held, window, cx);
+            let pressed = told.and_then(|told| told.upgrade());
+            if let Some(rust) = pressed.filter(|_| !held.is_empty()) {
+                let told = self.told.clone();
+                Ear { rust, told }.end_press(held, window, cx);
             }
         }
         if same.is_none_or(|before| (before.bounds.size, before.scale) != (bounds.size, scale)) {
@@ -116,35 +85,38 @@ impl Ear {
         }
     }
 
-    /// Taken from the view in the middle of a press, or given to one after the pressed view went: the pointer lets go
-    /// of every button and leaves, so the view hears no more of it. Deferred: some callers run inside layout.
-    fn end_press(self: &Rc<Self>, held: Vec<MouseButton>, window: &Window, cx: &mut App) {
-        let (ear, position, modifiers) =
-            (self.clone(), window.mouse_position(), window.modifiers());
-        self.told.inside.set(false);
+    /// Taken from the view in the middle of a press, the pointer lets go of its buttons and leaves: the view hears no
+    /// more of it.
+    fn take_pointer(&self, takes_pointer: bool, window: &Window, cx: &mut App) {
+        if self.told.takes_pointer.replace(takes_pointer) && !takes_pointer {
+            let pressed = self.told.view.borrow().as_ref().and_then(Weak::upgrade);
+            if let Some(rust) = pressed {
+                let told = self.told.clone();
+                Ear { rust, told }.end_press(self.told.held.take(), window, cx);
+            }
+        }
+    }
+
+    /// Ends a press that held `held`. After this frame, as a focus change: the window is being laid out.
+    fn end_press(self, held: Vec<MouseButton>, window: &Window, cx: &mut App) {
+        let (position, modifiers) = (window.mouse_position(), window.modifiers());
         cx.defer(move |_| {
             for button in held {
-                ear.pass(PlatformInput::MouseUp(MouseUpEvent {
+                self.pass(PlatformInput::MouseUp(MouseUpEvent {
                     button,
                     position,
                     modifiers,
                     click_count: 1,
                 }));
             }
-            ear.leave(position, modifiers);
+            self.leave(position, modifiers);
         });
     }
 
-    /// The policy says who hears the pointer. When it stops being the view's, a press it followed ends with it; so a
-    /// view the page has the pointer for never holds a button or thinks the pointer is inside.
-    fn take_pointer(self: &Rc<Self>, pointer_for: PointerFor, window: &Window, cx: &mut App) {
-        let before = self.told.pointer_for.replace(pointer_for);
-        if before.hears() && !pointer_for.hears() {
-            self.end_press(self.told.held.take(), window, cx);
-        }
-    }
-
     fn leave(&self, position: Point<Pixels>, modifiers: Modifiers) {
+        if !self.told.inside.get() {
+            return;
+        }
         self.pass(PlatformInput::MouseExited(MouseExitEvent {
             position,
             pressed_button: None,
@@ -164,8 +136,12 @@ impl Ear {
             // Keys have no position, and nothing below passes on the others.
             _ => None,
         };
-        if let Some((position, placed)) = position.zip(self.told.placed.get()) {
-            *position -= placed.bounds.origin;
+        if let Some(position) = position {
+            if let Some(placed) = self.told.placed.get() {
+                *position -= placed.bounds.origin;
+            }
+            let left = matches!(event, PlatformInput::MouseExited(_));
+            self.told.inside.set(!left);
         }
         self.rust.handle_input(&event)
     }
@@ -190,7 +166,6 @@ impl Ear {
             .placed
             .get()
             .is_some_and(|placed| placed.bounds.contains(&event.position));
-        self.told.inside.set(over);
         if !over && !self.holds() {
             self.leave(event.position, event.modifiers);
         }
@@ -211,8 +186,12 @@ impl RenderOnce for Heard {
         ear.focus(focus.is_focused(window), cx);
 
         let (placing, holding, painting) = (ear.clone(), ear.clone(), focus.clone());
-        let pointer_for = PointerFor::of(self.pointer_input);
-        ear.take_pointer(pointer_for, window, cx);
+        let (takes_pointer, alone) = match self.pointer_input {
+            NativeViewPointerInput::PageOnly => (false, false),
+            NativeViewPointerInput::SharedWithPage { .. } => (true, false),
+            NativeViewPointerInput::ViewOnly => (true, true),
+        };
+        ear.take_pointer(takes_pointer, window, cx);
         let place = canvas(
             move |bounds, window, cx| placing.place(bounds, window, cx),
             move |_, (), window, cx| {
@@ -257,7 +236,7 @@ impl RenderOnce for Heard {
             .on_key_down(pass!(KeyDown, KeyDownEvent, false))
             .on_key_up(pass!(KeyUp, KeyUpEvent, false))
             .on_modifiers_changed(pass!(ModifiersChanged, ModifiersChangedEvent, false));
-        if !pointer_for.hears() {
+        if !takes_pointer {
             return element;
         }
         let (scrolling, view) = (ear.clone(), self.view);
@@ -267,7 +246,7 @@ impl RenderOnce for Heard {
                 // Here, since a press the view uses stops before GPUI's own focus listener.
                 window.focus(&focus, cx);
                 down.told.held.borrow_mut().push(event.button);
-                if down.pass(PlatformInput::MouseDown(event.clone())) || pointer_for.alone() {
+                if down.pass(PlatformInput::MouseDown(event.clone())) || alone {
                     cx.stop_propagation();
                 }
             })
@@ -277,9 +256,7 @@ impl RenderOnce for Heard {
                 }
             })
             .on_hover(move |hovered, window, _| {
-                if *hovered {
-                    leaving.told.inside.set(true);
-                } else if leaving.told.inside.replace(false) && !leaving.holds() {
+                if !hovered && !leaving.holds() {
                     leaving.leave(window.mouse_position(), window.modifiers());
                 }
             })
@@ -287,47 +264,10 @@ impl RenderOnce for Heard {
                 // GPUI says once per scroll whose it is.
                 let passed = view.owns_current_scroll(window)
                     && scrolling.pass(PlatformInput::Scroll(event.clone()));
-                if passed || pointer_for.alone() {
+                if passed || alone {
                     cx.stop_propagation();
                 }
             })
-            .on_pinch(pass!(Pinch, PinchEvent, pointer_for.alone()))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use parallax::gpui::DragAxes;
-
-    /// Every policy says one thing: whether the view hears the pointer, and whether anything else does.
-    #[test]
-    fn a_policy_says_who_hears_the_pointer() {
-        let shared = NativeViewPointerInput::SharedWithPage {
-            drags_kept_by_view: DragAxes::default(),
-        };
-        // (name, policy, who, the view hears it, nothing else does)
-        let rows = [
-            (
-                "page only",
-                NativeViewPointerInput::PageOnly,
-                PointerFor::Page,
-                false,
-                false,
-            ),
-            ("shared", shared, PointerFor::Both, true, false),
-            (
-                "view only",
-                NativeViewPointerInput::ViewOnly,
-                PointerFor::View,
-                true,
-                true,
-            ),
-        ];
-        for (name, policy, who, hears, alone) in rows {
-            assert_eq!(PointerFor::of(policy), who, "{name}");
-            assert_eq!(who.hears(), hears, "{name}");
-            assert_eq!(who.alone(), alone, "{name}");
-        }
+            .on_pinch(pass!(Pinch, PinchEvent, alone))
     }
 }
