@@ -35,19 +35,29 @@ struct Builtin {
     paths: OnceLock<Option<Paths>>,
 }
 
+/// The one built-in table every [`IconSet::default`] shares: its parsed paths survive theme rebuilds and
+/// light/dark switches instead of being re-allocated (and re-parsed) per set.
+static BUILTINS: OnceLock<Arc<[Builtin]>> = OnceLock::new();
+
+fn builtins() -> Arc<[Builtin]> {
+    BUILTINS
+        .get_or_init(|| {
+            ICONS
+                .iter()
+                .map(|row| Builtin {
+                    name: SharedString::new_static(row.name),
+                    paths: OnceLock::new(),
+                })
+                .collect()
+        })
+        .clone()
+}
+
 impl Default for IconSet {
     fn default() -> Self {
         Self {
             icons: Arc::default(),
-            builtin: Some(
-                ICONS
-                    .iter()
-                    .map(|row| Builtin {
-                        name: SharedString::new_static(row.name),
-                        paths: OnceLock::new(),
-                    })
-                    .collect(),
-            ),
+            builtin: Some(builtins()),
         }
     }
 }
@@ -315,4 +325,21 @@ pub fn svg_paths(svg: &str) -> Result<Vec<String>, Error> {
         return Err(Error::Empty);
     }
     Ok(paths)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_share_one_builtin_table() {
+        let (a, b) = (IconSet::default(), IconSet::default());
+        let (a, b) = (
+            a.builtin.as_ref().expect("default has builtins"),
+            b.builtin.as_ref().expect("default has builtins"),
+        );
+        assert!(Arc::ptr_eq(a, b), "every default shares the one table");
+        assert_eq!(a.len(), ICONS.len());
+        assert!(IconSet::empty().builtin.is_none());
+    }
 }

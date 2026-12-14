@@ -37,6 +37,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- Icons: every `IconSet::default()` shares one built-in table, and an icon that has not moved or changed is not built
+  again on each repaint.
 - iOS: quick flings in a row speed up as UIKit's do. A list keeps gliding while another is flung, and a tap just after a
   bounce settles is no longer lost.
 - A second finger no longer moves, restarts or ends another finger's drag in a widget or the navigator's back swipe.

@@ -26,7 +26,9 @@ The box and stroke land on whole device pixels, and the stroke never goes under 
 
 ## Override and add
 
-The theme holds the set: `theme.parts.icons.set`, an [`IconSet`](../crates/icons/src/set.rs).
+The theme holds the set: `theme.parts.icons.set`, an [`IconSet`](../crates/icons/src/set.rs). Every
+`IconSet::default()` shares the one built-in table (parsed paths included), and painted paths are cached by
+drawing, size and position, so a repaint builds again only the icons that moved or changed.
 
 - `set.with("search", &["M11 4a7 7 0 1 0 0 14 …"])` replaces a built-in or adds a name (absolute and relative
   M L H V C S Q T A Z; strokes on the 24 grid).
