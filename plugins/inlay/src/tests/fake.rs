@@ -24,6 +24,8 @@ pub struct World(Rc<RefCell<Told>>);
 #[derive(Default)]
 struct Told {
     log: Vec<String>,
+    /// Pointer exits the view heard, separately: most tests don't watch them.
+    exits: Vec<String>,
     /// By name: the kind's, and how many of it came before.
     made: Vec<(String, InlayEventSender)>,
     refuses: bool,
@@ -35,8 +37,14 @@ impl World {
     pub fn log(&self, line: String) {
         self.0.borrow_mut().log.push(line);
     }
+    pub fn exit(&self, line: String) {
+        self.0.borrow_mut().exits.push(line);
+    }
     pub fn take_log(&self) -> Vec<String> {
         std::mem::take(&mut self.0.borrow_mut().log)
+    }
+    pub fn take_exits(&self) -> Vec<String> {
+        std::mem::take(&mut self.0.borrow_mut().exits)
     }
     pub fn sender(&self, name: &str) -> InlayEventSender {
         let told = self.0.borrow();
@@ -127,7 +135,13 @@ impl InlayImplementedInRust for Fake {
         let heard = match input {
             PlatformInput::MouseDown(event) => format!("down {}", event.position),
             PlatformInput::MouseUp(event) => format!("up {}", event.position),
+            PlatformInput::MouseExited(event) => {
+                self.world
+                    .exit(format!("{} exited {}", self.name, event.position));
+                return self.uses_input;
+            }
             PlatformInput::Scroll(event) => format!("scroll {}", event.position),
+            PlatformInput::Pinch(event) => format!("pinch {}", event.position),
             _ => return false,
         };
         self.say(heard);

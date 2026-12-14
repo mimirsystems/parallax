@@ -125,6 +125,62 @@ check("every island is live", islands.every((island) => island.state === "live")
 const windows = new Set(islands.map((island) => island.window).filter(Boolean));
 check("each island is its own window", windows.size === count, `${windows.size} windows for ${count} islands`);
 check("no canvas waits in <body>", (await evaluate("document.querySelectorAll('body > canvas').length")) === 0);
+// A mount a newer one superseded settles nothing: an invalid demo switched to a valid one at once must not fail the
+// island or leave its window closed (islands.js's mount token).
+const race = await evaluate(`(async () => {
+  const island = document.querySelector("parallax-island");
+  const valid = island.getAttribute("demo");
+  island.setAttribute("demo", "no_such_demo");
+  island.setAttribute("demo", valid);
+  const during = island.dataset.island;
+  await new Promise((done) => {
+    const settled = () => island.dataset.island !== "loading";
+    if (settled()) return done();
+    island.addEventListener("island-live", done, { once: true });
+    island.addEventListener("island-failed", done, { once: true });
+    setTimeout(done, 30_000);
+  });
+  return {
+    during,
+    state: island.dataset.island,
+    demo: island.getAttribute("demo"),
+    valid,
+    canvases: island.querySelectorAll("canvas[data-gpui-window]").length,
+  };
+})()`);
+check(
+  "a superseded mount does not settle its island",
+  race.during === "loading" && race.state === "live" && race.demo === race.valid && race.canvases === 1,
+  JSON.stringify(race),
+);
+// A switch that fails closes the window and brings the poster back; the next valid demo hides it again.
+const recovery = await evaluate(`(async () => {
+  const island = document.querySelector("parallax-island");
+  const valid = island.getAttribute("demo");
+  const poster = () => [...island.children].find((child) => child.tagName === "SPAN");
+  const wait = (state, event) => new Promise((done) => {
+    if (island.dataset.island === state) return done();
+    island.addEventListener(event, done, { once: true });
+    setTimeout(done, 30_000);
+  });
+  island.setAttribute("demo", "no_such_demo");
+  await wait("failed", "island-failed");
+  const failed = { state: island.dataset.island, poster: poster()?.hidden ?? null };
+  island.setAttribute("demo", valid);
+  await wait("live", "island-live");
+  const live = { state: island.dataset.island, poster: poster()?.hidden ?? null };
+  return { failed, live };
+})()`);
+check(
+  "a failed mount brings the poster back",
+  recovery.failed.state === "failed" && recovery.failed.poster !== true,
+  JSON.stringify(recovery.failed),
+);
+check(
+  "a recovered mount hides it again",
+  recovery.live.state === "live" && recovery.live.poster !== false,
+  JSON.stringify(recovery.live),
+);
 // Each window's semantics tree is in the DOM, with ids unique across windows (parallax-web's DomIds).
 const ids = await evaluate(`(() => {
   const ids = [...document.querySelectorAll("px-semantics-host [id]")].map((e) => e.id);

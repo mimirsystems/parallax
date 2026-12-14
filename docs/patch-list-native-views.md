@@ -30,7 +30,8 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0207](../patches/0207-native-view-having-drag.patch) | `PlatformWindow::on_native_view_having_drag`: whose a finger's drag over a native view is, before GPUI's slop (needs 0197) |
 | [0208](../patches/0208-web-native-view-shared-input.patch) | Web: a DOM element shares the wheel and a finger's drags with GPUI's page around it (needs 0197, 0206, 0207) ([native-view-web-input.md](native-view-web-input.md)) |
 | [0209](../patches/0209-repeated-flings-carry-momentum.patch) | iOS: a fling over one that is still moving adds to its speed, Flutter's `carriedMomentum` ([scroll-physics.md](scroll-physics.md)) |
+| [0210](../patches/0210-native-view-gesture-owner.patch) | A gesture shared with a native view has one owner, however many fingers join it: two undecided fingers are the view's pinch, and an extra finger never flips a decided gesture; the touch keeps the view it started on ([native-view-shared-input.md](native-view-shared-input.md#touches-a-view-shares-with-gpui)) |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

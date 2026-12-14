@@ -30,6 +30,81 @@ apple = true
 android = true
 "#;
 
+/// A kind in a scrolling page: the page has a drag the view doesn't use, and the view keeps the ones it lives by.
+fn shared(drags: &[spec::Axis]) -> spec::PointerInput {
+    spec::PointerInput::SharedWithPage {
+        drags_kept_by_view: drags.to_vec(),
+    }
+}
+
+/// Every shipped view says who gets the pointer, once, with a written reason. This is the golden table: changing a
+/// kind's `pointer_input` or `drags_kept_by_view` in its TOML fails here until the change is argued here too. Objects
+/// have no view and take the `—` row. Add a kind: add its row.
+#[test]
+fn every_kind_declares_who_gets_its_pointer() {
+    use spec::{Axis, Model, PointerInput, Shape};
+    use std::collections::BTreeMap;
+
+    #[rustfmt::skip]
+    let rows: &[(&str, PointerInput, &str)] = &[
+        ("button", shared(&[]), "a tap; the page scrolls by a drag"),
+        ("color_picker_button", shared(&[]), "a tap; the page scrolls by a drag"),
+        ("date_picker", shared(&[Axis::Vertical]), "a vertical drag turns the wheel"),
+        ("menu_button", shared(&[]), "a tap; the page scrolls by a drag"),
+        ("segmented_control", shared(&[Axis::Horizontal]), "a horizontal drag moves the selection"),
+        ("slider", shared(&[Axis::Horizontal]), "a horizontal drag moves the thumb"),
+        ("stepper", shared(&[]), "a tap; the page scrolls by a drag"),
+        ("switch", shared(&[Axis::Horizontal]), "a horizontal drag flips it"),
+        ("video_view", PointerInput::PageOnly, "a picture; the page has every gesture"),
+        ("video_view_with_controls", shared(&[Axis::Horizontal]), "the scrubber drags sideways"),
+        ("map_view", shared(&[Axis::Horizontal, Axis::Vertical]), "the map pans both ways"),
+        ("camera_preview", PointerInput::PageOnly, "a picture; the page has every gesture"),
+        ("pdf_view", shared(&[]), "its content answers as it scrolls; the page has the rest"),
+        ("floating_action_button", shared(&[]), "a tap; the page scrolls by a drag"),
+        ("tab_bar", shared(&[Axis::Horizontal]), "a horizontal drag moves between tabs"),
+        ("toolbar", shared(&[]), "a tap; the page scrolls by a drag"),
+        ("web_view", shared(&[]), "its content answers as it scrolls; the page has the rest"),
+        ("pay_button", shared(&[]), "a tap; the page scrolls by a drag"),
+    ];
+
+    let plugins = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    // Published on its own, the crate has no sibling plugins: the workspace is where this invariant runs.
+    let Ok(plugins) = std::fs::read_dir(&plugins) else {
+        return;
+    };
+    let mut found = BTreeMap::new();
+    for plugin in plugins {
+        let inlays = plugin.unwrap().path().join("inlays");
+        if !inlays.is_dir() {
+            continue;
+        }
+        let model = Model::read(&inlays).unwrap();
+        for kind in model.kinds {
+            let Shape::View(view) = kind.shape else {
+                continue;
+            };
+            assert!(
+                found
+                    .insert(kind.name.clone(), view.pointer_input.clone())
+                    .is_none(),
+                "two view kinds named {:?}",
+                kind.name
+            );
+        }
+    }
+    for (name, expected, why) in rows {
+        match found.remove(*name) {
+            Some(actual) => assert_eq!(actual, *expected, "{name}: {why}"),
+            None => panic!("no view kind named {name:?} under plugins/*/inlays"),
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "view kinds with no row: {:?}",
+        found.keys().collect::<Vec<_>>()
+    );
+}
+
 #[test]
 fn an_error_names_the_file_and_the_key() {
     // (the key it names, what comes after `VIEW`)

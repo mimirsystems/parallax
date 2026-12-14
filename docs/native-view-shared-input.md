@@ -53,6 +53,16 @@ decides (patch [0186](../patches/0186-native-view-touch-arena.patch), `gestures/
 GPUI has won once the dispatch returns `default_prevented`; the platform then cancels the view's touch and goes on
 reporting it to GPUI.
 
+A gesture on one view has one owner, however many fingers join it (patch [0210](../patches/0210-native-view-gesture-owner.patch), `Contest::join`):
+
+| Before a finger starts | The finger that starts |
+|---|---|
+| nobody yet | the view's: two undecided fingers are a pinch, which nothing in the page can take |
+| the view | the view's |
+| the window | the window's, so an extra finger never flips the gesture back |
+
+A finger that joins an undecided gesture makes the earlier ones the view's too, and GPUI hears a cancel for each; the touch keeps the view it started on, so a later event may leave `also_given_to_native_view` out (as its docs allow).
+
 - **iOS** (patch [0187](../patches/0187-ios-native-view-touches.patch)):
   [native-view-apple.md](native-view-ios.md#touches).
 - **macOS 27** (patch [0199](../patches/0199-macos-touches-over-native-views.patch)):
@@ -70,5 +80,5 @@ What a view made of Rust is passed, by policy: [pointer.rs](../plugins/inlay/src
 Their steps have trackpad phases or explicit times, so no clock ends a scroll.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

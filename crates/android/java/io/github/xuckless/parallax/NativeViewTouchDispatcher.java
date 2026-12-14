@@ -51,7 +51,12 @@ final class NativeViewTouchDispatcher {
 
   private final Contest contest;
 
-  /** Whose the current gesture is. */
+  /**
+   * Whose the current gesture is. Mirrors gpui core's `Contest` (patches 0186 and 0210): SHARED is Open, VIEW is
+   * View, GPUI is Window; HELD is a SHARED gesture the view asked to keep before GPUI hears. One gesture has one
+   * owner, however many pointers join it: core decides that, not this class. Change a state here only with
+   * `Contest` in the fork.
+   */
   private enum Gesture {
     /** GPUI's: none is under way, it started on no view that takes touches, or GPUI won it. */
     GPUI,

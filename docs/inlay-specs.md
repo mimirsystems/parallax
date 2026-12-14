@@ -52,6 +52,21 @@ file `_shared.toml` holds `[enums]` and `[records]` several kinds use. Scalars: 
 apps want of it: a picture nothing happens on is `page_only`, a control is shared and keeps the drags it lives by, a
 page or a PDF is shared and keeps none, so the page around it scrolls.
 
+### Who gets the pointer, by shipped kind
+
+The generator test `every_kind_declares_who_gets_its_pointer` enforces this against every `plugins/*/inlays/*.toml`:
+change a declaration and the test fails until the table and its reason change too.
+
+| Kinds | `pointer_input` | Drags kept | Why |
+|---|---|---|---|
+| `button`, `color_picker_button`, `menu_button`, `stepper`, `pay_button`, `floating_action_button`, `toolbar` | `shared_with_page` | none | a tap; the page scrolls by a drag |
+| `switch`, `segmented_control`, `slider`, `tab_bar`, `video_view_with_controls` | `shared_with_page` | horizontal | a sideways drag belongs to the control: a switch, a thumb, a selection, a scrubber |
+| `date_picker` | `shared_with_page` | vertical | a vertical drag turns the wheel |
+| `map_view` | `shared_with_page` | horizontal, vertical | the map pans both ways |
+| `pdf_view`, `web_view` | `shared_with_page` | none | its content answers as it scrolls (its own `can_scroll_towards`); the page has the rest |
+| `video_view`, `camera_preview` | `page_only` | none | a picture; the page has every gesture |
+| `video_player`, `web_session`, `camera_session` | — | — | objects have no view |
+
 Give a record's field a default unless every app has to say it, and the one an app would expect: an item starts
 enabled. A field added later needs one, or `new` changes ([api-stability.md](api-stability.md)).
 
@@ -65,5 +80,5 @@ fields, variants, events and commands are `snake_case` words a letter starts (`e
 The Android package is `[package.metadata.parallax.inlays] android_package` in the plugin's Cargo.toml.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

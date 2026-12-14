@@ -24,6 +24,9 @@ are tables in `native_view_layout.rs`). The other way round, a canvas in an HTML
   that slides under the pointer while the page scrolls doesn't take it, `ViewOnly` included.
 - **A finger** is heard by both until GPUI wins it, past its slop: the element then gets a `pointercancel` and a
   `touchcancel` and no more. With nothing around it that scrolls, the drag stays the element's.
+- **Several fingers** on one element are one gesture, as in core (`Contest`, patch [0210](../patches/0210-native-view-gesture-owner.patch)):
+  the first finger decides whether the element or GPUI has it, and a later one never flips it back; two before either is
+  decided are the element's pinch.
 - **What neither wants** goes on to the HTML page around the canvas as `data-gpui-pointer-input` says.
 - An element that handles a kept axis by script sets its own `touch-action`, as on any page: else the browser takes the drag.
 
@@ -38,5 +41,5 @@ are tables in `native_view_layout.rs`). The other way round, a canvas in an HTML
 Reasoned from the sources in [web-islands-input.md](web-islands-input.md) and the specs; nothing here was run in a browser yet.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

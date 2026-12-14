@@ -62,7 +62,9 @@ Enums, records and events may grow in a patch release: build records with `new` 
 - **Pointer input** is one policy on every target ([native-view-style.md](native-view-style.md#pointer-input)). Videos
   and the camera are the page's. The rest is shared: controls keep the drags they live by, a map both, a web page and a
   PDF none. On Windows and Wayland the inlay's element passes on what the policy grants: an event a shared view
-  doesn't use goes on to the page.
+  doesn't use goes on to the page. A press belongs to the view it went down on: if that view is replaced, or the policy
+  stops giving the view the pointer, the press ends at once with a `MouseUp` and a `MouseExited` before the next frame,
+  so the next view never inherits a button it did not see go down.
 - **Light and dark.** OS views follow the app's theme, not the OS's setting.
 - **Refused changes.** A switch flips itself before the app hears of it. An event that `updates_prop` updates the
   engine's copy, so an app that keeps the old value has it sent back.
@@ -75,5 +77,5 @@ Never: block or call into GPUI from an OS callback (send an event), send one dur
 glass in from opacity 0 (iOS drops the effect for good).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
