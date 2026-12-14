@@ -23,7 +23,8 @@ use parallax::gpui::{
 use parallax_inlay::WireReader;
 use parallax_inlay::linux::{self, Told};
 use parallax_inlay::{
-    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, ScreenProximity, ScrollableEdges,
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    ScreenProximity, ScrollableEdges, TakePictureForGlass,
 };
 
 use crate::{WebSessionCommand, WebSessionProps, WebViewProps};
@@ -317,6 +318,10 @@ impl InlayImplementedInRust for View {
 
     fn native_view_attached(&self, view: &NativeView) {
         self.shown.native_view_attached(view);
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        Some(self.shown.picture_for_glass(changed))
     }
 
     fn apply_props(

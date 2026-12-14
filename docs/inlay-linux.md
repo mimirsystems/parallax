@@ -22,6 +22,10 @@ is in [inlay-media.md](inlay-media.md); this is what differs here. Controls and 
 - Of two views of one object the last to come into sight shows it, and the one before gets it back.
 - The last picture is kept and shown again when the view comes back. `Told::Next` paces a kind without a clock.
 - `gpu` has the compositor's GPU and the dmabuf formats it takes from it.
+- **Glass over a view** refracts the picture the view shows: `View::picture_for_glass` is all a kind forwards. The
+  compositor and the glass share a dmabuf, and its producer gets it back when both are done; pixels are copied, made
+  smaller, off the main thread. [picture_for_glass.rs](../plugins/inlay/src/picture_for_glass.rs), one for Linux,
+  Windows and the web, takes a picture only while glass is over the view, at most 30 a second.
 - `Worker` is the kind's thread: orders in, events out through the `InlayEventSender`. It ends when the view goes, and
   is joined when the app quits, before GPUI closes the connection. Never keep its inbox's `Sender`: upgrade the `Weak`
   for each order.
@@ -69,5 +73,5 @@ is in [inlay-media.md](inlay-media.md); this is what differs here. Controls and 
   `show_user_location` asks the desktop's location portal; refused or switched off, it is a warning in the log.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

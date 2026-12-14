@@ -17,6 +17,7 @@ use crate::group::Group;
 use crate::host::{Host, InlayImplementedInRust, Message, SizeLimits};
 use crate::kind::{InlayViewKind, InlayViewSpec, OffScreenPolicy};
 use crate::life::ScreenProximity;
+use crate::picture_for_glass::take_pictures_for_glass;
 use crate::wire::{Batch, InlayId, Sent, event};
 
 /// Between two views made ahead, so warming a pool never holds two frames in a row.
@@ -247,6 +248,7 @@ impl Engine {
         })?;
         if let Some(rust) = self.inlay(id) {
             rust.native_view_attached(&view);
+            take_pictures_for_glass(&view, &*rust, cx);
             view.set_tab_stops(rust.tab_stops());
             let rust = Rc::downgrade(&rust);
             view.set_can_scroll_towards(move |towards| {

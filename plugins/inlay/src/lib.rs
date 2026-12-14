@@ -22,6 +22,7 @@ mod kind;
 pub mod linux;
 mod object;
 mod paint;
+mod picture_for_glass;
 mod scrollable_edges;
 // On a target whose kinds are Rust, so nothing of the OS is needed.
 #[cfg(all(
@@ -49,6 +50,7 @@ pub use kind::{
 };
 pub use object::NativeObject;
 pub use parallax::visibility_lifecycle::ScreenProximity;
+pub use picture_for_glass::{PictureForGlassChanged, TakePictureForGlass};
 pub use scrollable_edges::ScrollableEdges;
 // What a kind's generated codec is written with.
 pub use value::WireReader;

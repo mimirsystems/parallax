@@ -25,6 +25,7 @@ use parallax::gpui::{
 };
 
 use crate::life::ScreenProximity;
+use crate::picture_for_glass::{PictureForGlassChanged, TakePictureForGlass};
 use crate::value::{WireReader, WireValue};
 use crate::wire::{InlayId, Sent, event};
 
@@ -156,6 +157,12 @@ pub trait InlayImplementedInRust: Any {
     fn view_resized(&self, _: Size<Pixels>, _scale: f32) {}
     /// Its top left in the window, for the popups it opens itself. Called as [`view_resized`](Self::view_resized) is.
     fn view_moved(&self, _: Point<Pixels>, _scale: f32) {}
+    /// How a picture of the view is taken, for glass the app paints over it: GPUI can't read the view itself. Asked once,
+    /// after [`native_view_attached`](Self::native_view_attached); `changed` is for whenever the view shows something new.
+    /// Without one the glass has its fallback colour over the view.
+    fn picture_for_glass(&self, _changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        None
+    }
     /// How Tab treats the view where the app forwards its keys (Windows, Wayland; docs/native-view-focus.md), asked once.
     /// The default goes past it. `OneTabStop` for a view that takes keys, and `PartsAreTabStops` for one that moves Tab
     /// among its own parts and says when it passed an end

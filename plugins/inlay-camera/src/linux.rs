@@ -13,7 +13,8 @@ use parallax::gpui::{App, Bounds, NativeView, Pixels, Size, Window, point, size}
 use parallax_inlay::WireReader;
 use parallax_inlay::linux::{self, Told, Worker, gst};
 use parallax_inlay::{
-    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, ScreenProximity,
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    ScreenProximity, TakePictureForGlass,
 };
 
 use crate::{CameraPreviewProps, CameraSessionCommand, CameraSessionProps};
@@ -148,6 +149,10 @@ impl InlayImplementedInRust for View {
     fn native_view_attached(&self, view: &NativeView) {
         self.shown.native_view_attached(view);
         self.place();
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        Some(self.shown.picture_for_glass(changed))
     }
 
     fn apply_props(
