@@ -1,5 +1,5 @@
 // The pictures of a view that glass GPUI draws over it refracts, as GPUI can't read what another surface shows. Why it
-// is done this way, and what it costs: docs/inlay-glass-android.md.
+// is done this way, and what it costs: docs/inlay-android-glass.md.
 package io.github.xuckless.parallax.inlay
 
 import android.app.Activity
