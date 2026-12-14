@@ -5,17 +5,22 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr::NonNull;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use parallax::android::{
     jni::{
         JNIEnv, JavaVM, NativeMethod, errors,
         objects::{GlobalRef, JByteArray, JByteBuffer, JClass, JIntArray, JObject, JValue},
-        sys::{jint, jlong},
+        sys::{jboolean, jfloat, jint, jlong},
     },
     jni_helpers::framed,
     with_activity, with_application,
 };
-use parallax::gpui::{App, Pixels, Size, Window, px, size};
+use parallax::gpui::{
+    App, Bounds, DevicePixels, LiveImage, LiveImageFrame, NativeView, Pixels, Size, Window, point,
+    px, size,
+};
 
 use crate::Error;
 use crate::host::{Message, SizeLimits};
@@ -30,7 +35,7 @@ type Events = async_channel::Sender<Message>;
 pub(crate) struct Host {
     events: Events,
     /// Made on first use, when a window (and so an Activity) exists. `None`: the app has no Kotlin of ours.
-    kotlin: OnceCell<Option<Kotlin>>,
+    kotlin: OnceCell<Option<Rc<Kotlin>>>,
     /// InlayKind → whether the app has its class.
     kinds: RefCell<HashMap<&'static str, bool>>,
     /// The views handed out, until Kotlin destroys them.
@@ -40,13 +45,29 @@ pub(crate) struct Host {
 struct Kotlin {
     vm: JavaVM,
     host: GlobalRef,
+    told: &'static ToldByKotlin,
+}
+
+/// Where Kotlin's calls go, from any thread. Never freed: a Kotlin object may call until the process ends.
+struct ToldByKotlin {
+    events: Events,
+    /// The picture of each live view, for the glass over it.
+    pictures_for_glass: Mutex<HashMap<InlayId, Arc<Mutex<PictureForGlass>>>>,
+}
+
+struct PictureForGlass {
+    image: LiveImage,
+    /// All of the view, in fractions of the frame it shows.
+    whole: Bounds<f32>,
 }
 
 impl Kotlin {
     /// Loads `Host`, binds its native, makes the one instance.
     fn bind(events: &Events) -> Result<Self, String> {
-        // Never freed: a Kotlin object may emit, from any thread, until the process ends.
-        let engine = Box::into_raw(Box::new(events.clone())) as jlong;
+        let told: &'static ToldByKotlin = Box::leak(Box::new(ToldByKotlin {
+            events: events.clone(),
+            pictures_for_glass: Mutex::default(),
+        }));
         with_application(|env, application| {
             framed(env, |env| {
                 // The app's class loader: JNI's FindClass from a native frame sees only the system classes.
@@ -71,20 +92,31 @@ impl Kotlin {
                 // RegisterNatives, because a plugin rlib's `#[no_mangle]` symbols may be dropped from the app's library.
                 env.register_native_methods(
                     &class,
-                    &[NativeMethod {
-                        name: "nativeEmit".into(),
-                        sig: "(JIII[B)V".into(),
-                        fn_ptr: emit as *mut c_void,
-                    }],
+                    &[
+                        NativeMethod {
+                            name: "nativeEmit".into(),
+                            sig: "(JIII[B)V".into(),
+                            fn_ptr: emit as *mut c_void,
+                        },
+                        NativeMethod {
+                            name: "nativeShowPictureForGlass".into(),
+                            sig: "(JILjava/nio/ByteBuffer;IIFFFF)Z".into(),
+                            fn_ptr: show_picture_for_glass as *mut c_void,
+                        },
+                    ],
                 )?;
                 let host = env.new_object(
                     &class,
                     "(JLandroid/content/Context;)V",
-                    &[JValue::Long(engine), JValue::Object(application)],
+                    &[
+                        JValue::Long(std::ptr::from_ref(told) as jlong),
+                        JValue::Object(application),
+                    ],
                 )?;
                 Ok(Self {
                     vm: env.get_java_vm()?,
                     host: env.new_global_ref(host)?,
+                    told,
                 })
             })
         })
@@ -111,10 +143,10 @@ impl Host {
         }
     }
 
-    fn kotlin(&self) -> Option<&Kotlin> {
+    fn kotlin(&self) -> Option<&Rc<Kotlin>> {
         self.kotlin
             .get_or_init(|| match Kotlin::bind(&self.events) {
-                Ok(kotlin) => Some(kotlin),
+                Ok(kotlin) => Some(Rc::new(kotlin)),
                 Err(error) => {
                     log::warn!("inlay: no Kotlin host ({error}): every inlay is its fallback");
                     None
@@ -220,8 +252,10 @@ impl Host {
         match destroyed {
             Ok(ids) => {
                 let mut views = self.views.borrow_mut();
+                let mut pictures = locked(&kotlin.told.pictures_for_glass);
                 for id in ids {
                     views.remove(&(id as InlayId));
+                    pictures.remove(&(id as InlayId));
                 }
             }
             Err(error) => log::error!("inlay: a batch failed: {error}"),
@@ -274,6 +308,46 @@ impl Host {
         }
     }
 
+    /// Glass over `id`'s `view` refracts the pictures Kotlin takes of it (PictureForGlass.kt), for as long as there is
+    /// glass over it.
+    pub fn give_pictures_for_glass(&self, id: InlayId, view: &NativeView, cx: &mut App) {
+        let Some(kotlin) = self.kotlin().cloned() else {
+            return;
+        };
+        let image = LiveImage::new();
+        view.set_picture_for_glass(Some(image.clone()), cx);
+        let picture = PictureForGlass {
+            image: image.clone(),
+            whole: Bounds::default(),
+        };
+        locked(&kotlin.told.pictures_for_glass).insert(id, Arc::new(Mutex::new(picture)));
+        view.on_picture_for_glass_wanted(move |wanted, _, _| {
+            let (width, height) = match wanted {
+                Some(wanted) => (wanted.size.width.0, wanted.size.height.0),
+                None => {
+                    image.clear();
+                    (0, 0)
+                }
+            };
+            let asked = kotlin.call(|env, host| {
+                env.call_method(
+                    host,
+                    "wantPictureForGlass",
+                    "(III)V",
+                    &[
+                        JValue::Int(id as jint),
+                        JValue::Int(width),
+                        JValue::Int(height),
+                    ],
+                )
+                .map(drop)
+            });
+            if let Err(error) = asked {
+                log::error!("inlay: no picture for the glass over an inlay: {error}");
+            }
+        });
+    }
+
     /// The View, as a JNI global reference good until the inlay is destroyed.
     pub fn raw(&self, id: InlayId) -> Option<NonNull<c_void>> {
         NonNull::new(self.views.borrow().get(&id)?.as_raw().cast())
@@ -297,8 +371,8 @@ extern "system" fn emit(
     index: jint,
     bytes: JByteArray,
 ) {
-    // SAFETY: `engine` is the sender `Kotlin::bind` leaked for this; a Sender is Sync.
-    let events = unsafe { &*(engine as *const Events) };
+    // SAFETY: `engine` is what `Kotlin::bind` leaked for this, and it is Sync.
+    let told = unsafe { &*(engine as *const ToldByKotlin) };
     match env.convert_byte_array(&bytes) {
         Ok(bytes) => {
             let sent = Sent {
@@ -308,8 +382,81 @@ extern "system" fn emit(
                 bytes,
             };
             // Closed: the app is quitting, and nobody is left to hear it.
-            events.try_send(Message::Event(sent)).ok();
+            told.events.try_send(Message::Event(sent)).ok();
         }
         Err(error) => log::error!("inlay: an event's bytes: {error}"),
+    }
+}
+
+fn locked<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    // A panic while it was held left it whole: every change is one insert, remove or assignment.
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `Host.nativeShowPictureForGlass`: rows of premultiplied RGBA without padding, and the corners of all of the view in
+/// fractions of them; null for no picture. Whether the picture changed.
+#[allow(clippy::too_many_arguments)]
+extern "system" fn show_picture_for_glass(
+    env: JNIEnv,
+    _: JObject,
+    engine: jlong,
+    id: jint,
+    pixels: JByteBuffer,
+    width: jint,
+    height: jint,
+    left: jfloat,
+    top: jfloat,
+    right: jfloat,
+    bottom: jfloat,
+) -> jboolean {
+    // SAFETY: as in `emit`.
+    let told = unsafe { &*(engine as *const ToldByKotlin) };
+    let picture = locked(&told.pictures_for_glass)
+        .get(&(id as InlayId))
+        .cloned();
+    // `None`: its view went while the copy was under way.
+    let Some(picture) = picture else {
+        return false.into();
+    };
+    let mut picture = locked(&picture);
+    if pixels.is_null() {
+        picture.image.clear();
+        return false.into();
+    }
+    let (size, bytes_per_row) = (
+        size(DevicePixels(width), DevicePixels(height)),
+        width as u32 * 4,
+    );
+    let shown = env.get_direct_buffer_address(&pixels).map(|rgba| {
+        // SAFETY: Kotlin's buffer holds at least the bitmap it copied into it, `width * height * 4` bytes, and it
+        // neither writes nor frees it before this call returns.
+        let rgba =
+            unsafe { std::slice::from_raw_parts(rgba, width as usize * height as usize * 4) };
+        let mut bgra = rgba.to_vec();
+        for pixel in bgra.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+        let whole = Bounds::from_corners(point(left, top), point(right, bottom));
+        let same = picture.whole == whole
+            && (picture.image.frame())
+                .is_some_and(|(_, last)| last.rows() == Some((bgra.as_slice(), bytes_per_row)));
+        if same {
+            return Ok(false);
+        }
+        picture.whole = whole;
+        LiveImageFrame::bgra8(size, bytes_per_row, bgra)
+            .map(|frame| picture.image.show(frame.part(whole)))
+            .map(|()| true)
+    });
+    match shown {
+        Ok(Ok(changed)) => changed.into(),
+        Ok(Err(error)) => {
+            log::error!("inlay: a picture for glass: {error}");
+            false.into()
+        }
+        Err(error) => {
+            log::error!("inlay: a picture for glass: {error}");
+            false.into()
+        }
     }
 }
