@@ -1,6 +1,6 @@
 GPUI's manifest change for patches/0214-live-images.patch, which patch-paths.sh cannot translate:
 the browser objects a live image frame can be (web-sys, and what the wgpu renderer asks them), Direct3D 11 for its texture
-(windows), and the renderer's typed errors (thiserror).
+(windows), and the renderer's typed errors (thiserror) and dmabuf import (ash, at wgpu-hal's version).
 sync-fork.sh translates the patch with --fork and appends this file's diff (docs/patch-translation.md).
 Change it only when the patch's Cargo.toml hunk changes.
 
@@ -37,7 +37,15 @@ diff --git a/crates/gpui_renderer_wgpu/Cargo.toml b/crates/gpui_renderer_wgpu/Ca
  ttf-parser = "0.25"
  unicode-bidi.workspace = true
  unicode-segmentation.workspace = true
-@@ -52,7 +53,18 @@ wgpu = { workspace = true, default-features = true }
+@@ -45,6 +46,7 @@ gpui_util.workspace = true
+ font-kit = { workspace = true, optional = true }
+ 
+ [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
++ash = { version = "0.38", default-features = false, features = ["std"] }
+ wgpu = { workspace = true, features = ["std", "metal", "gles", "vulkan", "wgsl", "webgpu"] }
+ 
+ [target.'cfg(not(any(target_os = "linux", target_os = "freebsd")))'.dependencies]
+@@ -52,7 +54,18 @@ wgpu = { workspace = true, default-features = true }
  
  [target.'cfg(target_family = "wasm")'.dependencies]
  js-sys.workspace = true

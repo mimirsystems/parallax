@@ -37,7 +37,8 @@ field with the setter of the same name. The element's corner radii and `corner_s
 
 `Window::material_tier()` is the lowest of: the GPU (Vulkan, Metal, D3D12, WebGPU draw `Full`; GL and WebGL2 `Blur`;
 a native software adapter such as llvmpipe, or none, `Solid`), reduce transparency (`Solid`), and the app's cap
-(`App::set_material_tier_cap`). A solid fallback colour draws when glass cannot.
+(`App::set_material_tier_cap`). A solid fallback colour draws when glass cannot. Over a video or another native view,
+glass needs a picture of it: [live images](../docs/live-images.md#glass-over-a-native-view).
 
 ## In themes and widgets
 
@@ -95,5 +96,5 @@ Reference: [material](../docs/material.md), [shaders](../docs/material-shaders.m
 Next: [HDR](hdr.md). Up: [Looks](looks.md).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

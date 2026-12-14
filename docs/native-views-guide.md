@@ -27,7 +27,8 @@ view.set_background(rgb(0x202020), cx);   // what shows until the view draws its
 
 The handle is an element: paint it where the view goes (`view.clone().into_element()`, sized like any div), and
 whatever you paint after it covers it, so GPUI buttons can sit on top of a video. A clip (a scroll container) cuts
-it on every target. `view.bounds(window)` says where it showed in the last frame. GPUI owns the view's frame, visibility and order until the last clone of the handle drops, which removes it (the
+it on every target. Glass over it needs a picture of it ([live-images.md](live-images.md#glass-over-a-native-view)).
+`view.bounds(window)` says where it showed in the last frame. GPUI owns the view's frame, visibility and order until the last clone of the handle drops, which removes it (the
 safety rules per platform are on `NativeView::new`).
 
 ## Who gets the pointer
@@ -54,5 +55,5 @@ while the view animates. What it shows per target: its README; options and log l
 [examples-native-view.md](examples-native-view.md).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

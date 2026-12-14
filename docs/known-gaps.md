@@ -47,6 +47,16 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
   canvas fallback.
 - Patch 0010's `discardMarkedText` on macOS is unchecked with a real Japanese IME.
 
+## Live images
+
+[live-images.md](live-images.md), patch 0214.
+
+- Metal and Direct3D 11 draw no live image yet, and glass over a native view there keeps its fallback colour.
+- Android has no zero-copy form: frames from a decoder are copied to memory first.
+- A dmabuf is imported anew each frame, and there is no fence: hand over a frame once its pixels are written. Run on
+  NVIDIA only; AMD and Intel are unchecked. A compressed layout (more than one plane a texture) is refused.
+- A picture shown at under a quarter of its size shimmers: four samples a pixel, no mips.
+
 ## OS looks
 
 - No look has passed its screenshot comparison in full; each look's doc lists its measured gaps ([looks.md](looks.md)).
@@ -67,5 +77,5 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
 - Android's inlays below API 35, and a Google map with a key.
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

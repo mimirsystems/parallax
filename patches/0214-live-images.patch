@@ -16,7 +16,6 @@ What (gpui core):
   `pictures_under` names the pictures a region's capture needs.
 - The governor of material tiers also judges presents that draw nothing new, as glass over a video makes them cost GPU
   time.
-
 - For renderers: `LiveImage::frame` and `frame_number` (plan with the number, then take the frame),
   `LiveImagePlacement::showing` (a frame's `part`), `PaintNativeView::picture_placement`, `LiveImage::refuse` for a frame
   the GPU can't reach (it counts as none from then on, so glass shows its fallback colour), and `Scene::hdr_headroom`.
@@ -24,15 +23,16 @@ What (gpui core):
 What (wgpu): `wgpu_renderer/live_image.rs` keeps one texture per picture and writes it when the frame's number changed.
 `shaders_live_image.wgsl` draws it among the frame's batches, and behind a backdrop capture's level 0 with a
 destination-over blend before the pyramid is built; light brighter than SDR white is tone mapped there by `tone_map` of
-`hdr_image.rs`. On Vulkan a dmabuf is imported, one texture per plane (`live_image/dmabuf.rs`), and held until the GPU has
-read it; in a browser a `<video>`, `<canvas>` or bitmap is copied by the browser (`live_image/web.rs`).
+`hdr_image.rs`. On Vulkan a dmabuf is imported, one texture per plane (`live_image/dmabuf.rs`, adapted from wgpu-hal:
+third_party/wgpu/PORTED.md), and held until the GPU has read it; the browser copies a `<video>`, `<canvas>` or bitmap
+(`live_image/web.rs`).
 
 Why a patch: the scene, its batches, the window's present and the renderer are GPUI's own.
 
 Metal and Direct3D 11 draw no live image and no picture under glass yet: their own patches add it.
 
-Verified by compiling for Linux, wasm32, Android, iOS and Windows, and by running `native-view --glass` on Wayland
-(docs/live-images.md).
+Verified by compiling for Linux, wasm32, Android, iOS and Windows, and by looking at `native-view --glass` on
+Wayland (NVIDIA, Vulkan; XR24 and NV12 dmabufs) and in Chromium (WebGPU and WebGL2; a canvas and a video).
 
 Upstream: not filed (patch rule 14).
 
@@ -2354,7 +2354,7 @@ index d047f67..6fab667 100644
          let clear = Hsla::transparent_black();
          let red = hsla(0., 1., 0.5, 1.);
 diff --git a/gpui_renderer_wgpu/Cargo.toml b/gpui_renderer_wgpu/Cargo.toml
-index 8a35cbc..12e3964 100644
+index 8a35cbc..daf0b25 100644
 --- a/gpui_renderer_wgpu/Cargo.toml
 +++ b/gpui_renderer_wgpu/Cargo.toml
 @@ -119,6 +119,9 @@ features = [
@@ -2367,7 +2367,19 @@ index 8a35cbc..12e3964 100644
  [dependencies.swash]
  version = "0.2.6"
  
-@@ -152,9 +155,22 @@ default-features = true
+@@ -133,6 +136,11 @@ default-features = false
+ [dependencies.unicode-segmentation]
+ version = "1.10"
+ 
++[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.ash]
++version = "0.38"
++features = ["std"]
++default-features = false
++
+ [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.wgpu]
+ version = "30.0.1"
+ features = [
+@@ -152,9 +160,22 @@ default-features = true
  [target.'cfg(target_family = "wasm")'.dependencies.js-sys]
  version = "0.3"
  
@@ -3395,16 +3407,24 @@ index 0000000..59a816b
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs
 new file mode 100644
-index 0000000..849e61d
+index 0000000..74e1b24
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs
-@@ -0,0 +1,212 @@
-+//! Dmabufs as live image textures (patch 0214): wgpu's Vulkan backend imports each plane as a texture of its own, as
-+//! Chromium and GStreamer import NV12 (an R8 and a GR88 image), because its import takes one plane.
+@@ -0,0 +1,393 @@
++//! Dmabufs as live image textures (patch 0214): each plane is a texture of its own, as Chromium and GStreamer import
++//! NV12 (an R8 and a GR88 image). `import_plane` is adapted from wgpu-hal 30.0.2, `src/vulkan/device.rs` (Copyright (c)
++//! The gfx-rs developers, MIT OR Apache-2.0, used under Apache-2.0; third_party/wgpu/PORTED.md).
 +
 +use super::{Colors, Resources, Shared, Taken};
-+use gpui::{LiveImageDmabuf, LiveImageFrame, LiveImageYuvColors};
-+use std::{mem::ManuallyDrop, sync::Arc};
++use ash::{khr::external_memory_fd, vk};
++use gpui::{LiveImageDmabuf, LiveImageDmabufPlane, LiveImageFrame, LiveImageYuvColors};
++use std::{
++    fs::File,
++    io::{Seek, SeekFrom},
++    mem::ManuallyDrop,
++    os::fd::{AsRawFd, IntoRawFd},
++    sync::Arc,
++};
 +
 +/// `DRM_FORMAT_MOD_INVALID`: the layout is the driver's own secret.
 +const MODIFIER_INVALID: u64 = 0x00ff_ffff_ffff_ffff;
@@ -3434,16 +3454,23 @@ index 0000000..849e61d
 +struct Format {
 +    fourcc: &'static [u8; 4],
 +    /// The texture format of each plane. A second plane is chroma, at half the size.
-+    planes: &'static [wgpu::TextureFormat],
++    planes: &'static [(wgpu::TextureFormat, vk::Format)],
 +    opaque: bool,
 +}
 +
 +const FORMATS: [Format; 8] = {
-+    use wgpu::TextureFormat::{Bgra8Unorm, R8Unorm, R16Unorm, Rg8Unorm, Rg16Unorm};
-+    use wgpu::TextureFormat::{Rgb10a2Unorm, Rgba8Unorm};
++    use vk::Format as Vk;
++    use wgpu::TextureFormat as Wgpu;
++    const BGRA: (Wgpu, Vk) = (Wgpu::Bgra8Unorm, Vk::B8G8R8A8_UNORM);
++    const RGBA: (Wgpu, Vk) = (Wgpu::Rgba8Unorm, Vk::R8G8B8A8_UNORM);
++    const RGB10: (Wgpu, Vk) = (Wgpu::Rgb10a2Unorm, Vk::A2B10G10R10_UNORM_PACK32);
++    const R8: (Wgpu, Vk) = (Wgpu::R8Unorm, Vk::R8_UNORM);
++    const RG8: (Wgpu, Vk) = (Wgpu::Rg8Unorm, Vk::R8G8_UNORM);
++    const R16: (Wgpu, Vk) = (Wgpu::R16Unorm, Vk::R16_UNORM);
++    const RG16: (Wgpu, Vk) = (Wgpu::Rg16Unorm, Vk::R16G16_UNORM);
 +    const fn format(
 +        fourcc: &'static [u8; 4],
-+        planes: &'static [wgpu::TextureFormat],
++        planes: &'static [(wgpu::TextureFormat, vk::Format)],
 +        opaque: bool,
 +    ) -> Format {
 +        Format {
@@ -3453,14 +3480,14 @@ index 0000000..849e61d
 +        }
 +    }
 +    [
-+        format(b"AR24", &[Bgra8Unorm], false),
-+        format(b"XR24", &[Bgra8Unorm], true),
-+        format(b"AB24", &[Rgba8Unorm], false),
-+        format(b"XB24", &[Rgba8Unorm], true),
-+        format(b"AB30", &[Rgb10a2Unorm], false),
-+        format(b"XB30", &[Rgb10a2Unorm], true),
-+        format(b"NV12", &[R8Unorm, Rg8Unorm], true),
-+        format(b"P010", &[R16Unorm, Rg16Unorm], true),
++        format(b"AR24", &[BGRA], false),
++        format(b"XR24", &[BGRA], true),
++        format(b"AB24", &[RGBA], false),
++        format(b"XB24", &[RGBA], true),
++        format(b"AB30", &[RGB10], false),
++        format(b"XB30", &[RGB10], true),
++        format(b"NV12", &[R8, RG8], true),
++        format(b"P010", &[R16, RG16], true),
 +    ]
 +};
 +
@@ -3514,52 +3541,54 @@ index 0000000..849e61d
 +    shared: &Shared<'_>,
 +    dmabuf: &LiveImageDmabuf,
 +    plane: usize,
-+    format: wgpu::TextureFormat,
++    format: (wgpu::TextureFormat, vk::Format),
 +    name: &dyn Fn() -> String,
 +) -> Result<wgpu::Texture, Refused> {
 +    let device = shared.device;
-+    let mut needed = wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF;
-+    needed |= format.required_features();
++    let needed = wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | format.0.required_features();
 +    if !device.features().contains(needed) {
 +        return Err(Refused::NoImport);
 +    }
-+    let failed = |error: String| Refused::Import {
-+        format: name(),
-+        modifier: dmabuf.modifier,
-+        error,
-+    };
 +    let (width, height) = (dmabuf.size.width.0 as u32, dmabuf.size.height.0 as u32);
 +    let size = match plane {
 +        0 => (width, height),
 +        _ => (width.div_ceil(2), height.div_ceil(2)),
 +    };
-+    let descriptor = super::texture_descriptor(size, format, wgpu::TextureUsages::TEXTURE_BINDING);
-+    let buffer = &dmabuf.planes[plane];
-+    let fd = (buffer.fd.try_clone()).map_err(|error| failed(error.to_string()))?;
 +    // SAFETY: the device is not destroyed through the guard.
 +    let hal = unsafe { device.as_hal::<wgpu::hal::api::Vulkan>() }.ok_or(Refused::NoImport)?;
-+    // SAFETY: the device has the feature; `fd` is ours to give, and its maker says that the size, the modifier, the
-+    // stride and the offset are the dmabuf's. The driver refuses a layout it can't have.
++    let failed = |error: String| Refused::Import {
++        format: name(),
++        modifier: dmabuf.modifier,
++        error,
++    };
++    let plane = &dmabuf.planes[plane];
++    let file = File::from((plane.fd.try_clone()).map_err(|error| failed(error.to_string()))?);
++    // SAFETY: the device has the features; `file` is a dmabuf whose maker says that the size, the modifier, the stride
++    // and the offset are its own.
++    let (image, memory) =
++        unsafe { import_plane(&hal, file, size, format.1, dmabuf.modifier, plane) }
++            .map_err(|error| failed(error.to_string()))?;
++    let descriptor =
++        super::texture_descriptor(size, format.0, wgpu::TextureUsages::TEXTURE_BINDING);
++    // SAFETY: the image was made just now by this descriptor and is bound to this memory; wgpu-hal owns both from here.
 +    let texture = unsafe {
-+        hal.texture_from_dmabuf_fd(
-+            fd,
++        hal.texture_from_raw(
++            image,
 +            &wgpu::hal::TextureDescriptor {
 +                label: descriptor.label,
 +                size: descriptor.size,
 +                mip_level_count: descriptor.mip_level_count,
 +                sample_count: descriptor.sample_count,
 +                dimension: descriptor.dimension,
-+                format,
++                format: descriptor.format,
 +                usage: wgpu::wgt::TextureUses::RESOURCE,
 +                memory_flags: wgpu::hal::MemoryFlags::empty(),
 +                view_formats: Vec::new(),
 +            },
-+            dmabuf.modifier,
-+            buffer.stride.into(),
-+            buffer.offset.into(),
++            None,
++            wgpu::hal::vulkan::TextureMemory::Dedicated(memory),
 +        )
-+    }
-+    .map_err(|error| failed(error.to_string()))?;
++    };
 +    drop(hal);
 +    // SAFETY: the texture was made just now, on this device, by this descriptor, and holds its maker's pixels. It starts
 +    // in the state it is read in: a barrier from "uninitialised" could throw those pixels away.
@@ -3570,6 +3599,170 @@ index 0000000..849e61d
 +            wgpu::wgt::TextureUses::RESOURCE,
 +        )
 +    })
++}
++
++/// Why Vulkan took no dmabuf.
++#[derive(Debug, thiserror::Error)]
++enum ImportError {
++    #[error(transparent)]
++    Vulkan(#[from] vk::Result),
++    #[error(transparent)]
++    Io(#[from] std::io::Error),
++    #[error("not a layout this GPU samples from one plane")]
++    Modifier,
++    #[error("no memory type fits")]
++    MemoryType,
++}
++
++/// Whether the GPU samples images of `format` laid out by `modifier`, which have one plane. A driver may take any other and
++/// read nonsense: it is ours to ask. A compressed layout has a second plane, which a decoder's dmabuf then names.
++fn samples(hal: &wgpu::hal::vulkan::Device, format: vk::Format, modifier: u64) -> bool {
++    let instance = hal.shared_instance().raw_instance();
++    let query = |list: &mut vk::DrmFormatModifierPropertiesListEXT| {
++        let mut properties = vk::FormatProperties2::default().push_next(list);
++        // SAFETY: the physical device is the live device's own, and has the extension the list is of.
++        unsafe {
++            instance.get_physical_device_format_properties2(
++                hal.raw_physical_device(),
++                format,
++                &mut properties,
++            );
++        }
++    };
++    let mut count = vk::DrmFormatModifierPropertiesListEXT::default();
++    query(&mut count);
++    let mut known = vec![
++        vk::DrmFormatModifierPropertiesEXT::default();
++        count.drm_format_modifier_count as usize
++    ];
++    query(
++        &mut vk::DrmFormatModifierPropertiesListEXT::default()
++            .drm_format_modifier_properties(&mut known),
++    );
++    known.iter().any(|known| {
++        known.drm_format_modifier == modifier
++            && known.drm_format_modifier_plane_count == 1
++            && (known.drm_format_modifier_tiling_features)
++                .contains(vk::FormatFeatureFlags::SAMPLED_IMAGE)
++    })
++}
++
++/// `texture_from_dmabuf_fd` and `import_dmabuf_memory` of wgpu-hal's Vulkan backend, but for a plane that starts at an
++/// offset, as NV12's second does: the memory is the whole buffer, bound at that offset. wgpu-hal has the offset in the
++/// image's layout and imports the image's size, and NVIDIA's driver (620.73) then reads another place.
++///
++/// # Safety
++///
++/// The device has `VULKAN_EXTERNAL_MEMORY_DMA_BUF`, and `file` is a dmabuf with a plane of this size, format, modifier
++/// and layout. The caller owns the image and its memory.
++unsafe fn import_plane(
++    hal: &wgpu::hal::vulkan::Device,
++    mut file: File,
++    size: (u32, u32),
++    format: vk::Format,
++    modifier: u64,
++    plane: &LiveImageDmabufPlane,
++) -> Result<(vk::Image, vk::DeviceMemory), ImportError> {
++    if !samples(hal, format, modifier) {
++        return Err(ImportError::Modifier);
++    }
++    let device = hal.raw_device();
++    let buffer_size = file.seek(SeekFrom::End(0))?;
++    let create = |offset: u32| {
++        let layout = [vk::SubresourceLayout::default()
++            .offset(offset.into())
++            .row_pitch(plane.stride.into())];
++        let mut modifier = vk::ImageDrmFormatModifierExplicitCreateInfoEXT::default()
++            .drm_format_modifier(modifier)
++            .plane_layouts(&layout);
++        let mut external = vk::ExternalMemoryImageCreateInfo::default()
++            .handle_types(vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);
++        let info = vk::ImageCreateInfo::default()
++            .image_type(vk::ImageType::TYPE_2D)
++            .format(format)
++            .extent(vk::Extent3D {
++                width: size.0,
++                height: size.1,
++                depth: 1,
++            })
++            .mip_levels(1)
++            .array_layers(1)
++            .samples(vk::SampleCountFlags::TYPE_1)
++            .tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT)
++            .usage(vk::ImageUsageFlags::SAMPLED)
++            .push_next(&mut external)
++            .push_next(&mut modifier);
++        // SAFETY: a live device with the extensions these structures need, as the caller says.
++        unsafe { device.create_image(&info, None) }
++    };
++    let needs = |image| {
++        let mut dedicated = vk::MemoryDedicatedRequirements::default();
++        let mut needs = vk::MemoryRequirements2::default().push_next(&mut dedicated);
++        let info = vk::ImageMemoryRequirementsInfo2::default().image(image);
++        // SAFETY: the image is this device's own.
++        unsafe { device.get_image_memory_requirements2(&info, &mut needs) };
++        let needs = needs.memory_requirements;
++        (needs, dedicated.requires_dedicated_allocation == vk::TRUE)
++    };
++
++    let mut image = create(0)?;
++    let (mut requirements, alone) = needs(image);
++    // Memory that is one image's alone is bound at its start: there the offset has to be the layout's.
++    if alone && plane.offset > 0 {
++        // SAFETY: the image is new, and nothing uses it.
++        unsafe { device.destroy_image(image, None) };
++        image = create(plane.offset)?;
++        (requirements, _) = needs(image);
++    }
++    let (memory_size, bound_at) = match alone {
++        true => (requirements.size, 0),
++        false => (buffer_size, plane.offset.into()),
++    };
++
++    let bound = (|| {
++        let handle_type = vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
++        let mut properties = vk::MemoryFdPropertiesKHR::default();
++        let external =
++            external_memory_fd::Device::new(hal.shared_instance().raw_instance(), device);
++        // SAFETY: `file` is an open dmabuf.
++        unsafe {
++            external.get_memory_fd_properties(handle_type, file.as_raw_fd(), &mut properties)
++        }?;
++        let types = requirements.memory_type_bits & properties.memory_type_bits;
++        if types == 0 {
++            return Err(ImportError::MemoryType);
++        }
++        let mut dedicated = vk::MemoryDedicatedAllocateInfo::default();
++        if alone {
++            dedicated = dedicated.image(image);
++        }
++        let mut import = vk::ImportMemoryFdInfoKHR::default()
++            .handle_type(handle_type)
++            .fd(file.as_raw_fd());
++        let allocation = vk::MemoryAllocateInfo::default()
++            .allocation_size(memory_size)
++            .memory_type_index(types.trailing_zeros())
++            .push_next(&mut import)
++            .push_next(&mut dedicated);
++        // SAFETY: `file` is an open dmabuf, and its descriptor is the memory's once this succeeds.
++        let memory = unsafe { device.allocate_memory(&allocation, None) }?;
++        let _ = file.into_raw_fd();
++        // SAFETY: both are new and this device's own.
++        unsafe { device.bind_image_memory(image, memory, bound_at) }.map_err(|error| {
++            // SAFETY: nothing is bound to it.
++            unsafe { device.free_memory(memory, None) };
++            error
++        })?;
++        Ok(memory)
++    })();
++    match bound {
++        Ok(memory) => Ok((image, memory)),
++        Err(error) => {
++            // SAFETY: the image is new, and nothing uses it.
++            unsafe { device.destroy_image(image, None) };
++            Err(error)
++        }
++    }
 +}
 +
 +/// Red, green and blue from (luma, blue difference, red difference, 1), as each matrix (Kr, Kb) and range has them.

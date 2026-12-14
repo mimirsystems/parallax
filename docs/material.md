@@ -40,7 +40,7 @@ div().rounded(px(16.)).backdrop(BackdropMaterial::glass()).bg(rgba(0xffffff10))
 | `App::reduce_transparency()` on | Solid |
 | `App::set_material_tier_cap(cap)` (default Full) | `cap` |
 | `MaterialGovernor::ceiling()`: the window's GPU frames ran over budget ([material-cache.md](material-cache.md)) | one tier down per slow window |
-| scene: the backdrop's reach overlaps a native view painted before it | Solid |
+| scene: the backdrop's reach overlaps a native view painted before it, and that view has no picture with a frame ([live-images.md](live-images.md#glass-over-a-native-view)) | Solid |
 
 Add a row for each new input. The table's tests are in `material.rs` (`the_tier_is_the_lowest_ceiling`,
 `the_window_draws_backdrops_at_its_tier`, `the_window_steps_its_tier_by_its_gpu_frame_time`).
@@ -63,5 +63,5 @@ Add a row for each new input. The table's tests are in `material.rs` (`the_tier_
 in 0.6.0 ([api-stability.md](api-stability.md)). After it, new materials, kinds and tiers are additions.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
