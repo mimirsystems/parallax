@@ -52,6 +52,8 @@ multiplier that each one raises by `(1 + (n - 4) / 2) × min(drag / 240 pt, 0.9)
 | the finger that catches the fling slows down or turns round | under 130 px/s once it moved 10 pt |
 | the finger comes back late, after the fling ran out, or flings the other way | over 1 s |
 
+Every scroll view has its own: flinging another one in between changes nothing ([many-fingers.md](many-fingers.md)).
+
 **Measured** against a `UIScrollView` app in the iPhone 18 Pro simulator (iOS 27.2, 2026-12-12 and 14), flicks of 300 pt
 in 80 ms every 400 ms: UIKit's targets are 498 ms of finger velocity away times 1, 1, 1, 1.9, 3.0, 4.8, 6.7, 9.4, 12.0
 and 15.6, which the formula gives to three digits. Flutter's `carriedMomentum` (patch 0209, removed) kept the old

@@ -23,6 +23,7 @@ with a `SelectionRules` row: Android's mobile arms, macOS the Apple ones, Window
 `scroll_physics` is GPUI's `ScrollPhysics` ([scroll-physics.md](scroll-physics.md)), which also gives the fling
 limits: min / max fling 100 / 8000 px/s for `Bouncing { Normal }`, 100 / 64000 for `Fast` (with its 1400 constant
 deceleration), 50 / 8000 for `Clamping`; drag start threshold 3.5 for bouncing, none for clamping.
+`multitouch_drag_strategy`: `AverageBoundaryPointers` on iOS and macOS, else `LatestPointer` ([many-fingers.md](many-fingers.md)).
 
 - **Slops:** `touch_slop` is the embedder's `DeviceGestureSettings.touchSlop`: `Unset` (it sends none) or
   `Device { fallback }` (the platform reports one at runtime). `TouchSlop::resolve(reported)` gives the value, and

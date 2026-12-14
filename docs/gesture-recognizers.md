@@ -19,8 +19,8 @@ Flutter's recognizer tests (tap, double tap, long press, drag) are the oracle fo
 The values are the same on every platform in Flutter. The [platform behaviour table](behaviour.md) feeds per-target
 values through `App::set_gesture_tuning` (patch 0014); the field names above are what it fills. GPUI keeps counting
 past 2 (triple click), and a second tap too far from the first starts a new sequence (Flutter's double-tap
-recognizer ignores it). Flutter counts per widget (a recognizer sees only its widget's pointers); GPUI's one
-recognizer per window counts per target, the bounds of the innermost hitbox the window finds under the touch.
+recognizer ignores it). Flutter counts per widget (a recognizer sees only its widget's pointers); GPUI counts per
+target, the bounds of the innermost hitbox the window finds under the touch.
 
 ## The test
 
@@ -72,8 +72,7 @@ the hitboxes the element inserts). Before 0013's fixes, 5 failed. The fling rule
 
 - **Arena:** yield to / held arena, arena reject, passive gestures, two recognizers on one pointer, microtask order.
 - **Buttons and devices:** secondary/tertiary buttons, button changes, device-kind filters, mouse drags.
-- **Multi-pointer:** the touch recognizer ignores extra touches while one is active; on an `on_pinch` element they
-  pinch ([pinch.md](pinch.md)).
+- **Multi-pointer:** in tables of their own ([many-fingers.md](many-fingers.md#tests)).
 - **Velocity and fling:** max-velocity clamps, synthesized events, quick flicks: the velocity and physics tables.
 - **No GPUI twin:** tap-down and tap-move callbacks, details `toString`, exception logging, pointer pan/zoom.
 

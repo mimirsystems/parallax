@@ -13,9 +13,10 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
   behaviour, [upstream-notes.md](upstream-notes.md)).
 - A drag that reaches a nested list's edge stays in it on Android too, where the OS hands it to the page
   ([overscroll-lists.md](overscroll-lists.md#nested-scroll-views)).
-- Touches are recognized per window: a fling over another list than the one still moving stops that one.
+- Several fingers on elements with `on_scroll`, no scroll container around them and no element id pan as one: nothing tells
+  the elements apart ([many-fingers.md](many-fingers.md)).
 - Momentum's stop tolerance uses a fixed device pixel ratio of 2; `tolerance_for` already takes the window's scale.
-- Flutter's trackpad pan/zoom cases of `scale_test.dart` and its multi-pointer drag cases are not in the tables.
+- Flutter's trackpad pan/zoom cases of `scale_test.dart` are not in the tables.
 - Behaviour-table values GPUI doesn't read yet: pan and scale slops (GPUI derives them from the touch slop),
   `dragStartDistanceMotionThreshold`, touch-target minimum ([behaviour-tuning.md](behaviour-tuning.md)).
 - `parallax-ext` extension traits such as `.hit_slop()` wait for real friction in app code.

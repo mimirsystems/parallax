@@ -52,6 +52,9 @@ pub const APPLE_MACOS_MIN_TOUCH_TARGET: Pixels = px(36.0);
 /// hard stop), the one copy, re-exported so a row reads as data.
 pub use gpui::overscroll::Overscroll;
 
+/// What several fingers on one scroll view do to it: GPUI's own type, re-exported so a row reads as data.
+pub use gpui::MultitouchDragStrategy;
+
 /// How a device is mainly pointed at: a touch screen or a fine pointer (mouse, trackpad). Read once at start (the
 /// row's, filled from the device by [`device_behaviour`]), never re-chosen when a hybrid laptop switches between touch and mouse, so nothing reflows mid-use (owner
 /// decision, 2026-12-08). Picks the row's [`VisualDensity`] ([`PrimaryInput::density`]).
@@ -172,6 +175,8 @@ pub struct Behaviour {
     pub velocity_tracker: VelocityTrackerKind,
     /// `ScrollBehavior.buildOverscrollIndicator` (bouncing physics shows none: the physics overscrolls).
     pub overscroll: Overscroll,
+    /// `ScrollBehavior.getMultitouchDragStrategy`: how several fingers drag one scroll view.
+    pub multitouch_drag_strategy: MultitouchDragStrategy,
     /// The haptic Flutter's widgets play per event.
     pub haptics: Haptics,
     /// Smallest tap target a control should have for a touch: Material's 48 or Cupertino's 44 (the set `.adaptive`
@@ -435,6 +440,7 @@ pub const TABLE: [Behaviour; 5] = [
         scroll_physics: ScrollPhysics::Clamping,
         velocity_tracker: VelocityTrackerKind::LeastSquares,
         overscroll: Overscroll::Stretch,
+        multitouch_drag_strategy: MultitouchDragStrategy::LatestPointer,
         haptics: Haptics {
             long_press: Some(Haptic::Vibrate),
             selection_handle_drag: Some(Haptic::SelectionClick),
@@ -459,6 +465,7 @@ pub const TABLE: [Behaviour; 5] = [
         },
         velocity_tracker: VelocityTrackerKind::IOSScrollViewFling,
         overscroll: Overscroll::Bounce,
+        multitouch_drag_strategy: MultitouchDragStrategy::AverageBoundaryPointers,
         haptics: Haptics {
             long_press: Some(Haptic::HeavyImpact),
             picker_item: Some(Haptic::SelectionClick),
@@ -484,6 +491,7 @@ pub const TABLE: [Behaviour; 5] = [
         },
         velocity_tracker: VelocityTrackerKind::MacOSScrollViewFling,
         overscroll: Overscroll::Bounce,
+        multitouch_drag_strategy: MultitouchDragStrategy::AverageBoundaryPointers,
         haptics: NO_HAPTICS,
         min_touch_target: APPLE_MACOS_MIN_TOUCH_TARGET,
         text_selection: TextSelectionControls::Flutter(SelectionRules {
@@ -509,6 +517,7 @@ pub const TABLE: [Behaviour; 5] = [
         scroll_physics: ScrollPhysics::Clamping,
         velocity_tracker: VelocityTrackerKind::LeastSquares,
         overscroll: Overscroll::None,
+        multitouch_drag_strategy: MultitouchDragStrategy::LatestPointer,
         haptics: NO_HAPTICS,
         min_touch_target: kMinInteractiveDimension,
         text_selection: TextSelectionControls::Flutter(WINDOWS_SELECTION),
@@ -523,6 +532,7 @@ pub const TABLE: [Behaviour; 5] = [
         scroll_physics: ScrollPhysics::Clamping,
         velocity_tracker: VelocityTrackerKind::LeastSquares,
         overscroll: Overscroll::None,
+        multitouch_drag_strategy: MultitouchDragStrategy::LatestPointer,
         haptics: NO_HAPTICS,
         min_touch_target: kMinInteractiveDimension,
         text_selection: TextSelectionControls::Flutter(SelectionRules {
@@ -539,8 +549,8 @@ pub const TABLE: [Behaviour; 5] = [
 
 impl Behaviour {
     /// The values GPUI's touch recognizer and scroll containers take: the row's touch slop (resolved with
-    /// `reported_touch_slop`, what the platform reported, `None` for nothing), physics, tracker, overscroll and
-    /// long-press haptic; the rest are Flutter's constants, which `GestureTuning::default()` holds. Pass it, or a
+    /// `reported_touch_slop`, what the platform reported, `None` for nothing), physics, tracker, overscroll,
+    /// multi-finger drag strategy and long-press haptic; the rest are Flutter's constants, which `GestureTuning::default()` holds. Pass it, or a
     /// changed copy, to `App::set_gesture_tuning` (patch 0014) before opening a window.
     pub fn gesture_tuning(&self, reported_touch_slop: Option<Pixels>) -> GestureTuning {
         // `GestureTuning` is `#[non_exhaustive]` (patch 0125): fields are set on a copy of the default.
@@ -551,6 +561,7 @@ impl Behaviour {
         tuning.max_fling_velocity = self.scroll_physics.max_fling_velocity();
         tuning.velocity_tracker = self.velocity_tracker;
         tuning.overscroll = self.overscroll;
+        tuning.multitouch_drag_strategy = self.multitouch_drag_strategy;
         tuning.long_press_haptic = self.haptics.long_press;
         tuning
     }
@@ -778,6 +789,7 @@ mod tests {
             max_fling: f32,
             physics: ScrollPhysics,
             overscroll: Overscroll,
+            multitouch_drag_strategy: MultitouchDragStrategy,
             long_press: Option<Haptic>,
             velocity_tracker: VelocityTrackerKind,
             min_touch_target: f32,
@@ -789,6 +801,7 @@ mod tests {
             max_fling: 8000.,
             physics: ScrollPhysics::Clamping,
             overscroll: Overscroll::Stretch,
+            multitouch_drag_strategy: MultitouchDragStrategy::LatestPointer,
             long_press: Some(Haptic::Vibrate),
             velocity_tracker: VelocityTrackerKind::LeastSquares,
             min_touch_target: 48.,
@@ -837,6 +850,7 @@ mod tests {
                     max_fling: 8000.,
                     physics: BOUNCING,
                     overscroll: Overscroll::Bounce,
+                    multitouch_drag_strategy: MultitouchDragStrategy::AverageBoundaryPointers,
                     long_press: Some(Haptic::HeavyImpact),
                     velocity_tracker: VelocityTrackerKind::IOSScrollViewFling,
                     min_touch_target: 44.,
@@ -854,6 +868,7 @@ mod tests {
                     max_fling: 64000.,
                     physics: BOUNCING_FAST,
                     overscroll: Overscroll::Bounce,
+                    multitouch_drag_strategy: MultitouchDragStrategy::AverageBoundaryPointers,
                     long_press: None,
                     velocity_tracker: VelocityTrackerKind::MacOSScrollViewFling,
                     min_touch_target: 36.,
@@ -870,6 +885,7 @@ mod tests {
                     max_fling: 8000.,
                     physics: ScrollPhysics::Clamping,
                     overscroll: Overscroll::None,
+                    multitouch_drag_strategy: MultitouchDragStrategy::LatestPointer,
                     long_press: None,
                     velocity_tracker: VelocityTrackerKind::LeastSquares,
                     min_touch_target: 48.,
@@ -886,6 +902,7 @@ mod tests {
                     max_fling: 8000.,
                     physics: ScrollPhysics::Clamping,
                     overscroll: Overscroll::None,
+                    multitouch_drag_strategy: MultitouchDragStrategy::LatestPointer,
                     long_press: None,
                     velocity_tracker: VelocityTrackerKind::LeastSquares,
                     min_touch_target: 48.,
@@ -920,6 +937,10 @@ mod tests {
             );
             assert_eq!(tuning.scroll_physics, expected.physics, "{name}");
             assert_eq!(tuning.overscroll, expected.overscroll, "{name}");
+            assert_eq!(
+                tuning.multitouch_drag_strategy, expected.multitouch_drag_strategy,
+                "{name}"
+            );
             assert_eq!(tuning.long_press_haptic, expected.long_press, "{name}");
             assert_eq!(tuning.velocity_tracker, expected.velocity_tracker, "{name}");
             assert_eq!(

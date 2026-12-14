@@ -36,8 +36,8 @@ at a touch's `Started` and check `touch_owner()`; backends build trackpad pinche
 
 ## Who gets the fingers: Flutter's arena as claims
 
-The window keeps one `PinchArena` (`gestures/pinch.rs` in the patch), one explicit state, fed the touch
-recognizer's claim on its touch (`TouchClaim`: none, possible, pan, press):
+The window keeps a `PinchArena` per pinching element (`gestures/pinch.rs` in the patch), each one explicit state, fed
+the touch recognizer's claim on its touch (`TouchClaim`: none, possible, pan, press):
 
 | State | Meaning | Next |
 |---|---|---|
@@ -49,7 +49,7 @@ recognizer's claim on its touch (`TouchClaim`: none, possible, pan, press):
 - **Which element:** a touch joins every `on_pinch` element under it, deepest first (`TouchRoute::Gestures { pinch
   }`), unless a deeper `on_touch` claimed it ([core-patches.md](core-patches.md#0004-touch-opt-out)). The deepest
   pinches, unless an earlier finger pinches an ancestor: a finger on each of two nested pinch elements pinches the
-  outer one. A button inside keeps its taps. One element pinches at a time per window.
+  outer one. A button inside keeps its taps. Elements apart pinch at the same time ([many-fingers.md](many-fingers.md)).
 - **A running pan never becomes a pinch:** one finger pans before the scale (hit slop 18 under its pan slop 36),
   and a finger that joins a pan is the pan's (`monodrag.dart` accepts a joining pointer).
 - **Two fingers:** the scale wins past a span change of kScaleSlop (18) or focal travel of the pan slop (36; 16 on
@@ -59,7 +59,7 @@ recognizer's claim on its touch (`TouchClaim`: none, possible, pan, press):
 - **Long press:** held past the deadline with an element claiming it, the long press wins every finger
   (`didExceedDeadline` accepts in each arena): no pinch until they lift. A finger that lands during a claimed long
   press is the scale's alone, a one-finger pinch, and the long press goes on.
-- **Elsewhere:** without `on_pinch`, the first finger taps or pans and the rest are ignored, as before.
+- **Elsewhere:** without `on_pinch`, fingers pan together ([many-fingers.md](many-fingers.md)).
 
 ## Platforms: every finger arrives
 
