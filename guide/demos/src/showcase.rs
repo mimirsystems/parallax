@@ -640,29 +640,45 @@ impl Render for Glass {
             .bg(rgb(0xece6d8))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |glass, e: &parallax::gpui::MouseDownEvent, _, cx| {
-                    glass.held = press(e.position);
-                    if let Held::Lens { .. } = glass.held {
-                        glass.lens = Some((lx, ly));
-                    }
-                    cx.notify();
-                }),
+                cx.listener(
+                    move |glass, e: &parallax::gpui::MouseDownEvent, window, cx| {
+                        // A finger has `touch` above: the mouse events of another one's tap do not end its drag.
+                        if window.current_touch_id().is_some() {
+                            return;
+                        }
+                        glass.held = press(e.position);
+                        if let Held::Lens { .. } = glass.held {
+                            glass.lens = Some((lx, ly));
+                        }
+                        cx.notify();
+                    },
+                ),
             )
-            .on_mouse_move(
-                cx.listener(move |glass, e: &parallax::gpui::MouseMoveEvent, _, cx| {
-                    if let Held::Lens { .. } | Held::Clean { .. } = glass.held {
+            .on_mouse_move(cx.listener(
+                move |glass, e: &parallax::gpui::MouseMoveEvent, window, cx| {
+                    if window.current_touch_id().is_none()
+                        && let Held::Lens { .. } | Held::Clean { .. } = glass.held
+                    {
                         follow(glass, e.position);
                         cx.notify();
                     }
-                }),
-            )
+                },
+            ))
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|glass, _, _, _| glass.held = Held::Nothing),
+                cx.listener(|glass, _, window, _| {
+                    if window.current_touch_id().is_none() {
+                        glass.held = Held::Nothing;
+                    }
+                }),
             )
             .on_mouse_up_out(
                 MouseButton::Left,
-                cx.listener(|glass, _, _, _| glass.held = Held::Nothing),
+                cx.listener(|glass, _, window, _| {
+                    if window.current_touch_id().is_none() {
+                        glass.held = Held::Nothing;
+                    }
+                }),
             )
             .child(touch)
             .child(
