@@ -147,6 +147,7 @@ final class VideoViewWithControlsInlay: VideoViewWithControlsInlayBase {
   #endif
   private var controls = Controls()
   private var player: VideoPlayerInlay?
+  private lazy var framesForGlass = VideoFramesForGlass()
 
   override var view: PlatformView { place }
 
@@ -205,6 +206,12 @@ final class VideoViewWithControlsInlay: VideoViewWithControlsInlayBase {
   override func screenProximityChanged(_ proximity: ScreenProximity) {
     if proximity == .far { leave() }
   }
+
+  override func takePictureForGlass(on canvas: PictureForGlassCanvas) async -> PictureForGlass {
+    await framesForGlass.picture(of: player, props.fit, on: canvas)
+  }
+
+  override func pictureForGlassNoLongerWanted() { framesForGlass.stop() }
 
   override func willBeDestroyed() {
     super.willBeDestroyed()

@@ -35,6 +35,10 @@ Who takes input over a view (`NativeViewPointerInput`) is patch
 and z-order on iOS follow Flutter's `FlutterPlatformViewsController.mm` (oracle only: Flutter draws over its views,
 Parallax draws under them, or over with patch [0184](../patches/0184-apple-native-views-over-and-in-groups.patch)).
 
+**Glass over a view** refracts a picture the view gives (`NativeView::set_picture_for_glass`): how Metal draws it is in
+[material-metal.md](material-metal.md), how an inlay takes it in [inlay-apple-glass.md](inlay-apple-glass.md). On Apple a
+frame is best a `CVPixelBuffer` (`LiveImageFrame::from_cv_pixel_buffer`): nothing copies it.
+
 iOS alone, touches, rotation and the keyboard: [native-view-ios.md](native-view-ios.md).
 
 ## The example
@@ -58,5 +62,5 @@ fork crate (patch [0065](../patches/0065-macos-native-view-examples.patch)):
 `cargo run --manifest-path build/parallax-gpui/Cargo.toml -p parallax-gpui --example native_view`.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

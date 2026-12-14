@@ -1,7 +1,9 @@
 // What a kind's Swift class is built on. Its generated base (docs/inlay-generated.md) decodes props and commands; a kind
 // overrides what it needs. Everything runs on the main thread except `sendEvent`.
 
+import CoreVideo
 import Foundation
+import QuartzCore
 
 #if canImport(UIKit)
 import UIKit
@@ -159,6 +161,44 @@ open class InlayView: InlayObject {
 
   /// It cannot go on; its inlay shows its placeholder again.
   nonisolated public func viewFailed(_ why: String) { sendEvent(CommonEvent.viewFailed) { $0.string(why) } }
+
+  /// What glass over it refracts now. Asked for only while glass lies over the view, at most 30 times a second, and never
+  /// before the last answer came. A kind with a cheaper picture than its view drawn small overrides it, and one whose view
+  /// draws outside UIKit and AppKit (a video's layer, another process) has to.
+  open func takePictureForGlass(on canvas: PictureForGlassCanvas) async -> PictureForGlass { await canvas.drawView() }
+
+  /// The glass over it is gone: let go of what `takePictureForGlass` made ready.
+  open func pictureForGlassNoLongerWanted() {}
+
+  private var picturesForGlass: Task<Void, Never>?
+
+  /// Takes pictures of `size` pixels for `show` from here on; with no size, no more of them.
+  final func setPictureForGlass(_ size: CGSize, show: @escaping (CVPixelBuffer?) -> Void) {
+    let before = picturesForGlass
+    before?.cancel()
+    guard size.width > 0, size.height > 0 else {
+      picturesForGlass = nil
+      if before != nil { pictureForGlassNoLongerWanted() }
+      return
+    }
+    let canvas = PictureForGlassCanvas(view: view, size: size)
+    picturesForGlass = Task { [weak self] in
+      // Its last picture may still be under way.
+      await before?.value
+      while !Task.isCancelled {
+        let began = CACurrentMediaTime()
+        let taken = canvas.isSeen ? await self?.takePictureForGlass(on: canvas) ?? .unavailable : .same
+        guard !Task.isCancelled else { return }
+        switch taken {
+        case .new(let picture): show(picture)
+        case .same: break
+        case .unavailable: show(nil)
+        }
+        let rest = canvas.rest(after: taken, began: began)
+        try? await Task.sleep(nanoseconds: UInt64(rest * 1e9))
+      }
+    }
+  }
 
   private var heard: [PlatformControl] = []
 

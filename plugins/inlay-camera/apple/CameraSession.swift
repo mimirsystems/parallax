@@ -84,6 +84,15 @@ final class CameraPreviewInlay: CameraPreviewInlayBase {
     preview.connection?.isEnabled = proximity != .far
   }
 
+  override func takePictureForGlass(on canvas: PictureForGlassCanvas) async -> PictureForGlass {
+    guard let camera else { return .unavailable }
+    guard let frame = await camera.rig.takeFrame(like: preview.connection) else { return .same }
+    return await canvas.draw(frame, .cover)
+  }
+
+  /// Another preview of the session with glass over it has the frames back with its next picture.
+  override func pictureForGlassNoLongerWanted() { camera?.rig.stopFrames() }
+
   private func leave() {
     camera?.leave(self)
     camera = nil

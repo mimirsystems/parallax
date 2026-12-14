@@ -28,6 +28,9 @@ final class CameraRig: NSObject, @unchecked Sendable {
   private var input: AVCaptureDeviceInput?
   private let photos = AVCapturePhotoOutput()
   private var codes: AVCaptureOutput?
+  /// The session's frames for the glass over a preview. Added with the first glass, and quiet while there is none.
+  private let frames = AVCaptureVideoDataOutput()
+  private var newestFrame: CVPixelBuffer?
   /// The codes in the last frame, each told when it came into view.
   private var inView: [ScannedBarcode] = []
   private var errorObserver: NSObjectProtocol?
@@ -178,6 +181,45 @@ final class CameraRig: NSObject, @unchecked Sendable {
       .map(\.type)
   }
 
+  // MARK: - Frames
+
+  /// The newest frame since the last call, turned as `preview` is. From the first call on the session has frames to
+  /// give, until `stopFrames`.
+  func takeFrame(like preview: AVCaptureConnection?) async -> CVPixelBuffer? {
+    let mirrored = preview?.isVideoMirrored ?? false
+    var angle: CGFloat?
+    if #available(macOS 14.0, *) { angle = preview?.videoRotationAngle }
+    return await withCheckedContinuation { [angle] done in
+      queue.async {
+        if !self.session.outputs.contains(self.frames), self.session.canAddOutput(self.frames) {
+          self.frames.setSampleBufferDelegate(self, queue: self.queue)
+          self.session.addOutput(self.frames)
+        }
+        if let connection = self.frames.connection(with: .video) {
+          if !connection.isEnabled { connection.isEnabled = true }
+          if connection.isVideoMirroringSupported, connection.isVideoMirrored != mirrored {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = mirrored
+          }
+          if #available(macOS 14.0, *), let angle, connection.videoRotationAngle != angle,
+            connection.isVideoRotationAngleSupported(angle)
+          {
+            connection.videoRotationAngle = angle
+          }
+        }
+        done.resume(returning: self.newestFrame)
+        self.newestFrame = nil
+      }
+    }
+  }
+
+  func stopFrames() {
+    queue.async {
+      self.frames.connection(with: .video)?.isEnabled = false
+      self.newestFrame = nil
+    }
+  }
+
   // MARK: - Photos
 
   func capture() {
@@ -216,6 +258,14 @@ final class CameraRig: NSObject, @unchecked Sendable {
       for output in self.session.outputs { self.session.removeOutput(output) }
       self.session.commitConfiguration()
     }
+  }
+}
+
+extension CameraRig: AVCaptureVideoDataOutputSampleBufferDelegate {
+  func captureOutput(
+    _ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection
+  ) {
+    newestFrame = CMSampleBufferGetImageBuffer(sampleBuffer)
   }
 }
 

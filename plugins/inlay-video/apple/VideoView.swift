@@ -103,6 +103,7 @@ extension VideoFit {
 final class VideoViewInlay: VideoViewInlayBase {
   private let place = CoreAnimationLayerView()
   private var picture: Picture?
+  private lazy var framesForGlass = VideoFramesForGlass()
 
   override var view: PlatformView { place }
 
@@ -140,6 +141,12 @@ final class VideoViewInlay: VideoViewInlayBase {
     picture?.viewer = nil
     picture = nil
   }
+
+  override func takePictureForGlass(on canvas: PictureForGlassCanvas) async -> PictureForGlass {
+    await framesForGlass.picture(of: picture?.player, props.fit, on: canvas)
+  }
+
+  override func pictureForGlassNoLongerWanted() { framesForGlass.stop() }
 
   override func willBeDestroyed() {
     super.willBeDestroyed()

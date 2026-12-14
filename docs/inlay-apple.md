@@ -11,6 +11,7 @@ The Swift side of [inlays](inlay.md), one source for UIKit and AppKit. Generated
 | [Wire.swift](../plugins/inlay/apple/Wire.swift) | `WireReader` and `WireWriter`, byte for byte [value.rs](../plugins/inlay/src/value.rs) |
 | [Platform.swift](../plugins/inlay/apple/Platform.swift) | `PlatformView`, `PlatformColor` and the other names both toolkits share |
 | [CoreAnimationLayerView.swift](../plugins/inlay/apple/CoreAnimationLayerView.swift) | A view one Core Animation layer fills: a video, a camera preview |
+| [PictureForGlass.swift](../plugins/inlay/apple/PictureForGlass.swift) | What Parallax's glass over an inlay refracts: [inlay-apple-glass.md](inlay-apple-glass.md) |
 | [SwiftUIInlayView.swift](../plugins/inlay/apple/SwiftUIInlayView.swift) | The host for a kind drawn by SwiftUI (`apple = "swiftui"`) |
 | [Glass.swift](../plugins/inlay/apple/Glass.swift), [Material.swift](../plugins/inlay/apple/Material.swift) | `GlassView` and the material table |
 
@@ -75,5 +76,5 @@ Measured sizes are kept per props: text size changed in Settings while the app r
 app restarts.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

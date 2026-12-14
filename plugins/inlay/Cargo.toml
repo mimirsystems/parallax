@@ -29,6 +29,15 @@ async-channel = "2"
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 objc2 = "0.6"
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes", "objc2"] }
+# The pictures Swift takes of a view for the glass over it.
+block2 = "0.6"
+objc2-core-video = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CVBuffer",
+    "CVImageBuffer",
+    "CVPixelBuffer",
+    "objc2",
+] }
 
 [dev-dependencies]
 # GPUI's test platform (`#[parallax::gpui::test]`): the engine with kinds made of Rust (src/tests.rs).

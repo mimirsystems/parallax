@@ -47,6 +47,23 @@ final class WebViewInlay: WebViewInlayBase {
     #endif
   }
 
+  /// WebKit's own snapshot, drawn small in its process: the page is not UIKit's or AppKit's to draw.
+  override func takePictureForGlass(on canvas: PictureForGlassCanvas) async -> PictureForGlass {
+    guard let web = session?.web, web.superview === place else { return .unavailable }
+    let snapshot = WKSnapshotConfiguration()
+    snapshot.snapshotWidth = NSNumber(value: canvas.widthInPoints)
+    snapshot.afterScreenUpdates = false
+    // It fails while the page's process restarts.
+    guard let image = try? await web.takeSnapshot(configuration: snapshot) else { return .unavailable }
+    #if canImport(UIKit)
+    let bitmap = image.cgImage
+    #else
+    let bitmap = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    #endif
+    guard let bitmap else { return .unavailable }
+    return await canvas.draw(bitmap)
+  }
+
   override func willBeDestroyed() {
     super.willBeDestroyed()
     session?.leave(self)
