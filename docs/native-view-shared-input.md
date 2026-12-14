@@ -53,7 +53,7 @@ decides (patch [0186](../patches/0186-native-view-touch-arena.patch), `gestures/
 GPUI has won once the dispatch returns `default_prevented`; the platform then cancels the view's touch and goes on
 reporting it to GPUI.
 
-A gesture on one view has one owner, however many fingers join it (patch [0210](../patches/0210-native-view-gesture-owner.patch), `Contest::join`):
+A gesture on one view has one owner, however many fingers join it (patch [0210](../patches/0210-native-view-gesture-owner.patch), `NativeViewTouches::start`):
 
 | Before a finger starts | The finger that starts |
 |---|---|

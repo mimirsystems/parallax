@@ -1,22 +1,21 @@
 A gesture shared with a native view has one owner: multi-touch, and the view the touch started on.
 
-What (gpui core): `NativeViewTouches` is the one place that decides who owns a gesture on a shared view.
-- `Contest` keeps its three owners; `join` and `joined_by_a_new_touch` are the table. A touch that joins a gesture
-  takes its owner; two undecided fingers are the view's pinch (nothing in the page can pinch it); a window-owned
-  gesture stays the window's, so an extra finger cannot flip it back.
-- The touches already undecided on that view become the view's, and GPUI hears a cancel for each
-  (`Window::dispatch_platform_touch`), as the platform cancels the view's when GPUI wins.
+What (gpui core): `NativeViewTouches::start` is the one place that decides who owns a gesture on a shared view.
+- A touch that joins a decided gesture takes its owner, so an extra finger never flips it. One that joins an undecided
+  touch makes a pinch of it, the view's (nothing in the page can pinch it): the earlier touch becomes the view's and
+  GPUI hears its cancel (`Window::dispatch_platform_touch`), as the platform cancels the view's when GPUI wins.
 - `NativeViewTouch` keeps the view it started on (`view`), so a later event may leave `also_given_to_native_view` out
   (as its docs allow) and the view's own "can it still scroll that way" answer still works.
-- `TouchGestureRecognizer::contest`'s "busy with another touch" arm keeps the owner the touch started with instead of
-  forcing `Contest::View`.
+- `TouchGestureRecognizer::contest` leaves a touch that joined GPUI's gesture alone.
+
+What (iOS): a finger that starts as GPUI's, joining a gesture GPUI won, resets the view's own recognizers, as the win
+itself does: else the view's scroller follows the second finger while GPUI has both.
 
 Why a patch: the touch routes and the recognizer are GPUI's own. Hooks: the map's type, the start dispatch, the map
-calls, one import, and the contest arm.
+calls, one import, the contest arm, and the iOS recognizer's `forward`.
 
-Tests: `a_gesture_has_one_owner` (the owner table), `a_finger_that_joins_a_gesture_takes_its_owner` (two undecided
-fingers are the view's, an extra finger after the window stays the window's, three fingers), and
-`a_later_event_that_names_no_view_is_still_the_views`.
+Tests: `a_finger_that_joins_a_gesture_takes_its_owner` (two undecided fingers are the view's, an extra finger after the
+window stays the window's, three fingers), and `a_later_event_that_names_no_view_is_still_the_views`.
 
 Upstream: not filed (patch rule 14).
 
@@ -34,78 +33,44 @@ index e355c51..c879474 100644
  pub mod scale;
  pub(crate) use pinch::{PinchArena, PinchChange};
 diff --git a/gpui/src/gestures/native_view.rs b/gpui/src/gestures/native_view.rs
-index 915743c..8d6af45 100644
+index 915743c..2e7f5c2 100644
 --- a/gpui/src/gestures/native_view.rs
 +++ b/gpui/src/gestures/native_view.rs
-@@ -6,7 +6,11 @@
+@@ -6,7 +6,8 @@
  use super::{
      PanAxes, PressSlop, TouchClaim, TouchGestureRecognizer, TouchGestureState, dominant_axis, slops,
  };
 -use crate::{Along as _, Axis, DragAxes, Pixels, Point, TouchEvent, TouchId};
-+use crate::{
-+    Along as _, Axis, DragAxes, NativeViewId, Pixels, Point, TouchEvent, TouchId,
-+};
++use crate::{Along as _, Axis, DragAxes, NativeViewId, Pixels, Point, TouchEvent, TouchId};
 +use gpui_util::collections::FxHashMap;
-+use smallvec::SmallVec;
  use std::mem;
  
  impl DragAxes {
-@@ -29,16 +33,98 @@ pub(crate) enum Contest {
+@@ -29,16 +30,67 @@ pub(crate) enum Contest {
      Window,
  }
  
-+impl Contest {
-+    /// The owner of one gesture, from the owners of its touches: a gesture has one owner, so a decided touch wins over
-+    /// an undecided one. (After [`NativeViewTouches::start`], every touch on a view has the same owner anyway.)
-+    fn join(self, other: Self) -> Self {
-+        match (self, other) {
-+            (Self::Window, _) | (_, Self::Window) => Self::Window,
-+            (Self::View, _) | (_, Self::View) => Self::View,
-+            (Self::Open, Self::Open) => Self::Open,
-+        }
-+    }
-+
-+    /// The owner a touch takes when it starts on a gesture that is already this one. Two undecided fingers are a
-+    /// pinch, which is the view's; a gesture the window or the view already has keeps its owner.
-+    fn joined_by_a_new_touch(self) -> Self {
-+        match self {
-+            Self::Open => Self::View,
-+            decided @ (Self::View | Self::Window) => decided,
-+        }
-+    }
-+}
-+
-+/// The touches the platform shares with native views, by touch. A gesture on one view has one owner: its first touch
-+/// decides it, and a touch that joins it takes that owner. The table is [`Contest::join`] and
-+/// [`Contest::joined_by_a_new_touch`]; extend it there, not with a branch at a call site.
++/// The touches the platform shares with native views, by touch. A gesture on one view has one owner, so every touch on a
++/// view has the same one, and only a touch alone on its view is undecided.
 +#[derive(Default)]
 +pub(crate) struct NativeViewTouches(FxHashMap<TouchId, NativeViewTouch>);
 +
 +impl NativeViewTouches {
-+    /// Adds a touch that started. Returns the touches already on its view that were undecided and are now the view's:
-+    /// the window heard their start and must hear a cancel, as it does when the view wins one. Two fingers on an
-+    /// undecided gesture are the view's pinch; a gesture the window has stays the window's, so the extra finger never
-+    /// flips it back.
++    /// Adds a touch that started. One that joins a decided gesture takes its owner. One that joins an undecided touch
++    /// makes a pinch of it, which is the view's: the other touch is returned with its start, for the window to hear its cancel.
 +    pub(crate) fn start(
 +        &mut self,
 +        id: TouchId,
 +        mut touch: NativeViewTouch,
-+    ) -> SmallVec<[TouchId; 2]> {
-+        let mut handed_to_view = SmallVec::new();
-+        let owner = (self.0.values())
-+            .filter(|other| other.view == touch.view)
-+            .map(|other| other.contest)
-+            .reduce(Contest::join);
-+        if let Some(owner) = owner {
-+            touch.contest = owner.joined_by_a_new_touch();
-+            if touch.contest == Contest::View && owner == Contest::Open {
-+                for (open, other) in &mut self.0 {
-+                    if other.view == touch.view && other.contest == Contest::Open {
-+                        other.contest = Contest::View;
-+                        handed_to_view.push(*open);
-+                    }
-+                }
++    ) -> Option<(TouchId, Point<Pixels>)> {
++        let joined = (self.0.iter_mut()).find(|(_, other)| other.view == touch.view);
++        let mut handed_to_view = None;
++        if let Some((other, joined)) = joined {
++            if joined.contest == Contest::Open {
++                joined.contest = Contest::View;
++                handed_to_view = Some((*other, joined.start));
 +            }
++            touch.contest = joined.contest;
 +        }
 +        self.0.insert(id, touch);
 +        handed_to_view
@@ -150,62 +115,17 @@ index 915743c..8d6af45 100644
              start,
              keeps,
              contest,
-@@ -54,6 +140,7 @@ impl TouchGestureRecognizer {
+@@ -50,6 +102,10 @@ impl TouchGestureRecognizer {
+     /// After the touch's `Started` was dispatched, with the scroll axes it landed on: leaves the view what is its own.
+     /// A touch that caught a moving scroller is GPUI's at once, as it is for a solid element.
+     pub(crate) fn contest(&mut self, id: TouchId, touch: &mut NativeViewTouch, axes: PanAxes) {
++        if touch.contest != Contest::Open {
++            // It joined a gesture GPUI has.
++            return;
++        }
+         let DragAxes {
              horizontal,
              vertical,
-         } = touch.keeps;
-+        let owner = touch.contest;
-         (self.state, touch.contest) = match mem::replace(&mut self.state, TouchGestureState::Idle) {
-             TouchGestureState::Pending { touch, .. }
-                 if touch.id == id && horizontal && vertical =>
-@@ -89,8 +176,9 @@ impl TouchGestureRecognizer {
-                 },
-                 Contest::Window,
-             ),
--            // Busy with another touch.
--            other => (other, Contest::View),
-+            // Busy with another touch: a touch GPUI did not start is the view's (its recognizer tracks one touch at a
-+            // time); one the window already had keeps it.
-+            other => (other, owner.join(Contest::View)),
-         };
-     }
- 
-@@ -119,3 +207,35 @@ impl TouchGestureRecognizer {
-         }
-     }
- }
-+
-+#[cfg(test)]
-+mod tests {
-+    use super::Contest;
-+
-+    /// One gesture, one owner: an undecided touch joins a decided one, and two undecided fingers become the view's
-+    /// pinch. To add an owner, add its row.
-+    #[test]
-+    fn a_gesture_has_one_owner() {
-+        use Contest::{Open, View, Window};
-+        // (the touches' owners, the gesture's owner)
-+        let join = [
-+            (Open, Open, Open),
-+            (Open, View, View),
-+            (Open, Window, Window),
-+            (View, Open, View),
-+            (View, View, View),
-+            (View, Window, Window),
-+            (Window, Open, Window),
-+            (Window, View, Window),
-+            (Window, Window, Window),
-+        ];
-+        for (left, right, owner) in join {
-+            assert_eq!(left.join(right), owner, "{left:?} + {right:?}");
-+        }
-+        // (the owner before a touch starts, the owner the new touch takes)
-+        let joins = [(Open, View), (View, View), (Window, Window)];
-+        for (before, after) in joins {
-+            assert_eq!(before.joined_by_a_new_touch(), after, "{before:?}");
-+        }
-+    }
-+}
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
 index 7f45baa..f10b537 100644
 --- a/gpui/src/window.rs
@@ -265,23 +185,18 @@ index 7f45baa..f10b537 100644
              self.touch_gestures.contest(event.id, touch, pan_axes);
          }
 diff --git a/gpui/src/window/native_view_touch.rs b/gpui/src/window/native_view_touch.rs
-index e800658..87d1e40 100644
+index e800658..6a01938 100644
 --- a/gpui/src/window/native_view_touch.rs
 +++ b/gpui/src/window/native_view_touch.rs
-@@ -16,25 +16,37 @@ impl Window {
+@@ -16,25 +16,32 @@ impl Window {
          if event.phase == TouchPhase::Started
              && let Some(touch) = self.native_view_touch(event)
          {
 -            self.native_view_touches.insert(event.id, touch);
 +            let handed_to_view = self.native_view_touches.start(event.id, touch);
-+            for id in handed_to_view {
-+                // A touch that joined made this one the view's before anything was decided: GPUI cancels it here,
-+                // as the platform cancels the view's when GPUI wins.
-+                let start = self.native_view_touches.get(id).map(|touch| touch.start);
-+                if let Some(start) = start {
-+                    let cancelled = TouchEvent::new(id, TouchPhase::Cancelled, start);
-+                    self.dispatch_touch_event(&cancelled, cx);
-+                }
++            if let Some((id, start)) = handed_to_view {
++                let cancelled = TouchEvent::new(id, TouchPhase::Cancelled, start);
++                self.dispatch_touch_event(&cancelled, cx);
 +            }
          }
 -        let Some(touch) = self.native_view_touches.get(&event.id) else {
@@ -312,7 +227,7 @@ index e800658..87d1e40 100644
              return;
          };
          touch.contest = match touch.contest {
-@@ -48,7 +60,7 @@ impl Window {
+@@ -48,7 +55,7 @@ impl Window {
              self.dispatch_touch_event(&cancelled, cx);
          }
          if over {
@@ -321,7 +236,7 @@ index e800658..87d1e40 100644
          }
          self.default_prevented = contest == Contest::Window;
      }
-@@ -61,10 +73,10 @@ impl Window {
+@@ -61,10 +68,10 @@ impl Window {
          let (keeps, contest) = match painted.style.pointer_input {
              NativeViewPointerInput::PageOnly => return None,
              NativeViewPointerInput::SharedWithPage {
@@ -533,3 +448,21 @@ index 2b22a6a..ad2b47f 100644
 +    assert_eq!(scroll.offset().y, px(0.), "the page did not scroll");
 +    touch(window, cx, TouchId(1), TouchPhase::Ended, down, None);
 +}
+diff --git a/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs b/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
+index eb1b0b3..0790455 100644
+--- a/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
++++ b/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
+@@ -218,8 +218,12 @@ impl ForwardingGestureRecognizer {
+             let won = window
+                 .with_window(|window| window.handle_touch(&touch, phase, Some(*id)))
+                 .unwrap_or(false);
+-            if won && self.state() == UIGestureRecognizerState::Possible {
++            let first_won = won && self.state() == UIGestureRecognizerState::Possible;
++            if first_won {
+                 set_state(self, UIGestureRecognizerState::Began);
++            }
++            // A finger that joins a gesture GPUI has is GPUI's as it starts.
++            if first_won || (won && phase == TouchPhase::Started) {
+                 delaying.conclude(UIGestureRecognizerState::Ended);
+                 // This recognizes beside every other recognizer, so UIKit leaves the view's own running (a switch's,
+                 // a scroll view's). Disabling one cancels it.
