@@ -295,6 +295,10 @@ impl Player {
 
 impl InlayImplementedInRust for Player {
     fn apply_props(&self, mask: u64, from: &mut WireReader, _: &LiveInlays) -> Option<()> {
+        let named = |props: &VideoPlayerProps| {
+            !(props.now_playing_title.is_empty() && props.now_playing_artist.is_empty())
+        };
+        let was_named = named(&self.props.borrow());
         self.props.borrow_mut().read_changed(mask, from)?;
         let props = self.props.borrow().clone();
         if mask & VideoPlayerProps::MEDIA_ADDRESS != 0 {
@@ -321,8 +325,9 @@ impl InlayImplementedInRust for Player {
         }
         self.video.set_loop(props.looping);
         if mask & (VideoPlayerProps::NOW_PLAYING_TITLE | VideoPlayerProps::NOW_PLAYING_ARTIST) != 0
+            // A player that never had a name leaves the page's one set of controls to the one that has.
+            && (was_named || named(&props))
         {
-            // Both empty clears the OS controls too.
             self.name(&props);
         }
         if mask & VideoPlayerProps::SECONDS_BETWEEN_TIME_UPDATES != 0 {
