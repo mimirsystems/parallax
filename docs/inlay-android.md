@@ -9,6 +9,7 @@ the views go and who gets their touches: [native-view-android.md](native-view-an
 | [host/android.rs](../plugins/inlay/src/host/android.rs) | The Rust end: binds `Host` on first use through the app's class loader, registers its native, keeps each view's global reference |
 | [Runtime.kt](../plugins/inlay/android/kotlin/io/github/xuckless/parallax/inlay/Runtime.kt) | `Host` (create, apply, measure), `InlayObject`, `InlayView`, `SizeLimits`, `ScreenProximity` |
 | [Wire.kt](../plugins/inlay/android/kotlin/io/github/xuckless/parallax/inlay/Wire.kt) | `WireReader` and `WireWriter`, byte for byte [value.rs](../plugins/inlay/src/value.rs) |
+| [PictureForGlass.kt](../plugins/inlay/android/kotlin/io/github/xuckless/parallax/inlay/PictureForGlass.kt) | What glass over a view refracts: [inlay-glass-android.md](inlay-glass-android.md) |
 | [ComposeInlayView.kt](../plugins/inlay/android/kotlin/io/github/xuckless/parallax/inlay/ComposeInlayView.kt) | The view of a kind written in Compose |
 | [Activities.kt](../plugins/inlay/android/kotlin/io/github/xuckless/parallax/inlay/Activities.kt) | What an Activity carries: lifecycle and saved-state owners, one recomposer, the prototypes that measure |
 | [Material.kt](../plugins/inlay/android/kotlin/io/github/xuckless/parallax/inlay/Material.kt) | `InlayMaterialTheme(tintColor)`: dynamic colour on Android 12+, light or dark by the app's theme, as `ComposeInlayView` sets the configuration; `strokedSvgPath(path)` |
@@ -72,8 +73,7 @@ class SwitchInlay(context: Context) : SwitchInlayBase(context) {
   ([who gets a touch](native-view-android.md#using-it)).
 - `button`'s `glass` is the tonal button. `stepper` and `toolbar` are built from Material parts: stable Material 3
   (1.4, from the BOM) has no stepper, and its floating toolbar is not in it yet. The toolbar is one capsule around all
-  its groups, because a hole is one shape.
-- `color_picker_button` opens an HSV picker, because Android has none.
+  its groups, because a hole is one shape. `color_picker_button` opens an HSV picker, because Android has none.
 
 ---
 *Last updated: 2026-12-11 · Audited for Parallax 0.9.x*

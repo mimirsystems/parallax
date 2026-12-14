@@ -7,15 +7,17 @@ package io.github.xuckless.parallax.inlay
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.RectF
 import android.util.Log
 import android.util.Size
 import android.view.View
 import android.view.View.MeasureSpec
+import io.github.xuckless.parallax.ParallaxActivity
 import io.github.xuckless.parallax.StaysInWindow
 import java.lang.reflect.Constructor
 import java.nio.ByteBuffer
 
-private const val TAG = "ParallaxInlay"
+internal const val TAG = "ParallaxInlay"
 
 /**
  * Where an inlay is against the part of the window that can be seen. In the wire's order
@@ -118,7 +120,10 @@ abstract class InlayView(context: Context) : InlayObject(context) {
         view.postOnAnimation(report)
     }
 
+    internal val pictureForGlass by lazy { PictureForGlass(this) }
+
     internal fun end() {
+        pictureForGlass.want(null)
         try {
             willBeDestroyed()
         } finally {
@@ -156,6 +161,36 @@ internal class Host(private val engine: Long, private val application: Context) 
 
     fun emit(from: InlayObject, index: Int, bytes: ByteArray) =
         nativeEmit(engine, from.id, from.generation, index, bytes)
+
+    /** Any thread. */
+    private external fun nativeShowPictureForGlass(
+        engine: Long,
+        id: Int,
+        pixels: ByteBuffer?,
+        width: Int,
+        height: Int,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+    ): Boolean
+
+    /**
+     * The glass over `of` refracts these pixels from now on, `whole` being all of the view in fractions of them; null
+     * for none. False when it has the same ones already. Any thread.
+     */
+    fun showPictureForGlass(of: InlayView, pixels: ByteBuffer?, size: Size, whole: RectF): Boolean =
+        nativeShowPictureForGlass(
+            engine, of.id, pixels, size.width, size.height, whole.left, whole.top, whole.right, whole.bottom,
+        )
+
+    /** Glass over the view needs a picture of this size of it from now on, or with 0 none. */
+    fun wantPictureForGlass(id: Int, width: Int, height: Int) {
+        val inlay = inlays[id] as? InlayView ?: return
+        // GPUI in a native island draws into the window itself, so a copy of that would have the glass in it.
+        if (inlay.context !is ParallaxActivity) return
+        inlay.pictureForGlass.want(if (width == 0) null else Size(width, height))
+    }
 
     /** Whether the app was built with the kind's class. */
     fun supports(kind: String): Boolean =

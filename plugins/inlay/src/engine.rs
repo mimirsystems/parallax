@@ -245,7 +245,7 @@ impl Engine {
             self.flush_soon();
             Error::WindowRefusedView(format!("{error:#}"))
         })?;
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
         self.host.give_pictures_for_glass(id, &view, cx);
         if let Some(rust) = self.inlay(id) {
             rust.native_view_attached(&view);
