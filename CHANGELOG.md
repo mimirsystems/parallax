@@ -28,8 +28,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   `springify().damping_ratio(..)` takes Reanimated's 550 ms duration form, and a layout move's
   `.springify().duration(..)` is respected; a run latches its reduce-motion reaction on its first frame, so changing
   the setting mid-run no longer rewinds or freezes it.
-- `parallax-style`: a shared layout morph records layout-space bounds, so scrolling alone no longer starts it offset
-  by the scroll delta; a gradient background replaces a solid at once instead of fading the solid to transparent.
+- `parallax-style`: a gradient background replaces a solid at once instead of fading the solid to transparent.
 - `parallax-system`: an empty share text no longer adds a leading newline to the copied/emailed body.
 - `parallax-inlay-pdf` (web): a page index cannot overflow its `#page=`; `parallax-inlay-video`: metadata changes
   reach the OS controls while paused and an empty title/artist clears them; `parallax-inlay-camera` (web): the
