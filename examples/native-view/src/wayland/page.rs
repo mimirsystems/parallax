@@ -2,7 +2,7 @@
 //! own event queue and thread, and commits a new shm buffer to it about `fps` times a second, without GPUI, each
 //! through the view's `NativeViewBuffers`, which crops it to the view's clip.
 
-use parallax::gpui::size;
+use parallax::gpui::{DevicePixels, LiveImage, LiveImageFrame, size};
 use parallax::linux::{Committed, NativeViewBuffers};
 use std::{
     ffi::c_void,
@@ -38,6 +38,8 @@ pub struct Page {
     pub surface: wl_surface::WlSurface,
     /// Buffers committed so far, read by the example's frame counter.
     pub frames: Arc<AtomicU64>,
+    /// The size of the picture glass over the view wants, its width in the upper 32 bits; 0 for none.
+    pub picture_wanted: Arc<AtomicU64>,
     /// The thread uses GPUI's connection, so it must stop before GPUI disconnects: dropping the page stops it.
     running: Arc<AtomicBool>,
     thread: Thread,
@@ -153,6 +155,7 @@ impl Page {
         Ok(Self {
             surface,
             frames: Arc::new(AtomicU64::new(0)),
+            picture_wanted: Arc::default(),
             running: Arc::new(AtomicBool::new(true)),
             thread: Thread::Ready(Box::new(setup)),
         })
@@ -164,18 +167,19 @@ impl Page {
     }
 
     /// Starts committing frames to the view through its buffers.
-    pub fn start(&mut self, view: NativeViewBuffers) -> Result<(), String> {
+    pub fn start(&mut self, view: NativeViewBuffers, picture: LiveImage) -> Result<(), String> {
         let Thread::Ready(setup) = std::mem::replace(&mut self.thread, Thread::Stopped) else {
             return Err("the page has started already".into());
         };
-        let (surface, frames, running) = (
+        let (surface, frames, wanted, running) = (
             self.surface.clone(),
             self.frames.clone(),
+            self.picture_wanted.clone(),
             self.running.clone(),
         );
         let thread = thread::Builder::new()
             .name("page".into())
-            .spawn(move || run(*setup, surface, view, frames, running))
+            .spawn(move || run(*setup, surface, view, frames, (picture, wanted), running))
             .map_err(|error| format!("page thread: {error}"))?;
         self.thread = Thread::Running(thread);
         Ok(())
@@ -188,6 +192,7 @@ fn run(
     surface: wl_surface::WlSurface,
     view: NativeViewBuffers,
     frames: Arc<AtomicU64>,
+    (picture, wanted): (LiveImage, Arc<AtomicU64>),
     running: Arc<AtomicBool>,
 ) {
     let Setup {
@@ -225,6 +230,7 @@ fn run(
             draw(pixels, frame, width, height);
             match view.commit_buffer(&surface, &buffers[which][slot], size(width, height)) {
                 Committed::Attached => {
+                    show_picture(&picture, wanted.load(Ordering::Relaxed), frame);
                     state.busy[slot] = true;
                     frames.fetch_add(1, Ordering::Relaxed);
                 }
@@ -240,6 +246,25 @@ fn run(
         thread::sleep(next.saturating_duration_since(Instant::now()));
     }
     drop(fd);
+}
+
+/// Paints frame `frame` again at the size glass over the view wants, as a video player or browser scales its own.
+fn show_picture(picture: &LiveImage, wanted: u64, frame: u64) {
+    let (width, height) = ((wanted >> 32) as i32, wanted as u32 as i32);
+    if width == 0 {
+        return picture.clear();
+    }
+    let mut pixels = vec![0; (width * height) as usize];
+    draw(&mut pixels, frame, width, height);
+    // Little-endian XRGB is blue, green, red and a byte that is opaque here.
+    let bytes = pixels
+        .iter()
+        .flat_map(|pixel| (pixel | 0xff00_0000).to_le_bytes());
+    let size = size(DevicePixels(width), DevicePixels(height));
+    match LiveImageFrame::bgra8(size, width as u32 * 4, bytes.collect()) {
+        Ok(frame) => picture.show(frame),
+        Err(error) => log::error!("page: {error}"),
+    }
 }
 
 /// Which of `SIZES` frame `frame` draws: the first, or with `--resize` the size switched every `RESIZE_EVERY`
