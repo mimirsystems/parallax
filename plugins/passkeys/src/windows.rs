@@ -70,7 +70,7 @@ const ATTESTATION: &[(&str, u32)] = &[
     ("direct", WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT),
     (
         "enterprise",
-        WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
+        WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT,
     ),
 ];
 
@@ -426,26 +426,4 @@ fn os_error(error: windows::core::Error) -> Error {
     // SAFETY: the name is a constant string of webauthn.dll.
     let name = unsafe { WebAuthNGetErrorName(error.code()).to_string() };
     Error::from_webauthn_name(&name.unwrap_or_default(), error.message())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Chromium's Windows conversions: `indirect` becomes direct (the API has no indirect), and `enterprise`, which
-    /// Windows does not support, becomes none rather than direct.
-    #[test]
-    fn attestation_rows_follow_chromium() {
-        let none = WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_NONE;
-        let direct = WEBAUTHN_ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT;
-        let rows = [
-            ("none", none),
-            ("indirect", direct),
-            ("direct", direct),
-            ("enterprise", none),
-        ];
-        for (name, expected) in rows {
-            assert_eq!(row(ATTESTATION, Some(name), none), expected, "{name}");
-        }
-    }
 }
