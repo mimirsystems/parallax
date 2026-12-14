@@ -26,10 +26,11 @@ use parallax::icons::{Icon, icon};
 use parallax::motion::{
     AnimateExt as _, Chain as _, Controlled as _, ImplicitExt as _, Spring, Timing,
 };
+use parallax::widgets::actions::{Cancel, Confirm};
 use parallax::widgets::button::elastic::Variant;
 use parallax::widgets::generic::{self, Combobox, TextField};
 use parallax::widgets::{
-    ActiveTheme as _, Appearance, Avatar, AvatarSize, ButtonGroup, ButtonGroupKind,
+    ActiveTheme as _, Appearance, Avatar, AvatarSize, Button, ButtonGroup, ButtonGroupKind,
     ButtonGroupSelection, ButtonVariant, ControlSize, Dialog, LevelBar, MenuBuilder as _, MenuItem,
     Modals, Placement, ScrollView, SegmentItem, SegmentedControl, SplitButton, Text,
 };
@@ -267,6 +268,20 @@ impl Money {
                             .alert()
                             .title(title.clone())
                             .description(message.clone())
+                            .footer(
+                                Button::new("send-cancel")
+                                    .label("Cancel")
+                                    .variant(ButtonVariant::Secondary)
+                                    .on_click(|_, window, cx| {
+                                        window.dispatch_action(Box::new(Cancel), cx)
+                                    }),
+                            )
+                            .footer(Button::new("send-confirm").label("Send").on_click(
+                                |_, window, cx| {
+                                    window
+                                        .dispatch_action(Box::new(Confirm { secondary: false }), cx)
+                                },
+                            ))
                             .on_ok(move |window, cx| {
                                 me.update(cx, |money, cx| money.send(payment.clone(), window, cx))
                                     .is_ok()
