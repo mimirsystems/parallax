@@ -1,4 +1,4 @@
-# Windows touch harness (Gate 3)
+# Windows touch harness
 
 CI's `windows-touch` job ([ci.md](ci.md)) drives hello's desktop bin on the `windows-latest` runner with real
 `WM_POINTER` input, records the Windows gesture traces for the replay ([traces-desktop.md](traces-desktop.md)) and

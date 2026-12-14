@@ -2,7 +2,7 @@
 
 Touchscreens on Linux reach GPUI as `TouchEvent`s, always compiled in ("Desktop touch" under Decisions in
 [AGENTS.md](../AGENTS.md)), so the same recognizers, pinch and overscroll run as on phones
-([traces-desktop.md](traces-desktop.md), Gate 3). Each display server has its own section; both port winit
+([traces-desktop.md](traces-desktop.md)). Each display server has its own section; both port winit
 v0.30.13 (Apache-2.0, credited in [NOTICE](../NOTICE)) and time touches with one shared clock (below).
 
 **Time stamps.** Wayland compositors (libinput: Weston, Mutter, KWin, wlroots), Xorg and Xwayland stamp input with

@@ -3,7 +3,7 @@
 [plugins/system/example](../plugins/system/example/src/lib.rs) has a button per item and mode; each result
 shows in its live status node `system-status` (and the log) as `system: <item> <result>`. Its table,
 [checks/expected.json](../plugins/system/example/checks/expected.json), drives the same checks everywhere, as
-Gate 8's widget table does ([widgets-checks.md](widgets-checks.md)).
+the widget table does ([widgets-checks.md](widgets-checks.md)).
 
 ## The table
 

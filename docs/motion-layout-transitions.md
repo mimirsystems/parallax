@@ -58,7 +58,7 @@ Both ask for frames only while moving; reduced motion jumps to the new layout or
 (forwards then backwards, does not run unnecessarily, tracks an unstable child, zero size) and its state table; a
 window test that swaps two rows and checks the painted rect passes between them, then that no frame is asked for.
 
-The hero lane's rect maths: `Lerp for Bounds<Pixels>` ([lerp.rs](../crates/motion/src/curves/lerp.rs)) and
+The hero's rect maths: `Lerp for Bounds<Pixels>` ([lerp.rs](../crates/motion/src/curves/lerp.rs)) and
 `Motion<Bounds<Pixels>>`; `LayoutTransition::plan` + `Steps` if a flight wants a Reanimated preset.
 
 ---

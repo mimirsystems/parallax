@@ -1,6 +1,6 @@
 # Widget checks per target
 
-How [widgets-checks.sh](../scripts/widgets-checks.sh) runs Gate 8's check table ([widgets-checks.md](widgets-checks.md))
+How [widgets-checks.sh](../scripts/widgets-checks.sh) runs the check table ([widgets-checks.md](widgets-checks.md))
 on each target, what it compares and what it skips.
 
 ```sh

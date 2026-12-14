@@ -63,7 +63,7 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
 
 - No touchscreen laptop: desktop traces are injected ([traces-desktop.md](traces-desktop.md)); pens are recorded on
   Windows only, not X11, Wayland or the web.
-- No real phones: releases are emulator- and simulator-verified. Gate 1's keyboard runs used `google_apis` images;
+- No real phones: releases are emulator- and simulator-verified. The keyboard runs used `google_apis` images;
   Play images (Gboard as users get it) for API 28, 33 and 35 are still to install.
 
 ## Not run by hand yet (0.9.0)

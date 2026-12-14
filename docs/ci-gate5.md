@@ -1,4 +1,4 @@
-# CI: Gate 5, cargo parallax on every target
+# CI: cargo parallax on every target (`gate5-*` jobs)
 
 Seven `gate5-*` jobs in [ci.yml](../.github/workflows/ci.yml) run the examples the way an app developer does
 ([getting-started.md](getting-started.md)). Each starts with the composite action

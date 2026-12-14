@@ -6,8 +6,8 @@
 <p align="center"><img src="assets/brand/hero-animated.svg" alt="Platform marks fold into the Parallax mark" width="100%"></p>
 <p align="center"><sub>Apple, Android, Windows, Linux and WebAssembly marks belong to their owners; shown to name the platforms Parallax runs on; no affiliation or endorsement.</sub></p>
 
-**One GPUI app. Android, iOS, web, macOS, Windows, Linux.** Parallax takes [GPUI](https://gpui.rs) everywhere, with
-each platform's touch, scroll and text-input feel. Make the widgets your product needs, and set the operating system's own
+**A UI framework in Rust. One app on Android, iOS, web, macOS, Windows and Linux.** Parallax is built on
+[GPUI](https://gpui.rs) and has each platform's touch, scroll and text-input feel. Make the widgets your product needs, and set the operating system's own
 views into your pages where nothing else will do.
 
 ## Make it yours
@@ -27,8 +27,8 @@ It works the other way round too: show a Parallax view inside a Swift or Kotlin 
 
 ## What you get
 
-[GPUI](https://github.com/zed-industries/gpui), the engine behind the Zed editor, draws your app. Parallax takes that
-same app to more places and adds what a full app needs:
+[GPUI](https://github.com/zed-industries/gpui), the engine behind the Zed editor, draws your app. Parallax is everything
+around it that a full app needs:
 
 - **More platforms.** One Rust app on Android, iOS, the web, macOS, Windows, Linux and touchscreen laptops.
 - **GPUI stays GPUI.** Built on official `zed-industries/gpui` and re-synced every two weeks, so Zed's updates reach you.

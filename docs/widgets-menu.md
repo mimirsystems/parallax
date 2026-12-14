@@ -68,7 +68,7 @@ Slots: the dropdown's trigger (`Button`), a row's `leading` element and `content
 | Scrollbar | yes | yes | native | deferred: Parallax has no scrollbar widget yet |
 | Press-drag-release, close when the trigger scrolls away | — | yes | yes | deferred (desktop nicety / policy) |
 | Space extending type-ahead | — | — | yes | deferred (rare in menus) |
-| Any element as trigger, app menu bar, native menus | yes | yes | yes | deferred (Phase 9 real OS menus) |
+| Any element as trigger, app menu bar, native menus | yes | yes | yes | `parallax-system` has the real OS menus |
 
 ## Tests
 

@@ -1,6 +1,6 @@
 # Reference apps
 
-Gate 10 compares each look with its OS's own widgets ([looks-checks.md](looks-checks.md)). The references are
+The look checks compare each look with its OS's own widgets ([looks-checks.md](looks-checks.md)). The references are
 apps of ours (Apache-2.0) built on each OS's toolkit, showing examples/widgets' Gallery rows under the same ids,
 rendered at test time on the runner: **no OS screenshot is ever committed or published**, only numbers (lead
 decision Q7 A). [refapps/](../refapps/) is dev-only and never published.

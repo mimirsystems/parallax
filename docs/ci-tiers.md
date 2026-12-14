@@ -7,7 +7,7 @@ runs when its tier is on. Jobs per tier: [ci.md](ci.md).
 | Tier | Paths (first row wins) | Runs |
 |---|---|---|
 | core | `upstream/`, `third_party/accesskit/`, `crates/cli/templates/` (Markdown too: new.rs embeds it), and anything no other row names: `patches/`, the fork and sync scripts, `crates/{parallax, platform, android, ios, web, ext, cli, touch-inject, a11y-table}`, `examples/{hello, native-view}`, `.github/`, `Cargo.*`, the toolchain | the full matrix: builds with their core rows, java-tests, patch tests, release signing |
-| essentials | `crates/{motion, widgets, shot-diff}`, `examples/{motion, widgets}`, `api/`, the widget, motion-idle, back-button, semver and snapshot scripts | the six builds (host tests, clippy per target), `api`, `essentials-*` (motion idle and widget checks per target), and every device job that runs hello or native-view (touch, android-smoke, Gate 5) |
+| essentials | `crates/{motion, widgets, shot-diff}`, `examples/{motion, widgets}`, `api/`, the widget, motion-idle, back-button, semver and snapshot scripts | the six builds (host tests, clippy per target), `api`, `essentials-*` (motion idle and widget checks per target), and every device job that runs hello or native-view (touch, android-smoke, `gate5-*`) |
 | plugin:`<name>` | the plugin's directories (a `PLUGINS` row) | that plugin's `plugin` row and device jobs; 3d's and the inlays' also `plugin-builds` |
 | plugin-builds | none of its own: the cascade | `plugins-windows-build`, `plugins-apple-build`: the compile jobs those two rows share |
 | looks | `refapps/`, `scripts/looks-checks*` | the `looks-*` device jobs (the reference apps' builds, [refapps.md](refapps.md)), judged by `tier looks`; every full run adds them, no cascade does |

@@ -36,7 +36,7 @@ shows `limit` (3) of them and a "+N" avatar read as "N more", mirrored in RTL.
 | Card elevation levels, outlined variant | — | `Card.outlined`, `elevation` | — | by part style (`shadow`, `border`) |
 | Avatar image, initials, icon fallback | present | `CircleAvatar` | — | present (with load-failure fallback) |
 | Per-name identity colours | OkLCH hue ring | — | — | deferred: the theme has no categorical palette yet; colour with `AvatarPart::Fallback` |
-| Status dot / badge | — | — | — | present (dot or a slot; the feedback lane's `Badge` fits the slot) |
+| Status dot / badge | — | — | — | present (dot or a slot; `Badge` fits the slot) |
 | Group with "+N" | `AvatarGroup` (ellipsis) | — | — | present |
 
 Tests: [card/tests.rs](../crates/widgets/src/card/tests.rs), [avatar/tests.rs](../crates/widgets/src/avatar/tests.rs)

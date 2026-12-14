@@ -1,6 +1,6 @@
-# Widget checks (Gate 8)
+# Widget checks
 
-Gate 8: every widget works by keyboard, touch, mouse and screen reader on every target. One table, [examples/widgets/a11y/expected.json](../examples/widgets/a11y/expected.json), drives two runs
+Every widget works by keyboard, touch, mouse and screen reader on every target. One table, [examples/widgets/a11y/expected.json](../examples/widgets/a11y/expected.json), drives two runs
 of [examples/widgets](examples-widgets.md):
 
 - **Host** ([checks.rs](../examples/widgets/src/checks.rs), `cargo test -p widgets`): GPUI's test platform plays
@@ -31,7 +31,7 @@ of [examples/widgets](examples-widgets.md):
 | `["type", "ada"]` | lower-case text and spaces typed into the focused control as one batch (one `input text`, one Playwright `keyboard.type`): a type-ahead run goes in one step, inside its 500 ms window |
 | `["settle"]` | wait for running motion to finish (an overlay's close fade): 1 s of frames on the host, 1 s on a target; put it after an input that closes something before asserting `"present": false` |
 | `["a11y", id, "Click"]`, `["a11y", id, "SetValue", {"value": "ada"}]`, `["a11y", id, "CustomAction", {"label": "Archive"}]` | a screen reader's AccessKit action (a custom action: AT-SPI action by name, the web's labelled button) |
-| `["shot", "rest"]` | Gate 10's screenshot ([looks-checks.md](looks-checks.md)): on a target a stable capture (shot-diff, Playwright's rule) and the nodes' bounds; on the host the window must stop asking for frames within 1 s |
+| `["shot", "rest"]` | the look screenshot ([looks-checks.md](looks-checks.md)): on a target a stable capture (shot-diff, Playwright's rule) and the nodes' bounds; on the host the window must stop asking for frames within 1 s |
 
 **Adding a widget is one row per input kind plus its node rows** (and its screen, [examples-widgets.md](examples-widgets.md)).
 A new step verb is a row in `STEPS` (checks.rs) and a method on each backend; a new key a row in `KEYS`; a new
@@ -45,8 +45,8 @@ Commands, flags, what each target compares and skips, CI rows: [widgets-checks-t
 ## Not automated
 
 Screen readers by ear (Orca, Narrator, NVDA, VoiceOver, TalkBack, readers in Chromium and Firefox), the macOS rows by
-hand and the iPad by touch, keyboard and VoiceOver were Gate 8's owner checks; the owner dropped them with the wave
-13–21 owner checks on 2026-12-09.
+hand and the iPad by touch, keyboard and VoiceOver were owner checks; the owner dropped them
+on 2026-12-09.
 
 ---
 *Last updated: 2026-12-09 · Audited for Parallax 0.9.x*

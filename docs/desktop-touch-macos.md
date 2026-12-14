@@ -3,7 +3,7 @@
 Patches [0025](../patches/0025-touch-macos-translation.patch) (the decisions, on plain values) and
 [0026](../patches/0026-touch-macos-recognizer.patch) (the AppKit glue) feed direct touches (a touchscreen Mac, or an
 iPad used as a Sidecar display) into GPUI as `TouchEvent`s, from macOS 27; [0024](../patches/0024-uptime-instant-apple.patch)
-moves the time stamp maths into gpui_platform_apple for them and iOS. Gate 3's traces: [traces-desktop.md](traces-desktop.md).
+moves the time stamp maths into gpui_platform_apple for them and iOS. Its traces: [traces-desktop.md](traces-desktop.md).
 
 ## How AppKit delivers touches (MacOSX27.2.sdk headers)
 
@@ -55,7 +55,7 @@ for it, and GPUI resets theirs. Recognizing ends nothing by itself (patch
 
 ## Limits
 
-- Run on touch hardware once: the owner's Sidecar check (Wave 13). Its fixes (one id per finger, cancels where the
+- Run on touch hardware once: the owner's Sidecar check. Its fixes (one id per finger, cancels where the
   finger was) still owe a Sidecar re-check, prepared fresh on the owner's Mac when run.
 - `NSScreen.touchCapabilities` says `.multiTouch` for every display while a Sidecar touch iPad is connected, so it
   can't tell which screen takes touch; GPUI reads the device per event instead.

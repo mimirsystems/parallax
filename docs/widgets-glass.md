@@ -1,7 +1,6 @@
 # Glass behaviours in the widgets
 
-What a look can make its glass surfaces do beyond being glass: rows G13 and G15 to G19 of the Phase 10 parity
-table. Each is a field of [`GlassTokens`](../crates/widgets/src/glass.rs) (`theme.material.glass`) whose default keeps
+What a look can make its glass surfaces do beyond being glass. Each is a field of [`GlassTokens`](../crates/widgets/src/glass.rs) (`theme.material.glass`) whose default keeps
 today's drawing, a pure rule in [glass.rs](../crates/widgets/src/glass.rs) or [glow.rs](../crates/widgets/src/glow.rs),
 and one place a widget reads it. The renderer side is fork patch 0158 ([material.md](material.md)); the curves are the
 owner's glass shader (private) @ 8bba8d9 ([ledger](../third_party/owner-glass/PORTED.md)). Only glass moves: a solid

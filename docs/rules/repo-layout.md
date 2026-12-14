@@ -36,7 +36,7 @@ skills/        the agent skill: SKILL.md and the notes it links to, served as sk
 docs/          how the code works: one lean file per topic, indexed in docs/README.md; docs/rules/ has the rules
                AGENTS.md links to
 scripts/       upstream, patch, fork, Flutter, test and smoke tooling (see docs/)
-drafts/        git-ignored, owner-only: upstream/ drafts (patch rule 13), plans/ for waves, owner-checks.md
+drafts/        git-ignored, owner-only: ROADMAP.md, plans/, upstream/ drafts (patch rule 13), owner-checks.md
 third_party/
   flutter/     Flutter's LICENSE and PORTED.md (ledger of every ported file + pinned commit)
   <source>/    the same (licence + PORTED.md) for every other ported source: accesskit, gpui-kit, react-native, …

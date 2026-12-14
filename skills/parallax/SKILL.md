@@ -1,13 +1,14 @@
 ---
 name: parallax
-description: Build, theme, animate and ship cross-platform GPUI apps with Parallax, which runs one GPUI app on Android, iOS, the web, macOS, Windows and Linux. Use when a task mentions Parallax, `parallax` or `cargo parallax`, GPUI apps on mobile or the web, making or restyling a custom widget, animation, WGSL shaders, glass, HDR, themes or OS looks, putting an OS view (map, video, web page, camera, SwiftUI or Kotlin view) inside a GPUI app (inlays), putting a Parallax view inside a SwiftUI, UIKit, Compose or Android app (native islands) or a website (web islands), or native OS dialogs and pickers. Teaches how to make a widget and an inlay step by step, then covers the rules, the CLI and where to look things up.
+description: Build, theme, animate and ship apps with Parallax, a Rust UI framework (GPUI is its engine) that runs one app on Android, iOS, the web, macOS, Windows and Linux. Use when a task mentions Parallax, `parallax` or `cargo parallax`, a Rust or GPUI app on mobile or the web, making or restyling a custom widget, animation, WGSL shaders, glass, HDR, themes or OS looks, putting an OS view (map, video, web page, camera, SwiftUI or Kotlin view) inside a GPUI app (inlays), putting a Parallax view inside a SwiftUI, UIKit, Compose or Android app (native islands) or a website (web islands), or native OS dialogs and pickers. Teaches how to make a widget and an inlay step by step, then covers the rules, the CLI and where to look things up.
 ---
 
 # Parallax
 
-One GPUI app on Android, iOS, web, macOS, Windows and Linux. Version line 0.9.
+A UI framework in Rust: one app on Android, iOS, the web, macOS, Windows and Linux. GPUI is the engine inside. Version
+line 0.9.
 
-Parallax is a kit for *making* interface, not a box of finished widgets. The ready-made ones are built from the same
+It is made for *making* interface; it is not a box of finished widgets. The ready-made ones are built from the same
 public parts you have. When a design asks for something we don't ship, build it; don't settle for the nearest match.
 
 **How to read this skill:** this page is what every task needs. Open the one note your task names; each note links to its

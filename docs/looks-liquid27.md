@@ -2,7 +2,7 @@
 
 `Look::Liquid27` ([liquid27.rs](../plugins/looks/src/liquid27.rs)) is iOS 27 as theme data over
 [parallax-widgets](widgets.md): one `theme(appearance, behaviour)` that starts from the neutral theme and replaces
-colours, type, sizes, materials, parts, motion and the theme sheet. Parity table: section 9.2 of the Phase 10 audit.
+colours, type, sizes, materials, parts, motion and the theme sheet.
 See [looks.md](looks.md) for the enum.
 
 **Measured, not guessed.** Every size, colour, corner and curve below was read from the OS's own controls: a small

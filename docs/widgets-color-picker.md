@@ -45,8 +45,8 @@ The hex field takes the theme's text field look (no part of its own yet).
 | Hue / alpha sliders | `ColorSlider` | HSLA sliders | present, on `Slider` |
 | Hex field | `ColorField` | `Input` with a pattern | present, on `TextField` |
 | Swatches | `ColorSwatchPicker` (list box) | swatch radios | present (list box) |
-| Colour names in value text | `getColorName` (OkLCH tables) | no | deferred: locale tables, Phase 11 |
-| Wheel, eyedropper, other spaces, popover trigger | `ColorWheel`, `parseColor` | trigger + palette popover | deferred: Phase 11's full picker |
+| Colour names in value text | `getColorName` (OkLCH tables) | no | not built: locale tables |
+| Wheel, eyedropper, other spaces, popover trigger | `ColorWheel`, `parseColor` | trigger + palette popover | not built: a full picker |
 
 ## 8-bit channels
 

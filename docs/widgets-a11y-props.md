@@ -20,7 +20,7 @@ are GPUI's (`StatefulInteractiveElement`), several added by our fork: [patch 010
 
 ## Which widget sets what
 
-| Widget (lane) | Element | Setters |
+| Widget | Element | Setters |
 |---|---|---|
 | Select (fix-lists) | trigger (`ComboBox`) | `aria_has_popup(Listbox)`, `aria_expanded`, `aria_controls(listbox)` while open, `aria_required` / `aria_invalid` from the form state |
 | Select, Combobox (fix-lists) | listbox | `accessibility_id(…-listbox)`; `aria_busy` while rows load |
@@ -73,7 +73,7 @@ Setters: `form_tests`, `relations::tests`, `modal::tests` ([patch-test.sh](patch
 `properties` (`cargo test -p parallax-accesskit-atspi-common --manifest-path build/parallax-gpui/Cargo.toml`),
 Windows `properties` (CI), Android `form_states_reach_the_node_info`, web `aria_states` and the text field rows
 ([web-a11y.md](web-a11y.md)); custom actions: `custom_actions*` rows (macOS only built). Runs by ear (a combobox,
-an invalid required field, a modal dialog, custom actions under each screen reader) were dropped with the wave 13–21 owner checks (2026-12-09).
+an invalid required field, a modal dialog, custom actions under each screen reader) were dropped by the owner (2026-12-09).
 
 ---
 *Last updated: 2026-12-09 · Audited for Parallax 0.9.x*

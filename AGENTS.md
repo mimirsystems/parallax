@@ -5,8 +5,10 @@
 For anyone, agent or human, changing *this repo*. Building an app with Parallax? You only need the
 [skill](skills/parallax/SKILL.md).
 
-Parallax takes GPUI to Android, iOS, touchscreen desktops and the web: add-on crates over our patched GPUI fork
-(`parallax-gpui*`). [What it adds, and what upstream already has](docs/rules/gaps.md).
+**Parallax is a UI framework.** You write an app once, in Rust, and it runs on Android, iOS, the web, macOS, Windows and
+Linux: our own widgets, layout, motion and theming, the operating system's own views and services where only the real
+thing will do, one command to every target. GPUI is the engine inside, as our patched fork (`parallax-gpui*`).
+[What is ours and what is GPUI's](docs/rules/gaps.md).
 
 ## Core tenets
 
@@ -24,14 +26,17 @@ Parallax takes GPUI to Android, iOS, touchscreen desktops and the web: add-on cr
    Zed's editor crates included.
 8. **Nothing public without the owner.** No upstream issue, PR or post; write a draft in `drafts/` and show it. Filing
    upstream is paused.
-9. **New features are plugin crates.** The core takes fixes, syncs and hooks a plugin can't do without.
+9. **Our own widgets first, features as crates.** One neutral look whose every number is a field; the real OS view is an
+   inlay; OS looks are frozen. New features ship as plugin crates, and the core takes what every app needs.
+   [Product decisions](docs/rules/decisions-product.md)
 10. **Docs change with the code,** in the same commit, short and linked. [Writing docs](docs/rules/writing-docs.md)
 
 ## Before you finish a change
 
-`cargo fmt --all`, `cargo clippy --workspace --all-targets`, `cargo test --workspace`, `scripts/ci-docs-check.py`. One
-concern per commit, imperative subject. Build with `CARGO_BUILD_JOBS=6` (4 in a big wave), at most two emulators at
-once, and shut down what you started. [Workflow](docs/rules/workflow.md)
+`cargo fmt --all`, `cargo clippy --workspace --all-targets`, `scripts/ci-docs-check.py`. A test your change breaks is
+fixed with it; write new tests, or run whole suites, only when the owner asks (CI runs them). One concern per commit,
+imperative subject. Build with `CARGO_BUILD_JOBS=6`, at most two emulators at once, and shut down what you started.
+Pushing, merging and releasing wait for the owner. [Workflow](docs/rules/workflow.md)
 
 ## Find what you need
 
@@ -49,7 +54,7 @@ Follow one link, then the links in it. Every rule file links up to here and acro
 | touch inlays, islands or native views | [inlays](docs/inlay.md), [native islands](docs/native-islands.md), [web islands](docs/web-islands.md), [native views](docs/native-view.md) |
 | write a plugin | [plugins](docs/plugins.md) → [API stability](docs/api-stability.md) |
 | write docs, a guide page or the skill | [writing docs](docs/rules/writing-docs.md) → [docs site](docs/docs-site.md) |
-| plan, run a wave, release | [workflow](docs/rules/workflow.md) → [releasing](docs/releasing.md), [CI](docs/ci.md) |
+| finish a change, release | [workflow](docs/rules/workflow.md) → [releasing](docs/releasing.md), [CI](docs/ci.md) |
 | know what is still open | [known gaps](docs/known-gaps.md), [flaky checks](docs/known-flaky.md) |
 | anything else | [docs index](docs/README.md) |
 

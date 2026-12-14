@@ -1,6 +1,6 @@
-# Gate 10 screenshot checks
+# Look screenshot checks
 
-How Parallax checks a look against its OS (Gate 10, still open): examples/widgets'
+How Parallax checks a look against its OS: examples/widgets'
 **Gallery** ([gallery.rs](../examples/widgets/src/gallery.rs): every widget in its static states, nothing focused)
 is shot by the rows of [gallery.json](../examples/widgets/a11y/gallery.json) (`shots`: steps ending in a `shot`;
 `crops`: the widget ids measured) and measured per widget with [shot-diff](shot-diff.md). Reference renders come
@@ -35,7 +35,7 @@ plain text) masked in both shots, b's moved by the crops' centres (shot-diff `--
 a crop, no masked row. `looks-checks.py --test` holds the table rows for the scaling, masks and launch arguments
 (CI runs it without a device). Numbers land in `target/widgets-checks/<target>/looks/report-*.json`.
 
-## Noise floor (Wave 22, 10 runs per target and app, worst crop)
+## Noise floor (10 runs per target and app, worst crop)
 
 | Target | App | diff px | mean ΔE00 | max ΔE00 | SSIM | bounds |
 |---|---|---|---|---|---|---|

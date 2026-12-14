@@ -1,6 +1,6 @@
 # Parallax
 
-> Parallax is a kit for making interface in Rust: build your own widgets from springs, themes and shaders, set the OS's own views into them as inlays, and run one GPUI app on Android, iOS, the web, macOS, Windows and Linux. Add the `parallax` crate and build with `cargo parallax`. Current line: 0.9, on GPUI from `zed-industries/gpui`.
+> Parallax is a UI framework in Rust: build your own widgets from springs, themes and shaders, set the OS's own views into them as inlays, and run one app on Android, iOS, the web, macOS, Windows and Linux. Add the `parallax` crate and build with `cargo parallax`. Current line: 0.9, on GPUI from `zed-industries/gpui`.
 
 ## Agent skill (read first)
 

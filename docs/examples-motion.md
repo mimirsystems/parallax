@@ -1,7 +1,7 @@
 # Examples: motion
 
 Part of [examples.md](examples.md). [examples/motion](../examples/motion/) is the motion library's demo
-([motion.md](motion.md)) and the app of Gate 7's "no frames while idle" check
+([motion.md](motion.md)) and the app of the "no frames while idle" check
 ([motion-idle-check.md](motion-idle-check.md)). One crate, every target, entry points as hello's
 ([examples.md](examples.md#hello)): `main.rs` on desktop and iOS, `android_main!` on Android, `start` on the web
 (hello's Noto Sans, since a browser gives GPUI no fonts).

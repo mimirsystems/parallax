@@ -74,7 +74,7 @@ callback runs on the foreground executor once UIKit's call unwinds, as gpui_plat
 ## Checks
 
 `scripts/patch-test.sh keyboard` runs the tables: one row per `FlutterEmbedderKeyResponderTest.mm` and keyboard
-`FlutterViewControllerTest.mm` case, by test name, then GPUI's rows. On the iPhone and iPad simulators (Wave 14):
+`FlutterViewControllerTest.mm` case, by test name, then GPUI's rows. On the iPhone and iPad simulators:
 hello's field got typing once per key, Left moved the caret (bound, so UIKit did not), Backspace deleted once,
 Enter submitted; keys reached GPUI with no field focused; the inset rose to the keyboard's height over about 20
 frames and fell back on hide; the input-mode notification fired on focus and on switching to the emoji keyboard. idb sends no key chords, so modifier combinations are covered by the tables only.

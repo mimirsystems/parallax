@@ -8,7 +8,7 @@ everything. Runs: [GitHub Actions](https://github.com/xuckless/parallax/actions)
 Every build job checks out, installs the toolchain from [rust-toolchain.toml](../rust-toolchain.toml), runs
 [apply-patches.sh](../scripts/apply-patches.sh) to generate `build/` (patched GPUI and the
 [fork crates](gpui-fork-crates.md), never committed), then runs its checks. Cargo output is cached per job, except in
-the Gate 5 jobs, which build from nothing.
+the `gate5-*` jobs, which build from nothing.
 
 ## Jobs
 

@@ -18,7 +18,7 @@ properties: [widgets-a11y-props.md](widgets-a11y-props.md); the lists that use t
 
 Custom actions: the `custom_actions*` rows (macOS only built); the widgets demo's `CustomAction` check rows
 ([widgets-checks.md](widgets-checks.md)). Runs by ear under VoiceOver, Orca and TalkBack were
-dropped with the wave 13–21 owner checks (2026-12-09).
+dropped by the owner (2026-12-09).
 
 ---
 *Last updated: 2026-12-09 · Audited for Parallax 0.9.x*

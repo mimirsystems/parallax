@@ -70,7 +70,7 @@ the host crate `windows-pure` ([patch-tests.md](patch-tests.md)). Its tables:
 | `himetric_locations` | display origin, sub-pixel, the empty-rect fallback |
 
 The glue is compile-checked by CI's `windows` row ([ci.md](ci.md)) and driven with real `WM_POINTER` input by the
-`windows-touch` job: injected touch, pen and mouse, the Gate 3 traces and the runtime checks
+`windows-touch` job: injected touch, pen and mouse, the desktop traces and the runtime checks
 ([windows-touch-harness.md](windows-touch-harness.md)).
 
 ## Extending

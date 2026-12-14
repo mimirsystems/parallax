@@ -48,14 +48,14 @@ Hard rules:
 
 ## Tests
 
-- Test pure logic with **table-driven unit tests**: cases as data, one loop, a name per row.
-  State machines get one row per `(state, event) → next`, including rejected events.
-- Test behaviour through public inputs and outputs. Mock only at I/O edges.
-- No throwaway tests. Every test stays in the suite and checks a requirement.
-- Platform code is verified by running `examples/` on a simulator, emulator or browser. Releases are verified on the
-  Android emulator and iOS simulator until the owner has real devices to test on; then device runs are added.
+- **New tests, and runs of whole suites, only when the owner asks.** CI runs the suites. A test your change breaks is brought
+  up to date in the same change, and you run that one.
+- Test pure logic with **table-driven unit tests**: cases as data, one loop, a name per row. State machines get one row per
+  `(state, event) → next`, including rejected events.
+- Test behaviour through public inputs and outputs; mock only at I/O edges. No throwaway tests.
 - Never write a test that locks in a bug. Fix the code.
+- Looks and motion are judged by eye, in the running app, by the owner ([widget harness](../widget-harness.md)).
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

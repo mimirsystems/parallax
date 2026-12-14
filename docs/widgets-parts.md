@@ -1,6 +1,6 @@
 # Shared parts a look can add
 
-Rows G1, G4-G9 and G21-G28 of the Phase 10 parity table. Every part is a token in
+Every part is a token in
 [part_tokens.rs](../crates/widgets/src/part_tokens.rs) (`Theme::parts`) whose default is today's look, plus a
 `<Widget>Part` variant the app and the theme sheet style ([widgets-styling.md](widgets-styling.md)). To add one: a
 token (default off), a part variant, the one place the widget reads it, and a contract row in the widget's tests.

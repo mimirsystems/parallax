@@ -1,6 +1,6 @@
 # Android multi-window
 
-Each `ParallaxActivity` owns one GPUI window (owner decision, Wave 14): two of the app's Activities side by side in
+Each `ParallaxActivity` owns one GPUI window (owner decision): two of the app's Activities side by side in
 split screen both draw and both take touch and text. All windows run on the one Android main thread, as desktop GPUI's
 windows share one thread. The lifecycle behind it: [android-lifecycle.md](android-lifecycle.md); each window's
 surface: [android-surface.md](android-surface.md). Rules: [AGENTS.md](../AGENTS.md) (Explicit state).

@@ -69,7 +69,7 @@ the label holding the fields, the calendar button and "Clear" (`clear_label`). I
 | Time on a range | no | no | yes | deferred: gpui-kit's rule, two single pickers do it |
 | Sheet on phones | no | dialog | tray | yes (table, forcible) |
 | Min/max, year range, localised labels | partly | yes | yes | yes |
-| Native OS picker | no | no | n/a | Phase 9 |
+| Native OS picker | no | no | n/a | `parallax-system` |
 | OK / Cancel buttons | no | yes | no | not applicable: commits on pick (APG) |
 
 Tests: `cargo test -p parallax-widgets -- date_picker` (APG dialog rows, committed value and Escape, clear, presets,

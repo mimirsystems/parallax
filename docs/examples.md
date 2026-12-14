@@ -48,7 +48,7 @@ How to build and run it on each target: [examples-run.md](examples-run.md).
 ## Widgets
 
 [examples/widgets](../examples/widgets/): a screen per widget group of parallax-widgets and a light/dark theme
-switch, the app of Gate 8's per-widget checks ([examples-widgets.md](examples-widgets.md)).
+switch, the app of the per-widget checks ([examples-widgets.md](examples-widgets.md)).
 
 ## Native views
 
@@ -57,7 +57,7 @@ The `native-view` example shows an OS-native view through GPUI's hole, one crate
 
 ## Motion
 
-The `motion` example is the motion library's demo and Gate 7's no-idle-frames app:
+The `motion` example is the motion library's demo and the no-idle-frames check's app:
 [examples-motion.md](examples-motion.md).
 
 ## Inlay wheel

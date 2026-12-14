@@ -43,7 +43,7 @@ text styles; an `f32` drives whatever the app maps them to.
 
 ## Frames and reduce motion
 
-`animate` asks for the next frame only while the value moves, so a rested screen draws nothing (Gate 7); reduced
+`animate` asks for the next frame only while the value moves, so a rested screen draws nothing; reduced
 motion (`ReduceMotion`, default: the OS setting; the `Implicit` row of
 [the reduce-motion table](motion-reduce.md)) jumps to each new target and still reports `Ended`. Test:
 `every_change_animates_then_the_window_idles` in [tests.rs](../crates/motion/src/implicit/tests.rs).

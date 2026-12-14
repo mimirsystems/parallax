@@ -68,12 +68,12 @@ on macOS to the bundle's executable (`cargo parallax run windows -- --view webvi
   `config::parse_table` (`[macos]` rows), `info_plist_table`, `version::versions_table`, Flutter's
   `CFBundleVersion for iOS` and `CFBundleShortVersionString for iOS` (`build_info_test.dart`), and
   `icon::icns_has_every_iconset_size`.
-- macOS (Wave 16, pixl-mac, macOS 27.3): `build macos` for `hello` and `native-view` passes `plutil -lint` and
+- macOS (pixl-mac, macOS 27.3): `build macos` for `hello` and `native-view` passes `plutil -lint` and
   `codesign --verify --strict`; `iconutil -c iconset` unpacks all ten sizes; `archs = ["arm64", "x86_64"]` gives a
   universal binary. Over ssh there is no window server, so `run macos` was seen to start and stay up, not to open a
   window; CI's `gate5-macos` runs it on a runner with one ([ci-gate5.md](ci-gate5.md)).
 - Linux: `cargo parallax run linux` for `hello` in a private headless GNOME Shell logs `window open`.
-- Windows: `cargo clippy -p cargo-parallax --target x86_64-pc-windows-gnu` compiles; the Gate 5 CI job runs it on
+- Windows: `cargo clippy -p cargo-parallax --target x86_64-pc-windows-gnu` compiles; a `gate5-*` CI job runs it on
   the Windows runner.
 
 ---

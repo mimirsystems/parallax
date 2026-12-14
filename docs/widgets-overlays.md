@@ -61,7 +61,7 @@ Styling contract: [widgets-styling.md](widgets-styling.md).
 | Safe area and keyboard insets | — | `MediaQuery.padding`, `viewInsets` | visual viewport / `collisionPadding` | present |
 | Unstyled surface | `appearance(false)` | — | Radix unstyled `Content` | present |
 | Arrow | yes | — | `Popover.Arrow` | deferred: `on_position` gives the side and trigger bounds |
-| `aria-haspopup="dialog"` on the trigger | — | — | yes | deferred: needs the a11y-patches lane's `has_popup` setter |
+| `aria-haspopup="dialog"` on the trigger | — | — | yes | not built: needs a `has_popup` setter |
 | Closed content inert while fading out | — | — | Presence | deferred: lasts one `motion.close` |
 | Close when the trigger scrolls away | — | — | `useCloseOnScroll`, `hideWhenDetached` | deferred: a touch outside already closes |
 | Tray (bottom sheet) on phones | — | modal routes | Spectrum Tray | deferred: a later phase |

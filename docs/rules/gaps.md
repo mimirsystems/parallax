@@ -1,25 +1,27 @@
-# What Parallax adds, and what upstream GPUI already has
+# What is ours and what is GPUI's
 
 Up: [AGENTS.md](../../AGENTS.md) · See also: [upstream and patches](patches.md), [upstream.md](../upstream.md), [the facade](../facade.md)
 
-Upstream GPUI already covers a lot. Parallax fills only the gaps:
+An app is written against Parallax. GPUI draws it: the element language (`div()`, styling, entities, actions), the window, the
+renderers and text. Know which side a thing lives on before you build it, and never build twice what GPUI has.
 
-| Area | Upstream GPUI has | Parallax adds |
+| Area | GPUI gives | Parallax gives |
 |---|---|---|
-| iOS | `gpui_platform_ios` (UIKit, Metal, CoreText, text input, safe area) | Nothing new. Patches only for gaps found. |
-| Touch + gestures | `TouchEvent`, `gestures.rs` (tap→mouse, long press, pan, drag), `ScrollPhysics`, `SpringConfig` | Flutter's velocity tracker, scroll simulations, recognizer tuning, scale (pinch) and overscroll maths, ported into the fork; one platform behaviour table |
-| Web | `gpui_platform_web` (WebGPU/WebGL2, touch, IME mirror) | `parallax-web`: semantics DOM for screen readers, other gaps |
-| Android | Nothing | `parallax-android`: whole backend, built on Flutter's ported Android embedding |
-| Desktop touch | Nothing on Windows, Linux, macOS | Patches feeding `TouchEvent` from each OS |
-| Accessibility | AccessKit tree in core; macOS, Windows and Linux adapters | Android adapter, iOS adapter (`parallax-ios`), web semantics DOM, gaps elsewhere |
-| Native views | macOS only | Native views under GPUI on Wayland, Windows, iOS, Android and the web (patches plus backend code) |
-| Motion | Animation element, `SpringConfig` | `parallax-motion`: retargetable values, drivers, chains, page stack and per-platform transitions |
-| Widgets | Nothing | `parallax-widgets`: stylable everyday widgets, theme as data; OS looks as presets over them |
-| Tooling | Nothing for mobile builds | `cargo-parallax` CLI, plugin template |
+| Widgets and layout | Elements, flex and grid, lists, text | `parallax-widgets`: everyday widgets, scaffold, navigation, forms, size classes, theme as data; `parallax-icons` |
+| Motion and styling | Animation element, springs | `parallax-motion` (values, chains, page stack), `parallax-style` (CSS-like transitions, variants, keyframes), CSS transforms |
+| Surfaces | Quads, shadows, window blur | Glass, backdrop materials, your own WGSL, HDR, live pictures |
+| OS views | A native view on macOS | `parallax-inlay` and its kinds (video, map, web page, camera, controls, PDF, pay) on every target but X11; a code generator for your own |
+| OS dialogs and services | Clipboard, files, notifications on desktops | `parallax-system` (alerts, menus, pickers, share), passkeys; more services as crates |
+| Parallax inside other apps | Nothing | Native islands (SwiftUI, UIKit, Compose), web islands |
+| Touch and gestures | Touch events, tap, pan, long press, touch on iOS and the web | Flutter's velocity, physics, pinch and overscroll; any number of fingers; touch on Windows, Linux and macOS; one behaviour table |
+| Android | Nothing | `parallax-android`: the whole backend, on Flutter's ported embedding |
+| iOS | `gpui_platform_ios`: UIKit, Metal, text input | Accessibility, text-input fixes, native views |
+| Web | `gpui_platform_web`: WebGPU and WebGL2, touch, IME | A semantics DOM for screen readers, several windows per page |
+| Accessibility | An AccessKit tree; macOS, Windows and Linux adapters | Android, iOS and web adapters, native views in the tree, fixes elsewhere |
+| Build and ship | Nothing for phones | `cargo parallax`: run and build on every target |
 
-Upstream's text-scale hook (`Platform::text_scale_factor`, Zed ec7624f) is filled by upstream on Linux and by Parallax
-on Android, iOS and the web. Re-check this table against upstream at every sync. Upstream moves fast; never assume a gap is still a gap.
+GPUI moves fast: check this table at every sync, and drop our version when GPUI's is as good.
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

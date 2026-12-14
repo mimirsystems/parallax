@@ -1,6 +1,6 @@
 # shot-diff
 
-[crates/shot-diff](../crates/shot-diff/) measures screenshots for Gate 10 ([looks-checks.md](looks-checks.md)):
+[crates/shot-diff](../crates/shot-diff/) measures screenshots for the look checks ([looks-checks.md](looks-checks.md)):
 dev-only, never published, every part ported with its tests as rows ([tests/rows.rs](../crates/shot-diff/tests/rows.rs)).
 
 | Module | Ported from | What it gives |
