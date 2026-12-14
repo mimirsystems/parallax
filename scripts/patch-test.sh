@@ -26,9 +26,12 @@ mkdir -p "$out"
 cp -a "$in" "$out/crates"
 
 # svg_renderer.rs and cosmic_text_system.rs include "../../../assets/fonts/<path>" from crates/<crate>/src/, so
-# assets/ sits in $out. Any fonts do; the tests that need GPUI's own are in `skips` and `backend_skips`.
-included=(ibm-plex-sans/IBMPlexSans-Regular.ttf lilex/Lilex-Regular.ttf lilex/Lilex-Bold.ttf)
-mapfile -t fonts < <(find /usr/share/fonts -name '*.ttf' | LC_ALL=C sort | head -n 3)
+# assets/ sits in $out. Any fonts do, except that font_face_info.rs reads Lilex-Regular as a fixed-pitch one; the tests
+# that need GPUI's own are in `skips` and `backend_skips`.
+included=(lilex/Lilex-Regular.ttf ibm-plex-sans/IBMPlexSans-Regular.ttf lilex/Lilex-Bold.ttf)
+installed=$(find /usr/share/fonts -name '*.ttf' | LC_ALL=C sort)
+mono=$(grep -m1 'Mono' <<< "$installed") || die "need a *Mono*.ttf under /usr/share/fonts as a stand-in font (Ubuntu: fonts-dejavu-core)"
+mapfile -t fonts < <(echo "$mono"; grep -vxF "$mono" <<< "$installed" | head -n 2)
 (( ${#fonts[@]} == 3 )) || die "need three .ttf files under /usr/share/fonts as stand-in fonts (Ubuntu: fonts-dejavu-core)"
 for i in 0 1 2; do
     mkdir -p "$(dirname "$out/assets/fonts/${included[$i]}")"
