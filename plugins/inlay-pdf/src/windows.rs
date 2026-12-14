@@ -7,14 +7,13 @@ use std::ptr::NonNull;
 use std::rc::Rc;
 use std::sync::mpsc;
 
-use ::windows::Win32::Graphics::Dxgi::IDXGISwapChain1;
-use ::windows::core::Interface as _;
 use parallax::gpui::{
     App, ClipboardItem, NativeViewTabStops, Pixels, PlatformInput, ScrollTowards, Size, Window,
 };
 use parallax_inlay::WireReader;
 use parallax_inlay::{
-    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, ScrollableEdges, windows,
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    ScrollableEdges, TakePictureForGlass, windows,
 };
 
 use crate::PdfViewProps;
@@ -23,7 +22,7 @@ use crate::viewer::{self, Order};
 
 /// What the viewer's thread leaves to the main one.
 enum Told {
-    Picture(IDXGISwapChain1),
+    Picture(windows::SwapChain),
     Copied(String),
 }
 
@@ -106,11 +105,8 @@ impl View {
         self.orders.send(order).ok();
     }
 
-    fn show(&self, swap_chain: &IDXGISwapChain1) {
-        let shown = swap_chain
-            .cast()
-            .and_then(|content| self.shown.show(Some(&content)))
-            .and_then(|()| self.shown.commit());
+    fn show(&self, swap_chain: &windows::SwapChain) {
+        let shown = (self.shown.show_swap_chain(swap_chain)).and_then(|()| self.shown.commit());
         match shown {
             Ok(()) => self.event_sender.first_frame_drawn(),
             Err(error) => log::error!("inlay-pdf: cannot show the document: {error}"),
@@ -121,6 +117,10 @@ impl View {
 impl InlayImplementedInRust for View {
     fn native_view_pointer(&self) -> Option<NonNull<c_void>> {
         self.shown.pointer()
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        Some(self.shown.picture_for_glass(changed))
     }
 
     fn apply_props(&self, mask: u64, from: &mut WireReader, _: &LiveInlays) -> Option<()> {

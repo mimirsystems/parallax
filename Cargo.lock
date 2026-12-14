@@ -5373,11 +5373,15 @@ dependencies = [
 name = "parallax-inlay-web-view"
 version = "0.9.0"
 dependencies = [
+ "anyhow",
  "async-channel",
+ "base64 0.22.1",
  "js-sys",
  "log",
  "parallax",
  "parallax-inlay",
+ "serde",
+ "serde_json",
  "url",
  "wasm-bindgen",
  "web-sys",

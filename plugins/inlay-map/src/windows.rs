@@ -9,12 +9,12 @@ use std::sync::{Arc, mpsc};
 
 use ::windows::Devices::Geolocation::{Geolocator, PositionChangedEventArgs};
 use ::windows::Foundation::TypedEventHandler;
-use ::windows::Win32::Graphics::Dxgi::IDXGISwapChain1;
-use ::windows::core::{Interface as _, Ref, Result as Com};
+use ::windows::core::{Ref, Result as Com};
 use parallax::gpui::{App, NativeViewTabStops, Pixels, PlatformInput, Size, Window};
 use parallax_inlay::WireReader;
 use parallax_inlay::{
-    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, ScreenProximity, windows,
+    Error, InlayEventSender, InlayImplementedInRust, LiveInlays, PictureForGlassChanged,
+    ScreenProximity, TakePictureForGlass, windows,
 };
 
 use crate::hand;
@@ -75,11 +75,8 @@ impl View {
         self.orders.send(order).ok();
     }
 
-    fn show(&self, swap_chain: &IDXGISwapChain1) {
-        let shown = swap_chain
-            .cast()
-            .and_then(|content| self.shown.show(Some(&content)))
-            .and_then(|()| self.shown.commit());
+    fn show(&self, swap_chain: &windows::SwapChain) {
+        let shown = (self.shown.show_swap_chain(swap_chain)).and_then(|()| self.shown.commit());
         match shown {
             Ok(()) => self.event_sender.first_frame_drawn(),
             Err(error) => log::error!("inlay-map: cannot show the map: {error}"),
@@ -106,6 +103,10 @@ impl View {
 impl InlayImplementedInRust for View {
     fn native_view_pointer(&self) -> Option<NonNull<c_void>> {
         self.shown.pointer()
+    }
+
+    fn picture_for_glass(&self, changed: PictureForGlassChanged) -> Option<TakePictureForGlass> {
+        Some(self.shown.picture_for_glass(changed))
     }
 
     fn apply_props(&self, mask: u64, from: &mut WireReader, _: &LiveInlays) -> Option<()> {

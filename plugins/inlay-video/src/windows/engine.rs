@@ -10,15 +10,19 @@ use std::os::windows::io::{FromRawHandle as _, OwnedHandle};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use parallax::gpui::LiveImageFrame;
 use parallax_inlay::InlayEventSender;
-use parallax_inlay::windows::{MediaFoundation, direct3d_device};
+use parallax_inlay::windows::{CopyForGlass, MediaFoundation, direct3d_device};
 use windows::Win32::Foundation::RECT;
+use windows::Win32::Graphics::Direct3D11::ID3D11Device;
 use windows::Win32::Media::Audio::AudioCategory_Media;
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::core::{BSTR, Error, Interface as _, Result, implement};
 
-use crate::{PlaybackStatus, PlaybackTime, VideoPlayerEvent, VideoPlayerProps, VideoSize};
+use crate::{
+    PlaybackStatus, PlaybackTime, VideoFit, VideoPlayerEvent, VideoPlayerProps, VideoSize,
+};
 
 /// The props that are settings of the engine's, not of its source.
 const SOUND: u64 = VideoPlayerProps::MUTED
@@ -35,9 +39,18 @@ pub enum Change {
     Size([u32; 2]),
     /// The person played or paused it from Windows' own media controls.
     Person(bool),
+    /// The picture as a view of this size and fit shows it, for the glass over that.
+    PictureForGlass([u32; 2], VideoFit, async_channel::Sender<PictureForGlass>),
     /// The engine's own: what happened, and its two numbers.
     Happened(MF_MEDIA_ENGINE_EVENT, usize, u32),
     End,
+}
+
+pub struct PictureForGlass {
+    /// `None` while there is none, or the engine gives none.
+    pub picture: Option<LiveImageFrame>,
+    /// Another one comes without a word: the video plays, or GPUI was reading the last one.
+    pub again: bool,
 }
 
 /// What the main thread hears of the picture.
@@ -49,6 +62,8 @@ pub enum Notice {
     },
     /// A frame is in it.
     Drawn,
+    /// It plays, or stands elsewhere: another frame than the last one.
+    Moved,
     /// It plays or stands still, and the app didn't ask for it.
     Playing(bool),
 }
@@ -127,6 +142,11 @@ fn run(
             Some(Change::Seek(at)) => thread.seek(at),
             Some(Change::Size(size)) => thread.resize(size),
             Some(Change::Person(playing)) => thread.person(playing),
+            Some(Change::PictureForGlass(size, fit, to)) => {
+                // Closed: the glass went.
+                to.try_send(thread.picture_for_glass(size, fit)).ok();
+                Ok(())
+            }
             Some(Change::Happened(event, code, result)) => thread.happened(event, code, result),
         };
         if let Err(error) = done {
@@ -144,6 +164,8 @@ struct Thread {
     /// The engine's way to the GPU, and the token that lets this thread change it.
     devices: IMFDXGIDeviceManager,
     token: u32,
+    device: ID3D11Device,
+    for_glass: CopyForGlass,
     props: VideoPlayerProps,
     size: [u32; 2],
     /// Where to go once the media has loaded: the app's seek before that, or where a lost GPU or a failure stopped it.
@@ -164,7 +186,8 @@ impl Thread {
             let (mut token, mut devices) = (0, None);
             MFCreateDXGIDeviceManager(&mut token, &mut devices)?;
             let devices = devices.ok_or_else(Error::empty)?;
-            devices.ResetDevice(&direct3d_device()?, token)?;
+            let device = direct3d_device()?;
+            devices.ResetDevice(&device, token)?;
 
             let mut attributes = None;
             MFCreateAttributes(&mut attributes, 4)?;
@@ -188,6 +211,8 @@ impl Thread {
                 engine,
                 devices,
                 token,
+                device,
+                for_glass: CopyForGlass::default(),
                 props: VideoPlayerProps::default(),
                 size: [640, 480],
                 resume: None,
@@ -330,16 +355,81 @@ impl Thread {
         unsafe { self.engine.UpdateVideoStream(None, Some(&to), None) }
     }
 
-    /// How long to wait for a change before `time` is due.
-    fn tick(&self) -> Option<Duration> {
+    fn moving(&self) -> bool {
         // SAFETY: plain getters on a live engine.
-        let moving = unsafe {
+        unsafe {
             !self.engine.IsPaused().as_bool()
                 && !self.engine.IsEnded().as_bool()
                 && self.engine.GetReadyState() as i32 > MF_MEDIA_ENGINE_READY_HAVE_CURRENT_DATA.0
+        }
+    }
+
+    /// Documented for any time after the media has loaded, but meant for an engine that presents nothing itself: one
+    /// that refuses leaves the glass its fallback colour.
+    fn picture_for_glass(&mut self, view: [u32; 2], fit: VideoFit) -> PictureForGlass {
+        let mut native = [0, 0];
+        let [width, height] = &mut native;
+        // SAFETY: plain getters on a live engine; the out pointers outlive theirs.
+        let there = unsafe {
+            self.engine.GetReadyState() as i32 >= MF_MEDIA_ENGINE_READY_HAVE_CURRENT_DATA.0
+                && self
+                    .engine
+                    .GetNativeVideoSize(Some(width), Some(height))
+                    .is_ok()
         };
+        if !there || native.contains(&0) {
+            return PictureForGlass {
+                picture: None,
+                again: false,
+            };
+        }
+        let [across, down] = [0, 1].map(|axis| view[axis] as f32 / native[axis] as f32);
+        // The part of the video that shows, and the picture's size. The engine keeps the video's shape, with bars.
+        let all = [1., 1.];
+        let (part, size) = match fit {
+            VideoFit::Contain => (all, view),
+            VideoFit::Cover => ([across, down].map(|ratio| ratio / across.max(down)), view),
+            // The glass stretches it.
+            VideoFit::Fill => (all, [view[0], ((native[1] as f32 * across) as u32).max(1)]),
+        };
+        let [left, top] = part.map(|length| (1. - length) / 2.);
+        let from = MFVideoNormalizedRect {
+            left,
+            top,
+            right: 1. - left,
+            bottom: 1. - top,
+        };
+        let to = RECT {
+            left: 0,
+            top: 0,
+            right: size[0] as i32,
+            bottom: size[1] as i32,
+        };
+        let bars = MFARGB::default();
+        let engine = &self.engine;
+        let written = self.for_glass.write(&self.device, size, |texture| {
+            // SAFETY: a live engine and a texture on its device; the rectangles and the colour outlive the call.
+            unsafe { engine.TransferVideoFrame(texture, Some(&from), &to, Some(&bars)) }
+        });
+        match written {
+            Ok(written) => PictureForGlass {
+                picture: self.for_glass.frame(),
+                again: !written || self.moving(),
+            },
+            Err(error) => {
+                log::warn!("inlay-video: no glass over the video: {error}");
+                PictureForGlass {
+                    picture: None,
+                    again: false,
+                }
+            }
+        }
+    }
+
+    /// How long to wait for a change before `time` is due.
+    fn tick(&self) -> Option<Duration> {
         // A frame at the least, and a day at the most, which an `Instant` has room for. NaN is not above 0.
-        (moving && self.props.seconds_between_time_updates > 0.).then(|| {
+        (self.moving() && self.props.seconds_between_time_updates > 0.).then(|| {
             Duration::from_secs_f64(
                 self.props
                     .seconds_between_time_updates
@@ -392,7 +482,14 @@ impl Thread {
             MF_MEDIA_ENGINE_EVENT_FIRSTFRAMEREADY => {
                 self.notices.try_send(Notice::Drawn).ok();
             }
-            MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE | MF_MEDIA_ENGINE_EVENT_SEEKED => self.tell_time(),
+            MF_MEDIA_ENGINE_EVENT_PLAYING => {
+                self.notices.try_send(Notice::Moved).ok();
+            }
+            MF_MEDIA_ENGINE_EVENT_SEEKED => {
+                self.notices.try_send(Notice::Moved).ok();
+                self.tell_time();
+            }
+            MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE => self.tell_time(),
             MF_MEDIA_ENGINE_EVENT_ENDED => {
                 self.tell_time();
                 self.stopped();
@@ -464,8 +561,9 @@ impl Thread {
 
     /// The GPU was lost: the engine needs another device and the media loaded again.
     fn recover(&mut self) -> Result<()> {
+        self.device = direct3d_device()?;
         // SAFETY: plain call on a live device manager.
-        unsafe { self.devices.ResetDevice(&direct3d_device()?, self.token) }?;
+        unsafe { self.devices.ResetDevice(&self.device, self.token) }?;
         self.reload()
     }
 }

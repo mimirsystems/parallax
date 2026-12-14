@@ -43,7 +43,11 @@ frameworks = ["WebKit"]
 
 # Windows (src/windows.rs): WebView2 in a visual on GPUI's DirectComposition device (docs/inlay-windows.md).
 [target.'cfg(target_os = "windows")'.dependencies]
+anyhow = "1"
+base64 = "0.22"
 log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 # Microsoft's WebView2 COM API and its loader (MIT, as tauri's wry uses it), on the windows crate gpui_windows uses.
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
