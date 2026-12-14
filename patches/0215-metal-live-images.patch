@@ -181,7 +181,7 @@ index 0000000..fa324d8
 +  return color * placement->opacity * saturate(0.5 - distance);
 +}
 diff --git a/gpui_platform_apple/src/metal_backdrop.rs b/gpui_platform_apple/src/metal_backdrop.rs
-index cae665d..14914bd 100644
+index cae665d..5ea9f64 100644
 --- a/gpui_platform_apple/src/metal_backdrop.rs
 +++ b/gpui_platform_apple/src/metal_backdrop.rs
 @@ -311,7 +311,7 @@ impl MetalRenderer {
@@ -236,7 +236,7 @@ index cae665d..14914bd 100644
 +                &self.device,
 +                &self.core_video_texture_cache,
 +                pictures,
-+                scene.hdr_headroom.max(1.),
++                scene.hdr_headroom().max(1.),
 +                &encoder,
 +            );
 +            encoder.endEncoding();
@@ -247,7 +247,7 @@ index cae665d..14914bd 100644
              [
 diff --git a/gpui_platform_apple/src/metal_live_images.rs b/gpui_platform_apple/src/metal_live_images.rs
 new file mode 100644
-index 0000000..fde41f9
+index 0000000..2757ae4
 --- /dev/null
 +++ b/gpui_platform_apple/src/metal_live_images.rs
 @@ -0,0 +1,544 @@
@@ -543,8 +543,8 @@ index 0000000..fde41f9
 +                let under_glass = scene
 +                    .native_views
 +                    .iter()
-+                    .filter_map(|view| view.picture.as_ref());
-+                let shown = scene.live_images.iter().map(|shown| &shown.image);
++                    .filter_map(|view| scene.native_view_picture(view.id));
++                let shown = scene.live_images().iter().map(|shown| &shown.image);
 +                shown.chain(under_glass)
 +            };
 +            self.shown
@@ -581,14 +581,14 @@ index 0000000..fde41f9
 +        encoder.setRenderPipelineState(&self.live_images.over);
 +        for PaintLiveImage {
 +            image, placement, ..
-+        } in &scene.live_images[images]
++        } in &scene.live_images()[images]
 +        {
 +            self.live_images.draw(
 +                (&self.device, &self.core_video_texture_cache),
 +                encoder,
 +                image,
 +                placement,
-+                scene.hdr_headroom.max(1.),
++                scene.hdr_headroom().max(1.),
 +            );
 +        }
 +    }

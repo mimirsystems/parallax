@@ -136,7 +136,7 @@ index bd49727..c8bf6fe 100644
              (ShaderModule::NativeView, ShaderStage::Fragment) => compiled_shader!("native_view_ps"),
              (ShaderModule::RoundedNativeView, ShaderStage::Vertex) => {
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
-index 13cd510..7cfc384 100644
+index 13cd510..e9e64cd 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
 @@ -305,7 +305,7 @@ impl D3D11Renderer {
@@ -189,7 +189,7 @@ index 13cd510..7cfc384 100644
 +                &self.globals,
 +                picture,
 +                view.picture_placement(),
-+                scene.hdr_headroom.max(1.),
++                scene.hdr_headroom().max(1.),
 +                directx_live_image::Draws::Capture,
 +            )?;
 +        }
@@ -200,7 +200,7 @@ index 13cd510..7cfc384 100644
              context.VSSetShader(&pipelines.pyramid_vertex, None);
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs
 new file mode 100644
-index 0000000..157f710
+index 0000000..a85fe66
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs
 @@ -0,0 +1,346 @@
@@ -295,8 +295,8 @@ index 0000000..157f710
 +            let pictures = scene
 +                .native_views
 +                .iter()
-+                .filter_map(|view| view.picture.as_ref());
-+            (scene.live_images.iter().map(|shown| &shown.image))
++                .filter_map(|view| scene.native_view_picture(view.id));
++            (scene.live_images().iter().map(|shown| &shown.image))
 +                .chain(pictures)
 +                .any(|image| image.id() == *id)
 +        });
@@ -537,13 +537,13 @@ index 0000000..157f710
 +    /// Draws live images at the batch's depth.
 +    pub(super) fn draw_live_images(&mut self, scene: &Scene, range: Range<usize>) -> Result<()> {
 +        let devices = self.devices.as_ref().context("devices missing")?;
-+        for shown in &scene.live_images[range] {
++        for shown in &scene.live_images()[range] {
 +            self.pipelines.live_images.draw(
 +                devices,
 +                &self.globals,
 +                &shown.image,
 +                shown.placement,
-+                scene.hdr_headroom.max(1.),
++                scene.hdr_headroom().max(1.),
 +                Draws::Window,
 +            )?;
 +        }
