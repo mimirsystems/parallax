@@ -1,6 +1,6 @@
 [package]
 name = "inlay-example"
-description = "parallax-inlay's example: every control, a 1,000-row list of switches, glass chrome over a feed, cut shapes and a refused change (docs/inlay.md)."
+description = "parallax-inlay's example: every control, a 1,000-row list of switches, glass chrome over a feed, cut shapes, a refused change and a glass pane over a video, a map and a web page (docs/inlay.md)."
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
@@ -21,6 +21,9 @@ parallax = { path = "../../../crates/parallax" }
 parallax-inlay = { path = ".." }
 parallax-inlay-app-bars = { path = "../../inlay-app-bars" }
 parallax-inlay-controls = { path = "../../inlay-controls" }
+parallax-inlay-map = { path = "../../inlay-map" }
+parallax-inlay-video = { path = "../../inlay-video" }
+parallax-inlay-web-view = { path = "../../inlay-web-view" }
 # The frame read-out's clock, which works in the browser too.
 web-time = "1.1"
 

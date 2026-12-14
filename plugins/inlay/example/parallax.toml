@@ -3,6 +3,8 @@
 name = "Inlays"
 id = "io.github.xuckless.parallax.inlay.example"
 icon = "../../../assets/brand/parallax-app-icon.svg"
+# The views page's film is Paraphrase's.
+assets = "../../../examples/demo/assets/video"
 
 [android]
 abis = ["x86_64"]
