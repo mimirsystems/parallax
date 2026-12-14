@@ -54,8 +54,7 @@ page or a PDF is shared and keeps none, so the page around it scrolls.
 
 ### Who gets the pointer, by shipped kind
 
-The generator test `every_kind_declares_who_gets_its_pointer` enforces this against every `plugins/*/inlays/*.toml`:
-change a declaration and the test fails until the table and its reason change too.
+Each `plugins/*/inlays/*.toml` declares it; this is why each chose what it did.
 
 | Kinds | `pointer_input` | Drags kept | Why |
 |---|---|---|---|
