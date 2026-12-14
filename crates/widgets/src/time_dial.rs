@@ -1134,6 +1134,8 @@ impl RenderOnce for TimeDial {
                             cx.notify();
                         });
                     }
+                    // Every listener hears every drag: without a press here, this one is another widget's.
+                    _ if matches!(touch_drags.read(cx).gesture, Gesture::Idle) => {}
                     (TouchPhase::Moved, _) => {
                         cx.stop_propagation();
                         touch_drags.update(cx, |s, cx| s.drag_to(event.position, cx));
@@ -1149,7 +1151,7 @@ impl RenderOnce for TimeDial {
                         touch_up
                             .update(cx, |s, cx| s.release(Lift::Outside, touch_hand.clone(), cx));
                     }
-                    _ => {}
+                    (TouchPhase::Started, _) => {}
                 },
             ))
             .on_key_down(move |event: &KeyDownEvent, _, cx| {
