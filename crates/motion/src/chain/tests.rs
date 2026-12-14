@@ -463,6 +463,15 @@ fn springify_runs_on_a_spring() {
         }
     );
     assert_eq!(physical.spring().mass, 1.);
+    // `dampingRatio` without a duration takes Reanimated's default duration, like a duration spring.
+    let ratio = FadeIn.springify().damping_ratio(0.5).spring();
+    assert_eq!(
+        ratio.form,
+        SpringForm::Duration {
+            duration: ms(550),
+            damping_ratio: 0.5
+        }
+    );
 }
 
 #[test]

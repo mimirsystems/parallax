@@ -347,11 +347,10 @@ impl Element for MorphElement {
         let id = id.expect("MorphElement has an id");
         let offset = window.element_offset();
         let target = Bounds::new(bounds.origin - offset, bounds.size);
-        // Where the shared id was painted last frame, in this element's layout space.
+        // Where the shared id was laid out last frame, in the same layout space as `target`; a scroll alone moves
+        // neither, so it is not a morph.
         let from = match &self.sharing {
-            Sharing::Shared(key) => window
-                .previous_bounds(key)
-                .map(|rect| Bounds::new(rect.origin - offset, rect.size)),
+            Sharing::Shared(key) => window.previous_bounds(key),
             Sharing::Own => None,
         };
         // Unset options follow the theme's motion tokens (the widgets' selection indicators), else these.
@@ -376,10 +375,8 @@ impl Element for MorphElement {
             (morph.frame(target, transitions, window, cx), Some(morph))
         });
         if let Sharing::Shared(key) = &self.sharing {
-            window.record_bounds(
-                key.clone(),
-                Bounds::new(painted.origin + offset, painted.size),
-            );
+            // Layout space, so the next frame compares like with like even when the container scrolled.
+            window.record_bounds(key.clone(), painted);
         }
         match draw {
             Draw::InPlace => window.with_element_offset(painted.origin - target.origin, |window| {

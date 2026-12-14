@@ -193,6 +193,27 @@ fn pulls_refresh_by_their_style_rule(cx: &mut TestAppContext) {
     }
 }
 
+/// Cupertino's refresh insets the content while it runs; once the refresh ends and the indicator settles, the content
+/// comes back to the top instead of keeping the inset for the rest of the session.
+#[gpui::test]
+fn a_finished_inset_refresh_puts_the_content_back(cx: &mut TestAppContext) {
+    let (cx, _) = open(cx, RefreshStyle::Cupertino, |view| view);
+    let row = |cx: &mut VisualTestContext| cx.debug_bounds("row-0").expect("row-0").origin.y;
+    let at_rest = row(cx);
+    pan(cx, ScrollSource::Touch, true, &[50., 50.]);
+    frames(cx, 200);
+    assert!(
+        row(cx) > at_rest,
+        "the inset moves the content down while refreshing"
+    );
+    frames(cx, 1200);
+    assert_eq!(
+        row(cx),
+        at_rest,
+        "the inset is gone once the refresh has settled"
+    );
+}
+
 /// While the app's refresh runs, the screen reader's refresh button is busy and a second pull starts nothing
 /// (`show()` while refreshing); when it ends the button is idle again.
 #[gpui::test]

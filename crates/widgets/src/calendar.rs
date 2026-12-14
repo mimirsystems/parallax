@@ -625,9 +625,13 @@ impl CalendarState {
     }
     /// Whether month `month` of the shown year holds a day inside the bounds (the month view disables the others).
     pub fn is_month_selectable(&self, month: u8) -> bool {
-        let first = month_start(self.current_year, month as u32);
-        let last =
-            month_start(self.current_year, month as u32 + 1).and_then(|d| d.yesterday().ok());
+        self.is_month_selectable_in(self.current_year, month)
+    }
+
+    /// Whether month `month` of `year` holds a day inside the bounds.
+    fn is_month_selectable_in(&self, year: i32, month: u8) -> bool {
+        let first = month_start(year, month as u32);
+        let last = month_start(year, month as u32 + 1).and_then(|d| d.yesterday().ok());
         match (first, last) {
             (Some(first), Some(last)) => {
                 !self.bounds.min.is_some_and(|min| last < min)
@@ -835,6 +839,7 @@ impl CalendarState {
         let row_start = page_first + (cursor - page_first).div_euclid(columns) * columns;
         let target = match mv {
             KeyMove::Activate => {
+                let cursor = cursor.clamp(first, last);
                 match self.view {
                     CalendarView::Year => self.select_year(cursor),
                     CalendarView::Month | CalendarView::Day => {
@@ -852,8 +857,30 @@ impl CalendarState {
             KeyMove::WeekEnd => row_start + columns - 1,
             KeyMove::Months(n) if self.view.is_year() => cursor + n.signum() * 20,
             KeyMove::Months(n) => {
-                // The month view shows one year: PageUp/PageDown show the previous or next.
-                self.current_year += n.signum();
+                // The month view shows one year: PageUp/PageDown show the previous or next offered year that has a
+                // selectable month, never leaving the bounds (arrows clamp the same way).
+                let next = if n > 0 {
+                    self.years
+                        .iter()
+                        .flatten()
+                        .copied()
+                        .filter(|year| *year > self.current_year)
+                        .min()
+                } else if n < 0 {
+                    self.years
+                        .iter()
+                        .flatten()
+                        .copied()
+                        .filter(|year| *year < self.current_year)
+                        .max()
+                } else {
+                    None
+                };
+                if let Some(year) = next
+                    && (1..=12).any(|month| self.is_month_selectable_in(year, month))
+                {
+                    self.current_year = year;
+                }
                 return;
             }
         }

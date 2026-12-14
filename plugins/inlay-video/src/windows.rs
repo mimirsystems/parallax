@@ -176,11 +176,11 @@ impl InlayImplementedInRust for Player {
         }
         self.engine
             .tell(Change::Props(mask, Box::new(self.props.borrow().clone())));
-        // Another name on one that plays is another start: the next title of a list.
-        let named = VideoPlayerProps::PLAYING
-            | VideoPlayerProps::NOW_PLAYING_TITLE
-            | VideoPlayerProps::NOW_PLAYING_ARTIST;
-        self.name(mask & named != 0 && self.props.borrow().playing);
+        // Another name on one that plays is another start: the next title of a list. A title or artist change while
+        // paused still reaches the controls (an empty pair clears them).
+        let named = VideoPlayerProps::NOW_PLAYING_TITLE | VideoPlayerProps::NOW_PLAYING_ARTIST;
+        let playing = self.props.borrow().playing;
+        self.name(mask & named != 0 || (mask & VideoPlayerProps::PLAYING != 0 && playing));
         Some(())
     }
 

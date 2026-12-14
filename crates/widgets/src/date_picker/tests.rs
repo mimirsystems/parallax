@@ -92,6 +92,30 @@ fn picker(view: &Entity<PickerHarness>, cx: &mut VisualTestContext) -> Entity<Da
     view.read_with(cx, |h, _| h.picker.clone())
 }
 
+/// A date the bounds refuse refuses the time of day with it: the value changes whole or not at all.
+#[gpui::test]
+fn a_refused_date_time_keeps_the_old_time(cx: &mut TestAppContext) {
+    let (view, cx) = harness(cx, false, false);
+    let picker = picker(&view, cx);
+    let before = cx.update(|_, cx| picker.read(cx).time_field().read(cx).time(cx));
+    cx.update(|window, cx| {
+        picker.update(cx, |p, cx| {
+            p.set_bounds(
+                DateBounds::new(Some(date(2026, 1, 1)), Some(date(2026, 12, 31))),
+                cx,
+            );
+            p.set_date_time(date(2027, 1, 1).at(13, 45, 0, 0), window, cx);
+        });
+    });
+    assert_eq!(
+        picker.read_with(cx, |p, _| p.date()),
+        Date::from(date(2026, 9, 7)),
+        "the refused date stays the old one"
+    );
+    let after = cx.update(|_, cx| picker.read(cx).time_field().read(cx).time(cx));
+    assert_eq!(after, before, "the refused time stays the old one");
+}
+
 fn calendar_focus(view: &Entity<PickerHarness>, cx: &mut VisualTestContext) -> FocusHandle {
     let picker = picker(view, cx);
     cx.update(|_, cx| picker.read(cx).calendar().read(cx).focus_handle.clone())

@@ -1257,6 +1257,12 @@ fn format(
             let caret = (new.selection.extent + masked.len())
                 .saturating_sub(new.text.len())
                 .min(masked.len());
+            // The arithmetic is in bytes and the mask may insert multi-byte separators; keep the caret on a character
+            // boundary so the next edit can slice there.
+            let mut caret = caret;
+            while !masked.is_char_boundary(caret) {
+                caret -= 1;
+            }
             TextEditingValue {
                 text: masked,
                 selection: Selection::collapsed(caret),

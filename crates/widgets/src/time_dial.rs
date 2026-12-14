@@ -26,8 +26,8 @@ use gpui::{
     AccessibleAction, App, Context, ElementId, Entity, EventEmitter, FocusHandle,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent,
     ParentElement as _, Pixels, Point, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, div,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, TouchDragEvent, TouchDragStart,
+    TouchPhase, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 use jiff::civil::Time;
 use parallax_motion::{Motion, Transition};
@@ -42,6 +42,7 @@ use crate::{
     pointer::MOUSE_SLOP,
     theme_text::Typeset as _,
     time_field::hour_of_period,
+    toggle_control::touch_drag_layer,
 };
 
 /// `_kTwoPi`.
@@ -238,8 +239,8 @@ pub(crate) fn theta_for_pan(
     cycle: HourCycle,
 ) -> (f64, f64) {
     let (dx, dy) = offset;
-    let label_radius = side / 2. - DIAL_PADDING;
-    let inner_radius = label_radius - INNER_DIAL_OFFSET;
+    // The radii `radii` paints with (clamped on a narrow dial); classification must match what the person sees.
+    let (_, inner_radius, _) = radii(side, 0.);
     let mut angle = (dx.atan2(dy) - PI / 2.).rem_euclid(TWO_PI);
     let distance = (dx * dx + dy * dy).sqrt();
     let radius = ((distance - inner_radius) / INNER_DIAL_OFFSET).clamp(0., 1.);
@@ -1069,6 +1070,8 @@ impl RenderOnce for TimeDial {
             state.clone(),
         );
         let (key_hand, up_hand, up_out_hand) = (hand.clone(), hand.clone(), hand.clone());
+        let touch_hand = hand.clone();
+        let (touch_down, touch_drags, touch_up) = (down.clone(), drags.clone(), up.clone());
         let face_el = div()
             .id((self.id.clone(), "face"))
             .debug_selector(|| "time-dial-face".into())
@@ -1115,6 +1118,40 @@ impl RenderOnce for TimeDial {
                 .top_0()
                 .left_0(),
             )
+            // A finger claims the dial at once (the colour picker's rule): the hand follows and the page never
+            // scrolls from the face.
+            .child(touch_drag_layer(
+                move |event: &TouchDragEvent, hit, window, cx| match (event.phase, event.start) {
+                    (TouchPhase::Started, TouchDragStart::Down)
+                        if hit && !window.default_prevented() =>
+                    {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        touch_down.update(cx, |s, cx| {
+                            s.gesture = Gesture::Pressed {
+                                at: event.start_position,
+                            };
+                            cx.notify();
+                        });
+                    }
+                    (TouchPhase::Moved, _) => {
+                        cx.stop_propagation();
+                        touch_drags.update(cx, |s, cx| s.drag_to(event.position, cx));
+                    }
+                    (TouchPhase::Ended, _) => {
+                        cx.stop_propagation();
+                        touch_up.update(cx, |s, cx| {
+                            s.release(Lift::Face(event.position), touch_hand.clone(), cx)
+                        });
+                    }
+                    (TouchPhase::Cancelled, _) => {
+                        cx.stop_propagation();
+                        touch_up
+                            .update(cx, |s, cx| s.release(Lift::Outside, touch_hand.clone(), cx));
+                    }
+                    _ => {}
+                },
+            ))
             .on_key_down(move |event: &KeyDownEvent, _, cx| {
                 if event.keystroke.modifiers.modified() {
                     return;

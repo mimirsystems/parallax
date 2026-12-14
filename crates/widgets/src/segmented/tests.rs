@@ -195,6 +195,23 @@ fn a_click_or_tap_selects(cx: &mut TestAppContext) {
     }
 }
 
+/// With nothing selected the track still has the thumb as its first child; a press lands on the segment under it and
+/// the thumb appears on that segment, not one further on.
+#[gpui::test]
+fn a_press_with_no_selection_picks_the_segment_under_it(cx: &mut TestAppContext) {
+    let (cx, seen) = open(cx, None, |s| s);
+    let at = Tree::last(cx).bounds("s-segment-1").center();
+    cx.simulate_click(at, Modifiers::none());
+    settle(cx);
+    assert_eq!(seen.borrow().as_slice(), &[1]);
+    let thumb = cx.debug_bounds("segmented-thumb").expect("a thumb");
+    let segment = Tree::last(cx).bounds("s-segment-1");
+    assert!(
+        (thumb.center().x - segment.center().x).abs() < px(1.),
+        "the thumb lands on the picked segment"
+    );
+}
+
 /// iOS's drag: the thumb follows the press across segments and the segment under it when it lifts is selected; a
 /// disabled segment is passed over. (name, finger, path of segments, requests)
 #[gpui::test]

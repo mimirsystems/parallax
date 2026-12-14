@@ -171,6 +171,11 @@ impl RenderOnce for Switch {
         let travel = t.switch_width - t.switch_height;
 
         let hold = window.use_keyed_state((id.clone(), "drag"), cx, |_, _| Hold::<Grip>::Idle);
+        if disabled && !matches!(*hold.read(cx), Hold::Idle) {
+            // A switch disabled mid-drag gets no mouse-up (its handlers are gone); drop the grip so the thumb rests
+            // at its value instead of freezing under the pointer.
+            hold.update(cx, |hold, _| *hold = Hold::Idle);
+        }
         // A held thumb follows the pointer at once; at rest it slides to the value.
         let (target, transition) = match *hold.read(cx) {
             Hold::Pointer(grip) | Hold::Touch { grip, .. } => (grip.at, None),

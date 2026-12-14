@@ -251,6 +251,17 @@ fn dragging_the_thumb_scrolls(cx: &mut TestAppContext) {
     }
 }
 
+/// A finger on the track pages toward the press, as a mouse click does; only the thumb starts a drag.
+#[gpui::test]
+fn a_touch_on_the_track_pages(cx: &mut TestAppContext) {
+    let (cx, handle) = open(cx, ScrollbarMode::Always, false);
+    let at = point(px(95.), px(80.));
+    touch(cx, TouchPhase::Started, at);
+    touch(cx, TouchPhase::Ended, at);
+    draw(cx);
+    assert_eq!(handle.offset().y, px(-90.), "a track touch pages");
+}
+
 /// An auto-hiding bar ignores the pointer until the content scrolls, then fades after the idle time.
 #[gpui::test]
 fn a_scrolling_bar_shows_after_a_scroll_then_hides(cx: &mut TestAppContext) {

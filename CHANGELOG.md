@@ -7,6 +7,36 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+### Fixed
+
+- `parallax-widgets`: a finished Cupertino refresh puts the content back (its inset was left behind); an empty detent
+  list keeps the bottom sheet's default 9/16 cap; the segmented control keeps the thumb's child slot before a
+  selection, so a press picks the segment under it; a masked caret stays on a character boundary with a multi-byte
+  separator; a masked number's fraction limit applies without a group separator; an `ElasticList` with no rows
+  paints; a default-open popover registers its deferred context; a zero- or over-full elastic menu ignores rows it
+  cannot draw instead of panicking; the calendar's month paging and year-view Enter stay inside the bounds and
+  offered years; a narrow time dial classifies its inner ring as it paints; a non-finite progress bound does not
+  panic; a snapped value never falls below its minimum; a switch disabled mid-drag drops the grip; `Popup`'s
+  resolved anchor corners use the trigger's real edges; a `DatePicker::set_date_time` the bounds refuse keeps the
+  old time; ink takes the part's own text colour, a zero-duration ink is instant and finite, and a fade-in longer
+  than the radius keeps asking for frames; the floating toolbar's gap folds with it; the elastic menu's start row is
+  one of its rows; the generic overlay's screen and hint use its own frame; the elastic virtual list takes finger
+  drags and a scaled scrollbar thumb keeps its minimum; catching a fling stops it and a fast swipe flick does not
+  overshoot; a carousel whose pages shrink returns to a shown page; an empty list steps safely and a shrinking one
+  clamps its selection; a footerless alert gets a default OK, so a pointer alone can close it; the time dial takes
+  finger drags.
+- `parallax-motion`: a zero-width `Interval` is a step at its point instead of NaN (and a debug panic);
+  `springify().damping_ratio(..)` takes Reanimated's 550 ms duration form, and a layout move's
+  `.springify().duration(..)` is respected; a run latches its reduce-motion reaction on its first frame, so changing
+  the setting mid-run no longer rewinds or freezes it.
+- `parallax-passkeys` on Windows: `attestation: "enterprise"` falls back to none, as Chromium does, instead of direct.
+- `parallax-style`: a shared layout morph records layout-space bounds, so scrolling alone no longer starts it offset
+  by the scroll delta; a gradient background replaces a solid at once instead of fading the solid to transparent.
+- `parallax-system`: an empty share text no longer adds a leading newline to the copied/emailed body.
+- `parallax-inlay-pdf` (web): a page index cannot overflow its `#page=`; `parallax-inlay-video`: metadata changes
+  reach the OS controls while paused and an empty title/artist clears them; `parallax-inlay-camera` (web): the
+  barcode scanner stops with the camera.
+
 ## [0.9.0] - 2026-12-12
 
 A new line: the OS's own views as elements of a Parallax page (inlays), Parallax inside existing native apps (native

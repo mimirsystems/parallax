@@ -74,8 +74,10 @@ impl InlayImplementedInRust for View {
             .document_address
             .split_once('#')
             .unwrap_or((&props.document_address, ""));
-        self.frame
-            .set_src(&format!("{file}#page={}", props.page_index.max(0) + 1));
+        self.frame.set_src(&format!(
+            "{file}#page={}",
+            props.page_index.max(0).saturating_add(1)
+        ));
         Some(())
     }
 }

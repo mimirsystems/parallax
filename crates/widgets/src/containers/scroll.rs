@@ -468,7 +468,9 @@ pub fn scroll_parts(model: &ScrollModel, origin: (f32, f32), scale: f32) -> Vec<
     let (x, y) = (dev(origin.0 * scale), dev(origin.1 * scale));
     let (w, h) = (dev(model.width * scale), dev(m.view_h * scale));
     let top = y + dev(model.axis.pos.x * scale);
-    let (t_top, t_len) = model.thumb(h);
+    // `thumb` works in logical px, like hit testing; scale its answer for the device-pixel parts.
+    let (t_top, t_len) = model.thumb(m.view_h);
+    let (t_top, t_len) = (dev(t_top * scale), dev(t_len * scale));
     let tw =
         even(m.thumb_w * scale + (m.thumb_grown - m.thumb_w) * scale * model.grow.x.clamp(0., 1.));
     let right = x + w - dev(m.margin * scale);
@@ -485,7 +487,7 @@ pub fn scroll_parts(model: &ScrollModel, origin: (f32, f32), scale: f32) -> Vec<
         },
         Part {
             name: "thumb",
-            bounds: rect(right - tw, y + dev(t_top), tw, dev(t_len)),
+            bounds: rect(right - tw, y + t_top, tw, t_len),
             opacity: model.shown.x.clamp(0., 1.),
         },
     ]
@@ -666,5 +668,36 @@ impl RenderOnce for ElasticScroll {
                     scroll_parts(model, (f32::from(b.origin.x), f32::from(b.origin.y)), s)
                 },
             ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The thumb's height is its logical geometry scaled, not the logical minimum inside a device-pixel track.
+    #[test]
+    fn a_scaled_thumb_keeps_its_minimum() {
+        let m = ScrollMetrics::derive(Base::DEFAULT, 240., 1_000_000.);
+        let model = ScrollModel::new(m, 0.);
+        let (_, logical) = model.thumb(m.view_h);
+        let parts = scroll_parts(&model, (0., 0.), 2.);
+        let thumb = parts
+            .iter()
+            .find(|part| part.name == "thumb")
+            .expect("thumb");
+        assert_eq!(thumb.bounds.size.height, (logical * 2.).round());
+    }
+
+    /// A tap that catches a fling does not put the old speed back on release.
+    #[test]
+    fn catching_a_fling_stops_it() {
+        let m = ScrollMetrics::derive(Base::DEFAULT, 240., 10_000.);
+        let mut model = ScrollModel::new(m, 0.);
+        model.axis.pos = SpringState { x: -500., v: 1500. };
+        model.axis.vel = 1500.;
+        model.axis.down(0.);
+        model.axis.up(&model.tuning.axis);
+        assert_eq!(model.axis.pos.v, 0.);
     }
 }

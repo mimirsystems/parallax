@@ -57,6 +57,7 @@ impl Share {
         [self.text.as_deref(), self.url.as_deref()]
             .into_iter()
             .flatten()
+            .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -115,6 +116,11 @@ mod tests {
             (
                 "link only",
                 Share::new().url("https://x.dev"),
+                "https://x.dev",
+            ),
+            (
+                "an empty text is no line",
+                Share::new().text("").url("https://x.dev"),
                 "https://x.dev",
             ),
             ("files only", Share::new().file("/tmp/a"), ""),

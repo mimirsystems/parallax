@@ -386,6 +386,24 @@ fn mask_rows() {
             "1234567.89",
         ),
         (
+            "test_number_with_fraction_digits, no separator",
+            number(None, Some(2)),
+            "1234567.891234",
+            "1234567.89",
+        ),
+        (
+            "test_number_with_fraction_digits, no separator, none kept",
+            number(None, Some(0)),
+            "1234567.89",
+            "1234567",
+        ),
+        (
+            "test_number_with_fraction_digits, no separator, a bare point",
+            number(None, Some(2)),
+            "1234567.",
+            "1234567.",
+        ),
+        (
             "test_number_with_fraction_digits",
             number(Some(','), Some(4)),
             "1234567",

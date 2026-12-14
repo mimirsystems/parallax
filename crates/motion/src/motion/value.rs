@@ -31,6 +31,10 @@ enum State<T> {
         ticker: Ticker,
         target: Option<T>,
         last_frame: Option<Instant>,
+        /// The reduce-motion reaction, latched on the run's first frame (like `AnimationController`'s ticker):
+        /// flipping the setting mid-run must not rewind or freeze the driver. `None` is "not resolved yet";
+        /// `Some(None)` is no reduction.
+        reduce: Option<Option<Reduced>>,
     },
 }
 
@@ -187,6 +191,7 @@ impl<T: MotionValue> Motion<T> {
             ticker: Ticker::Started,
             target,
             last_frame,
+            reduce: None,
         };
     }
 
@@ -197,6 +202,7 @@ impl<T: MotionValue> Motion<T> {
             driver,
             ticker,
             last_frame,
+            reduce,
             ..
         } = &mut self.state
         else {
@@ -213,7 +219,15 @@ impl<T: MotionValue> Motion<T> {
         }
         *last_frame = Some(now);
         let elapsed = ticker.elapsed(now);
-        let elapsed = match self.reduce_motion.reaction(self.kind, os_reduce_motion) {
+        let reaction = match *reduce {
+            Some(reaction) => reaction,
+            None => {
+                let reaction = self.reduce_motion.reaction(self.kind, os_reduce_motion);
+                *reduce = Some(reaction);
+                reaction
+            }
+        };
+        let elapsed = match reaction {
             None => elapsed,
             Some(Reduced::Faster) => {
                 Duration::try_from_secs_f64(elapsed.as_secs_f64() / REDUCED_DURATION_SCALE)
@@ -402,6 +416,17 @@ mod tests {
         assert!(motion.tick(start + ms(10), false) && motion.value() > 50.0);
         assert!(!motion.tick(start + ms(16), false));
         assert_eq!(motion.value(), 100.0);
+        // The reaction is latched on the first frame: turning reduced motion off mid-run does not rewind.
+        let start = Instant::now();
+        let mut motion = Motion::new(0.0_f32)
+            .with_reduce_motion(ReduceMotion::Always)
+            .with_kind(MotionKind::Controller);
+        motion.to(1.0, Timing::new(ms(10_000), |t| t));
+        motion.tick(start, true);
+        motion.tick(start + ms(100), true);
+        let before = motion.value();
+        motion.tick(start + ms(116), false);
+        assert!(motion.value() >= before, "{} < {before}", motion.value());
         // A decay has no target: it clamps into its bounds and stops.
         let mut motion = Motion::new(150.0_f32).with_reduce_motion(ReduceMotion::Always);
         let released = fling(&mut motion, 1000.0, Instant::now());

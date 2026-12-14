@@ -325,7 +325,8 @@ impl RenderOnce for FloatingToolbar {
         div()
             .flex()
             .items_center()
-            .gap(FAB_GAP)
+            // The gap folds with the toolbar, so a collapsed one rests exactly at the FAB.
+            .gap(FAB_GAP * progress)
             .map(|mut this| {
                 this.style().flex_direction = Some(direction);
                 this

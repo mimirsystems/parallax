@@ -656,7 +656,8 @@ pub(crate) fn snap_value_to_step(value: f64, min: f64, max: f64, step: f64) -> f
         (false, true) => min + round((max - min) / step).floor() * step,
         (false, false) => snapped,
     };
-    round(snapped)
+    // Rounding to the step's precision can move an off-grid `min` back below it; the floor holds.
+    round(snapped).max(min)
 }
 
 /// A slider's snap: [`snap_value_to_step`] with no upper limit, then clamped to `max`. Deliberately not React Aria's

@@ -232,6 +232,9 @@ impl Axis {
 
     /// A finger went down at `raw`.
     pub fn down(&mut self, raw: f32) {
+        // Catching a fling stops it: a tap that follows must not put the old speed back on release.
+        self.pos.v = 0.;
+        self.vel = 0.;
         self.grip = Grip::Held {
             from_pos: self.pos.x,
             from_raw: raw,

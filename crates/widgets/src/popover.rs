@@ -128,7 +128,9 @@ impl PopoverState {
             open: default_open,
             on_open_change: None,
             dismiss_subscription: None,
-            deferred_context: None,
+            // Default-open is open from the first frame: register it as `transition_to` does, or Root::overlay_shown
+            // and the nested-popover checks would not see it.
+            deferred_context: default_open.then(|| GlobalState::register_deferred_popover(cx)),
             reveal: Motion::new(if default_open { 1. } else { 0. })
                 .with_reduce_motion(reduce_motion),
             motion: PopoverMotion::from_theme(&cx.theme().motion),

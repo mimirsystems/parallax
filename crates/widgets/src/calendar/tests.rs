@@ -911,6 +911,37 @@ fn year_page_navigation_respects_both_bounds(cx: &mut TestAppContext) {
     });
 }
 
+/// Enter in the year view picks a year it offers, even when the state still shows a year the range excludes.
+#[gpui::test]
+fn activating_the_year_view_picks_an_offered_year(cx: &mut TestAppContext) {
+    let s = state(cx, Date::Single(None));
+    s.update(cx, |s, cx| {
+        s.current_year = 2026;
+        s.set_year_range((2030, 2040), cx);
+        s.set_view(CalendarView::Year);
+        assert!(
+            s.current_year() < 2030,
+            "the shown year is outside the range"
+        );
+        assert!(s.handle_key("enter", false, Weekday::Sunday, LayoutDirection::Ltr, cx));
+        assert_eq!(s.current_year(), 2030, "picks the first offered year");
+    });
+}
+
+/// PageUp/PageDown in the month view stay inside the offered years, as the arrows do.
+#[gpui::test]
+fn month_view_paging_stays_in_the_offered_years(cx: &mut TestAppContext) {
+    let s = state(cx, Date::Single(None));
+    s.update(cx, |s, cx| {
+        s.current_year = 2026;
+        s.set_bounds(DateBounds::new(None, Some(date(2026, 12, 31))), cx);
+        s.set_view(CalendarView::Month);
+        let (first, ltr) = (Weekday::Sunday, LayoutDirection::Ltr);
+        assert!(s.handle_key("pagedown", false, first, ltr, cx));
+        assert_eq!(s.current_year(), 2026, "stays inside the bounds");
+    });
+}
+
 #[gpui::test]
 fn activation_emits_only_for_complete_enabled_values(cx: &mut TestAppContext) {
     cx.update(init_with_theme);

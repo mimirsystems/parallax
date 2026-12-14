@@ -181,9 +181,12 @@ impl MenuModel {
     /// At rest, closed, with row `chosen` ticked (a controlled menu's start).
     pub fn closed_on(chosen: usize) -> Self {
         let mut m = Self::new(false);
-        let chosen = chosen.min(m.ticks.len() - 1);
+        let rows = m.rows();
+        let chosen = chosen.min(rows.saturating_sub(1));
         m.ticks[0] = Tween::rest(0.);
-        m.ticks[chosen] = Tween::rest(1.);
+        if rows > 0 {
+            m.ticks[chosen] = Tween::rest(1.);
+        }
         m.chosen = chosen;
         m
     }
@@ -215,8 +218,17 @@ impl MenuModel {
         }
     }
 
+    /// The rows this model draws and steps: the fixed tick budget caps a larger metrics count.
+    fn rows(&self) -> usize {
+        self.metrics.items.min(self.ticks.len())
+    }
+
     fn pick(&mut self, now: f64, i: usize) {
-        let i = i.min(self.metrics.items - 1);
+        let Some(last) = self.rows().checked_sub(1) else {
+            self.open_to(now, false);
+            return;
+        };
+        let i = i.min(last);
         let fade = self.metrics.base.fade;
         self.ticks[self.chosen].go(now, 0., 0., fade, Curve::Ease);
         self.chosen = i;
@@ -227,7 +239,7 @@ impl MenuModel {
 
 impl Motion for MenuModel {
     fn apply(&mut self, now: f64, input: Input) {
-        let n = self.metrics.items;
+        let n = self.rows();
         let open = self.presence.open;
         match (input, open) {
             (Input::Open(o), _) => self.open_to(now, o),
@@ -245,6 +257,9 @@ impl Motion for MenuModel {
                 Focus::Trigger => self.open_to(now, false),
             },
             (Input::Key(key @ (Key::Next | Key::Prev | Key::First | Key::Last)), true) => {
+                if n == 0 {
+                    return;
+                }
                 let at = self.lit.unwrap_or(self.chosen);
                 let to = match key {
                     Key::First => 0,
@@ -336,6 +351,7 @@ impl Motion for MenuModel {
         let (la, lb) = self.light.edges(now);
         let lit = f.rect(pl + m.pad, pt + la, m.panel_w - 2. * m.pad, lb - la);
         let shown = self.shown.at(now).clamp(0., 1.) * e;
+        let items = self.rows();
         // Hover: the surface mixed a little toward primary, a solid colour (never an opacity), one box that travels.
         out.push(
             Piece::fill(
@@ -347,7 +363,7 @@ impl Motion for MenuModel {
             )
             .blend(Tone::Primary, HOVER_MIX * shown),
         );
-        for i in 0..m.items {
+        for i in 0..items {
             let r = self.presence.row(i, now);
             let top = pt + m.pad + i as f32 * m.row_h;
             let spot = f.rect(pl + m.pad, top, m.panel_w - 2. * m.pad, m.row_h);
@@ -362,7 +378,7 @@ impl Motion for MenuModel {
             out.push(Piece::area("row", spot, r).hit(Hit::Item(i)));
         }
         let rise = |r: f32| f.len(2. * m.base.u * (1. - r));
-        for i in 0..m.items {
+        for i in 0..items {
             let r = self.presence.row(i, now);
             let ry = pt + m.pad + i as f32 * m.row_h;
             let c = ry + m.row_h / 2.;
@@ -630,5 +646,42 @@ impl Motion for MenuModel {
                 Measure::None,
             ),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::overlays::{Input, Key, Motion};
+
+    /// An empty menu ignores row keys and picks: `Next` used to divide by zero and `Last` to underflow.
+    #[test]
+    fn an_empty_menu_ignores_row_keys() {
+        let mut model = MenuModel::new(true);
+        model.metrics.items = 0;
+        for key in [Key::Next, Key::Prev, Key::First, Key::Last] {
+            model.apply(0., Input::Key(key));
+        }
+        assert_eq!(model.focus, Focus::Trigger);
+        model.apply(0., Input::Pick(3));
+        assert_eq!(model.focus, Focus::Trigger);
+    }
+
+    /// More rows than the fixed tick budget are capped to it, not indexed past the array.
+    #[test]
+    fn more_rows_than_ticks_are_capped() {
+        let mut model = MenuModel::new(true);
+        model.metrics.items = 9;
+        model.apply(0., Input::Key(Key::Last));
+        assert_eq!(model.focus, Focus::Row(7));
+        model.apply(0., Input::Pick(8));
+        assert_eq!(model.chosen(), 7);
+    }
+
+    /// `closed_on` clamps to the rows the menu has, not the tick array's 8 slots.
+    #[test]
+    fn a_menu_starts_on_one_of_its_own_rows() {
+        assert_eq!(MenuModel::closed_on(7).chosen(), 3);
+        assert_eq!(MenuModel::closed_on(0).chosen(), 0);
     }
 }

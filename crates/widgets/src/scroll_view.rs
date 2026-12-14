@@ -300,7 +300,9 @@ impl Refresher {
             self.opacity.set(1.);
             self.top
                 .set(f32::from(self.state.indicator_top(rule, viewport, size)));
-            self.targets = (self.top.value(), 0., 1.);
+            // Done still holds an inset style's content down; Idle does not. Move it back with the rest.
+            self.inset.set(f32::from(self.state.inset(rule)));
+            self.targets = (self.top.value(), self.inset.value(), 1.);
             cx.notify();
         }
         frame

@@ -22,6 +22,32 @@ mod keys;
 mod touch_scroll;
 
 use super::{Editing, EntityInputHandler as _, MaskPattern, MaxLength, TextField, TextFieldEvent};
+use parallax_ext::text_formatter::TextEditingValue;
+
+/// A mask's byte-length correction can land inside a multi-byte separator; the caret is pulled back to a boundary so
+/// the next edit can slice there (before, it panicked on `replace_range`).
+#[test]
+fn a_masked_caret_lands_on_a_character_boundary() {
+    let mask = MaskPattern::new("99年99月");
+    let old = TextEditingValue {
+        text: "12".into(),
+        selection: Selection::collapsed(0),
+        composing: None,
+    };
+    let new = TextEditingValue {
+        text: "912".into(),
+        selection: Selection::collapsed(1),
+        composing: None,
+    };
+    let formatted = super::format(&mask, None, old, new);
+    assert_eq!(formatted.text, "91年2");
+    assert!(
+        formatted.text.is_char_boundary(formatted.selection.extent),
+        "caret {} is inside a separator",
+        formatted.selection.extent
+    );
+    assert_eq!(formatted.selection.extent, 2);
+}
 
 /// One field in a window, and every event it emitted.
 struct Form {

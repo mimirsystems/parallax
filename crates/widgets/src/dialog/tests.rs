@@ -20,6 +20,21 @@ mod fixes;
 
 type Configure = Rc<dyn Fn(Dialog) -> Dialog>;
 
+/// An empty detent list means "no detents", so the default content detent keeps the 9/16 cap. (Before, the empty
+/// list skipped the cap and only the later filter treated it as absent.)
+#[test]
+fn an_empty_detent_list_keeps_the_default_cap() {
+    let natural = px(700.);
+    let max = px(800.);
+    let none = detent_heights(None, None, natural, max, false);
+    let empty = detent_heights(Some(&[]), None, natural, max, false);
+    assert_eq!(empty, none, "an empty list is no detents");
+    assert_eq!(
+        none,
+        vec![max * _defaultScrollControlDisabledMaxHeightRatio]
+    );
+}
+
 /// App content: an "Open" button that opens the configured dialog, and a background control.
 struct Content {
     opener: FocusHandle,
@@ -242,6 +257,29 @@ fn backdrop_is_not_closable_by_default(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     settle(cx);
     assert!(!shown(cx), "Escape still closes it");
+    assert_eq!(*events.borrow(), [CloseReason::Cancel]);
+}
+
+/// An alert with no footer gets a default OK, so a pointer alone can close it (Escape/Enter are not reachable on
+/// touch).
+#[gpui::test]
+fn a_footerless_alert_closes_by_pointer(cx: &mut TestAppContext) {
+    let (cx, _, events) = harness(cx, |dialog, events| {
+        dialog
+            .alert()
+            .title("Delete post?")
+            .description("This can't be undone.")
+            .on_close(move |reason, _, _| events.borrow_mut().push(reason))
+    });
+    cx.simulate_a11y_activation();
+    open(cx);
+    let ok = cx
+        .debug_bounds("dialog-alert-ok-0")
+        .expect("the default OK")
+        .center();
+    cx.simulate_click(ok, Modifiers::default());
+    settle(cx);
+    assert!(!shown(cx), "OK closes the alert");
     assert_eq!(*events.borrow(), [CloseReason::Cancel]);
 }
 

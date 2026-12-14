@@ -115,19 +115,11 @@ impl Popup {
             Anchor::TopLeft => trigger_bounds.origin,
             Anchor::TopCenter => trigger_bounds.top_center(),
             Anchor::TopRight => trigger_bounds.top_right(),
-            Anchor::BottomLeft => Point {
-                x: trigger_bounds.origin.x,
-                y: trigger_bounds.origin.y - trigger_bounds.size.height,
-            },
-            Anchor::BottomCenter => Point {
-                x: trigger_bounds.top_center().x,
-                y: trigger_bounds.origin.y - trigger_bounds.size.height,
-            },
-            Anchor::BottomRight => Point {
-                x: trigger_bounds.top_right().x,
-                y: trigger_bounds.origin.y - trigger_bounds.size.height,
-            },
-            Anchor::LeftCenter | Anchor::RightCenter => trigger_bounds.origin,
+            Anchor::BottomLeft => trigger_bounds.bottom_left(),
+            Anchor::BottomCenter => trigger_bounds.bottom_center(),
+            Anchor::BottomRight => trigger_bounds.bottom_right(),
+            Anchor::LeftCenter => trigger_bounds.left_center(),
+            Anchor::RightCenter => trigger_bounds.right_center(),
         }
     }
 }
@@ -288,14 +280,22 @@ mod tests {
             origin: Point::new(px(100.), px(100.)),
             size: gpui::Size::new(px(200.), px(50.)),
         };
-        assert_eq!(
-            Popup::resolved_corner(Anchor::TopCenter, bounds),
-            Point::new(px(200.), px(100.))
-        );
-        assert_eq!(
-            Popup::resolved_corner(Anchor::BottomRight, bounds),
-            Point::new(px(300.), px(50.))
-        );
+        // The point on the trigger that the anchor names: each edge and centre of the trigger itself.
+        let rows = [
+            (Anchor::TopCenter, Point::new(px(200.), px(100.))),
+            (Anchor::BottomLeft, Point::new(px(100.), px(150.))),
+            (Anchor::BottomCenter, Point::new(px(200.), px(150.))),
+            (Anchor::BottomRight, Point::new(px(300.), px(150.))),
+            (Anchor::LeftCenter, Point::new(px(100.), px(125.))),
+            (Anchor::RightCenter, Point::new(px(300.), px(125.))),
+        ];
+        for (anchor, expected) in rows {
+            assert_eq!(
+                Popup::resolved_corner(anchor, bounds),
+                expected,
+                "{anchor:?}"
+            );
+        }
     }
 
     #[test]

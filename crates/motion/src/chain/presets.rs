@@ -404,21 +404,24 @@ pub fn in_out_quad(t: f32) -> f32 {
 impl LayoutAnimation {
     /// The spring `springify` runs: Reanimated's config defaults with this builder's values.
     pub fn spring(&self) -> Spring {
-        let base = match self.base.duration {
-            Some(_) => Spring::GENTLE_WITH_DURATION,
-            None => Spring::GENTLE,
+        // Reanimated gives a ratio spring the default duration (550 ms) when no duration is set: its `useDuration`
+        // is true for either option.
+        let base = match (self.base.duration.is_some(), self.damping_ratio.is_some()) {
+            (true, _) | (false, true) => Spring::GENTLE_WITH_DURATION,
+            (false, false) => Spring::GENTLE,
         };
-        let form = match (base.form, self.base.duration) {
-            (SpringForm::Duration { damping_ratio, .. }, Some(duration)) => SpringForm::Duration {
+        let form = match base.form {
+            SpringForm::Duration {
                 duration,
+                damping_ratio,
+            } => SpringForm::Duration {
+                duration: self.base.duration.unwrap_or(duration),
                 damping_ratio: self.damping_ratio.unwrap_or(damping_ratio),
             },
-            (SpringForm::Physical { stiffness, damping }, _) => SpringForm::Physical {
+            SpringForm::Physical { stiffness, damping } => SpringForm::Physical {
                 stiffness: self.stiffness.unwrap_or(stiffness),
                 damping: self.damping.unwrap_or(damping),
             },
-            // `base` is the physical preset when no duration is given.
-            (form @ SpringForm::Duration { .. }, None) => form,
         };
         Spring {
             form,

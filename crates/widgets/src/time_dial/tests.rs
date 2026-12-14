@@ -20,6 +20,23 @@ fn pick(offset: (f64, f64), round: bool, selected: Time, mode: DialMode, cycle: 
     time_for_theta(theta, round, radius, selected, mode, cycle)
 }
 
+/// A narrow dial clamps its painted radii to the minimum; the pan classification uses the same radii, so a tap on
+/// the painted inner ring is inner (before, unclamped radii called it outer).
+#[test]
+fn a_narrow_dial_classifies_its_inner_ring_as_it_paints() {
+    let side = 100.;
+    let (_, inner, _) = radii(side, 0.);
+    let (_, radius) = theta_for_pan(
+        (inner, 0.),
+        side,
+        true,
+        time(9, 0, 0, 0),
+        DialMode::Hour,
+        HourCycle::H23,
+    );
+    assert_eq!(radius, 0., "a tap on the painted inner ring");
+}
+
 /// time_picker_test.dart's dial taps and drags (from 7:00, 50 px off the centre), and the 24-hour rings. (name,
 /// offset, tap, selected, mode, cycle, picked)
 #[test]
@@ -732,6 +749,27 @@ fn taps_drags_keys_and_toggles_pick_the_time(cx: &mut TestAppContext) {
         changes,
         [(3, 30), (3, 45), (3, 46), (3, 47), (15, 47)],
         "a change each pick"
+    );
+}
+
+/// A finger drag on the face moves the hand (the face claims the touch, so the page does not scroll from it).
+#[gpui::test]
+fn a_touch_drag_moves_the_hand(cx: &mut TestAppContext) {
+    let (cx, state, _) = harness(cx, None);
+    let c = cx
+        .debug_bounds("time-dial-face")
+        .expect("the face")
+        .center();
+    let from = point(c.x + px(50.), c.y);
+    let to = point(c.x - px(50.), c.y);
+    crate::button::tests::touch(cx, TouchPhase::Started, from);
+    crate::button::tests::touch(cx, TouchPhase::Moved, to);
+    crate::button::tests::touch(cx, TouchPhase::Ended, to);
+    draw(cx);
+    assert_eq!(
+        state.read_with(cx, |s, _| (s.time(), s.mode())),
+        (time(9, 30, 0, 0), DialMode::Minute),
+        "the touch drag picked 9 and moved on to minutes"
     );
 }
 

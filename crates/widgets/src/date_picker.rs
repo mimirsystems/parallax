@@ -351,30 +351,44 @@ impl DatePickerState {
     /// Sets the date, keeping the time of day, without emitting [`DatePickerEvent::Change`] (unless the bounds or
     /// the matcher refuse it).
     pub fn set_date(&mut self, date: impl Into<Date>, _: &mut Window, cx: &mut Context<Self>) {
-        let date = date.into();
+        if self.apply_date(date.into(), cx) {
+            cx.notify();
+        }
+    }
+
+    /// Applies `date` unless the bounds or the matcher refuse it; the caller notifies.
+    fn apply_date(&mut self, date: Date, cx: &mut Context<Self>) -> bool {
         if self
             .calendar
             .update(cx, |calendar, _| calendar.apply_date(date))
         {
             self.date = date;
             self.push_fields(cx);
-            cx.notify();
+            true
+        } else {
+            false
         }
     }
 
-    /// Sets the date and the time of day without emitting [`DatePickerEvent::Change`].
+    /// Sets the date and the time of day without emitting [`DatePickerEvent::Change`]. A date the bounds or the
+    /// matcher refuse leaves the time as it is: the value changes whole or not at all.
     pub fn set_date_time(
         &mut self,
         value: impl Into<DateTime>,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let value = value.into();
         let start = value.start().map_or(self.default_time, |v| v.time());
-        self.time = self.truncate(start);
-        self.end_time = self.truncate(value.end().map_or(start, |v| v.time()));
+        let time = self.truncate(start);
+        let end_time = self.truncate(value.end().map_or(start, |v| v.time()));
+        if !self.apply_date(value.date(), cx) {
+            return;
+        }
+        self.time = time;
+        self.end_time = end_time;
         self.push_time_field(cx);
-        self.set_date(value.date(), window, cx);
+        cx.notify();
     }
 
     /// The calendar the popup shows.

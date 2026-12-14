@@ -23,7 +23,7 @@ use crate::{
     // chain presets'.
     chain::{Base, BaseAnimationBuilder, TIMING_DURATION, in_out_quad},
     curves::{Curve, Curves},
-    motion::{Spring, Timing, Transition},
+    motion::{Spring, SpringForm, Timing, Transition},
 };
 
 /// Reanimated's `Easing.exp` (`Easing.in(Easing.exp)`).
@@ -189,9 +189,29 @@ impl LinearTransition {
         self
     }
 
-    fn plan(&self, target: [f32; 4]) -> Plan {
+    pub(crate) fn plan(&self, target: [f32; 4]) -> Plan {
         let transition: Transition = match (self.spring, &self.easing) {
-            (Some(spring), _) => spring.into(),
+            (Some(spring), _) => {
+                // Reanimated's `springify(duration)` / `.duration(d)` is a duration-form spring: the perceptual
+                // duration is `d`, with the default damping ratio when the spring was physical.
+                let spring = match self.base.duration {
+                    Some(duration) => {
+                        let damping_ratio = match spring.form {
+                            SpringForm::Duration { damping_ratio, .. } => damping_ratio,
+                            SpringForm::Physical { .. } => 1.0,
+                        };
+                        Spring {
+                            form: SpringForm::Duration {
+                                duration,
+                                damping_ratio,
+                            },
+                            ..spring
+                        }
+                    }
+                    None => spring,
+                };
+                spring.into()
+            }
             (None, Some(easing)) => Timing {
                 duration: self.base.duration.unwrap_or(TIMING_DURATION),
                 curve: easing.clone(),
