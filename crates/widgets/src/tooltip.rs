@@ -620,18 +620,17 @@ impl RenderOnce for Tooltip {
                     move |bounds, hitbox, window, _| {
                         let weak = weak.clone();
                         window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
-                            // Only the topmost element hears the long press: a popup, a dialog or any covering
-                            // surface painted over the trigger takes it, as the context menu's own guard does.
-                            if !phase.bubble()
-                                || !bounds.contains(&event.start_position)
-                                || !hitbox.is_hovered(window)
-                            {
+                            if !phase.bubble() || !bounds.contains(&event.start_position) {
                                 return;
                             }
                             match event.phase {
                                 // Claim the press (GPUI then sends its end here, and no tap follows), unless
-                                // something inside claimed it first, a context menu say.
-                                TouchPhase::Started if !window.default_prevented() => {
+                                // something inside claimed it first, a context menu say. Hovered, not just
+                                // inside: a dialog or popup covering the trigger has the press. Its end is heard
+                                // wherever the finger slid to.
+                                TouchPhase::Started
+                                    if hitbox.is_hovered(window) && !window.default_prevented() =>
+                                {
                                     window.prevent_default();
                                     request_show(weak.clone(), Duration::ZERO, window, cx)
                                 }
