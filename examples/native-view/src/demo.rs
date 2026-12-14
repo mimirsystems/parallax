@@ -5,14 +5,17 @@
 use std::{any::Any, cell::Cell, rc::Rc, time::Duration};
 
 use parallax::gpui::{
-    AnyElement, App, BackGestureEvent, Context, DefiniteLength, DispatchPhase, Div, IntoElement,
-    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, NativeView,
+    AnyElement, App, BackGestureEvent, Context, Corners, DefiniteLength, DispatchPhase, Div,
+    IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, NativeView,
     NativeViewPointerInput, NativeViewStyle, Pixels, Point, Render, ScrollDelta, ScrollEvent,
     ScrollHandle, Stateful, Window, canvas, div, point, prelude::*, px, relative, rgb,
 };
 use web_time::Instant;
 
-use crate::graft::Graft;
+use crate::{
+    glass::{self, Glass},
+    graft::Graft,
+};
 
 /// How a target's window looks: every colour, place and motion the checks look for. One `Look` per target.
 pub struct Look {
@@ -144,6 +147,8 @@ pub struct Options {
     pub seconds: Option<u64>,
     /// The first view gets a grafted accessibility tree, a small page (graft.rs).
     pub graft: bool,
+    /// Glass over the views and over live images (glass.rs); `still`: the live images get one frame.
+    pub glass: Option<String>,
 }
 
 impl Options {
@@ -160,6 +165,7 @@ impl Options {
             fps: value("fps").and_then(|fps| fps.parse().ok()).unwrap_or(60),
             seconds: value("seconds").and_then(|seconds| seconds.parse().ok()),
             graft: flag("graft"),
+            glass: value("glass"),
         }
     }
 }
@@ -270,6 +276,7 @@ pub struct Demo {
     held: Option<(&'static str, MouseButton)>,
     /// `--graft`: the first view's grafted page, by the view's name.
     graft: Option<(&'static str, Rc<Graft>)>,
+    glass: Option<Glass>,
 }
 
 impl Demo {
@@ -358,6 +365,7 @@ impl Demo {
             scroll,
             held: None,
             graft,
+            glass: (options.glass).map(|glass| Glass::new(glass == "still", cx)),
         }
     }
 
@@ -586,6 +594,8 @@ impl Demo {
             });
         let name = place.name;
         let cover = &look.cover;
+        // `--glass`: a round corner for a pane to lie over, with the window's own colour outside it.
+        let corner_radius = px(self.glass.as_ref().map_or(0., |_| glass::VIEW_RADIUS));
         let over = div()
             .id(("cover", index))
             .absolute()
@@ -607,7 +617,9 @@ impl Demo {
             .flex_none()
             .w(length(width))
             .h(length(height))
-            .when_some(look.fill, |this, fill| this.bg(rgb(fill)))
+            .when_some(look.fill.filter(|_| self.glass.is_none()), |this, fill| {
+                this.bg(rgb(fill))
+            })
             // The view's element: it hears the pointer over the view where the window gets it
             // (`NativeViewPointerInput::PageOnly`, and every view on Windows and Wayland).
             .children(shown.map(|shown| {
@@ -616,6 +628,7 @@ impl Demo {
                     .view
                     .styled(NativeViewStyle {
                         pointer_input: shown.pointer_input,
+                        corner_radii: Corners::all(corner_radius),
                         ..Default::default()
                     })
                     .id(name)
@@ -675,7 +688,7 @@ impl Demo {
             }))
             .children(placement)
             .children(grafted)
-            .when(place.cover, |this| this.child(over));
+            .when(place.cover && self.glass.is_none(), |this| this.child(over));
         // `--clipped`: inside a scrolled container of half its height.
         match (&self.scroll, place.moves) {
             (Some(scroll), true) => div()
@@ -815,6 +828,7 @@ impl Render for Demo {
         match look.layout {
             Layout::Fixed(buttons) => root
                 .children(slots(None, cx))
+                .children(self.glass.iter().flat_map(Glass::render))
                 .children(buttons.iter().map(|(action, [left, top, width, height])| {
                     self.button(*action, cx)
                         .absolute()

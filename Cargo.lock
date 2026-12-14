@@ -4865,6 +4865,7 @@ dependencies = [
  "usvg 0.49.0",
  "uuid",
  "waker-fn",
+ "web-sys",
  "web-time",
  "windows 0.62.2",
  "zed-scap",
@@ -5169,6 +5170,7 @@ name = "parallax-gpui-wgpu"
 version = "0.3.1-parallax.0.gpui.20261209.7.g322df1c"
 dependencies = [
  "anyhow",
+ "ash",
  "bytemuck",
  "cosmic-text",
  "etagere",
@@ -5183,9 +5185,11 @@ dependencies = [
  "raw-window-handle",
  "smallvec",
  "swash",
+ "thiserror 2.0.21",
  "ttf-parser",
  "unicode-bidi",
  "unicode-segmentation",
+ "wasm-bindgen",
  "web-sys",
  "wgpu",
  "zed-font-kit",

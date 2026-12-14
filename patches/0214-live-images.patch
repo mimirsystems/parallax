@@ -1,0 +1,4006 @@
+Live images: pictures whose pixels change while they show, and glass that refracts native views.
+
+What (gpui core):
+- `LiveImage` (`live_image.rs`, the platforms' GPU buffers in `live_image/`): any thread shows a `LiveImageFrame` in it,
+  the newest wins. `live_image(&image)` is the element, sized and fitted as `img` is (the natural-size code of `img.rs`
+  is now a function both use).
+- A frame does not draw the window again. It wakes the windows that show the picture, once until they present
+  (`LiveImageWaker`), and they present the scene they have: the scene holds the picture, and the renderer takes its
+  newest frame. A picture that starts, stops or changes size draws the window (`window/live_images.rs`).
+- `NativeView::set_picture_for_glass` gives a native view's picture to the glass over it, and
+  `on_picture_for_glass_wanted` says when glass reaches the view and how big a picture is enough. Glass over a native
+  view whose picture has a frame keeps its tier; without one it draws its fallback colour, as before
+  (`Scene::can_draw_glass`, for materials and custom materials alike). The operation keeps the glass
+  (`PaintOperation::GlassAsQuad`), so a replayed view is judged again.
+- `BackdropPlan`: a live image and a native view's picture put their frame number in a region's key, and
+  `pictures_under` names the pictures a region's capture needs.
+- The governor of material tiers also judges presents that draw nothing new, as glass over a video makes them cost GPU
+  time.
+- For renderers: `LiveImage::frame` and `frame_number` (plan with the number, then take the frame),
+  `LiveImagePlacement::showing` (a frame's `part`), `PaintNativeView::picture_placement`, `LiveImage::refuse` for a frame
+  the GPU can't reach (it counts as none from then on, so glass shows its fallback colour), and `Scene::hdr_headroom`.
+
+What (wgpu): `wgpu_renderer/live_image.rs` keeps one texture per picture and writes it when the frame's number changed.
+`shaders_live_image.wgsl` draws it among the frame's batches, and behind a backdrop capture's level 0 with a
+destination-over blend before the pyramid is built; light brighter than SDR white is tone mapped there by `tone_map` of
+`hdr_image.rs`. On Vulkan a dmabuf is imported, one texture per plane (`live_image/dmabuf.rs`, adapted from wgpu-hal:
+third_party/wgpu/PORTED.md), and held until the GPU has read it; the browser copies a `<video>`, `<canvas>` or bitmap
+(`live_image/web.rs`).
+
+Why a patch: the scene, its batches, the window's present and the renderer are GPUI's own.
+
+Metal and Direct3D 11 draw no live image and no picture under glass yet: their own patches add it.
+
+Verified by compiling for Linux, wasm32, Android, iOS and Windows, and by looking at `native-view --glass` on
+Wayland (NVIDIA, Vulkan; XR24 and NV12 dmabufs) and in Chromium (WebGPU and WebGL2; a canvas and a video).
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/Cargo.toml b/gpui/Cargo.toml
+index 0d25631..996a8d2 100644
+--- a/gpui/Cargo.toml
++++ b/gpui/Cargo.toml
+@@ -674,6 +674,14 @@ features = [
+     "js",
+ ]
+ 
++[target.'cfg(target_family = "wasm")'.dependencies.web-sys]
++version = "0.3"
++features = [
++    "HtmlCanvasElement",
++    "HtmlVideoElement",
++    "ImageBitmap",
++]
++
+ [target.'cfg(target_os = "macos")'.dependencies.log]
+ version = "0.4"
+ features = ["std"]
+@@ -697,6 +705,10 @@ version = "0.6"
+ version = "0.62"
+ features = [
+     "Win32_Foundation",
++    "Win32_Graphics_Direct3D",
++    "Win32_Graphics_Direct3D11",
++    "Win32_Graphics_Dxgi",
++    "Win32_Graphics_Dxgi_Common",
+     "Win32_Graphics_Gdi",
+     "Win32_Security",
+     "Win32_Storage_FileSystem",
+diff --git a/gpui/src/backdrop_plan.rs b/gpui/src/backdrop_plan.rs
+index b8e54e5..09c691a 100644
+--- a/gpui/src/backdrop_plan.rs
++++ b/gpui/src/backdrop_plan.rs
+@@ -11,8 +11,9 @@
+ //!   pyramid that holds a key, whichever batch, place in the frame or frame built it.
+ 
+ use crate::{
+-    Bounds, DevicePixels, MaterialUniforms, PathCurve, PathPaint, PathTile, PrimitiveBatch,
+-    ScaledPixels, Scene, Size, TransformationMatrix, point, size,
++    Bounds, DevicePixels, LiveImage, MaterialUniforms, NativeViewStacking, PaintNativeView,
++    PathCurve, PathPaint, PathTile, PrimitiveBatch, ScaledPixels, Scene, Size,
++    TransformationMatrix, native_view_placement::visible, point, size,
+ };
+ use gpui_util::collections::FxHasher;
+ use smallvec::SmallVec;
+@@ -51,7 +52,8 @@ pub struct PixelRect {
+ }
+ 
+ impl PixelRect {
+-    fn bounds(self) -> Bounds<ScaledPixels> {
++    /// The rect as bounds of the scene.
++    pub fn bounds(self) -> Bounds<ScaledPixels> {
+         Bounds::new(
+             point(ScaledPixels(self.x as f32), ScaledPixels(self.y as f32)),
+             size(
+@@ -292,6 +294,8 @@ pub struct BackdropPlan {
+     spans: Vec<Span>,
+     /// Each reader's span, then region.
+     members: Vec<usize>,
++    /// Per native view of the scene, the first reading batch whose capture sees its hole.
++    views_seen_from: Vec<usize>,
+     /// The pairs [`merge_spans`] weighed in the last plan: its work, bounded by [`MERGE_CAP`].
+     weighed: usize,
+     keys: Vec<Keying>,
+@@ -300,8 +304,8 @@ pub struct BackdropPlan {
+ 
+ /// What a drawn primitive tells the plan.
+ enum Drawn<'a> {
+-    /// Pixels its bytes describe (in up to three parts).
+-    Bytes([&'a [u8]; 3]),
++    /// Pixels its bytes describe (in up to four parts).
++    Bytes([&'a [u8]; 4]),
+     /// Element `n` of the reading batch: its bytes, drawn from its region's pyramid.
+     Reader(usize, &'a [u8]),
+     /// Pixels the scene doesn't describe: a video surface.
+@@ -319,6 +323,7 @@ impl BackdropPlan {
+         self.spans.clear();
+         self.members.clear();
+         self.keys.clear();
++        self.views_seen_from.clear();
+         self.weighed = 0;
+         if scene.backdrops.is_empty() && scene.custom_materials.is_empty() {
+             return;
+@@ -350,6 +355,14 @@ impl BackdropPlan {
+             });
+             reading += 1;
+         }
++        let mut seen_from = 0;
++        for batch in scene.batches() {
++            if let PrimitiveBatch::NativeViews(range) = &batch {
++                self.views_seen_from
++                    .extend(range.clone().map(|_| seen_from));
++            }
++            seen_from += reads(scene, &batch) as usize;
++        }
+         self.batches.resize(reading, ReadingBatch::default());
+ 
+         // What was drawn under each reader since which capture.
+@@ -505,6 +518,28 @@ impl BackdropPlan {
+     }
+ }
+ 
++impl BackdropPlan {
++    /// The native views whose pictures belong in `region`'s capture, front first. The capture holds the window's own
++    /// pixels, transparent where a view's hole is, so a renderer draws each picture over the view's whole bounds, clipped
++    /// to its content mask, *behind* what the capture already has (a destination-over blend: source factor one minus
++    /// destination alpha, destination factor one). What the window painted over a view stays in front, the edge of a
++    /// rounded hole mixes as the compositor mixes it, and a view in front hides the one behind.
++    pub fn pictures_under<'a>(
++        &self,
++        scene: &'a Scene,
++        region: &Region,
++    ) -> impl Iterator<Item = (&'a PaintNativeView, &'a LiveImage)> {
++        let (reach, batch) = (region.rect.bounds(), region.batch);
++        (scene.native_views.iter().zip(&self.views_seen_from).rev())
++            .filter(move |(view, seen_from)| {
++                **seen_from <= batch
++                    && view.style.stacking == NativeViewStacking::BelowGpuiContent
++                    && visible(view).is_some_and(|visible| visible.intersects(&reach))
++            })
++            .filter_map(|(view, _)| Some((view, view.picture.as_ref()?)))
++    }
++}
++
+ /// A GPU record's bytes after its leading 4-byte draw order.
+ fn record_bytes<T>(item: &T) -> &[u8] {
+     // SAFETY: the scene's GPU records are `repr(C)` structs of 4-byte scalars (or u16 pairs), padding included as
+@@ -521,7 +556,14 @@ fn slice_bytes<T>(items: &[T]) -> &[u8] {
+ }
+ 
+ fn one(bytes: &[u8]) -> Drawn<'_> {
+-    Drawn::Bytes([bytes, &[], &[]])
++    Drawn::Bytes([bytes, &[], &[], &[]])
++}
++
++/// What a live image shows now: the picture, the number of its frame and the headroom it is tone mapped to. A renderer plans before it takes the frames it
++/// draws, so what it draws is this frame or a later one: a pyramid is never kept for pixels it doesn't hold.
++fn live_image_key(scene: &Scene, image: &LiveImage) -> [u64; 3] {
++    let headroom = scene.hdr_headroom.to_bits();
++    [image.id().as_u64(), image.frame_number(), headroom.into()]
+ }
+ 
+ /// Visits every primitive `scene` draws, in drawing order, as (the first reading batch whose capture sees it,
+@@ -603,13 +645,20 @@ fn walk(
+             PrimitiveBatch::NativeViews(range) => {
+                 for view in &scene.native_views[range] {
+                     // Above the window: it cuts no hole.
+-                    if view.style.stacking == crate::NativeViewStacking::AboveGpuiContent {
++                    if view.style.stacking == NativeViewStacking::AboveGpuiContent {
+                         continue;
+                     }
+                     let hole = [view.bounds, view.content_mask.bounds];
+                     let radii = [view.style.corner_radii];
+                     let shape = [view.style.corner_shape as u16];
+-                    let parts = [slice_bytes(&hole), slice_bytes(&radii), slice_bytes(&shape)];
++                    let picture =
++                        (view.picture.as_ref()).map(|picture| live_image_key(scene, picture));
++                    let parts = [
++                        slice_bytes(&hole),
++                        slice_bytes(&radii),
++                        slice_bytes(&shape),
++                        slice_bytes(picture.as_slice()),
++                    ];
+                     f(from, view.bounds, Drawn::Bytes(parts));
+                 }
+             }
+@@ -622,7 +671,12 @@ fn walk(
+                     let Some(paint) = paints.first() else {
+                         continue;
+                     };
+-                    let parts = [slice_bytes(paints), slice_bytes(curves), slice_bytes(tiles)];
++                    let parts = [
++                        slice_bytes(paints),
++                        slice_bytes(curves),
++                        slice_bytes(tiles),
++                        &[],
++                    ];
+                     f(from, paint.bounds, Drawn::Bytes(parts));
+                 }
+             }
+@@ -631,6 +685,17 @@ fn walk(
+                     f(from, surface.bounds, Drawn::Unknown);
+                 }
+             }
++            PrimitiveBatch::LiveImages(range) => {
++                for image in &scene.live_images[range] {
++                    let placement = [image.placement];
++                    let frame = [live_image_key(scene, &image.image)];
++                    f(
++                        from,
++                        sprite(image.placement.bounds, &image.placement.transformation),
++                        Drawn::Bytes([slice_bytes(&placement), slice_bytes(&frame), &[], &[]]),
++                    );
++                }
++            }
+             PrimitiveBatch::Backdrops(range) => {
+                 for (element, backdrop) in scene.backdrops[range].iter().enumerate() {
+                     let drawn = backdrop.bounds.intersect(&backdrop.content_mask.bounds);
+diff --git a/gpui/src/elements/img.rs b/gpui/src/elements/img.rs
+index 598c9ae..c2a2556 100644
+--- a/gpui/src/elements/img.rs
++++ b/gpui/src/elements/img.rs
+@@ -2,8 +2,8 @@ use crate::{
+     AnyElement, AnyImageCache, App, Asset, AssetLogger, Bounds, DefiniteLength, Element, ElementId,
+     Entity, GlobalElementId, Hitbox, Image, ImageCache, InspectorElementId, InteractiveElement,
+     Interactivity, LayoutId, Length, ObjectFit, Pixels, RenderImage, Resource, SharedString,
+-    SharedUri, StyleRefinement, Styled, Task, Window, decode_gif_image, decode_static_image,
+-    decode_webp_image, px,
++    SharedUri, Size, Style, StyleRefinement, Styled, Task, Window, decode_gif_image,
++    decode_static_image, decode_webp_image, px,
+ };
+ use anyhow::{Result, anyhow};
+ 
+@@ -358,37 +358,7 @@ impl Element for Img {
+ 
+                             let image_size = data.render_size(frame_index);
+ 
+-                            if style.aspect_ratio.is_none() {
+-                                style.aspect_ratio = Some(image_size.width / image_size.height);
+-                            }
+-
+-                            if let Length::Auto = style.size.width {
+-                                style.size.width = match style.size.height {
+-                                    Length::Definite(DefiniteLength::Absolute(abs_length)) => {
+-                                        let height_px = abs_length.to_pixels(window.rem_size());
+-                                        Length::Definite(
+-                                            px(image_size.width.0 * height_px.0
+-                                                / image_size.height.0)
+-                                            .into(),
+-                                        )
+-                                    }
+-                                    _ => Length::Definite(image_size.width.into()),
+-                                };
+-                            }
+-
+-                            if let Length::Auto = style.size.height {
+-                                style.size.height = match style.size.width {
+-                                    Length::Definite(DefiniteLength::Absolute(abs_length)) => {
+-                                        let width_px = abs_length.to_pixels(window.rem_size());
+-                                        Length::Definite(
+-                                            px(image_size.height.0 * width_px.0
+-                                                / image_size.width.0)
+-                                            .into(),
+-                                        )
+-                                    }
+-                                    _ => Length::Definite(image_size.height.into()),
+-                                };
+-                            }
++                            fill_in_natural_size(&mut style, image_size, window);
+ 
+                             if global_id.is_some()
+                                 && data.frame_count() > 1
+@@ -521,6 +491,33 @@ impl Element for Img {
+     }
+ }
+ 
++/// Gives `style` the aspect ratio and the lengths it leaves open from a picture's own size, as CSS sizes an `<img>`.
++pub(super) fn fill_in_natural_size(style: &mut Style, natural: Size<Pixels>, window: &Window) {
++    if style.aspect_ratio.is_none() {
++        style.aspect_ratio = Some(natural.width / natural.height);
++    }
++
++    if let Length::Auto = style.size.width {
++        style.size.width = match style.size.height {
++            Length::Definite(DefiniteLength::Absolute(abs_length)) => {
++                let height_px = abs_length.to_pixels(window.rem_size());
++                Length::Definite(px(natural.width.0 * height_px.0 / natural.height.0).into())
++            }
++            _ => Length::Definite(natural.width.into()),
++        };
++    }
++
++    if let Length::Auto = style.size.height {
++        style.size.height = match style.size.width {
++            Length::Definite(DefiniteLength::Absolute(abs_length)) => {
++                let width_px = abs_length.to_pixels(window.rem_size());
++                Length::Definite(px(natural.height.0 * width_px.0 / natural.width.0).into())
++            }
++            _ => Length::Definite(natural.height.into()),
++        };
++    }
++}
++
+ impl Styled for Img {
+     fn style(&mut self) -> &mut StyleRefinement {
+         &mut self.interactivity.base_style
+diff --git a/gpui/src/elements/live_image.rs b/gpui/src/elements/live_image.rs
+new file mode 100644
+index 0000000..79b8e26
+--- /dev/null
++++ b/gpui/src/elements/live_image.rs
+@@ -0,0 +1,136 @@
++//! The element that shows a [`LiveImage`] (patch 0214): laid out and fitted as [`crate::img()`] is.
++
++use crate::{
++    App, Bounds, DevicePixels, Element, ElementId, GlobalElementId, Hitbox, InspectorElementId,
++    InteractiveElement, Interactivity, LayoutId, LiveImage, ObjectFit, Pixels, Size,
++    StyleRefinement, Styled, Window, elements::img::fill_in_natural_size, px,
++};
++
++/// Shows `image`, sized, fitted, rounded and faded as [`crate::img()`] shows a still one. Its natural size is one logical
++/// pixel per pixel of its frames. It draws nothing while `image` has no frame.
++#[track_caller]
++pub fn live_image(image: &LiveImage) -> LiveImageElement {
++    LiveImageElement {
++        interactivity: Interactivity::new(),
++        image: image.clone(),
++        object_fit: ObjectFit::Contain,
++    }
++}
++
++/// The element [`live_image()`] makes.
++pub struct LiveImageElement {
++    interactivity: Interactivity,
++    image: LiveImage,
++    object_fit: ObjectFit,
++}
++
++impl LiveImageElement {
++    /// How the picture fills the element's bounds: [`ObjectFit::Contain`] unless this says otherwise.
++    pub fn object_fit(mut self, object_fit: ObjectFit) -> Self {
++        self.object_fit = object_fit;
++        self
++    }
++}
++
++impl Element for LiveImageElement {
++    /// The size of the picture it is laid out for.
++    type RequestLayoutState = Option<Size<DevicePixels>>;
++    type PrepaintState = Option<Hitbox>;
++
++    fn id(&self) -> Option<ElementId> {
++        self.interactivity.element_id.clone()
++    }
++
++    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
++        self.interactivity.source_location()
++    }
++
++    fn request_layout(
++        &mut self,
++        global_id: Option<&GlobalElementId>,
++        inspector_id: Option<&InspectorElementId>,
++        window: &mut Window,
++        cx: &mut App,
++    ) -> (LayoutId, Self::RequestLayoutState) {
++        let natural = self.image.size();
++        let layout_id = self.interactivity.request_layout(
++            global_id,
++            inspector_id,
++            window,
++            cx,
++            |mut style, window, cx| {
++                if let Some(size) = natural {
++                    fill_in_natural_size(&mut style, size.map(|side| px(side.0 as f32)), window);
++                }
++                window.request_layout(style, [], cx)
++            },
++        );
++        (layout_id, natural)
++    }
++
++    fn prepaint(
++        &mut self,
++        global_id: Option<&GlobalElementId>,
++        inspector_id: Option<&InspectorElementId>,
++        bounds: Bounds<Pixels>,
++        _request_layout: &mut Self::RequestLayoutState,
++        window: &mut Window,
++        cx: &mut App,
++    ) -> Self::PrepaintState {
++        self.interactivity.prepaint(
++            global_id,
++            inspector_id,
++            bounds,
++            bounds.size,
++            window,
++            cx,
++            |_, _, hitbox, _, _| hitbox,
++        )
++    }
++
++    fn paint(
++        &mut self,
++        global_id: Option<&GlobalElementId>,
++        inspector_id: Option<&InspectorElementId>,
++        bounds: Bounds<Pixels>,
++        natural: &mut Self::RequestLayoutState,
++        hitbox: &mut Self::PrepaintState,
++        window: &mut Window,
++        cx: &mut App,
++    ) {
++        let (image, object_fit, natural) = (&self.image, self.object_fit, *natural);
++        window.watch_live_image(image, natural, cx);
++        self.interactivity.paint(
++            global_id,
++            inspector_id,
++            bounds,
++            hitbox.as_ref(),
++            window,
++            cx,
++            |style, window, _| {
++                let Some(size) = natural else {
++                    return;
++                };
++                let corner_radii = style.corner_radii.to_pixels(window.rem_size());
++                window.paint_live_image(
++                    bounds,
++                    object_fit.get_bounds(bounds, size),
++                    corner_radii,
++                    image,
++                );
++            },
++        )
++    }
++}
++
++impl Styled for LiveImageElement {
++    fn style(&mut self) -> &mut StyleRefinement {
++        &mut self.interactivity.base_style
++    }
++}
++
++impl InteractiveElement for LiveImageElement {
++    fn interactivity(&mut self) -> &mut Interactivity {
++        &mut self.interactivity
++    }
++}
+diff --git a/gpui/src/elements/mod.rs b/gpui/src/elements/mod.rs
+index 77a2756..94da058 100644
+--- a/gpui/src/elements/mod.rs
++++ b/gpui/src/elements/mod.rs
+@@ -7,6 +7,7 @@ mod div;
+ mod image_cache;
+ mod img;
+ mod list;
++mod live_image;
+ mod reveal;
+ mod surface;
+ mod svg;
+@@ -22,6 +23,7 @@ pub use div::*;
+ pub use image_cache::*;
+ pub use img::*;
+ pub use list::*;
++pub use live_image::*;
+ pub use surface::*;
+ pub use svg::*;
+ pub use text::*;
+diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
+index 24b9844..f069d7b 100644
+--- a/gpui/src/gpui.rs
++++ b/gpui/src/gpui.rs
+@@ -49,6 +49,7 @@ mod inspector;
+ mod interactive;
+ mod key_dispatch;
+ mod keymap;
++mod live_image;
+ mod material;
+ /// The scenes and comparison every renderer's backdrop golden rows share.
+ #[cfg(any(test, feature = "test-support"))]
+@@ -160,6 +161,8 @@ pub use input::*;
+ pub use inspector::*;
+ pub use interactive::*;
+ pub use keymap::*;
++pub use half::f16;
++pub use live_image::*;
+ pub use material::*;
+ pub use material_shader::*;
+ pub use path_builder::*;
+diff --git a/gpui/src/live_image.rs b/gpui/src/live_image.rs
+new file mode 100644
+index 0000000..9e8264e
+--- /dev/null
++++ b/gpui/src/live_image.rs
+@@ -0,0 +1,477 @@
++//! Live images (patch 0214): a picture on the GPU whose pixels change while it shows, such as a video, a camera or a
++//! 3D engine's frames. See Parallax's docs/live-images.md.
++//!
++//! [`LiveImage`] is the picture, [`LiveImageFrame`] one frame of it, and [`crate::live_image()`] the element that shows
++//! it. A new frame does not draw the window again: it wakes the windows that show the picture, and each presents its last
++//! scene once more, for which the renderer takes the picture's newest frame. Only a picture that starts, stops or
++//! changes size draws the window (`window/live_images.rs`).
++//!
++//! A renderer keeps one texture per picture, by [`LiveImage::id`], and writes a frame into it when
++//! [`LiveImage::frame`] has a number it hasn't written. It never goes through the sprite atlas.
++
++#[cfg(any(target_os = "macos", target_os = "ios"))]
++mod apple;
++#[cfg(target_os = "linux")]
++mod linux;
++#[cfg(target_family = "wasm")]
++mod web;
++#[cfg(target_os = "windows")]
++mod windows;
++
++#[cfg(any(target_os = "macos", target_os = "ios"))]
++pub use apple::*;
++#[cfg(target_os = "linux")]
++pub use linux::*;
++#[cfg(target_family = "wasm")]
++pub use web::*;
++
++use crate::{Bounds, DevicePixels, Point, ScaledPixels, Size};
++use half::f16;
++use parking_lot::Mutex;
++use std::{
++    fmt,
++    mem::{Discriminant, discriminant},
++    sync::{
++        Arc, Weak,
++        atomic::{AtomicBool, AtomicU64, Ordering},
++    },
++};
++
++/// Names a [`LiveImage`] for as long as the app runs.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
++pub struct LiveImageId(u64);
++
++impl LiveImageId {
++    /// The id as a number, for a key that is hashed as bytes.
++    pub(crate) fn as_u64(self) -> u64 {
++        self.0
++    }
++}
++
++/// A picture whose pixels change while it shows: a video, a camera, a 3D engine's frames. Cloning gives the same
++/// picture again, and any thread can show a frame in it.
++///
++/// Show it with [`crate::live_image()`]. [`LiveImage::show`] gives it a frame; one that was not drawn yet is replaced, so
++/// the newest always wins. A frame lays nothing out and paints nothing: each window that shows the picture presents its
++/// last scene again with the new pixels. A picture that gets its first frame, loses its last one or changes size draws its
++/// windows again, as its natural size may move what is around it.
++#[derive(Clone)]
++pub struct LiveImage(Arc<SharedLiveImage>);
++
++struct SharedLiveImage {
++    id: LiveImageId,
++    state: Mutex<LiveImageState>,
++}
++
++#[derive(Default)]
++struct LiveImageState {
++    /// Counts what was shown and cleared, so a renderer knows the frame it wrote.
++    number: u64,
++    frame: Option<Arc<LiveImageFrame>>,
++    /// The kind and size of the frames a renderer can't take: they count as none.
++    refused: Option<(Discriminant<LiveImagePixels>, Size<DevicePixels>)>,
++    /// The windows whose last frame has the picture in it.
++    windows: Vec<Weak<LiveImageWaker>>,
++}
++
++impl LiveImage {
++    /// A picture with no frame: it draws nothing and has no size until [`LiveImage::show`].
++    #[allow(clippy::new_without_default)]
++    pub fn new() -> Self {
++        static NEXT_ID: AtomicU64 = AtomicU64::new(1);
++        Self(Arc::new(SharedLiveImage {
++            id: LiveImageId(NEXT_ID.fetch_add(1, Ordering::Relaxed)),
++            state: Mutex::default(),
++        }))
++    }
++
++    /// Shows `frame` from the next present on, in place of the one before it. Call it from any thread, as often as
++    /// frames arrive.
++    pub fn show(&self, frame: LiveImageFrame) {
++        self.replace(Some(Arc::new(frame)));
++    }
++
++    /// Takes the picture's frame away: it draws nothing and has no size until the next [`LiveImage::show`].
++    pub fn clear(&self) {
++        self.replace(None);
++    }
++
++    fn replace(&self, frame: Option<Arc<LiveImageFrame>>) {
++        let mut state = self.0.state.lock();
++        if frame.is_none() && state.frame.is_none() {
++            return;
++        }
++        state.number += 1;
++        if frame.is_none() {
++            state.refused = None;
++        }
++        let replaced = std::mem::replace(&mut state.frame, frame);
++        state.wake_windows();
++        drop(state);
++        // Outside the lock: a frame can own a buffer whose release runs the app's code.
++        drop(replaced);
++    }
++
++    /// The size of what it shows, in the frame's own pixels: the frame, or its [`LiveImageFrame::part`]. `None` without a
++    /// frame, for one of no pixels (what a `<video>` gives before it has loaded), and for one no renderer here can draw.
++    pub fn size(&self) -> Option<Size<DevicePixels>> {
++        self.frame().map(|(_, frame)| frame.part_size())
++    }
++
++    /// For a renderer that can't draw `frame`, as its GPU can't reach the pixels: frames of this kind and size count as
++    /// none from now on, so a live image takes no room and glass over a native view draws its fallback colour. Another kind
++    /// or size, or [`LiveImage::clear`], is tried again. Not for a frame that is only not ready yet.
++    pub fn refuse(&self, frame: &LiveImageFrame) {
++        let mut state = self.0.state.lock();
++        state.refused = Some((discriminant(&frame.pixels), frame.size));
++        state.wake_windows();
++    }
++
++    /// Names the picture, for a renderer's textures.
++    pub fn id(&self) -> LiveImageId {
++        self.0.id
++    }
++
++    /// The frame to draw and its number, for renderers. The number grows with every frame shown or cleared. A renderer
++    /// that keys cached pixels by [`LiveImage::frame_number`] reads that number before it calls this, so a frame that
++    /// arrives in between is at worst drawn again, never missed.
++    pub fn frame(&self) -> Option<(u64, Arc<LiveImageFrame>)> {
++        let state = self.0.state.lock();
++        let frame = state.frame.clone()?;
++        extent(frame.part_size()).ok()?;
++        let kind = (discriminant(&frame.pixels), frame.size);
++        (state.refused != Some(kind)).then_some((state.number, frame))
++    }
++
++    /// The number [`LiveImage::frame`] gives with its frame, also while there is none.
++    pub fn frame_number(&self) -> u64 {
++        self.0.state.lock().number
++    }
++
++    /// `window` hears of every frame from now on. Once is enough however often it is asked.
++    pub(crate) fn wake_on_frame(&self, window: &Arc<LiveImageWaker>) {
++        let mut state = self.0.state.lock();
++        let window = Arc::downgrade(window);
++        if !state.windows.iter().any(|known| known.ptr_eq(&window)) {
++            state.windows.push(window);
++        }
++    }
++
++    /// `window` no longer shows the picture.
++    pub(crate) fn forget_window(&self, window: &Arc<LiveImageWaker>) {
++        let window = Arc::downgrade(window);
++        self.0
++            .state
++            .lock()
++            .windows
++            .retain(|known| !known.ptr_eq(&window));
++    }
++}
++
++impl LiveImageState {
++    /// Has each window that shows the picture look at it. Forgets those that are gone.
++    fn wake_windows(&mut self) {
++        self.windows.retain(|window| {
++            let window = window.upgrade();
++            window.inspect(|window| window.wake()).is_some()
++        });
++    }
++}
++
++impl PartialEq for LiveImage {
++    /// Whether both are the same picture.
++    fn eq(&self, other: &Self) -> bool {
++        self.0.id == other.0.id
++    }
++}
++
++impl Eq for LiveImage {}
++
++impl fmt::Debug for LiveImage {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        let state = self.0.state.lock();
++        f.debug_struct("LiveImage")
++            .field("id", &self.0.id.0)
++            .field("number", &state.number)
++            .field("frame", &state.frame)
++            .finish()
++    }
++}
++
++/// One window's wake for the live images it shows, held by each of them: any thread wakes it, once until the window
++/// has presented, however many frames arrive. A window that presents nothing (occluded, minimised) is therefore woken
++/// once and stays quiet.
++pub(crate) struct LiveImageWaker {
++    woken: AtomicBool,
++    wake: async_channel::Sender<()>,
++}
++
++impl LiveImageWaker {
++    /// The waker, and the end its window waits on.
++    pub(crate) fn new() -> (Arc<Self>, async_channel::Receiver<()>) {
++        let (wake, woken) = async_channel::bounded(1);
++        (
++            Arc::new(Self {
++                woken: AtomicBool::new(false),
++                wake,
++            }),
++            woken,
++        )
++    }
++
++    /// Asks the window to look at its live images, unless it was asked and hasn't yet.
++    pub(crate) fn wake(&self) {
++        if !self.woken.swap(true, Ordering::AcqRel) {
++            // Full: the window has a wake it hasn't taken, and looks at every picture when it does.
++            self.wake.try_send(()).ok();
++        }
++    }
++
++    /// The window takes the newest frames now: one that arrives from here on wakes it again.
++    pub(crate) fn rearm(&self) {
++        self.woken.store(false, Ordering::Release);
++    }
++}
++
++/// Why a [`LiveImageFrame`] could not be made.
++#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
++pub enum LiveImageError {
++    /// The frame has no pixels.
++    #[error("a live image frame of {width}x{height} pixels")]
++    EmptySize {
++        /// The width given.
++        width: i32,
++        /// The height given.
++        height: i32,
++    },
++    /// The rows are shorter than the width.
++    #[error("{bytes_per_row} bytes per row for a frame {width} pixels wide")]
++    ShortRows {
++        /// The width given.
++        width: i32,
++        /// The bytes per row given.
++        bytes_per_row: u32,
++    },
++    /// There are not enough pixels for the size.
++    #[error("{given} {unit} for a live image frame that takes {needed}")]
++    WrongLength {
++        /// What is counted: bytes or pixels.
++        unit: &'static str,
++        /// How many the size takes.
++        needed: usize,
++        /// How many were given.
++        given: usize,
++    },
++}
++
++/// One frame of a [`LiveImage`]: pixels in memory, or a GPU buffer the platform's video, camera or web view already has.
++pub struct LiveImageFrame {
++    size: Size<DevicePixels>,
++    /// What of it shows, in fractions of it.
++    part: Bounds<f32>,
++    pixels: LiveImagePixels,
++}
++
++/// All of a frame.
++const WHOLE: Bounds<f32> = Bounds {
++    origin: Point { x: 0., y: 0. },
++    size: Size {
++        width: 1.,
++        height: 1.,
++    },
++};
++
++/// Where a frame's pixels are: one variant per constructor of [`LiveImageFrame`]. Renderers read it; one that can't
++/// take a variant says so once in the log and draws nothing for the frame. Colours are premultiplied by alpha in all of
++/// them.
++#[non_exhaustive]
++#[derive(Debug)]
++pub enum LiveImagePixels {
++    /// Rows of `bytes_per_row` bytes, 8-bit sRGB in blue, green, red, alpha order.
++    Bgra8 {
++        /// From the start of one row to the start of the next.
++        bytes_per_row: u32,
++        /// The rows, the last of which may end after its pixels.
++        bytes: Vec<u8>,
++    },
++    /// Rows without padding of linear light in BT.709 primaries, 1.0 = SDR white: tone mapped to the window's headroom
++    /// as it is drawn ([`crate::tone_map`]).
++    LinearF16 {
++        /// Red, green, blue, alpha.
++        pixels: Vec<[f16; 4]>,
++        /// The brightest light in the picture, over SDR white.
++        peak: f32,
++    },
++    /// A Core Video buffer.
++    #[cfg(any(target_os = "macos", target_os = "ios"))]
++    CvPixelBuffer(LiveImageCvPixelBuffer),
++    /// A Linux dmabuf. Nothing writes to it while this frame lives.
++    #[cfg(target_os = "linux")]
++    Dmabuf(LiveImageDmabuf),
++    /// A Direct3D 11 texture, on GPUI's device or shared with it.
++    #[cfg(target_os = "windows")]
++    D3d11Texture(::windows::Win32::Graphics::Direct3D11::ID3D11Texture2D),
++    /// What a browser element shows when the frame is drawn.
++    #[cfg(target_family = "wasm")]
++    WebSource(LiveImageWebSource),
++}
++
++impl LiveImageFrame {
++    /// Pixels in memory: 8-bit sRGB in blue, green, red, alpha order, premultiplied by alpha, `bytes_per_row` bytes from
++    /// one row to the next. `pixels` is moved to the picture and copied once, to the GPU.
++    pub fn bgra8(
++        size: Size<DevicePixels>,
++        bytes_per_row: u32,
++        pixels: Vec<u8>,
++    ) -> Result<Self, LiveImageError> {
++        let (width, height) = extent(size)?;
++        if (bytes_per_row as usize) < width * 4 {
++            return Err(LiveImageError::ShortRows {
++                width: size.width.0,
++                bytes_per_row,
++            });
++        }
++        // The last row needs no padding after it.
++        let needed = bytes_per_row as usize * (height - 1) + width * 4;
++        if pixels.len() < needed {
++            return Err(LiveImageError::WrongLength {
++                unit: "bytes",
++                needed,
++                given: pixels.len(),
++            });
++        }
++        Ok(Self {
++            size,
++            part: WHOLE,
++            pixels: LiveImagePixels::Bgra8 {
++                bytes_per_row,
++                bytes: pixels,
++            },
++        })
++    }
++
++    /// Light in memory that can be brighter than SDR white: linear, BT.709 primaries, 1.0 = SDR white, red, green, blue,
++    /// alpha, premultiplied by alpha, row by row. `peak` is the brightest light the picture has (a mastering peak of 1000
++    /// nits is `1000. / 203.`): the GPU maps light up to it onto the headroom of the window, by the curve
++    /// [`crate::tone_map`] has for photos. Give every frame of a video the same peak, or its brightness shifts.
++    pub fn linear_f16(
++        size: Size<DevicePixels>,
++        pixels: Vec<[f16; 4]>,
++        peak: f32,
++    ) -> Result<Self, LiveImageError> {
++        let (width, height) = extent(size)?;
++        if pixels.len() != width * height {
++            return Err(LiveImageError::WrongLength {
++                unit: "pixels",
++                needed: width * height,
++                given: pixels.len(),
++            });
++        }
++        Ok(Self {
++            size,
++            part: WHOLE,
++            pixels: LiveImagePixels::LinearF16 { pixels, peak },
++        })
++    }
++
++    /// Shows only `part` of the frame, in fractions of it from its top left: a video cropped to its place, a zoomed
++    /// camera. A negative width or height, from the part's far edge, mirrors it. Nothing is copied.
++    pub fn part(mut self, part: Bounds<f32>) -> Self {
++        self.part = part;
++        self
++    }
++
++    /// The size of the part that shows, in the frame's pixels.
++    fn part_size(&self) -> Size<DevicePixels> {
++        let side = |whole: DevicePixels, part: f32| {
++            DevicePixels((whole.0 as f32 * part.abs()).round() as i32)
++        };
++        Size {
++            width: side(self.size.width, self.part.size.width),
++            height: side(self.size.height, self.part.size.height),
++        }
++    }
++
++    /// The size of all of the frame in its own pixels, as a renderer's texture has it.
++    pub fn size(&self) -> Size<DevicePixels> {
++        self.size
++    }
++
++    /// Where its pixels are, for renderers.
++    pub fn pixels(&self) -> &LiveImagePixels {
++        &self.pixels
++    }
++
++    /// The rows of a frame in memory, with the bytes from one to the next, for a renderer to upload. `None` for a frame
++    /// the GPU already has.
++    pub fn rows(&self) -> Option<(&[u8], u32)> {
++        match &self.pixels {
++            LiveImagePixels::Bgra8 {
++                bytes_per_row,
++                bytes,
++            } => Some((bytes, *bytes_per_row)),
++            LiveImagePixels::LinearF16 { pixels, .. } => {
++                // SAFETY: `f16` is a transparent `u16`, so the pixels are initialised bytes without padding, and the
++                // slice covers exactly them.
++                let bytes = unsafe {
++                    std::slice::from_raw_parts(
++                        pixels.as_ptr().cast::<u8>(),
++                        size_of_val(pixels.as_slice()),
++                    )
++                };
++                let bytes_per_row = self.size.width.0 as u32 * size_of::<[f16; 4]>() as u32;
++                Some((bytes, bytes_per_row))
++            }
++            #[allow(unreachable_patterns)]
++            _ => None,
++        }
++    }
++}
++
++impl fmt::Debug for LiveImageFrame {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        write!(f, "{}x{}", self.size.width.0, self.size.height.0)
++    }
++}
++
++impl crate::LiveImagePlacement {
++    /// Where to draw all of `frame` so that its [`LiveImageFrame::part`] fills this placement: a texture coordinate is the
++    /// position less the origin of `image_bounds`, over their size, negative for a mirrored part. For renderers.
++    pub fn showing(&self, frame: &LiveImageFrame) -> Self {
++        let (shown, part) = (self.image_bounds, frame.part);
++        let side = |origin: ScaledPixels, length: ScaledPixels, from: f32, part: f32| {
++            let whole = length / part;
++            (origin - whole * from, whole)
++        };
++        let (x, width) = side(
++            shown.origin.x,
++            shown.size.width,
++            part.origin.x,
++            part.size.width,
++        );
++        let (y, height) = side(
++            shown.origin.y,
++            shown.size.height,
++            part.origin.y,
++            part.size.height,
++        );
++        Self {
++            image_bounds: Bounds {
++                origin: Point { x, y },
++                size: Size { width, height },
++            },
++            ..*self
++        }
++    }
++}
++
++/// The frame's width and height, neither of them 0.
++fn extent(size: Size<DevicePixels>) -> Result<(usize, usize), LiveImageError> {
++    let side = |length: DevicePixels| usize::try_from(length.0).ok().filter(|side| *side > 0);
++    side(size.width)
++        .zip(side(size.height))
++        .ok_or(LiveImageError::EmptySize {
++            width: size.width.0,
++            height: size.height.0,
++        })
++}
+diff --git a/gpui/src/live_image/apple.rs b/gpui/src/live_image/apple.rs
+new file mode 100644
+index 0000000..a0dbe51
+--- /dev/null
++++ b/gpui/src/live_image/apple.rs
+@@ -0,0 +1,40 @@
++//! Core Video buffers as frames of a live image.
++
++use super::{LiveImageFrame, LiveImagePixels, WHOLE};
++use crate::{DevicePixels, size};
++use objc2_core_foundation::CFRetained;
++use objc2_core_video::{CVPixelBuffer, CVPixelBufferGetHeight, CVPixelBufferGetWidth};
++
++/// A Core Video buffer held by a [`LiveImageFrame`].
++#[derive(Debug)]
++pub struct LiveImageCvPixelBuffer(CFRetained<CVPixelBuffer>);
++
++// SAFETY: Core Video's buffers are made on one thread (a capture queue, a video output) to be read on another: their
++// reference count is atomic, and a frame only reads its buffer.
++unsafe impl Send for LiveImageCvPixelBuffer {}
++// SAFETY: as for `Send`; a shared reference only reads the buffer.
++unsafe impl Sync for LiveImageCvPixelBuffer {}
++
++impl LiveImageCvPixelBuffer {
++    /// The buffer.
++    pub fn buffer(&self) -> &CFRetained<CVPixelBuffer> {
++        &self.0
++    }
++}
++
++impl LiveImageFrame {
++    /// A Core Video buffer, as AVFoundation's video outputs and camera sessions hand out: 32-bit BGRA, 4:2:0 in two
++    /// planes (`420v`, `420f`), or RGBA of half floats. It must be IOSurface backed, as theirs are. The frame
++    /// retains it.
++    pub fn from_cv_pixel_buffer(buffer: CFRetained<CVPixelBuffer>) -> Self {
++        let side = |length: usize| DevicePixels(i32::try_from(length).unwrap_or(i32::MAX));
++        Self {
++            size: size(
++                side(CVPixelBufferGetWidth(&buffer)),
++                side(CVPixelBufferGetHeight(&buffer)),
++            ),
++            part: WHOLE,
++            pixels: LiveImagePixels::CvPixelBuffer(LiveImageCvPixelBuffer(buffer)),
++        }
++    }
++}
+diff --git a/gpui/src/live_image/linux.rs b/gpui/src/live_image/linux.rs
+new file mode 100644
+index 0000000..1644e87
+--- /dev/null
++++ b/gpui/src/live_image/linux.rs
+@@ -0,0 +1,107 @@
++//! Dmabufs as frames of a live image.
++
++use super::{LiveImageFrame, LiveImagePixels, WHOLE};
++use crate::{DevicePixels, Size};
++use std::{any::Any, fmt, os::fd::OwnedFd};
++
++/// A picture in GPU memory, as Linux hands one from one device to another: the planes of a dmabuf, its DRM format
++/// and the layout of its pixels.
++pub struct LiveImageDmabuf {
++    /// The picture's size.
++    pub size: Size<DevicePixels>,
++    /// Its DRM format (`drm_fourcc.h`), such as `XR24`, `AR24`, `NV12` or `P010`.
++    pub fourcc: u32,
++    /// Its DRM format modifier. The renderer can't take `DRM_FORMAT_MOD_INVALID`.
++    pub modifier: u64,
++    /// Its planes: one for a format with one, two for `NV12` and `P010`.
++    pub planes: Vec<LiveImageDmabufPlane>,
++    /// How red, green and blue come out of a format that has luma and chroma. Other formats ignore it.
++    pub yuv: LiveImageYuvColors,
++    _hold: Hold,
++}
++
++/// One plane of a [`LiveImageDmabuf`].
++#[derive(Debug)]
++pub struct LiveImageDmabufPlane {
++    /// The dmabuf it is in; the planes of one picture are often in the same one.
++    pub fd: OwnedFd,
++    /// Where it starts, in bytes.
++    pub offset: u32,
++    /// The bytes from one row to the next.
++    pub stride: u32,
++}
++
++/// The colours of a picture made of luma and chroma: (the matrix, whether black is 16 and white is 235). HD video is
++/// [`LiveImageYuvColors::Bt709Limited`], the default.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum LiveImageYuvColors {
++    /// BT.601, as SD video and JPEG's matrix, in video range.
++    Bt601Limited,
++    /// BT.601 in full range: JPEG and most webcams.
++    Bt601Full,
++    /// BT.709 in video range: HD video.
++    #[default]
++    Bt709Limited,
++    /// BT.709 in full range.
++    Bt709Full,
++    /// BT.2020 in video range: UHD video. Its primaries are read as BT.709's.
++    Bt2020Limited,
++}
++
++/// What keeps the buffer's content, dropped once no GPU reads it any more.
++#[derive(Default)]
++struct Hold(
++    #[expect(dead_code, reason = "kept for what its drop does")] Option<Box<dyn Any + Send>>,
++);
++
++// SAFETY: the value is never read, only dropped, which takes it by value (and it is `Send`).
++unsafe impl Sync for Hold {}
++
++impl fmt::Debug for LiveImageDmabuf {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        f.debug_struct("LiveImageDmabuf")
++            .field("size", &self.size)
++            .field(
++                "fourcc",
++                &String::from_utf8_lossy(&self.fourcc.to_le_bytes()),
++            )
++            .field("modifier", &format_args!("{:#x}", self.modifier))
++            .field("planes", &self.planes)
++            .finish()
++    }
++}
++
++impl LiveImageDmabuf {
++    /// A picture of `size` in `planes`, whose colours are BT.709 in video range where the format has luma and chroma.
++    pub fn new(
++        size: Size<DevicePixels>,
++        fourcc: u32,
++        modifier: u64,
++        planes: Vec<LiveImageDmabufPlane>,
++    ) -> Self {
++        Self {
++            size,
++            fourcc,
++            modifier,
++            planes,
++            yuv: LiveImageYuvColors::default(),
++            _hold: Hold::default(),
++        }
++    }
++}
++
++impl LiveImageFrame {
++    /// A dmabuf: a decoded video frame, a web view's or a compositor's picture. Its writer must be done with it: the
++    /// renderer waits for no fence. `hold` is kept until nothing reads the buffer any more, on this side and on the
++    /// GPU, so dropping it is what gives the buffer back to a pool; any thread can drop it.
++    pub fn from_dmabuf(dmabuf: LiveImageDmabuf, hold: Box<dyn Any + Send>) -> Self {
++        Self {
++            size: dmabuf.size,
++            part: WHOLE,
++            pixels: LiveImagePixels::Dmabuf(LiveImageDmabuf {
++                _hold: Hold(Some(hold)),
++                ..dmabuf
++            }),
++        }
++    }
++}
+diff --git a/gpui/src/live_image/web.rs b/gpui/src/live_image/web.rs
+new file mode 100644
+index 0000000..2403c61
+--- /dev/null
++++ b/gpui/src/live_image/web.rs
+@@ -0,0 +1,94 @@
++//! What a browser element shows as a frame of a live image.
++
++use super::{LiveImageFrame, LiveImagePixels, WHOLE};
++use crate::{DevicePixels, size};
++use std::{
++    mem::ManuallyDrop,
++    thread::{self, ThreadId},
++};
++use web_sys::{HtmlCanvasElement, HtmlVideoElement, ImageBitmap};
++
++/// A browser object whose picture a frame is.
++#[derive(Clone, Debug)]
++pub enum LiveImageWebPicture {
++    /// The video's current picture.
++    Video(HtmlVideoElement),
++    /// What was last drawn on the canvas.
++    Canvas(HtmlCanvasElement),
++    /// A decoded bitmap.
++    Bitmap(ImageBitmap),
++}
++
++impl From<HtmlVideoElement> for LiveImageWebPicture {
++    fn from(video: HtmlVideoElement) -> Self {
++        Self::Video(video)
++    }
++}
++
++impl From<HtmlCanvasElement> for LiveImageWebPicture {
++    fn from(canvas: HtmlCanvasElement) -> Self {
++        Self::Canvas(canvas)
++    }
++}
++
++impl From<ImageBitmap> for LiveImageWebPicture {
++    fn from(bitmap: ImageBitmap) -> Self {
++        Self::Bitmap(bitmap)
++    }
++}
++
++/// A [`LiveImageWebPicture`] held by a [`LiveImageFrame`]. Browser objects belong to the thread that made them, and a
++/// frame can be dropped on any: there the object is left alone, which keeps a few bytes until the page goes.
++#[derive(Debug)]
++pub struct LiveImageWebSource {
++    picture: ManuallyDrop<LiveImageWebPicture>,
++    made_on: ThreadId,
++}
++
++// SAFETY: the browser object is only read ([`LiveImageWebSource::picture`]) and dropped on the thread that made it.
++unsafe impl Send for LiveImageWebSource {}
++// SAFETY: as for `Send`.
++unsafe impl Sync for LiveImageWebSource {}
++
++impl LiveImageWebSource {
++    fn is_on_its_thread(&self) -> bool {
++        thread::current().id() == self.made_on
++    }
++
++    /// The browser object. `None` on any thread but the one it came from.
++    pub fn picture(&self) -> Option<&LiveImageWebPicture> {
++        self.is_on_its_thread().then_some(&*self.picture)
++    }
++}
++
++impl Drop for LiveImageWebSource {
++    fn drop(&mut self) {
++        if self.is_on_its_thread() {
++            // SAFETY: `picture` is dropped here only, and not used after.
++            unsafe { ManuallyDrop::drop(&mut self.picture) };
++        }
++    }
++}
++
++impl LiveImageFrame {
++    /// What a `<video>`, a `<canvas>` or an `ImageBitmap` shows, copied on the GPU when the frame is drawn. Show a
++    /// new frame of the same element each time its picture changes (`requestVideoFrameCallback`). Call it on the
++    /// window's thread. The browser refuses a picture from another origin: such a frame draws nothing.
++    pub fn from_web_source(source: impl Into<LiveImageWebPicture>) -> Self {
++        let picture = source.into();
++        let (width, height) = match &picture {
++            LiveImageWebPicture::Video(video) => (video.video_width(), video.video_height()),
++            LiveImageWebPicture::Canvas(canvas) => (canvas.width(), canvas.height()),
++            LiveImageWebPicture::Bitmap(bitmap) => (bitmap.width(), bitmap.height()),
++        };
++        let side = |length: u32| DevicePixels(i32::try_from(length).unwrap_or(i32::MAX));
++        Self {
++            size: size(side(width), side(height)),
++            part: WHOLE,
++            pixels: LiveImagePixels::WebSource(LiveImageWebSource {
++                picture: ManuallyDrop::new(picture),
++                made_on: thread::current().id(),
++            }),
++        }
++    }
++}
+diff --git a/gpui/src/live_image/windows.rs b/gpui/src/live_image/windows.rs
+new file mode 100644
+index 0000000..401d160
+--- /dev/null
++++ b/gpui/src/live_image/windows.rs
+@@ -0,0 +1,22 @@
++//! Direct3D 11 textures as frames of a live image.
++
++use super::{LiveImageFrame, LiveImagePixels, WHOLE};
++use crate::{DevicePixels, size};
++use ::windows::Win32::Graphics::Direct3D11::{D3D11_TEXTURE2D_DESC, ID3D11Texture2D};
++
++impl LiveImageFrame {
++    /// A Direct3D 11 texture, as Media Foundation and Windows.Graphics.Capture hand out: BGRA, NV12 or RGBA of half
++    /// floats. It is on GPUI's device, or made to be shared (`D3D11_RESOURCE_MISC_SHARED` and its kin), and nothing
++    /// writes to it once it is shown.
++    pub fn from_d3d11_texture(texture: ID3D11Texture2D) -> Self {
++        let mut desc = D3D11_TEXTURE2D_DESC::default();
++        // SAFETY: `desc` is a valid place for the description of a live texture.
++        unsafe { texture.GetDesc(&mut desc) };
++        let side = |length: u32| DevicePixels(i32::try_from(length).unwrap_or(i32::MAX));
++        Self {
++            size: size(side(desc.Width), side(desc.Height)),
++            part: WHOLE,
++            pixels: LiveImagePixels::D3d11Texture(texture),
++        }
++    }
++}
+diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
+index 59f32a0..f625f5d 100644
+--- a/gpui/src/scene.rs
++++ b/gpui/src/scene.rs
+@@ -5,9 +5,9 @@ use schemars::JsonSchema;
+ use serde::{Deserialize, Serialize};
+ 
+ use crate::{
+-    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, HitboxId, Hsla,
+-    NativeViewId, NativeViewStacking, PaintNativeViewStyle, Path, PathTiles, Pixels, Point, Radians,
+-    ScaledPixels, Size, TimedTransformation,
++    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, DevicePixels, Edges,
++    HitboxId, Hsla, LiveImage, NativeViewId, NativeViewStacking, PaintNativeViewStyle, Path,
++    PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
+     bounds_tree::BoundsTree, window::DevicePaintTransform,
+ };
+ use crate::{
+@@ -68,6 +68,7 @@ pub struct Scene {
+     pub subpixel_sprites: Vec<SubpixelSprite>,
+     pub polychrome_sprites: Vec<PolychromeSprite>,
+     pub surfaces: Vec<PaintSurface>,
++    pub live_images: Vec<PaintLiveImage>,
+     pub native_views: Vec<PaintNativeView>,
+     pub backdrops: Vec<PaintBackdrop>,
+     /// The drawn shapes painted this frame (patch 0160), which backdrops name by `material.shape`.
+@@ -75,9 +76,11 @@ pub struct Scene {
+     pub custom_materials: Vec<PaintCustomMaterial>,
+     /// The app's material shaders, which `custom_materials` name.
+     pub material_shaders: MaterialShaders,
+-    /// The clipped bounds of the native views painted so far, so a backdrop
+-    /// painted over one can draw solid: the renderer can't read the view.
+-    native_view_bounds: Vec<Bounds<ScaledPixels>>,
++    /// The native views painted so far, so glass painted over one without a
++    /// picture can draw solid: the renderer can't read the view.
++    views_under_glass: Vec<ViewUnderGlass>,
++    /// Which glass reaches which native view, drawn as glass or not.
++    pub(crate) glass_over_native_views: Vec<GlassOverNativeView>,
+     /// The draw order each backdrop group took with its first member; every later member shares it, so a group is
+     /// one batch (patch 0158).
+     backdrop_group_orders: Vec<(u32, DrawOrder)>,
+@@ -85,6 +88,9 @@ pub struct Scene {
+     /// what showing one needs (a blending alpha mode, its hole pipeline) while this is
+     /// true, so a view that hides and shows again rebuilds nothing.
+     pub native_views_attached: bool,
++    /// [`crate::Window::hdr_headroom`] when the scene was last presented, for the live images brighter than SDR white. Only
++    /// kept up while the scene shows a live image, and 0 until then: read it as at least 1.
++    pub hdr_headroom: f32,
+     animations: Vec<SpriteAnimation>,
+     /// Closures painted again before each present (`Window::paint_animation`), in paint order.
+     pub(crate) paint_animations: Vec<crate::window::PaintAnimation>,
+@@ -107,11 +113,13 @@ impl Scene {
+         self.subpixel_sprites.clear();
+         self.polychrome_sprites.clear();
+         self.surfaces.clear();
++        self.live_images.clear();
+         self.native_views.clear();
+         self.backdrops.clear();
+         self.backdrop_shapes.clear();
+         self.custom_materials.clear();
+-        self.native_view_bounds.clear();
++        self.views_under_glass.clear();
++        self.glass_over_native_views.clear();
+         self.backdrop_group_orders.clear();
+         self.animations.clear();
+         self.paint_animations.clear();
+@@ -203,8 +211,7 @@ impl Scene {
+             self.primitive_bounds
+                 .insert(layer.bounds, layer.max_kind, layer.max_shared_kind);
+         for index in layer.primitives.into_iter().flatten() {
+-            if let PaintOperation::Primitive(primitive) = &self.paint_operations[index] {
+-                let primitive = primitive.clone();
++            if let Some(primitive) = self.paint_operations[index].drawn() {
+                 self.push_primitive(primitive, order);
+             }
+         }
+@@ -220,10 +227,9 @@ impl Scene {
+     fn insert_layer_in_paint_order(&mut self, layer: Layer) {
+         let mut part = Vec::new();
+         for index in layer.primitives.into_iter().flatten() {
+-            let PaintOperation::Primitive(primitive) = &self.paint_operations[index] else {
++            let Some(primitive) = self.paint_operations[index].drawn() else {
+                 continue;
+             };
+-            let primitive = primitive.clone();
+             if primitive.kind().keeps_paint_order() {
+                 self.insert_layer_part(std::mem::take(&mut part));
+                 self.insert_layer_part(vec![primitive]);
+@@ -299,32 +305,49 @@ impl Scene {
+         if clipped_bounds.is_empty() {
+             return false;
+         }
+-        match &primitive {
+-            Primitive::NativeView(view) => match view.style.stacking {
+-                NativeViewStacking::BelowGpuiContent => self.native_view_bounds.push(clipped_bounds),
+-                // Above the window: what is painted over its place reads the window's own content.
+-                NativeViewStacking::AboveGpuiContent => {}
+-            },
++        // Glass that can't be drawn is its fallback quad, and stays in the operations as the glass it is: replayed
++        // into a later frame, it is judged again over the views and pictures that frame has.
++        let operation = match primitive {
++            Primitive::NativeView(view) => {
++                match view.style.stacking {
++                    NativeViewStacking::BelowGpuiContent => {
++                        self.views_under_glass.push(ViewUnderGlass {
++                            view: view.id,
++                            bounds: clipped_bounds,
++                            picture: view.picture.as_ref().and_then(LiveImage::size),
++                        })
++                    }
++                    // Above the window: what is painted over its place reads the window's own content.
++                    NativeViewStacking::AboveGpuiContent => {}
++                }
++                PaintOperation::Primitive(view.into())
++            }
+             Primitive::Backdrop(backdrop) => {
+-                let over_native_view = self
+-                    .native_view_bounds
+-                    .iter()
+-                    .any(|view| view.intersects(&backdrop.reach_bounds()));
+-                if backdrop.tier == MaterialTier::Solid || over_native_view {
+-                    primitive = Primitive::Quad(backdrop.fallback_quad());
++                let blur = ScaledPixels(backdrop.material.frost);
++                match self.can_draw_glass(backdrop.tier, backdrop.reach_bounds(), blur) {
++                    true => PaintOperation::Primitive(backdrop.into()),
++                    false => PaintOperation::GlassAsQuad(
++                        backdrop.fallback_quad(),
++                        Box::new(backdrop.into()),
++                    ),
+                 }
+             }
+             Primitive::CustomMaterial(material) => {
+-                let over_native_view = self
+-                    .native_view_bounds
+-                    .iter()
+-                    .any(|view| view.intersects(&material.reach_bounds()));
+-                if material.tier == MaterialTier::Solid || over_native_view {
+-                    primitive = Primitive::Quad(material.fallback_quad());
++                // How much an app's shader blurs is its own: as sharp as clear glass.
++                match self.can_draw_glass(material.tier, material.reach_bounds(), ScaledPixels(0.))
++                {
++                    true => PaintOperation::Primitive(material.into()),
++                    false => PaintOperation::GlassAsQuad(
++                        material.fallback_quad(),
++                        Box::new(material.into()),
++                    ),
+                 }
+             }
+-            _ => {}
+-        }
++            primitive => PaintOperation::Primitive(primitive),
++        };
++        let Some(primitive) = operation.drawn() else {
++            return false;
++        };
+ 
+         let kind = primitive.kind();
+         let order_bounds = primitive.order_bounds();
+@@ -346,13 +369,56 @@ impl Scene {
+                 _ => 0,
+             };
+             let order = self.draw_order(group, order_bounds, kind, kind.max_shared_kind());
+-            self.push_primitive(primitive.clone(), order);
++            self.push_primitive(primitive, order);
+         }
+-        self.paint_operations
+-            .push(PaintOperation::Primitive(primitive));
++        self.paint_operations.push(operation);
+         true
+     }
+ 
++    /// Whether glass of `tier` that reads `reach` is drawn as glass: not at the Solid tier, nor over a native view
++    /// without a picture (the renderer can't read the view). Notes which views it is over.
++    fn can_draw_glass(
++        &mut self,
++        tier: MaterialTier,
++        reach: Bounds<ScaledPixels>,
++        blur: ScaledPixels,
++    ) -> bool {
++        if tier == MaterialTier::Solid {
++            return false;
++        }
++        let under = self
++            .views_under_glass
++            .iter()
++            .filter(|under| under.bounds.intersects(&reach));
++        let mut pictured = true;
++        for under in under {
++            pictured &= under.picture.is_some();
++            self.glass_over_native_views.push(GlassOverNativeView {
++                view: under.view,
++                blur,
++            });
++        }
++        pictured
++    }
++
++    /// The size the picture of the native view `id` had when it was painted: what glass over it was judged by.
++    pub(crate) fn picture_size(&self, id: NativeViewId) -> Option<Size<DevicePixels>> {
++        self.views_under_glass
++            .iter()
++            .find(|under| under.view == id)
++            .and_then(|under| under.picture)
++    }
++
++    /// Whether a new frame of a live image changes what this scene draws: one it draws itself, or a native view's
++    /// picture that glass reads.
++    pub(crate) fn shows_live_images(&self) -> bool {
++        !self.live_images.is_empty()
++            || self
++                .glass_over_native_views
++                .iter()
++                .any(|glass| self.picture_size(glass.view).is_some())
++    }
++
+     fn push_primitive(&mut self, primitive: Primitive, order: DrawOrder) {
+         match primitive {
+             Primitive::Shadow(shadow) => self.shadows.push(Shadow { order, ..shadow }),
+@@ -377,6 +443,10 @@ impl Scene {
+                 surface.order = order;
+                 self.surfaces.push(surface);
+             }
++            Primitive::LiveImage(mut image) => {
++                image.order = order;
++                self.live_images.push(image);
++            }
+             Primitive::NativeView(native_view) => self.native_views.push(PaintNativeView {
+                 order,
+                 ..native_view
+@@ -406,6 +476,7 @@ impl Scene {
+                         self.insert_primitive(primitive.clone());
+                     }
+                 }
++                PaintOperation::GlassAsQuad(_, glass) => self.insert_primitive((**glass).clone()),
+                 PaintOperation::StartLayer => self.push_layer(),
+                 PaintOperation::EndLayer => self.pop_layer(),
+             }
+@@ -430,6 +501,7 @@ impl Scene {
+             (sprite.order, sprite.tile.texture_id.index)
+         });
+         self.surfaces.sort_by_key(|surface| surface.order);
++        self.live_images.sort_by_key(|image| image.order);
+         self.native_views
+             .sort_by_key(|native_view| native_view.order);
+         self.keep_first_painted_native_views();
+@@ -505,6 +577,8 @@ impl Scene {
+             polychrome_sprites_iter: self.polychrome_sprites.iter().peekable(),
+             surfaces_start: 0,
+             surfaces_iter: self.surfaces.iter().peekable(),
++            live_images_start: 0,
++            live_images_iter: self.live_images.iter().peekable(),
+             native_views_start: 0,
+             native_views_iter: self.native_views.iter().peekable(),
+             backdrops_start: 0,
+@@ -584,6 +658,7 @@ pub(crate) enum PrimitiveKind {
+     SubpixelSprite,
+     PolychromeSprite,
+     Surface,
++    LiveImage,
+     NativeView,
+     /// After every kind it may read, so a backdrop sharing a draw order is
+     /// drawn over everything else in it, which it reads.
+@@ -621,17 +696,47 @@ impl PrimitiveKind {
+             | Self::MonochromeSprite
+             | Self::SubpixelSprite
+             | Self::PolychromeSprite
+-            | Self::Surface => false,
++            | Self::Surface
++            | Self::LiveImage => false,
+         }
+     }
+ }
+ 
+ pub(crate) enum PaintOperation {
+     Primitive(Primitive),
++    /// Glass that draws its fallback quad, and the glass.
++    GlassAsQuad(Quad, Box<Primitive>),
+     StartLayer,
+     EndLayer,
+ }
+ 
++impl PaintOperation {
++    /// What it draws.
++    fn drawn(&self) -> Option<Primitive> {
++        match self {
++            Self::Primitive(primitive) => Some(primitive.clone()),
++            Self::GlassAsQuad(quad, _) => Some(Primitive::Quad(*quad)),
++            Self::StartLayer | Self::EndLayer => None,
++        }
++    }
++}
++
++/// A native view beneath the window's content, as glass painted after it finds it.
++struct ViewUnderGlass {
++    view: NativeViewId,
++    /// What it covers once clipped.
++    bounds: Bounds<ScaledPixels>,
++    /// The size of its picture, if it has one with a frame.
++    picture: Option<Size<DevicePixels>>,
++}
++
++/// Glass that reaches a native view.
++pub(crate) struct GlassOverNativeView {
++    pub(crate) view: NativeViewId,
++    /// The radius it blurs the view by.
++    pub(crate) blur: ScaledPixels,
++}
++
+ #[derive(Clone)]
+ #[non_exhaustive]
+ #[expect(missing_docs)]
+@@ -644,6 +749,7 @@ pub enum Primitive {
+     SubpixelSprite(SubpixelSprite),
+     PolychromeSprite(PolychromeSprite),
+     Surface(PaintSurface),
++    LiveImage(PaintLiveImage),
+     NativeView(PaintNativeView),
+     Backdrop(PaintBackdrop),
+     CustomMaterial(PaintCustomMaterial),
+@@ -661,6 +767,7 @@ impl Primitive {
+             Primitive::SubpixelSprite(_) => PrimitiveKind::SubpixelSprite,
+             Primitive::PolychromeSprite(_) => PrimitiveKind::PolychromeSprite,
+             Primitive::Surface(_) => PrimitiveKind::Surface,
++            Primitive::LiveImage(_) => PrimitiveKind::LiveImage,
+             Primitive::NativeView(_) => PrimitiveKind::NativeView,
+             Primitive::Backdrop(_) => PrimitiveKind::Backdrop,
+             Primitive::CustomMaterial(_) => PrimitiveKind::CustomMaterial,
+@@ -677,6 +784,7 @@ impl Primitive {
+             Primitive::SubpixelSprite(sprite) => &sprite.bounds,
+             Primitive::PolychromeSprite(sprite) => &sprite.bounds,
+             Primitive::Surface(surface) => &surface.bounds,
++            Primitive::LiveImage(image) => &image.placement.bounds,
+             Primitive::NativeView(native_view) => &native_view.bounds,
+             Primitive::Backdrop(backdrop) => &backdrop.bounds,
+             Primitive::CustomMaterial(material) => &material.bounds,
+@@ -691,6 +799,7 @@ impl Primitive {
+             Primitive::Shadow(shadow) => shadow.transformation,
+             Primitive::Underline(underline) => underline.transformation,
+             Primitive::PolychromeSprite(sprite) => sprite.transformation,
++            Primitive::LiveImage(image) => image.placement.transformation,
+             _ => TransformationMatrix::unit(),
+         }
+     }
+@@ -724,6 +833,7 @@ impl Primitive {
+             Primitive::SubpixelSprite(sprite) => &sprite.content_mask,
+             Primitive::PolychromeSprite(sprite) => &sprite.content_mask,
+             Primitive::Surface(surface) => &surface.content_mask,
++            Primitive::LiveImage(image) => &image.placement.content_mask,
+             Primitive::NativeView(native_view) => &native_view.content_mask,
+             Primitive::Backdrop(backdrop) => &backdrop.content_mask,
+             Primitive::CustomMaterial(material) => &material.content_mask,
+@@ -765,6 +875,8 @@ struct BatchIterator<'a> {
+     polychrome_sprites_iter: Peekable<slice::Iter<'a, PolychromeSprite>>,
+     surfaces_start: usize,
+     surfaces_iter: Peekable<slice::Iter<'a, PaintSurface>>,
++    live_images_start: usize,
++    live_images_iter: Peekable<slice::Iter<'a, PaintLiveImage>>,
+     native_views_start: usize,
+     native_views_iter: Peekable<slice::Iter<'a, PaintNativeView>>,
+     backdrops_start: usize,
+@@ -807,6 +919,10 @@ impl<'a> Iterator for BatchIterator<'a> {
+                 self.surfaces_iter.peek().map(|s| s.order),
+                 PrimitiveKind::Surface,
+             ),
++            (
++                self.live_images_iter.peek().map(|image| image.order),
++                PrimitiveKind::LiveImage,
++            ),
+             (
+                 self.native_views_iter
+                     .peek()
+@@ -968,6 +1084,20 @@ impl<'a> Iterator for BatchIterator<'a> {
+                 self.surfaces_start = surfaces_end;
+                 Some(PrimitiveBatch::Surfaces(surfaces_start..surfaces_end))
+             }
++            PrimitiveKind::LiveImage => {
++                let start = self.live_images_start;
++                let mut end = start + 1;
++                self.live_images_iter.next();
++                while self
++                    .live_images_iter
++                    .next_if(|image| (image.order, batch_kind) < max_order_and_kind)
++                    .is_some()
++                {
++                    end += 1;
++                }
++                self.live_images_start = end;
++                Some(PrimitiveBatch::LiveImages(start..end))
++            }
+             PrimitiveKind::NativeView => {
+                 let native_views_start = self.native_views_start;
+                 let mut native_views_end = native_views_start + 1;
+@@ -1052,6 +1182,8 @@ pub enum PrimitiveBatch {
+         range: Range<usize>,
+     },
+     Surfaces(Range<usize>),
++    /// Pictures whose pixels change while they show, each drawn from its own texture ([`LiveImage::frame`]).
++    LiveImages(Range<usize>),
+     NativeViews(Range<usize>),
+     /// Backdrop materials, read from what was drawn before them.
+     Backdrops(Range<usize>),
+@@ -1092,6 +1224,7 @@ impl PrimitiveBatch {
+                 )
+             }
+             Self::Surfaces(range) => format!("surfaces ({})", range.len()),
++            Self::LiveImages(range) => format!("live images ({})", range.len()),
+             Self::NativeViews(range) => format!("native views ({})", range.len()),
+             Self::Backdrops(range) => format!("backdrops ({})", range.len()),
+             Self::CustomMaterials { shader, range } => {
+@@ -1442,6 +1575,60 @@ impl From<PaintSurface> for Primitive {
+     }
+ }
+ 
++/// A live image (patch 0214). The scene holds the picture and not a frame of it, so presenting the scene again shows the
++/// newest.
++#[derive(Clone, Debug)]
++pub struct PaintLiveImage {
++    /// The picture's position among the scene's other primitives.
++    pub order: DrawOrder,
++    /// The picture.
++    pub image: LiveImage,
++    /// Where and how it is drawn.
++    pub placement: LiveImagePlacement,
++}
++
++/// Where a live image is drawn, in device pixels, as a record of 4-byte scalars a shader can read.
++#[derive(Clone, Copy, Debug, PartialEq)]
++#[repr(C)]
++pub struct LiveImagePlacement {
++    /// What it covers.
++    pub bounds: Bounds<ScaledPixels>,
++    /// The clip.
++    pub content_mask: ContentMask<ScaledPixels>,
++    /// Where the whole picture lies; `bounds` shows its part of it.
++    pub image_bounds: Bounds<ScaledPixels>,
++    /// The corners of `bounds`.
++    pub corner_radii: Corners<ScaledPixels>,
++    /// Moves the picture's device positions; see [`Quad::transformation`].
++    pub transformation: TransformationMatrix,
++    /// Multiplies its alpha.
++    pub opacity: f32,
++    /// Fills the record to whole 16-byte rows.
++    pub pad: u32,
++}
++
++impl From<PaintLiveImage> for Primitive {
++    fn from(image: PaintLiveImage) -> Self {
++        Primitive::LiveImage(image)
++    }
++}
++
++impl PaintNativeView {
++    /// Where the view's picture is drawn in a capture for glass over it: over all of the view, clipped as its hole is, in
++    /// the frame's device pixels.
++    pub fn picture_placement(&self) -> LiveImagePlacement {
++        LiveImagePlacement {
++            bounds: self.bounds,
++            content_mask: self.content_mask,
++            image_bounds: self.bounds,
++            corner_radii: Corners::all(ScaledPixels(0.)),
++            transformation: TransformationMatrix::unit(),
++            opacity: 1.,
++            pad: 0,
++        }
++    }
++}
++
+ /// Where a platform view shows through the scene.
+ ///
+ /// The view sits beneath the window's rendered content, so the renderer
+@@ -1449,7 +1636,7 @@ impl From<PaintSurface> for Primitive {
+ /// painted later covers the view. The view is therefore treated as opaque.
+ /// One whose `style.stacking` is [`NativeViewStacking::AboveGpuiContent`] sits above that content,
+ /// and the renderer draws nothing for it (`native_view_placement::holes_in_batch`).
+-#[derive(Clone, Copy, Debug)]
++#[derive(Clone, Debug)]
+ pub struct PaintNativeView {
+     /// The view's position among the scene's other primitives.
+     pub order: DrawOrder,
+@@ -1466,6 +1653,9 @@ pub struct PaintNativeView {
+     pub background: Hsla,
+     /// The view's corners, its layer, who hears its touches, and its group.
+     pub style: PaintNativeViewStyle,
++    /// What the view shows, for glass over it (`NativeView::set_picture_for_glass`). Only a capture of what is under
++    /// such glass reads it (`backdrop_plan::BackdropPlan::pictures_under`); the window itself never shows it.
++    pub picture: Option<LiveImage>,
+ }
+ 
+ impl From<PaintNativeView> for Primitive {
+@@ -1628,6 +1818,7 @@ mod tests {
+             content_mask: ContentMask { bounds: square(0.) },
+             background: Hsla::default(),
+             style: Default::default(),
++            picture: None,
+         });
+         scene.insert_primitive(quad(0.));
+         // A quad beside the view shares nothing with it, so it isn't held back.
+@@ -1649,6 +1840,7 @@ mod tests {
+             content_mask: ContentMask { bounds: square(x) },
+             background: Hsla::default(),
+             style: Default::default(),
++            picture: None,
+         };
+         let first_hitbox = HitboxId::placeholder();
+         let second_hitbox = first_hitbox.next();
+@@ -1783,6 +1975,7 @@ mod tests {
+                 content_mask: ContentMask { bounds: square(x) },
+                 background: Hsla::default(),
+                 style: Default::default(),
++                picture: None,
+             }),
+             Paint::Backdrop(x, frost) => {
+                 scene.insert_primitive(backdrop(x, frost, MaterialTier::Full))
+@@ -2012,6 +2205,7 @@ mod tests {
+                         content_mask: ContentMask { bounds: square(x) },
+                         background: Hsla::default(),
+                         style: Default::default(),
++                        picture: None,
+                     }),
+                     Custom(x, shader, reach, tier) => {
+                         scene.insert_primitive(custom(x, shader, reach, tier))
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index f10b537..160c976 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -81,6 +81,7 @@ use uuid::Uuid;
+ 
+ pub(crate) mod a11y;
+ mod bounds_history;
++mod live_images;
+ mod native_view;
+ mod paint_animation;
+ mod paint_transform;
+@@ -88,6 +89,7 @@ mod prompts;
+ 
+ pub use a11y::{A11ySubtreeBuilder, PASSWORD_MASKING_CHARACTER};
+ pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
++pub use live_images::PictureForGlassRequest;
+ use native_view::NativeViewState;
+ pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
+ pub(crate) use paint_animation::PaintAnimation;
+@@ -1122,6 +1124,7 @@ pub(crate) struct Frame {
+     pub(crate) tooltip_requests: Vec<Option<TooltipRequest>>,
+     pub(crate) cursor_styles: Vec<CursorStyleRequest>,
+     pub(crate) painted_images: Vec<RenderImageParams>,
++    live_images: Vec<live_images::WatchedLiveImage>,
+     #[cfg(any(test, feature = "test-support"))]
+     pub(crate) debug_bounds: FxHashMap<String, Bounds<Pixels>>,
+     #[cfg(any(test, feature = "test-support"))]
+@@ -1158,6 +1161,7 @@ pub(crate) struct PaintIndex {
+     tab_handle_index: usize,
+     line_layout_index: LineLayoutIndex,
+     painted_images_index: usize,
++    live_images_index: usize,
+     paint_animations_index: usize,
+ }
+ 
+@@ -1184,6 +1188,7 @@ impl Frame {
+             tooltip_requests: Vec::new(),
+             cursor_styles: Vec::new(),
+             painted_images: Vec::new(),
++            live_images: Vec::new(),
+ 
+             #[cfg(any(test, feature = "test-support"))]
+             debug_bounds: FxHashMap::default(),
+@@ -1210,6 +1215,7 @@ impl Frame {
+         self.tooltip_requests.clear();
+         self.cursor_styles.clear();
+         self.painted_images.clear();
++        self.live_images.clear();
+         self.hitboxes.clear();
+         self.window_control_hitboxes.clear();
+         self.deferred_draws.clear();
+@@ -1693,6 +1699,8 @@ pub struct Window {
+     opened_at: Instant,
+     next_hitbox_id: HitboxId,
+     native_views: Vec<std::rc::Weak<NativeViewState>>,
++    /// Woken by new frames of the live images it shows; made with the first one.
++    live_image_waker: Option<Arc<crate::live_image::LiveImageWaker>>,
+     next_native_view_id: u64,
+     native_view_focus: NativeViewFocus,
+     pub(crate) next_tooltip_id: TooltipId,
+@@ -2630,6 +2638,12 @@ impl Window {
+                             window.repaint_animations(cx);
+                             window.advance_scene_animations(cx);
+                             window.present();
++                            // A live image under glass presents without drawing: judge what that costs too.
++                            let ceiling = window.material_governor.ceiling();
++                            window.judge_glass_by_gpu_time();
++                            if window.material_governor.ceiling() != ceiling {
++                                window.refresh();
++                            }
+                         })
+                         .with_context(|| {
+                             format!("presenting frame for window {:?}", handle.window_id())
+@@ -3044,6 +3058,7 @@ impl Window {
+             next_frame_callbacks,
+             next_hitbox_id: HitboxId(0),
+             native_views: Vec::new(),
++            live_image_waker: None,
+             next_native_view_id: 0,
+             native_view_focus: NativeViewFocus::default(),
+             next_tooltip_id: TooltipId::default(),
+@@ -4705,19 +4720,7 @@ impl Window {
+         {
+             self.platform_window.end_composition();
+         }
+-        // Only frames that drew glass (at any tier, so a lowered tier can step back up) judge it: a slow frame
+-        // without any says nothing about what glass costs.
+-        let scene = &self.rendered_frame.scene;
+-        let drew_glass = !scene.backdrops.is_empty()
+-            || scene.custom_materials.iter().any(|material| {
+-                (scene.material_shaders.get(material.material.shader))
+-                    .is_some_and(|shader| shader.reads_backdrop)
+-            });
+-        if let Some(gpu_time) = self.platform_window.gpu_frame_time()
+-            && drew_glass
+-        {
+-            self.material_governor.record(gpu_time);
+-        }
++        self.judge_glass_by_gpu_time();
+         let material_tier = crate::tier(
+             self.platform_window.gpu_tier(),
+             cx.reduce_transparency(),
+@@ -4823,6 +4826,7 @@ impl Window {
+             .iter()
+             .any(|view| view.strong_count() > 0);
+         self.next_frame.finish(&mut self.rendered_frame);
++        self.watch_pictures_for_glass(cx);
+ 
+         self.invalidator.set_phase(DrawPhase::Focus);
+         let previous_focus_path = self.rendered_frame.focus_path();
+@@ -4830,6 +4834,7 @@ impl Window {
+         mem::swap(&mut self.rendered_frame, &mut self.next_frame);
+         self.scene_animation_interval
+             .set(self.rendered_frame.scene.animation_frame_interval());
++        self.forget_live_images();
+         self.next_frame.clear();
+         self.image_atlas_cache.finish_frame(
+             self.sprite_atlas.as_ref(),
+@@ -4921,6 +4926,7 @@ impl Window {
+             self.refresh();
+         }
+         self.needs_present.set(true);
++        self.tell_native_views_what_glass_wants(cx);
+ 
+         #[cfg(feature = "profiler")]
+         {
+@@ -4937,6 +4943,23 @@ impl Window {
+         arena_scope.exit(&cx.element_arena)
+     }
+ 
++    /// Tells the governor of material tiers what the last frame the GPU finished took.
++    fn judge_glass_by_gpu_time(&mut self) {
++        // Only frames that drew glass (at any tier, so a lowered tier can step back up) judge it: a slow frame
++        // without any says nothing about what glass costs.
++        let scene = &self.rendered_frame.scene;
++        let drew_glass = !scene.backdrops.is_empty()
++            || scene.custom_materials.iter().any(|material| {
++                (scene.material_shaders.get(material.material.shader))
++                    .is_some_and(|shader| shader.reads_backdrop)
++            });
++        if let Some(gpu_time) = self.platform_window.gpu_frame_time()
++            && drew_glass
++        {
++            self.material_governor.record(gpu_time);
++        }
++    }
++
+     fn record_entities_accessed(&mut self, cx: &mut App) {
+         let entities = cx.entities.take_accessed();
+         let handle = self.handle;
+@@ -4963,6 +4986,10 @@ impl Window {
+         let _foreground_turn = profiler::journal::foreground_turn();
+         #[cfg(feature = "profiler")]
+         let present_start = Instant::now();
++        if self.rendered_frame.scene.shows_live_images() {
++            self.rendered_frame.scene.hdr_headroom = self.platform_window.hdr_headroom();
++        }
++        self.rearm_live_images();
+         self.platform_window.draw(&self.rendered_frame.scene);
+         #[cfg(feature = "profiler")]
+         self.window_profiler.record_present(
+@@ -5453,6 +5480,7 @@ impl Window {
+             tab_handle_index: self.next_frame.tab_stops.paint_index(),
+             line_layout_index: self.text_system.layout_index(),
+             painted_images_index: self.next_frame.painted_images.len(),
++            live_images_index: self.next_frame.live_images.len(),
+             paint_animations_index: self.next_frame.scene.paint_animations.len(),
+         }
+     }
+@@ -5511,6 +5539,9 @@ impl Window {
+             &self.rendered_frame.painted_images
+                 [range.start.painted_images_index..range.end.painted_images_index],
+         );
++        self.next_frame.live_images.extend_from_slice(
++            &self.rendered_frame.live_images[range.start.live_images_index..range.end.live_images_index],
++        );
+     }
+ 
+     /// Push a text style onto the stack, and call a function with that style active.
+diff --git a/gpui/src/window/live_images.rs b/gpui/src/window/live_images.rs
+new file mode 100644
+index 0000000..a4e0eae
+--- /dev/null
++++ b/gpui/src/window/live_images.rs
+@@ -0,0 +1,247 @@
++//! Live images in a window (patch 0214): painting one, waking the window on a new frame, and what glass over a native
++//! view asks of the view's picture.
++//!
++//! A frame wakes the window once ([`crate::live_image::LiveImageWaker`]). The window then looks at every live image of its last
++//! frame: one whose size is no longer the one it was laid out with (none counts as a size) draws the window again, and
++//! otherwise the window only presents the scene it has, for which the renderer takes the newest frames.
++
++use super::{NativeViewId, Window};
++use crate::{
++    App, Bounds, Corners, DevicePixels, LiveImage, LiveImagePlacement, NativeView, PaintLiveImage,
++    Pixels, ScaledPixels, Scene, Size, TransformationMatrix, live_image::LiveImageWaker, size,
++};
++use std::{cell::Cell, cell::RefCell, rc::Rc};
++
++/// A live image in a frame, with the size it had when the frame was laid out.
++#[derive(Clone)]
++pub(super) struct WatchedLiveImage {
++    image: LiveImage,
++    size: Option<Size<DevicePixels>>,
++}
++
++impl Window {
++    /// Paints `image` over `image_bounds`, cut to `bounds` with `corner_radii`, with whatever frame it has each time the
++    /// window presents: a new one shows without painting again. [`crate::live_image()`] is the element that does this.
++    ///
++    /// This method should only be called as part of the paint phase of element drawing.
++    pub fn paint_live_image(
++        &mut self,
++        bounds: Bounds<Pixels>,
++        image_bounds: Bounds<Pixels>,
++        corner_radii: Corners<Pixels>,
++        image: &LiveImage,
++    ) {
++        self.invalidator.debug_assert_paint();
++        let visible = bounds.intersect(&image_bounds);
++        if visible.is_empty() {
++            return;
++        }
++        let scale_factor = self.scale_factor();
++        let snapped = self.snap_bounds(visible);
++        self.next_frame.scene.insert_primitive(PaintLiveImage {
++            order: 0,
++            image: image.clone(),
++            placement: LiveImagePlacement {
++                bounds: snapped,
++                content_mask: self.snapped_content_mask(),
++                // A picture shown whole keeps its pixels on the window's.
++                image_bounds: match visible == image_bounds {
++                    true => snapped,
++                    false => image_bounds.scale(scale_factor),
++                },
++                corner_radii: corner_radii
++                    .clamp_radii_for_quad_size(visible.size)
++                    .scale(scale_factor),
++                transformation: TransformationMatrix::unit(),
++                opacity: self.element_opacity(),
++                pad: 0,
++            },
++        });
++    }
++
++    /// The frame being drawn has `image` in it, laid out for `size`: from now on its frames wake the window.
++    pub(crate) fn watch_live_image(
++        &mut self,
++        image: &LiveImage,
++        size: Option<Size<DevicePixels>>,
++        cx: &mut App,
++    ) {
++        let waker = match &self.live_image_waker {
++            Some(waker) => waker.clone(),
++            None => {
++                let (waker, woken) = LiveImageWaker::new();
++                self.live_image_waker = Some(waker.clone());
++                self.spawn(cx, async move |cx| {
++                    while woken.recv().await.is_ok()
++                        && cx.update(|window, _| window.live_images_changed()).is_ok()
++                    {
++                    }
++                })
++                .detach();
++                waker
++            }
++        };
++        image.wake_on_frame(&waker);
++        // It changed between the layout and now, which woke nobody.
++        if image.size() != size {
++            waker.wake();
++        }
++        self.next_frame.live_images.push(WatchedLiveImage {
++            image: image.clone(),
++            size,
++        });
++    }
++
++    /// The window's wake: a picture that started, stopped or changed size draws the window, any other new frame
++    /// presents it.
++    fn live_images_changed(&mut self) {
++        let frame = &self.rendered_frame;
++        let resized = frame
++            .live_images
++            .iter()
++            .any(|watched| watched.image.size() != watched.size);
++        if resized {
++            // Cached views are laid out, and glass that fell back to its colour is painted, for the old size.
++            self.refresh();
++        } else if frame.scene.shows_live_images() {
++            self.needs_present.set(true);
++            self.invalidator.wake_platform();
++        } else {
++            // Scrolled away: nothing presents, so nothing else would hear the next frame.
++            self.rearm_live_images();
++        }
++    }
++
++    /// The renderer is about to take the newest frames.
++    pub(super) fn rearm_live_images(&self) {
++        if let Some(waker) = &self.live_image_waker {
++            waker.rearm();
++        }
++    }
++
++    /// The pictures of native views that glass in the frame being drawn reaches wake the window too. Called when the
++    /// frame is painted.
++    pub(super) fn watch_pictures_for_glass(&mut self, cx: &mut App) {
++        let scene = &self.next_frame.scene;
++        let pictures: Vec<_> = scene
++            .native_views
++            .iter()
++            .filter(|view| picture_wanted(scene, view.id).is_some())
++            .filter_map(|view| Some((view.picture.clone()?, scene.picture_size(view.id))))
++            .collect();
++        for (picture, size) in pictures {
++            self.watch_live_image(&picture, size, cx);
++        }
++    }
++
++    /// Stops the wakes of pictures the window showed before this frame (now in `next_frame`) and no longer does.
++    pub(super) fn forget_live_images(&self) {
++        let Some(waker) = &self.live_image_waker else {
++            return;
++        };
++        let shown = &self.rendered_frame.live_images;
++        for before in &self.next_frame.live_images {
++            if !shown.iter().any(|watched| watched.image == before.image) {
++                before.image.forget_window(waker);
++            }
++        }
++    }
++
++    /// Tells each native view what glass over it wants now, if that changed. Called once the frame is drawn.
++    pub(super) fn tell_native_views_what_glass_wants(&mut self, cx: &mut App) {
++        let mut told = Vec::new();
++        for view in self.native_views.iter().filter_map(std::rc::Weak::upgrade) {
++            let glass = &view.picture_for_glass;
++            let wanted = picture_wanted(&self.rendered_frame.scene, view.id);
++            if let Some(tell) = glass.on_wanted.borrow().clone()
++                && glass.told.replace(wanted) != wanted
++            {
++                told.push((tell, wanted));
++            }
++        }
++        // Last, as a callback can do anything to the window and its views.
++        for (tell, wanted) in told {
++            tell(wanted, self, cx);
++        }
++    }
++}
++
++/// How much of a picture is enough behind a blur: (blur radius from here, divisor of the view's size), all in device
++/// pixels, the first row that fits. Blurred glass shows nothing finer; the glass shader reads level 0 of its pyramid
++/// under half a pixel of blur and coarser ones above.
++const PICTURE_DIVISORS: [(f32, f32); 3] = [(24., 8.), (4., 4.), (0., 2.)];
++/// The longest side of a picture for glass, in pixels.
++const PICTURE_MAX_SIDE: f32 = 1024.;
++
++/// What glass over a native view needs of a picture of it.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++#[non_exhaustive]
++pub struct PictureForGlassRequest {
++    /// The whole view at this size is enough: less behind frost, more behind clear glass. Another size works too.
++    pub size: Size<DevicePixels>,
++}
++
++/// What the glass in `scene` over the view named `id` needs, if any reaches it.
++fn picture_wanted(scene: &Scene, id: NativeViewId) -> Option<PictureForGlassRequest> {
++    let view = scene.native_views.iter().find(|view| view.id == id)?;
++    let sharpest = scene
++        .glass_over_native_views
++        .iter()
++        .filter(|glass| glass.view == id)
++        .map(|glass| glass.blur.0)
++        .min_by(f32::total_cmp)?;
++    Some(PictureForGlassRequest {
++        size: picture_size(view.bounds.size, sharpest),
++    })
++}
++
++/// The size of a picture of a view of `view` device pixels that is enough behind `blur`.
++fn picture_size(view: Size<ScaledPixels>, blur: f32) -> Size<DevicePixels> {
++    let divisor = PICTURE_DIVISORS
++        .iter()
++        .find(|(from, _)| blur >= *from)
++        .map_or(2., |(_, divisor)| *divisor);
++    let long_side = view.width.0.max(view.height.0) / divisor;
++    let scale = (PICTURE_MAX_SIDE / long_side.max(1.)).min(1.) / divisor;
++    let side = |length: ScaledPixels| DevicePixels((length.0 * scale).ceil().max(1.) as i32);
++    size(side(view.width), side(view.height))
++}
++
++type TellPictureWanted = Rc<dyn Fn(Option<PictureForGlassRequest>, &mut Window, &mut App)>;
++
++/// A native view's picture for the glass over it, and who makes it.
++#[derive(Default)]
++pub(super) struct PictureForGlass {
++    pub(super) picture: RefCell<Option<LiveImage>>,
++    on_wanted: RefCell<Option<TellPictureWanted>>,
++    /// What `on_wanted` was last called with.
++    told: Cell<Option<PictureForGlassRequest>>,
++}
++
++impl NativeView {
++    /// What the view shows, for glass painted over it to refract: GPUI can't read the platform's view, so glass over one
++    /// without a picture draws its fallback colour ([`crate::BackdropMaterial::fallback`]). The whole view, at any size;
++    /// small is fine. It is never shown by itself: the view is what is seen, and only the glass reads the picture. Give the
++    /// picture before it has a frame and the glass starts with the first one; [`LiveImage::show`] each later one.
++    pub fn set_picture_for_glass(&self, picture: Option<LiveImage>, cx: &mut App) {
++        let same = *self.0.picture_for_glass.picture.borrow() == picture;
++        if same {
++            return;
++        }
++        self.0.picture_for_glass.picture.replace(picture);
++        self.refresh_its_window(cx);
++    }
++
++    /// Calls `f` when glass starts to reach the view, when what that glass needs of a picture changes, and with `None`
++    /// when none reaches it any more: start making pictures on `Some` and stop on `None`, so a view no glass is over
++    /// costs nothing. Called after the frame that changed it is drawn; `f` replaces the one given before. Nothing is
++    /// called when the view itself goes.
++    pub fn on_picture_for_glass_wanted(
++        &self,
++        f: impl Fn(Option<PictureForGlassRequest>, &mut Window, &mut App) + 'static,
++    ) {
++        let glass = &self.0.picture_for_glass;
++        glass.on_wanted.replace(Some(Rc::new(f)));
++        glass.told.set(None);
++    }
++}
+diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
+index 3e6b98d..9ef383d 100644
+--- a/gpui/src/window/native_view.rs
++++ b/gpui/src/window/native_view.rs
+@@ -8,6 +8,8 @@ use crate::{
+ };
+ use anyhow::{Context as _, Result};
+ 
++use super::live_images::PictureForGlass;
++
+ mod a11y;
+ pub use a11y::{InvalidGraft, NativeViewA11yNode};
+ use gpui_util::collections::FxHashSet;
+@@ -125,6 +127,8 @@ pub(crate) struct NativeViewState {
+     pub(super) input_support: NativeViewInputSupport,
+     pub(super) tab_stops: RefCell<NativeViewTabStops>,
+     background: Cell<Hsla>,
++    /// What glass over it refracts (live_images.rs).
++    pub(super) picture_for_glass: PictureForGlass,
+     /// The hitbox of the occurrence that shows the view, which is the one
+     /// painted first in a frame that paints the view more than once.
+     shown_hitbox: Cell<Option<HitboxId>>,
+@@ -184,6 +188,7 @@ impl NativeView {
+             input_support: window.platform_window.native_view_input_support(),
+             tab_stops: RefCell::default(),
+             background: Cell::new(Hsla::transparent_black()),
++            picture_for_glass: PictureForGlass::default(),
+             shown_hitbox: Cell::new(None),
+             unheard: Cell::new(false),
+             reserved_actions: RefCell::default(),
+@@ -209,7 +214,11 @@ impl NativeView {
+         if self.0.background.replace(color) == color {
+             return;
+         }
+-        // The color is part of what the element paints.
++        self.refresh_its_window(cx);
++    }
++
++    /// Draws the view's window again, as what the element paints changed.
++    pub(super) fn refresh_its_window(&self, cx: &mut App) {
+         let window = self.0.window;
+         cx.defer(move |cx| {
+             window.update(cx, |_, window, _| window.refresh()).ok();
+@@ -401,6 +410,7 @@ impl Element for NativeViewElement {
+             content_mask,
+             background: self.view.0.background.get(),
+             style,
++            picture: self.view.0.picture_for_glass.picture.borrow().clone(),
+         });
+     }
+ }
+diff --git a/gpui/src/window/native_view_placement.rs b/gpui/src/window/native_view_placement.rs
+index 432b32e..3f1f133 100644
+--- a/gpui/src/window/native_view_placement.rs
++++ b/gpui/src/window/native_view_placement.rs
+@@ -255,6 +255,7 @@ mod tests {
+             content_mask: ContentMask { bounds: mask },
+             background,
+             style: Default::default(),
++            picture: None,
+         }
+     }
+ 
+@@ -429,14 +430,14 @@ mod tests {
+         let last = [place(&one)];
+         // (row, the scene's views, changes since group 1 was placed at offset 0). To add one, add its row.
+         let rows = [
+-            ("two views of it, nothing moved", vec![one, two], vec![]),
+-            ("scrolled", vec![scrolled, scrolled], vec![ContentOnly(place(&scrolled))]),
+-            ("its viewport moved", vec![moved], vec![ClipAndContent(place(&moved))]),
+-            ("another group is new", vec![one, other], vec![ClipAndContent(place(&other))]),
++            ("two views of it, nothing moved", vec![one.clone(), two], vec![]),
++            ("scrolled", vec![scrolled.clone(), scrolled.clone()], vec![ContentOnly(place(&scrolled))]),
++            ("its viewport moved", vec![moved.clone()], vec![ClipAndContent(place(&moved))]),
++            ("another group is new", vec![one.clone(), other.clone()], vec![ClipAndContent(place(&other))]),
+             (
+                 "above the content it is another container",
+-                vec![above(one)],
+-                vec![ClipAndContent(place(&above(one)))],
++                vec![above(one.clone())],
++                vec![ClipAndContent(place(&above(one.clone())))],
+             ),
+             ("no view painted in it, or one in none", vec![at(0.)], vec![]),
+         ];
+@@ -514,7 +515,15 @@ mod tests {
+             view
+         };
+         let (square, round) = (at(0.), rounded(at(0.)));
+-        let views = [square, square, round, above(round), above(square), round, square];
++        let views = [
++            square.clone(),
++            square.clone(),
++            round.clone(),
++            above(round.clone()),
++            above(square.clone()),
++            round.clone(),
++            square,
++        ];
+         // (row, the batch, its runs)
+         let rows: [(&str, Range<usize>, &[(HoleShape, Range<usize>)]); 3] = [
+             (
+diff --git a/gpui/src/window/paint_transform.rs b/gpui/src/window/paint_transform.rs
+index d947dcc..ceac94b 100644
+--- a/gpui/src/window/paint_transform.rs
++++ b/gpui/src/window/paint_transform.rs
+@@ -328,6 +328,10 @@ impl DevicePaintTransform {
+                 sprite.transformation = device;
+                 sprite.content_mask = self.mask(sprite.content_mask);
+             }
++            Primitive::LiveImage(image) => {
++                image.placement.transformation = device;
++                image.placement.content_mask = self.mask(image.placement.content_mask);
++            }
+             Primitive::MonochromeSprite(sprite) => {
+                 sprite.transformation = self.sprite_matrix(sprite.transformation);
+                 sprite.content_mask = self.mask(sprite.content_mask);
+@@ -387,6 +391,13 @@ impl DevicePaintTransform {
+                 surface.bounds = self.bounds(surface.bounds);
+                 surface.content_mask = self.mask(surface.content_mask);
+             }
++            Primitive::LiveImage(image) => {
++                let placement = &mut image.placement;
++                placement.bounds = self.bounds(placement.bounds);
++                placement.image_bounds = self.bounds(placement.image_bounds);
++                placement.content_mask = self.mask(placement.content_mask);
++                placement.corner_radii = self.corners(placement.corner_radii);
++            }
+             // The platform places the view at these bounds, so it moves and resizes with the
+             // subtree (its own content is laid out again by the OS, not scaled).
+             Primitive::NativeView(native_view) => {
+diff --git a/gpui_platform_apple/src/native_view_placement.rs b/gpui_platform_apple/src/native_view_placement.rs
+index 41b0528..c87d228 100644
+--- a/gpui_platform_apple/src/native_view_placement.rs
++++ b/gpui_platform_apple/src/native_view_placement.rs
+@@ -315,6 +315,7 @@ mod tests {
+                 content_mask: ContentMask { bounds: mask },
+                 background: Hsla::transparent_black(),
+                 style: Default::default(),
++                picture: None,
+             };
+             assert_eq!(
+                 Placement::new(&native_view, scale, frame, y_axis),
+@@ -336,6 +337,7 @@ mod tests {
+             },
+             background: Hsla::transparent_black(),
+             style: Default::default(),
++            picture: None,
+         };
+         let at = |x: f64| {
+             Some(Placement {
+diff --git a/gpui_platform_linux/src/linux/wayland/window/native_view.rs b/gpui_platform_linux/src/linux/wayland/window/native_view.rs
+index 934e66c..fe6aa0d 100644
+--- a/gpui_platform_linux/src/linux/wayland/window/native_view.rs
++++ b/gpui_platform_linux/src/linux/wayland/window/native_view.rs
+@@ -879,6 +879,7 @@ mod tests {
+             content_mask: gpui::ContentMask { bounds: clip },
+             background: gpui::Hsla::transparent_black(),
+             style: Default::default(),
++            picture: None,
+         }
+     }
+ 
+diff --git a/gpui_platform_web/src/native_view_layout.rs b/gpui_platform_web/src/native_view_layout.rs
+index 03073d0..54b17ce 100644
+--- a/gpui_platform_web/src/native_view_layout.rs
++++ b/gpui_platform_web/src/native_view_layout.rs
+@@ -256,6 +256,7 @@ mod tests {
+             },
+             background: Hsla::default(),
+             style: Default::default(),
++            picture: None,
+         }
+     }
+ 
+diff --git a/gpui_renderer_d3d11/src/native_views.rs b/gpui_renderer_d3d11/src/native_views.rs
+index d047f67..6fab667 100644
+--- a/gpui_renderer_d3d11/src/native_views.rs
++++ b/gpui_renderer_d3d11/src/native_views.rs
+@@ -161,6 +161,7 @@ mod tests {
+                 content_mask: ContentMask { bounds: device_bounds(mx, my, mw, mh) },
+                 background: Hsla::transparent_black(),
+                 style: Default::default(),
++                picture: None,
+             };
+             assert_eq!(Placement::new(&view), expected, "{name}");
+         }
+@@ -194,6 +195,7 @@ mod tests {
+             content_mask: ContentMask { bounds: device_bounds(0., 0., 100., 100.) },
+             background,
+             style: Default::default(),
++            picture: None,
+         };
+         let clear = Hsla::transparent_black();
+         let red = hsla(0., 1., 0.5, 1.);
+diff --git a/gpui_renderer_wgpu/Cargo.toml b/gpui_renderer_wgpu/Cargo.toml
+index 8a35cbc..daf0b25 100644
+--- a/gpui_renderer_wgpu/Cargo.toml
++++ b/gpui_renderer_wgpu/Cargo.toml
+@@ -119,6 +119,9 @@ features = [
+     "const_new",
+ ]
+ 
++[dependencies.thiserror]
++version = "2.0.12"
++
+ [dependencies.swash]
+ version = "0.2.6"
+ 
+@@ -133,6 +136,11 @@ default-features = false
+ [dependencies.unicode-segmentation]
+ version = "1.10"
+ 
++[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.ash]
++version = "0.38"
++features = ["std"]
++default-features = false
++
+ [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.wgpu]
+ version = "30.0.1"
+ features = [
+@@ -152,9 +160,22 @@ default-features = true
+ [target.'cfg(target_family = "wasm")'.dependencies.js-sys]
+ version = "0.3"
+ 
++[target.'cfg(target_family = "wasm")'.dependencies.wasm-bindgen]
++version = "0.2"
++
+ [target.'cfg(target_family = "wasm")'.dependencies.web-sys]
+ version = "0.3"
+-features = ["HtmlCanvasElement"]
++features = [
++    "CanvasRenderingContext2d",
++    "Document",
++    "Element",
++    "HtmlCanvasElement",
++    "HtmlMediaElement",
++    "HtmlVideoElement",
++    "ImageBitmap",
++    "ImageData",
++    "Window",
++]
+ 
+ [target.'cfg(target_family = "wasm")'.dependencies.wgpu]
+ version = "30.0.1"
+diff --git a/gpui_renderer_wgpu/src/shaders_live_image.wgsl b/gpui_renderer_wgpu/src/shaders_live_image.wgsl
+new file mode 100644
+index 0000000..a7f7b76
+--- /dev/null
++++ b/gpui_renderer_wgpu/src/shaders_live_image.wgsl
+@@ -0,0 +1,137 @@
++// Live images (patch 0214): a picture in a texture of its own, drawn among the frame's batches or, for glass over a
++// native view, behind what a backdrop capture holds. Appended to shaders.wgsl for its placement and corner functions.
++
++struct LiveImageParams {
++    // The part of the frame the target holds, in device pixels: all of it, or a capture's rect.
++    target_origin: vec2<f32>,
++    target_size: vec2<f32>,
++    bounds: Bounds,
++    content_mask: Bounds,
++    image_bounds: Bounds,
++    corner_radii: Corners,
++    rotation_scale: vec4<f32>,
++    translation: vec2<f32>,
++    opacity: f32,
++    // The least alpha a texel has: 1 for a format whose fourth channel means nothing.
++    min_alpha: f32,
++    // Red, green and blue from the texel's components, then 1: the identity, a swap, or a matrix from luma and chroma.
++    red: vec4<f32>,
++    green: vec4<f32>,
++    blue: vec4<f32>,
++    // The brightest light of a picture of linear light, over SDR white; 0 for one that is encoded as the frame is.
++    peak: f32,
++    headroom: f32,
++    // 2 when chroma is in a texture of its own.
++    planes: u32,
++    pad: u32,
++}
++
++@group(2) @binding(2) var<uniform> live: LiveImageParams;
++@group(3) @binding(0) var t_live: texture_2d<f32>;
++@group(3) @binding(1) var t_live_chroma: texture_2d<f32>;
++@group(3) @binding(2) var s_live: sampler;
++
++struct LiveImageVarying {
++    @builtin(position) position: vec4<f32>,
++    @location(0) local_position: vec2<f32>,
++}
++
++fn live_transformation() -> TransformationMatrix {
++    return TransformationMatrix(mat2x2<f32>(live.rotation_scale.xy, live.rotation_scale.zw), live.translation);
++}
++
++@vertex
++fn vs_live_image(@builtin(vertex_index) vertex_id: u32) -> LiveImageVarying {
++    let unit_vertex = vec2<f32>(f32(vertex_id & 1u), 0.5 * f32(vertex_id & 2u));
++    let placed = place_vertex(unit_vertex, live.bounds, live.content_mask, live_transformation());
++    // From the whole frame to the part the target holds.
++    let device = (placed.position.xy * vec2<f32>(0.5, -0.5) + 0.5) * globals.viewport_size;
++    let unit = (device - live.target_origin) / live.target_size;
++    var out = LiveImageVarying();
++    out.position = vec4<f32>(unit * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0), 0.0, 1.0);
++    out.local_position = placed.local_position;
++    return out;
++}
++
++// The picture at `position` (a fraction of it): red, green and blue times alpha, and alpha.
++fn live_texel(position: vec2<f32>) -> vec4<f32> {
++    let texel = textureSampleLevel(t_live, s_live, position, 0.0);
++    var components = vec4<f32>(texel.rgb, 1.0);
++    if (live.planes == 2u) {
++        components = vec4<f32>(texel.r, textureSampleLevel(t_live_chroma, s_live, position, 0.0).rg, 1.0);
++    }
++    let rgb = vec3<f32>(dot(live.red, components), dot(live.green, components), dot(live.blue, components));
++    return vec4<f32>(rgb, max(texel.a, live.min_alpha));
++}
++
++// SMPTE ST 2084 of light in units of 10,000 nits, and back.
++fn pq_encode(light: f32) -> f32 {
++    let y = pow(max(light, 0.0), 0.1593017578125);
++    return pow((0.8359375 + 18.8515625 * y) / (1.0 + 18.6875 * y), 78.84375);
++}
++
++fn pq_decode(encoded: f32) -> f32 {
++    let e = pow(max(encoded, 0.0), 1.0 / 78.84375);
++    return pow(max(e - 0.8359375, 0.0) / (18.8515625 - 18.6875 * e), 1.0 / 0.1593017578125);
++}
++
++// `tone_map` in gpui's hdr_image.rs, the BT.2390 EETF: light over SDR white (203 nits) up to `peak` onto `headroom`.
++fn tone_map(value: f32, unclipped_peak: f32, headroom: f32) -> f32 {
++    let white = 203.0 / 10000.0;
++    let peak = min(unclipped_peak, 1.0 / white);
++    let light = clamp(value, 0.0, peak);
++    if (peak <= headroom) {
++        return light;
++    }
++    let source_peak = pq_encode(peak * white);
++    let e1 = pq_encode(light * white) / source_peak;
++    let max_lum = pq_encode(headroom * white) / source_peak;
++    let knee = 1.5 * max_lum - 0.5;
++    var e2 = e1;
++    if (e1 >= knee) {
++        let t = (e1 - knee) / (1.0 - knee);
++        let t2 = t * t;
++        let t3 = t2 * t;
++        e2 = (2.0 * t3 - 3.0 * t2 + 1.0) * knee + (t3 - 2.0 * t2 + t) * (1.0 - knee) + (3.0 * t2 - 2.0 * t3) * max_lum;
++    }
++    return min(pq_decode(e2 * source_peak) / white, headroom);
++}
++
++// sRGB's encoding, continued past 1 and mirrored below 0, as an HDR frame holds it (docs/hdr.md).
++fn encode_extended(linear: vec3<f32>) -> vec3<f32> {
++    let magnitude = abs(linear);
++    let higher = 1.055 * pow(magnitude, vec3<f32>(1.0 / 2.4)) - 0.055;
++    return sign(linear) * select(higher, magnitude * 12.92, magnitude < vec3<f32>(0.0031308));
++}
++
++@fragment
++fn fs_live_image(input: LiveImageVarying) -> @location(0) vec4<f32> {
++    let transformation = live_transformation();
++    let device_position = input.position.xy + live.target_origin;
++    let local_position = measured_position(device_position, input.local_position, transformation);
++    let position = (local_position - live.image_bounds.origin) / live.image_bounds.size;
++
++    // Drawn smaller than it is, a picture takes four samples a pixel: sharp down to a quarter of its size.
++    let texels_per_pixel = fwidth(position) * vec2<f32>(textureDimensions(t_live, 0));
++    let spread = select(vec2<f32>(0.0), fwidth(position) * 0.25, texels_per_pixel > vec2<f32>(1.0));
++    var color = live_texel(position);
++    if (any(spread > vec2<f32>(0.0))) {
++        color = 0.25 * (live_texel(position + spread) + live_texel(position - spread)
++            + live_texel(position + spread * vec2<f32>(1.0, -1.0))
++            + live_texel(position + spread * vec2<f32>(-1.0, 1.0)));
++    }
++
++    if (live.peak > 0.0 && color.a > 0.0) {
++        let light = color.rgb / color.a;
++        // By the brightest channel, so hue stays and no channel passes the headroom.
++        let brightest = max(max(light.r, light.g), light.b);
++        let scale = select(1.0, tone_map(brightest, live.peak, live.headroom) / max(brightest, 1e-6), brightest > 0.0);
++        color = vec4<f32>(encode_extended(light * scale) * color.a, color.a);
++    }
++
++    if (!is_unit_transformation(transformation) && outside_mask(device_position, live.content_mask)) {
++        return vec4<f32>(0.0);
++    }
++    let distance = quad_sdf(local_position, live.bounds, live.corner_radii, CORNER_SHAPE_CIRCULAR);
++    return color * live.opacity * saturate(0.5 - distance);
++}
+diff --git a/gpui_renderer_wgpu/src/wgpu_context.rs b/gpui_renderer_wgpu/src/wgpu_context.rs
+index 6f7529b..f08fe86 100644
+--- a/gpui_renderer_wgpu/src/wgpu_context.rs
++++ b/gpui_renderer_wgpu/src/wgpu_context.rs
+@@ -444,6 +444,13 @@ impl WgpuContext {
+         let mut required_features = wgpu::Features::empty();
+         // Frames are timed on the GPU for the frame-time governor where the adapter can (patch 0156).
+         required_features |= adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
++        // Dmabufs as live images, and the planes of a P010 one (patch 0214).
++        #[cfg(target_os = "linux")]
++        {
++            required_features |= adapter.features()
++                & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
++                    | wgpu::Features::TEXTURE_FORMAT_16BIT_NORM);
++        }
+         // Lets benchmarks measure frames on the GPU when the adapter supports it.
+         #[cfg(feature = "bench-support")]
+         {
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+index ff68c7f..09b2e02 100644
+--- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+@@ -21,6 +21,7 @@ mod custom_material;
+ mod gpu_timer;
+ mod hdr_output;
+ use hdr_output::SurfaceOutput;
++mod live_image;
+ mod native_view_hole;
+ pub use native_view_hole::{NativeViewSupport, NativeViewsUnsupported};
+ 
+@@ -269,6 +270,10 @@ struct WgpuRendererCore {
+     native_view_hole_inset: ScaledPixels,
+     /// Draws backdrop materials (patch 0151).
+     backdrops: backdrop::BackdropRenderer,
++    /// Draws live images, and native views' pictures under glass (patch 0214).
++    live_images: live_image::LiveImageRenderer,
++    /// The 8-bit colour format the device can write textures in.
++    color_format: wgpu::TextureFormat,
+     /// Draws custom materials, the app's material shaders (patch 0154).
+     custom_materials: custom_material::CustomMaterialRenderer,
+     /// Times each frame on the GPU for the window's frame-time governor (patch 0156); `None` without timestamp
+@@ -1554,6 +1559,8 @@ impl WgpuRendererCore {
+             depth_texture: None,
+             native_view_hole_inset: ScaledPixels(0.),
+             backdrops: backdrop::BackdropRenderer::default(),
++            live_images: live_image::LiveImageRenderer::default(),
++            color_format: context.color_texture_format(),
+             custom_materials: custom_material::CustomMaterialRenderer::default(),
+             gpu_timer,
+             #[cfg(all(
+@@ -1711,6 +1718,19 @@ impl WgpuRendererCore {
+             target.copyable,
+             clear_color,
+         );
++        self.live_images.prepare(
++            &live_image::Shared {
++                device: &self.resources.device,
++                queue: &self.resources.queue,
++                globals_layout: &self.resources.bind_group_layouts.globals,
++                uses_texture_instance_data: self.uses_texture_instance_data,
++                format: target.texture.format(),
++                color_format: self.color_format,
++            },
++            scene,
++            size,
++            self.backdrops.pictures_to_capture(scene),
++        );
+         let globals = GlobalParams {
+             viewport_size: [size.width.0 as f32, size.height.0 as f32],
+             path_paint_base: instance_bindings.path_tiles.paint_base,
+@@ -1817,7 +1837,13 @@ impl WgpuRendererCore {
+                         queries.pass_ending(&mut pass);
+                     }
+                     drop(pass);
+-                    self.backdrops.capture(&mut encoder, step, target.texture);
++                    self.backdrops.capture(
++                        &mut encoder,
++                        step,
++                        target.texture,
++                        &self.live_images,
++                        &self.resources().globals_bind_group,
++                    );
+                     pass = begin_frame_pass(
+                         &mut encoder,
+                         frame_view,
+@@ -1906,6 +1932,7 @@ impl WgpuRendererCore {
+                     // Surfaces are macOS-only for video playback and are not
+                     // implemented by the WGPU renderer.
+                     PrimitiveBatch::Surfaces(_surfaces) => {}
++                    PrimitiveBatch::LiveImages(range) => self.live_images.draw(&mut pass, range),
+                     // The platform composites the views beneath the window; the
+                     // renderer only cuts their holes, in paint order.
+                     PrimitiveBatch::NativeViews(range) => {
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
+index 053ad76..25ac4ee 100644
+--- a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
+@@ -11,12 +11,13 @@
+ //! pyramid with no capture and no split. A surface that can't be copied from (GL, WebGL2) draws such frames off
+ //! screen and blits them on at the end. See docs/material-wgpu.md and docs/material-cache.md.
+ 
+-use super::InstanceBinding;
++use super::{InstanceBinding, live_image::LiveImageRenderer};
+ use bytemuck::{Pod, Zeroable};
+ use gpui::backdrop_plan::{
+-    Acquired, BackdropPlan, MAX_LEVELS, PYRAMID_CACHE_BUDGET, PyramidCache, level_extent, reads,
++    Acquired, BackdropPlan, MAX_LEVELS, PYRAMID_CACHE_BUDGET, PixelRect, PyramidCache, level_extent,
++    reads,
+ };
+-use gpui::{DevicePixels, PrimitiveBatch, Scene, Size};
++use gpui::{DevicePixels, LiveImage, PaintNativeView, PrimitiveBatch, Scene, Size};
+ use std::hash::{Hash as _, Hasher as _};
+ use std::num::NonZeroU64;
+ use std::ops::Range;
+@@ -95,7 +96,7 @@ fn captures(plan: &BackdropPlan, regions: &[RegionDraw], step: usize) -> bool {
+ /// One batch's blur pyramid.
+ struct Pyramid {
+     texture: wgpu::Texture,
+-    /// Render targets of levels 1 and below (index 0 is level 1).
++    /// Render targets, by level.
+     level_views: Vec<wgpu::TextureView>,
+     /// The material reads every level.
+     material_group: wgpu::BindGroup,
+@@ -326,9 +327,30 @@ impl BackdropRenderer {
+         captures(&self.plan, &self.regions, step)
+     }
+ 
+-    /// Copies the regions reading batch `step` captures from the frame drawn so far and builds their pyramids.
+-    /// Call between passes.
+-    pub fn capture(&self, encoder: &mut wgpu::CommandEncoder, step: usize, frame: &wgpu::Texture) {
++    /// The pictures of native views that this frame's captures need: each with the region it is under and the region's
++    /// rect, front first in a region.
++    pub fn pictures_to_capture<'a>(
++        &'a self,
++        scene: &'a Scene,
++    ) -> impl Iterator<Item = (usize, PixelRect, &'a PaintNativeView, &'a LiveImage)> {
++        (self.plan.regions.iter().zip(&self.regions).enumerate())
++            .filter(|(_, (_, draw))| draw.action == Action::Capture)
++            .flat_map(move |(index, (region, _))| {
++                (self.plan.pictures_under(scene, region))
++                    .map(move |(view, picture)| (index, region.rect, view, picture))
++            })
++    }
++
++    /// Copies the regions reading batch `step` captures from the frame drawn so far, puts the pictures of native views
++    /// behind them and builds their pyramids. Call between passes.
++    pub fn capture(
++        &self,
++        encoder: &mut wgpu::CommandEncoder,
++        step: usize,
++        frame: &wgpu::Texture,
++        pictures: &LiveImageRenderer,
++        globals: &wgpu::BindGroup,
++    ) {
+         let (Some(resources), Some(batch)) = (&self.resources, self.plan.batches.get(step)) else {
+             return;
+         };
+@@ -368,11 +390,12 @@ impl BackdropRenderer {
+                     depth_or_array_layers: 1,
+                 },
+             );
++            pictures.draw_under_glass(encoder, index, rect, &pyramid.level_views[0], globals);
+             for level in 1..=region.levels {
+                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                     label: Some("backdrop_pyramid_level"),
+                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+-                        view: &pyramid.level_views[level as usize - 1],
++                        view: &pyramid.level_views[level as usize],
+                         resolve_target: None,
+                         ops: wgpu::Operations {
+                             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+@@ -797,7 +820,7 @@ impl Binding<'_> {
+             })
+         };
+         let material_group = self.group(device, &view(0, None));
+-        let level_views = (1..=MAX_LEVELS).map(|level| view(level, Some(1))).collect();
++        let level_views = (0..=MAX_LEVELS).map(|level| view(level, Some(1))).collect();
+         let build_groups = (0..MAX_LEVELS)
+             .map(|level| self.group(device, &view(level, Some(1))))
+             .collect();
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/live_image.rs b/gpui_renderer_wgpu/src/wgpu_renderer/live_image.rs
+new file mode 100644
+index 0000000..59a816b
+--- /dev/null
++++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image.rs
+@@ -0,0 +1,673 @@
++//! Live images on wgpu (patch 0214): one texture per picture, written when the picture has a new frame, drawn among the
++//! frame's batches and into the captures of glass over native views. See Parallax's docs/live-images.md.
++//!
++//! Frames in memory are written into the picture's texture, which is kept while their size and format stay. A browser
++//! element is copied into it by the browser (`live_image/web.rs`). A dmabuf is the texture itself
++//! (`live_image/dmabuf.rs`).
++
++#[cfg(target_os = "linux")]
++mod dmabuf;
++#[cfg(target_family = "wasm")]
++mod web;
++
++use super::{DEPTH_FORMAT, PodBounds};
++use bytemuck::{Pod, Zeroable};
++use gpui::{
++    DevicePixels, LiveImage, LiveImageFrame, LiveImageId, LiveImagePixels, LiveImagePlacement,
++    PaintNativeView, Scene, Size, backdrop_plan::PixelRect,
++};
++use gpui_util::collections::FxHashMap;
++use std::{mem::size_of, num::NonZeroU64, ops::Range, sync::Arc};
++
++/// The shader over each instance transport. It reads no instances; `shaders.wgsl` names functions of one.
++const STORAGE_SHADERS: &str = concat!(
++    include_str!("../shaders.wgsl"),
++    include_str!("../shaders_storage.wgsl"),
++    include_str!("../shaders_live_image.wgsl"),
++);
++const WEBGL_SHADERS: &str = concat!(
++    include_str!("../shaders.wgsl"),
++    include_str!("../shaders_webgl.wgsl"),
++    include_str!("../shaders_live_image.wgsl"),
++);
++
++/// The shared GPU pieces live images are drawn with.
++pub(super) struct Shared<'a> {
++    pub device: &'a wgpu::Device,
++    pub queue: &'a wgpu::Queue,
++    pub globals_layout: &'a wgpu::BindGroupLayout,
++    pub uses_texture_instance_data: bool,
++    /// The frame's format, which a capture has too.
++    pub format: wgpu::TextureFormat,
++    /// The 8-bit colour format the device can write textures in: BGRA, or RGBA where it has no BGRA.
++    pub color_format: wgpu::TextureFormat,
++}
++
++/// `LiveImageParams` in `shaders_live_image.wgsl`.
++#[repr(C)]
++#[derive(Clone, Copy, Pod, Zeroable)]
++struct Params {
++    target: PodBounds,
++    bounds: PodBounds,
++    content_mask: PodBounds,
++    image_bounds: PodBounds,
++    corner_radii: [f32; 4],
++    rotation_scale: [[f32; 2]; 2],
++    translation: [f32; 2],
++    opacity: f32,
++    colors: Colors,
++    headroom: f32,
++    planes: u32,
++    pad: u32,
++}
++
++/// How a texel becomes a colour: the fields of `Params` from `min_alpha` to `peak`.
++#[repr(C)]
++#[derive(Clone, Copy, Pod, Zeroable)]
++struct Colors {
++    min_alpha: f32,
++    rgb: [[f32; 4]; 3],
++    peak: f32,
++}
++
++impl Colors {
++    /// Red, green, blue and alpha as they are in the texel.
++    const SAME: Self = Self {
++        min_alpha: 0.,
++        rgb: [[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., 1., 0.]],
++        peak: 0.,
++    };
++    /// Blue where red is and red where blue is: BGRA bytes in an RGBA texture.
++    const SWAPPED: Self = Self {
++        rgb: [[0., 0., 1., 0.], [0., 1., 0., 0.], [1., 0., 0., 0.]],
++        ..Self::SAME
++    };
++}
++
++/// Why a picture's frame draws nothing.
++#[derive(Clone, Debug, PartialEq, thiserror::Error)]
++enum Refused {
++    #[error("a frame of {width}x{height} pixels is larger than the GPU's largest texture ({max})")]
++    TooLarge { width: i32, height: i32, max: u32 },
++    #[error("this renderer takes no frame of that kind")]
++    Kind,
++    #[cfg(target_os = "linux")]
++    #[error(transparent)]
++    Dmabuf(#[from] dmabuf::Refused),
++    #[cfg(target_family = "wasm")]
++    #[error(transparent)]
++    Web(#[from] web::Refused),
++}
++
++/// A picture's newest frame as the GPU has it.
++struct Picture {
++    /// Of the frame ([`LiveImage::frame`]): another one is taken in its place.
++    number: u64,
++    frame: Arc<LiveImageFrame>,
++    taken: Taken,
++}
++
++struct Taken {
++    /// The texture frames are written into, to write the next one into too. `None` for a frame that is its own texture.
++    written: Option<wgpu::Texture>,
++    group: wgpu::BindGroup,
++    colors: Colors,
++    planes: u32,
++    #[cfg(target_os = "linux")]
++    _in_use: Option<dmabuf::InUse>,
++    #[cfg(target_family = "wasm")]
++    readable: web::Readable,
++}
++
++/// One picture drawn this frame; its parameters are in the uniform slot of its index.
++struct Draw {
++    image: LiveImageId,
++    placement: LiveImagePlacement,
++    /// The part of the frame its target holds.
++    target: PodBounds,
++    /// The region whose capture it is drawn in; `None` for a picture in the frame.
++    region: Option<usize>,
++}
++
++struct Resources {
++    format: wgpu::TextureFormat,
++    in_frame: wgpu::RenderPipeline,
++    under_glass: wgpu::RenderPipeline,
++    params_layout: wgpu::BindGroupLayout,
++    params: Uniforms,
++    texture_layout: wgpu::BindGroupLayout,
++    sampler: wgpu::Sampler,
++    /// Bound as chroma for a picture of one plane.
++    no_chroma: wgpu::TextureView,
++}
++
++struct Uniforms {
++    buffer: wgpu::Buffer,
++    group: wgpu::BindGroup,
++    stride: u64,
++    slots: u64,
++}
++
++/// Draws a window's live images. Holds nothing until the first.
++#[derive(Default)]
++pub(super) struct LiveImageRenderer {
++    resources: Option<Resources>,
++    pictures: FxHashMap<LiveImageId, Picture>,
++    /// The scene's live images by their index in it, then those under glass.
++    draws: Vec<Draw>,
++    /// What was logged, each once.
++    refused: Vec<Refused>,
++    /// Scratch kept across frames.
++    uniform_bytes: Vec<u8>,
++}
++
++impl LiveImageRenderer {
++    /// Takes the newest frame of every picture the frame draws, and writes where they are drawn. `under_glass` are the
++    /// pictures captures of this frame need, each with its region and the region's rect, front first in a region. Call it
++    /// after the frame's backdrops are planned: their keys hold the numbers the pictures had by then.
++    pub fn prepare<'a>(
++        &mut self,
++        shared: &Shared<'_>,
++        scene: &Scene,
++        frame: Size<DevicePixels>,
++        under_glass: impl Iterator<Item = (usize, PixelRect, &'a PaintNativeView, &'a LiveImage)>,
++    ) {
++        let shown = |id: &LiveImageId| {
++            let pictures = scene
++                .native_views
++                .iter()
++                .filter_map(|view| view.picture.as_ref());
++            let images = scene.live_images.iter().map(|painted| &painted.image);
++            images.chain(pictures).any(|image| image.id() == *id)
++        };
++        self.pictures.retain(|id, _| shown(id));
++        self.draws.clear();
++
++        let whole = PodBounds {
++            origin: [0., 0.],
++            size: [frame.width.0 as f32, frame.height.0 as f32],
++        };
++        for painted in &scene.live_images {
++            self.take(shared, &painted.image);
++            self.draws.push(Draw {
++                image: painted.image.id(),
++                placement: painted.placement,
++                target: whole,
++                region: None,
++            });
++        }
++        for (region, rect, view, image) in under_glass {
++            self.take(shared, image);
++            self.draws.push(Draw {
++                image: image.id(),
++                placement: view.picture_placement(),
++                target: rect.bounds().into(),
++                region: Some(region),
++            });
++        }
++        self.write_params(shared, scene.hdr_headroom.max(1.));
++    }
++
++    /// Makes the newest frame of `image` what its texture holds.
++    fn take(&mut self, shared: &Shared<'_>, image: &LiveImage) {
++        let id = image.id();
++        let Some((number, frame)) = image.frame() else {
++            self.pictures.remove(&id);
++            return;
++        };
++        if (self.pictures.get(&id)).is_some_and(|picture| picture.number == number) {
++            return;
++        }
++        let last = self.pictures.remove(&id).map(|picture| picture.taken);
++        let resources = match self.resources.take() {
++            Some(resources) if resources.format == shared.format => resources,
++            _ => Resources::new(shared),
++        };
++        let resources = self.resources.insert(resources);
++        match resources.take_frame(shared, &frame, last) {
++            Ok(taken) => {
++                let picture = Picture {
++                    number,
++                    frame,
++                    taken,
++                };
++                self.pictures.insert(id, picture);
++            }
++            Err(refused) => {
++                image.refuse(&frame);
++                if !self.refused.contains(&refused) {
++                    log::warn!("a live image can't be drawn: {refused}");
++                    self.refused.push(refused);
++                }
++            }
++        }
++    }
++
++    fn write_params(&mut self, shared: &Shared<'_>, headroom: f32) {
++        let Some(resources) = &mut self.resources else {
++            return;
++        };
++        resources.ensure_slots(shared.device, self.draws.len() as u64);
++        let stride = resources.params.stride as usize;
++        self.uniform_bytes.clear();
++        self.uniform_bytes.resize(stride * self.draws.len(), 0);
++        for (draw, slot) in self.draws.iter().zip(self.uniform_bytes.chunks_mut(stride)) {
++            let Some(Picture { frame, taken, .. }) = self.pictures.get(&draw.image) else {
++                continue;
++            };
++            let placement = draw.placement.showing(frame);
++            let radii = &placement.corner_radii;
++            let params = Params {
++                target: draw.target,
++                bounds: placement.bounds.into(),
++                content_mask: placement.content_mask.bounds.into(),
++                image_bounds: placement.image_bounds.into(),
++                corner_radii: [
++                    radii.top_left.0,
++                    radii.top_right.0,
++                    radii.bottom_right.0,
++                    radii.bottom_left.0,
++                ],
++                rotation_scale: placement.transformation.rotation_scale,
++                translation: placement.transformation.translation,
++                opacity: placement.opacity,
++                colors: taken.colors,
++                headroom,
++                planes: taken.planes,
++                pad: 0,
++            };
++            slot[..size_of::<Params>()].copy_from_slice(bytemuck::bytes_of(&params));
++        }
++        if !self.uniform_bytes.is_empty() {
++            let buffer = &resources.params.buffer;
++            shared.queue.write_buffer(buffer, 0, &self.uniform_bytes);
++        }
++    }
++
++    /// Draws the scene's live images `range` into the frame's pass. Binds groups 2 and 3.
++    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, range: Range<usize>) {
++        if let Some(resources) = &self.resources {
++            pass.set_pipeline(&resources.in_frame);
++            range.for_each(|slot| self.draw_slot(resources, pass, slot));
++        }
++    }
++
++    /// Draws the pictures of the native views under `region` behind what its capture holds: `level` is the capture, of
++    /// `rect`'s size, and the frame's `globals` are bound as its passes bind them.
++    pub fn draw_under_glass(
++        &self,
++        encoder: &mut wgpu::CommandEncoder,
++        region: usize,
++        rect: PixelRect,
++        level: &wgpu::TextureView,
++        globals: &wgpu::BindGroup,
++    ) {
++        let Some(resources) = &self.resources else {
++            return;
++        };
++        let mut slots = (0..self.draws.len())
++            .filter(|slot| self.draws[*slot].region == Some(region))
++            .peekable();
++        if slots.peek().is_none() {
++            return;
++        }
++        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
++            label: Some("pictures_under_glass"),
++            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
++                view: level,
++                resolve_target: None,
++                ops: wgpu::Operations {
++                    load: wgpu::LoadOp::Load,
++                    store: wgpu::StoreOp::Store,
++                },
++                depth_slice: None,
++            })],
++            ..Default::default()
++        });
++        pass.set_viewport(0., 0., rect.width as f32, rect.height as f32, 0., 1.);
++        pass.set_scissor_rect(0, 0, rect.width, rect.height);
++        pass.set_pipeline(&resources.under_glass);
++        pass.set_bind_group(0, globals, &[]);
++        slots.for_each(|slot| self.draw_slot(resources, &mut pass, slot));
++    }
++
++    fn draw_slot(&self, resources: &Resources, pass: &mut wgpu::RenderPass<'_>, slot: usize) {
++        let Some(draw) = self.draws.get(slot) else {
++            return;
++        };
++        let Some(Picture { taken, .. }) = self.pictures.get(&draw.image) else {
++            return;
++        };
++        let offset = (slot as u64 * resources.params.stride) as wgpu::DynamicOffset;
++        pass.set_bind_group(2, &resources.params.group, &[offset]);
++        pass.set_bind_group(3, &taken.group, &[]);
++        pass.draw(0..4, 0..1);
++    }
++}
++
++impl Resources {
++    fn new(shared: &Shared<'_>) -> Self {
++        let device = shared.device;
++        let entry = |binding, visibility, ty| wgpu::BindGroupLayoutEntry {
++            binding,
++            visibility,
++            ty,
++            count: None,
++        };
++        let texture = wgpu::BindingType::Texture {
++            sample_type: wgpu::TextureSampleType::Float { filterable: true },
++            view_dimension: wgpu::TextureViewDimension::D2,
++            multisampled: false,
++        };
++        let params_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
++            label: Some("live_image_params_layout"),
++            // Binding 2, past those shaders.wgsl names in this group.
++            entries: &[entry(
++                2,
++                wgpu::ShaderStages::VERTEX_FRAGMENT,
++                wgpu::BindingType::Buffer {
++                    ty: wgpu::BufferBindingType::Uniform,
++                    has_dynamic_offset: true,
++                    min_binding_size: NonZeroU64::new(size_of::<Params>() as u64),
++                },
++            )],
++        });
++        let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
++            label: Some("live_image_texture_layout"),
++            entries: &[
++                entry(0, wgpu::ShaderStages::FRAGMENT, texture),
++                entry(1, wgpu::ShaderStages::FRAGMENT, texture),
++                entry(
++                    2,
++                    wgpu::ShaderStages::FRAGMENT,
++                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
++                ),
++            ],
++        });
++        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
++            label: Some("live_image_layout"),
++            bind_group_layouts: &[
++                Some(shared.globals_layout),
++                None,
++                Some(&params_layout),
++                Some(&texture_layout),
++            ],
++            immediate_size: 0,
++        });
++        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
++            label: Some("live_image_shaders"),
++            source: wgpu::ShaderSource::Wgsl(
++                match shared.uses_texture_instance_data {
++                    true => WEBGL_SHADERS,
++                    false => STORAGE_SHADERS,
++                }
++                .into(),
++            ),
++        });
++        let pipeline = |label, blend, depth_stencil| {
++            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
++                label: Some(label),
++                layout: Some(&layout),
++                vertex: wgpu::VertexState {
++                    module: &module,
++                    entry_point: Some("vs_live_image"),
++                    buffers: &[],
++                    compilation_options: Default::default(),
++                },
++                fragment: Some(wgpu::FragmentState {
++                    module: &module,
++                    entry_point: Some("fs_live_image"),
++                    targets: &[Some(wgpu::ColorTargetState {
++                        format: shared.format,
++                        blend: Some(blend),
++                        write_mask: wgpu::ColorWrites::ALL,
++                    })],
++                    compilation_options: Default::default(),
++                }),
++                primitive: wgpu::PrimitiveState {
++                    topology: wgpu::PrimitiveTopology::TriangleStrip,
++                    ..Default::default()
++                },
++                depth_stencil,
++                multisample: wgpu::MultisampleState::default(),
++                multiview_mask: None,
++                cache: None,
++            })
++        };
++        // The shader's colour is premultiplied whatever the surface blends, and leaves the same pixels behind as a
++        // straight one does.
++        let in_frame = pipeline(
++            "live_image",
++            wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING,
++            // Depth tested among the frame's batches, as a material is (backdrop.rs). It writes no depth.
++            Some(wgpu::DepthStencilState {
++                format: DEPTH_FORMAT,
++                depth_write_enabled: Some(false),
++                depth_compare: Some(wgpu::CompareFunction::Greater),
++                stencil: wgpu::StencilState::default(),
++                bias: wgpu::DepthBiasState::default(),
++            }),
++        );
++        let behind = wgpu::BlendComponent {
++            src_factor: wgpu::BlendFactor::OneMinusDstAlpha,
++            dst_factor: wgpu::BlendFactor::One,
++            operation: wgpu::BlendOperation::Add,
++        };
++        let under_glass = pipeline(
++            "live_image_under_glass",
++            wgpu::BlendState {
++                color: behind,
++                alpha: behind,
++            },
++            None,
++        );
++        let no_chroma = device
++            .create_texture(&texture_descriptor(
++                (1, 1),
++                wgpu::TextureFormat::Rgba8Unorm,
++                wgpu::TextureUsages::TEXTURE_BINDING,
++            ))
++            .create_view(&wgpu::TextureViewDescriptor::default());
++        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
++            label: Some("live_image_sampler"),
++            mag_filter: wgpu::FilterMode::Linear,
++            min_filter: wgpu::FilterMode::Linear,
++            ..Default::default()
++        });
++        let alignment = u64::from(device.limits().min_uniform_buffer_offset_alignment);
++        let stride = (size_of::<Params>() as u64).next_multiple_of(alignment);
++        Self {
++            format: shared.format,
++            in_frame,
++            under_glass,
++            params: Uniforms::new(device, &params_layout, stride, 8),
++            params_layout,
++            texture_layout,
++            sampler,
++            no_chroma,
++        }
++    }
++
++    fn ensure_slots(&mut self, device: &wgpu::Device, slots: u64) {
++        if slots > self.params.slots {
++            let slots = slots.next_power_of_two();
++            self.params = Uniforms::new(device, &self.params_layout, self.params.stride, slots);
++        }
++    }
++
++    /// Puts `frame` on the GPU, in the texture `last` was written into when it still fits.
++    fn take_frame(
++        &self,
++        shared: &Shared<'_>,
++        frame: &Arc<LiveImageFrame>,
++        last: Option<Taken>,
++    ) -> Result<Taken, Refused> {
++        let size = frame.size();
++        let max = shared.device.limits().max_texture_dimension_2d;
++        let (width, height) = (size.width.0 as u32, size.height.0 as u32);
++        if width > max || height > max {
++            return Err(Refused::TooLarge {
++                width: size.width.0,
++                height: size.height.0,
++                max,
++            });
++        }
++        let (format, usage, colors) = match frame.pixels() {
++            LiveImagePixels::Bgra8 { .. } => (
++                shared.color_format,
++                wgpu::TextureUsages::COPY_DST,
++                match shared.color_format {
++                    wgpu::TextureFormat::Bgra8Unorm => Colors::SAME,
++                    _ => Colors::SWAPPED,
++                },
++            ),
++            LiveImagePixels::LinearF16 { peak, .. } => (
++                wgpu::TextureFormat::Rgba16Float,
++                wgpu::TextureUsages::COPY_DST,
++                Colors {
++                    // Never 0, which is what says "not linear".
++                    peak: peak.max(1.),
++                    ..Colors::SAME
++                },
++            ),
++            #[cfg(target_os = "linux")]
++            LiveImagePixels::Dmabuf(dmabuf) => return Ok(self.take_dmabuf(shared, frame, dmabuf)?),
++            #[cfg(target_family = "wasm")]
++            LiveImagePixels::WebSource(_) => (
++                wgpu::TextureFormat::Rgba8Unorm,
++                // The browser draws into it.
++                wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::RENDER_ATTACHMENT,
++                Colors::SAME,
++            ),
++            #[allow(unreachable_patterns)]
++            _ => return Err(Refused::Kind),
++        };
++        let extent = wgpu::Extent3d {
++            width,
++            height,
++            depth_or_array_layers: 1,
++        };
++        let usage = usage | wgpu::TextureUsages::TEXTURE_BINDING;
++        let fits = |taken: &Taken| {
++            let written = taken.written.as_ref();
++            written.is_some_and(|texture| {
++                texture.size() == extent && texture.format() == format && texture.usage() == usage
++            })
++        };
++        #[cfg_attr(not(target_family = "wasm"), allow(unused_mut))]
++        let mut taken = match last.filter(fits) {
++            Some(last) => Taken { colors, ..last },
++            None => {
++                let descriptor = texture_descriptor((width, height), format, usage);
++                let texture = shared.device.create_texture(&descriptor);
++                Taken {
++                    group: self.texture_group(shared.device, &texture, None),
++                    written: Some(texture),
++                    colors,
++                    planes: 1,
++                    #[cfg(target_os = "linux")]
++                    _in_use: None,
++                    #[cfg(target_family = "wasm")]
++                    readable: Default::default(),
++                }
++            }
++        };
++        if let (Some(texture), Some((rows, bytes_per_row))) = (&taken.written, frame.rows()) {
++            let layout = wgpu::TexelCopyBufferLayout {
++                offset: 0,
++                bytes_per_row: Some(bytes_per_row),
++                rows_per_image: None,
++            };
++            let texture = texture.as_image_copy();
++            shared.queue.write_texture(texture, rows, layout, extent);
++        }
++        #[cfg(target_family = "wasm")]
++        if let (Some(texture), LiveImagePixels::WebSource(source)) =
++            (&taken.written, frame.pixels())
++        {
++            web::copy(shared.queue, source, texture, &mut taken.readable)?;
++        }
++        Ok(taken)
++    }
++
++    /// The bind group of a picture in `texture`, with its chroma in `chroma` for one of two planes.
++    fn texture_group(
++        &self,
++        device: &wgpu::Device,
++        texture: &wgpu::Texture,
++        chroma: Option<&wgpu::Texture>,
++    ) -> wgpu::BindGroup {
++        let view = |texture: &wgpu::Texture| texture.create_view(&Default::default());
++        let chroma = chroma.map(view);
++        device.create_bind_group(&wgpu::BindGroupDescriptor {
++            label: Some("live_image_texture"),
++            layout: &self.texture_layout,
++            entries: &[
++                wgpu::BindGroupEntry {
++                    binding: 0,
++                    resource: wgpu::BindingResource::TextureView(&view(texture)),
++                },
++                wgpu::BindGroupEntry {
++                    binding: 1,
++                    resource: wgpu::BindingResource::TextureView(
++                        chroma.as_ref().unwrap_or(&self.no_chroma),
++                    ),
++                },
++                wgpu::BindGroupEntry {
++                    binding: 2,
++                    resource: wgpu::BindingResource::Sampler(&self.sampler),
++                },
++            ],
++        })
++    }
++}
++
++impl Uniforms {
++    fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, stride: u64, slots: u64) -> Self {
++        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
++            label: Some("live_image_params"),
++            size: stride * slots,
++            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
++            mapped_at_creation: false,
++        });
++        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
++            label: Some("live_image_params"),
++            layout,
++            entries: &[wgpu::BindGroupEntry {
++                binding: 2,
++                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
++                    buffer: &buffer,
++                    offset: 0,
++                    size: NonZeroU64::new(size_of::<Params>() as u64),
++                }),
++            }],
++        });
++        Self {
++            buffer,
++            group,
++            stride,
++            slots,
++        }
++    }
++}
++
++fn texture_descriptor(
++    (width, height): (u32, u32),
++    format: wgpu::TextureFormat,
++    usage: wgpu::TextureUsages,
++) -> wgpu::TextureDescriptor<'static> {
++    wgpu::TextureDescriptor {
++        label: Some("live_image"),
++        size: wgpu::Extent3d {
++            width,
++            height,
++            depth_or_array_layers: 1,
++        },
++        mip_level_count: 1,
++        sample_count: 1,
++        dimension: wgpu::TextureDimension::D2,
++        format,
++        usage,
++        view_formats: &[],
++    }
++}
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs
+new file mode 100644
+index 0000000..74e1b24
+--- /dev/null
++++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs
+@@ -0,0 +1,393 @@
++//! Dmabufs as live image textures (patch 0214): each plane is a texture of its own, as Chromium and GStreamer import
++//! NV12 (an R8 and a GR88 image). `import_plane` is adapted from wgpu-hal 30.0.2, `src/vulkan/device.rs` (Copyright (c)
++//! The gfx-rs developers, MIT OR Apache-2.0, used under Apache-2.0; third_party/wgpu/PORTED.md).
++
++use super::{Colors, Resources, Shared, Taken};
++use ash::{khr::external_memory_fd, vk};
++use gpui::{LiveImageDmabuf, LiveImageDmabufPlane, LiveImageFrame, LiveImageYuvColors};
++use std::{
++    fs::File,
++    io::{Seek, SeekFrom},
++    mem::ManuallyDrop,
++    os::fd::{AsRawFd, IntoRawFd},
++    sync::Arc,
++};
++
++/// `DRM_FORMAT_MOD_INVALID`: the layout is the driver's own secret.
++const MODIFIER_INVALID: u64 = 0x00ff_ffff_ffff_ffff;
++
++/// Why a dmabuf can't be drawn.
++#[derive(Clone, Debug, PartialEq, thiserror::Error)]
++pub(super) enum Refused {
++    #[error(
++        "no dmabuf import on this renderer: it takes Vulkan with VK_EXT_image_drm_format_modifier"
++    )]
++    NoImport,
++    #[error("a dmabuf of format {0}, which this renderer doesn't know")]
++    Format(String),
++    #[error("a dmabuf of format {0} with {1} planes")]
++    Planes(String, usize),
++    #[error("a dmabuf without a format modifier")]
++    Modifier,
++    #[error("the GPU can't import a dmabuf of format {format}, modifier {modifier:#x}: {error}")]
++    Import {
++        format: String,
++        modifier: u64,
++        error: String,
++    },
++}
++
++/// How a DRM format is drawn. One row per format.
++struct Format {
++    fourcc: &'static [u8; 4],
++    /// The texture format of each plane. A second plane is chroma, at half the size.
++    planes: &'static [(wgpu::TextureFormat, vk::Format)],
++    opaque: bool,
++}
++
++const FORMATS: [Format; 8] = {
++    use vk::Format as Vk;
++    use wgpu::TextureFormat as Wgpu;
++    const BGRA: (Wgpu, Vk) = (Wgpu::Bgra8Unorm, Vk::B8G8R8A8_UNORM);
++    const RGBA: (Wgpu, Vk) = (Wgpu::Rgba8Unorm, Vk::R8G8B8A8_UNORM);
++    const RGB10: (Wgpu, Vk) = (Wgpu::Rgb10a2Unorm, Vk::A2B10G10R10_UNORM_PACK32);
++    const R8: (Wgpu, Vk) = (Wgpu::R8Unorm, Vk::R8_UNORM);
++    const RG8: (Wgpu, Vk) = (Wgpu::Rg8Unorm, Vk::R8G8_UNORM);
++    const R16: (Wgpu, Vk) = (Wgpu::R16Unorm, Vk::R16_UNORM);
++    const RG16: (Wgpu, Vk) = (Wgpu::Rg16Unorm, Vk::R16G16_UNORM);
++    const fn format(
++        fourcc: &'static [u8; 4],
++        planes: &'static [(wgpu::TextureFormat, vk::Format)],
++        opaque: bool,
++    ) -> Format {
++        Format {
++            fourcc,
++            planes,
++            opaque,
++        }
++    }
++    [
++        format(b"AR24", &[BGRA], false),
++        format(b"XR24", &[BGRA], true),
++        format(b"AB24", &[RGBA], false),
++        format(b"XB24", &[RGBA], true),
++        format(b"AB30", &[RGB10], false),
++        format(b"XB30", &[RGB10], true),
++        format(b"NV12", &[R8, RG8], true),
++        format(b"P010", &[R16, RG16], true),
++    ]
++};
++
++impl Resources {
++    /// Draws from `dmabuf` itself: nothing is copied, and `frame` keeps it until the GPU has read it.
++    pub(super) fn take_dmabuf(
++        &self,
++        shared: &Shared<'_>,
++        frame: &Arc<LiveImageFrame>,
++        dmabuf: &LiveImageDmabuf,
++    ) -> Result<Taken, Refused> {
++        let fourcc = dmabuf.fourcc.to_le_bytes();
++        let name = || String::from_utf8_lossy(&fourcc).into_owned();
++        let format = (FORMATS.iter().find(|format| *format.fourcc == fourcc))
++            .ok_or_else(|| Refused::Format(name()))?;
++        if dmabuf.planes.len() != format.planes.len() {
++            return Err(Refused::Planes(name(), dmabuf.planes.len()));
++        }
++        if dmabuf.modifier == MODIFIER_INVALID {
++            return Err(Refused::Modifier);
++        }
++        let planes = (0..format.planes.len())
++            .map(|plane| import(shared, dmabuf, plane, format.planes[plane], &name))
++            .collect::<Result<Vec<_>, _>>()?;
++        let [luma, chroma @ ..] = planes.as_slice() else {
++            return Err(Refused::Planes(name(), 0));
++        };
++        Ok(Taken {
++            written: None,
++            group: self.texture_group(shared.device, luma, chroma.first()),
++            colors: Colors {
++                min_alpha: if format.opaque { 1. } else { 0. },
++                ..match chroma {
++                    [] => Colors::SAME,
++                    _ => Colors {
++                        rgb: rgb_from_yuv(dmabuf.yuv),
++                        ..Colors::SAME
++                    },
++                }
++            },
++            planes: planes.len() as u32,
++            _in_use: Some(InUse {
++                frame: ManuallyDrop::new(frame.clone()),
++                queue: shared.queue.clone(),
++            }),
++        })
++    }
++}
++
++fn import(
++    shared: &Shared<'_>,
++    dmabuf: &LiveImageDmabuf,
++    plane: usize,
++    format: (wgpu::TextureFormat, vk::Format),
++    name: &dyn Fn() -> String,
++) -> Result<wgpu::Texture, Refused> {
++    let device = shared.device;
++    let needed = wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | format.0.required_features();
++    if !device.features().contains(needed) {
++        return Err(Refused::NoImport);
++    }
++    let (width, height) = (dmabuf.size.width.0 as u32, dmabuf.size.height.0 as u32);
++    let size = match plane {
++        0 => (width, height),
++        _ => (width.div_ceil(2), height.div_ceil(2)),
++    };
++    // SAFETY: the device is not destroyed through the guard.
++    let hal = unsafe { device.as_hal::<wgpu::hal::api::Vulkan>() }.ok_or(Refused::NoImport)?;
++    let failed = |error: String| Refused::Import {
++        format: name(),
++        modifier: dmabuf.modifier,
++        error,
++    };
++    let plane = &dmabuf.planes[plane];
++    let file = File::from((plane.fd.try_clone()).map_err(|error| failed(error.to_string()))?);
++    // SAFETY: the device has the features; `file` is a dmabuf whose maker says that the size, the modifier, the stride
++    // and the offset are its own.
++    let (image, memory) =
++        unsafe { import_plane(&hal, file, size, format.1, dmabuf.modifier, plane) }
++            .map_err(|error| failed(error.to_string()))?;
++    let descriptor =
++        super::texture_descriptor(size, format.0, wgpu::TextureUsages::TEXTURE_BINDING);
++    // SAFETY: the image was made just now by this descriptor and is bound to this memory; wgpu-hal owns both from here.
++    let texture = unsafe {
++        hal.texture_from_raw(
++            image,
++            &wgpu::hal::TextureDescriptor {
++                label: descriptor.label,
++                size: descriptor.size,
++                mip_level_count: descriptor.mip_level_count,
++                sample_count: descriptor.sample_count,
++                dimension: descriptor.dimension,
++                format: descriptor.format,
++                usage: wgpu::wgt::TextureUses::RESOURCE,
++                memory_flags: wgpu::hal::MemoryFlags::empty(),
++                view_formats: Vec::new(),
++            },
++            None,
++            wgpu::hal::vulkan::TextureMemory::Dedicated(memory),
++        )
++    };
++    drop(hal);
++    // SAFETY: the texture was made just now, on this device, by this descriptor, and holds its maker's pixels. It starts
++    // in the state it is read in: a barrier from "uninitialised" could throw those pixels away.
++    Ok(unsafe {
++        device.create_texture_from_hal::<wgpu::hal::api::Vulkan>(
++            texture,
++            &descriptor,
++            wgpu::wgt::TextureUses::RESOURCE,
++        )
++    })
++}
++
++/// Why Vulkan took no dmabuf.
++#[derive(Debug, thiserror::Error)]
++enum ImportError {
++    #[error(transparent)]
++    Vulkan(#[from] vk::Result),
++    #[error(transparent)]
++    Io(#[from] std::io::Error),
++    #[error("not a layout this GPU samples from one plane")]
++    Modifier,
++    #[error("no memory type fits")]
++    MemoryType,
++}
++
++/// Whether the GPU samples images of `format` laid out by `modifier`, which have one plane. A driver may take any other and
++/// read nonsense: it is ours to ask. A compressed layout has a second plane, which a decoder's dmabuf then names.
++fn samples(hal: &wgpu::hal::vulkan::Device, format: vk::Format, modifier: u64) -> bool {
++    let instance = hal.shared_instance().raw_instance();
++    let query = |list: &mut vk::DrmFormatModifierPropertiesListEXT| {
++        let mut properties = vk::FormatProperties2::default().push_next(list);
++        // SAFETY: the physical device is the live device's own, and has the extension the list is of.
++        unsafe {
++            instance.get_physical_device_format_properties2(
++                hal.raw_physical_device(),
++                format,
++                &mut properties,
++            );
++        }
++    };
++    let mut count = vk::DrmFormatModifierPropertiesListEXT::default();
++    query(&mut count);
++    let mut known = vec![
++        vk::DrmFormatModifierPropertiesEXT::default();
++        count.drm_format_modifier_count as usize
++    ];
++    query(
++        &mut vk::DrmFormatModifierPropertiesListEXT::default()
++            .drm_format_modifier_properties(&mut known),
++    );
++    known.iter().any(|known| {
++        known.drm_format_modifier == modifier
++            && known.drm_format_modifier_plane_count == 1
++            && (known.drm_format_modifier_tiling_features)
++                .contains(vk::FormatFeatureFlags::SAMPLED_IMAGE)
++    })
++}
++
++/// `texture_from_dmabuf_fd` and `import_dmabuf_memory` of wgpu-hal's Vulkan backend, but for a plane that starts at an
++/// offset, as NV12's second does: the memory is the whole buffer, bound at that offset. wgpu-hal has the offset in the
++/// image's layout and imports the image's size, and NVIDIA's driver (620.73) then reads another place.
++///
++/// # Safety
++///
++/// The device has `VULKAN_EXTERNAL_MEMORY_DMA_BUF`, and `file` is a dmabuf with a plane of this size, format, modifier
++/// and layout. The caller owns the image and its memory.
++unsafe fn import_plane(
++    hal: &wgpu::hal::vulkan::Device,
++    mut file: File,
++    size: (u32, u32),
++    format: vk::Format,
++    modifier: u64,
++    plane: &LiveImageDmabufPlane,
++) -> Result<(vk::Image, vk::DeviceMemory), ImportError> {
++    if !samples(hal, format, modifier) {
++        return Err(ImportError::Modifier);
++    }
++    let device = hal.raw_device();
++    let buffer_size = file.seek(SeekFrom::End(0))?;
++    let create = |offset: u32| {
++        let layout = [vk::SubresourceLayout::default()
++            .offset(offset.into())
++            .row_pitch(plane.stride.into())];
++        let mut modifier = vk::ImageDrmFormatModifierExplicitCreateInfoEXT::default()
++            .drm_format_modifier(modifier)
++            .plane_layouts(&layout);
++        let mut external = vk::ExternalMemoryImageCreateInfo::default()
++            .handle_types(vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT);
++        let info = vk::ImageCreateInfo::default()
++            .image_type(vk::ImageType::TYPE_2D)
++            .format(format)
++            .extent(vk::Extent3D {
++                width: size.0,
++                height: size.1,
++                depth: 1,
++            })
++            .mip_levels(1)
++            .array_layers(1)
++            .samples(vk::SampleCountFlags::TYPE_1)
++            .tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT)
++            .usage(vk::ImageUsageFlags::SAMPLED)
++            .push_next(&mut external)
++            .push_next(&mut modifier);
++        // SAFETY: a live device with the extensions these structures need, as the caller says.
++        unsafe { device.create_image(&info, None) }
++    };
++    let needs = |image| {
++        let mut dedicated = vk::MemoryDedicatedRequirements::default();
++        let mut needs = vk::MemoryRequirements2::default().push_next(&mut dedicated);
++        let info = vk::ImageMemoryRequirementsInfo2::default().image(image);
++        // SAFETY: the image is this device's own.
++        unsafe { device.get_image_memory_requirements2(&info, &mut needs) };
++        let needs = needs.memory_requirements;
++        (needs, dedicated.requires_dedicated_allocation == vk::TRUE)
++    };
++
++    let mut image = create(0)?;
++    let (mut requirements, alone) = needs(image);
++    // Memory that is one image's alone is bound at its start: there the offset has to be the layout's.
++    if alone && plane.offset > 0 {
++        // SAFETY: the image is new, and nothing uses it.
++        unsafe { device.destroy_image(image, None) };
++        image = create(plane.offset)?;
++        (requirements, _) = needs(image);
++    }
++    let (memory_size, bound_at) = match alone {
++        true => (requirements.size, 0),
++        false => (buffer_size, plane.offset.into()),
++    };
++
++    let bound = (|| {
++        let handle_type = vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT;
++        let mut properties = vk::MemoryFdPropertiesKHR::default();
++        let external =
++            external_memory_fd::Device::new(hal.shared_instance().raw_instance(), device);
++        // SAFETY: `file` is an open dmabuf.
++        unsafe {
++            external.get_memory_fd_properties(handle_type, file.as_raw_fd(), &mut properties)
++        }?;
++        let types = requirements.memory_type_bits & properties.memory_type_bits;
++        if types == 0 {
++            return Err(ImportError::MemoryType);
++        }
++        let mut dedicated = vk::MemoryDedicatedAllocateInfo::default();
++        if alone {
++            dedicated = dedicated.image(image);
++        }
++        let mut import = vk::ImportMemoryFdInfoKHR::default()
++            .handle_type(handle_type)
++            .fd(file.as_raw_fd());
++        let allocation = vk::MemoryAllocateInfo::default()
++            .allocation_size(memory_size)
++            .memory_type_index(types.trailing_zeros())
++            .push_next(&mut import)
++            .push_next(&mut dedicated);
++        // SAFETY: `file` is an open dmabuf, and its descriptor is the memory's once this succeeds.
++        let memory = unsafe { device.allocate_memory(&allocation, None) }?;
++        let _ = file.into_raw_fd();
++        // SAFETY: both are new and this device's own.
++        unsafe { device.bind_image_memory(image, memory, bound_at) }.map_err(|error| {
++            // SAFETY: nothing is bound to it.
++            unsafe { device.free_memory(memory, None) };
++            error
++        })?;
++        Ok(memory)
++    })();
++    match bound {
++        Ok(memory) => Ok((image, memory)),
++        Err(error) => {
++            // SAFETY: the image is new, and nothing uses it.
++            unsafe { device.destroy_image(image, None) };
++            Err(error)
++        }
++    }
++}
++
++/// Red, green and blue from (luma, blue difference, red difference, 1), as each matrix (Kr, Kb) and range has them.
++fn rgb_from_yuv(colors: LiveImageYuvColors) -> [[f32; 4]; 3] {
++    let (kr, kb, limited) = match colors {
++        LiveImageYuvColors::Bt601Limited => (0.299, 0.114, true),
++        LiveImageYuvColors::Bt601Full => (0.299, 0.114, false),
++        LiveImageYuvColors::Bt709Limited => (0.2126, 0.0722, true),
++        LiveImageYuvColors::Bt709Full => (0.2126, 0.0722, false),
++        LiveImageYuvColors::Bt2020Limited => (0.2627, 0.0593, true),
++    };
++    let kg = 1. - kr - kb;
++    // (scale of luma, its black, scale of chroma)
++    let (luma, black, chroma) = match limited {
++        true => (255. / 219., 16. / 255., 255. / 224.),
++        false => (1., 0., 1.),
++    };
++    let row = |from_blue: f32, from_red: f32| {
++        let (u, v) = (from_blue * chroma, from_red * chroma);
++        [luma, u, v, -luma * black - (u + v) * (128. / 255.)]
++    };
++    [
++        row(0., 2. * (1. - kr)),
++        row(-2. * kb * (1. - kb) / kg, -2. * kr * (1. - kr) / kg),
++        row(2. * (1. - kb), 0.),
++    ]
++}
++
++/// Keeps a frame until the GPU is done with what it was submitted: dropped, it waits for the work submitted by then.
++pub(super) struct InUse {
++    frame: ManuallyDrop<Arc<LiveImageFrame>>,
++    queue: wgpu::Queue,
++}
++
++impl Drop for InUse {
++    fn drop(&mut self) {
++        // SAFETY: `frame` is taken here only, and not used after.
++        let frame = unsafe { ManuallyDrop::take(&mut self.frame) };
++        self.queue.on_submitted_work_done(move || drop(frame));
++    }
++}
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/live_image/web.rs b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/web.rs
+new file mode 100644
+index 0000000..28ff3f9
+--- /dev/null
++++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/web.rs
+@@ -0,0 +1,104 @@
++//! Browser elements as live image frames (patch 0214): the browser copies what a `<video>`, a `<canvas>` or a bitmap
++//! shows into the picture's texture, on the GPU where it can.
++
++use gpui::{LiveImageWebPicture, LiveImageWebSource};
++use wasm_bindgen::{JsCast as _, JsValue};
++use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, HtmlMediaElement};
++
++/// Why a browser element can't be drawn.
++#[derive(Clone, Debug, PartialEq, thiserror::Error)]
++pub(super) enum Refused {
++    #[error("a browser element of another thread")]
++    Thread,
++    #[error(
++        "the browser lets no page read a picture from another origin: serve it with CORS and set crossOrigin"
++    )]
++    OtherOrigin,
++}
++
++/// The element that was last found readable, and the address a video had then. wgpu panics on an element the page may
++/// not read, so each is tried with a 2D canvas first, which says so in an error.
++#[derive(Default)]
++pub(super) struct Readable(Option<(JsValue, String)>);
++
++/// Copies what `source` shows into `texture`, which has its size. An element with nothing to show yet, or whose size
++/// changed since the frame was made, leaves the texture as it is.
++pub(super) fn copy(
++    queue: &wgpu::Queue,
++    source: &LiveImageWebSource,
++    texture: &wgpu::Texture,
++    readable: &mut Readable,
++) -> Result<(), Refused> {
++    let picture = source.picture().ok_or(Refused::Thread)?;
++    let (object, address, external): (&JsValue, _, _) = match picture {
++        LiveImageWebPicture::Video(video) => {
++            if video.ready_state() < HtmlMediaElement::HAVE_CURRENT_DATA {
++                return Ok(());
++            }
++            let external = wgpu::ExternalImageSource::HTMLVideoElement(video.clone());
++            (video.as_ref(), video.current_src(), external)
++        }
++        LiveImageWebPicture::Canvas(canvas) => {
++            let external = wgpu::ExternalImageSource::HTMLCanvasElement(canvas.clone());
++            (canvas.as_ref(), String::new(), external)
++        }
++        LiveImageWebPicture::Bitmap(bitmap) => {
++            let external = wgpu::ExternalImageSource::ImageBitmap(bitmap.clone());
++            (bitmap.as_ref(), String::new(), external)
++        }
++    };
++    if (external.width(), external.height()) != (texture.width(), texture.height()) {
++        return Ok(());
++    }
++    let known = (readable.0.as_ref()).is_some_and(|(known, at)| known == object && *at == address);
++    if !known {
++        if !can_read(picture) {
++            return Err(Refused::OtherOrigin);
++        }
++        readable.0 = Some((object.clone(), address));
++    }
++    queue.copy_external_image_to_texture(
++        &wgpu::CopyExternalImageSourceInfo {
++            source: external,
++            origin: wgpu::Origin2d::ZERO,
++            flip_y: false,
++        },
++        wgpu::CopyExternalImageDestInfo {
++            texture,
++            mip_level: 0,
++            origin: wgpu::Origin3d::ZERO,
++            aspect: wgpu::TextureAspect::All,
++            color_space: wgpu::PredefinedColorSpace::Srgb,
++            premultiplied_alpha: true,
++        },
++        texture.size(),
++    );
++    Ok(())
++}
++
++/// Whether the page may read `picture`: a 2D canvas it was drawn on gives a pixel back.
++fn can_read(picture: &LiveImageWebPicture) -> bool {
++    let read = || -> Result<(), JsValue> {
++        let document = web_sys::window().and_then(|window| window.document());
++        let document = document.ok_or(JsValue::NULL)?;
++        let canvas = document.create_element("canvas")?;
++        let canvas: HtmlCanvasElement = canvas.unchecked_into();
++        canvas.set_width(1);
++        canvas.set_height(1);
++        let context = canvas.get_context("2d")?.ok_or(JsValue::NULL)?;
++        let context: CanvasRenderingContext2d = context.unchecked_into();
++        match picture {
++            LiveImageWebPicture::Video(video) => {
++                context.draw_image_with_html_video_element(video, 0., 0.)
++            }
++            LiveImageWebPicture::Canvas(canvas) => {
++                context.draw_image_with_html_canvas_element(canvas, 0., 0.)
++            }
++            LiveImageWebPicture::Bitmap(bitmap) => {
++                context.draw_image_with_image_bitmap(bitmap, 0., 0.)
++            }
++        }?;
++        context.get_image_data(0., 0., 1., 1.).map(drop)
++    };
++    read().is_ok()
++}
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/tests/native_view_hole.rs b/gpui_renderer_wgpu/src/wgpu_renderer/tests/native_view_hole.rs
+index 70b89fb..c4471da 100644
+--- a/gpui_renderer_wgpu/src/wgpu_renderer/tests/native_view_hole.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer/tests/native_view_hole.rs
+@@ -59,6 +59,7 @@ fn native_view_hole_is_cut_in_paint_order() -> anyhow::Result<()> {
+             content_mask: ContentMask { bounds: clip },
+             background: Hsla::default(),
+             style: Default::default(),
++            picture: None,
+         });
+         scene.insert_primitive(solid_quad(16.0, 0.0, 8.0, 32.0, gpui::blue()));
+         scene.native_views_attached = true;
+@@ -185,6 +186,7 @@ fn holes_clamp_small_views_to_zero_size() {
+             },
+             background: gpui::Hsla::transparent_black(),
+             style: Default::default(),
++            picture: None,
+         };
+         let got = holes(&[view], gpui::ScaledPixels(inset));
+         assert_eq!(got[0].bounds.size, Size { width: ew.into(), height: eh.into() }, "{name}");

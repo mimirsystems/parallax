@@ -38,6 +38,7 @@ The same names everywhere: `--name [value]` on the desktop, intent extras on And
 | `clipped` | the moving slot in a container scrolled by half its height, in a see-through window |
 | `resize` | Wayland: the page switches its buffer size every 45 frames, each switch trailed by two old-size frames |
 | `stack` | Android: two overlapping tiles in place of the WebView (the one attached first is painted last) |
+| `glass` | Wayland: glass over the view and over two live images ([live-images.md](live-images.md)); `glass still`: those get one frame |
 | `graft` | the first view's accessibility is a grafted page ([below](#accessibility)) |
 | `no-view`, `fps N`, `seconds N` | the window without views (a cost baseline); Wayland's page rate; quit after N seconds |
 
@@ -79,5 +80,5 @@ AT-SPI reads it on Wayland (a11y-checks.sh `native-view-graft`), uiautomator on 
 WebView2's loader and bindings are credited in the example's [README.md](../examples/native-view/README.md).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
