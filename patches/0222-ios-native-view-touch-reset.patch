@@ -1,0 +1,31 @@
+iOS: a native view's touch recognizer starts each sequence from no fingers.
+
+What (gpui_platform_ios): `ForwardingGestureRecognizer` overrides `reset`, where UIKit says a sequence is over, and lets
+go of its count of fingers. The count came from begins and ends alone, so one end UIKit did not tell left it above zero
+and the recognizer never finished again.
+
+Why a patch: the recognizer is the backend's own.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs b/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
+index 0790455..1d8ced6 100644
+--- a/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
++++ b/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
+@@ -171,6 +171,16 @@ define_class!(
+             self.forward(touches, TouchPhase::Cancelled);
+             self.conclude(touches);
+         }
++
++        // UIKit calls it once a touch sequence is over, also one whose end it never told: the next starts from none.
++        #[unsafe(method(reset))]
++        fn reset(&self) {
++            // SAFETY: the superclass's own method, with no arguments.
++            let _: () = unsafe { msg_send![super(self), reset] };
++            let Forwarding { delaying, current_touch_pointers_count, .. } = self.ivars();
++            current_touch_pointers_count.set(0);
++            delaying.ivars().borrow_mut().clear();
++        }
+     }
+ 
+     unsafe impl UIGestureRecognizerDelegate for ForwardingGestureRecognizer {

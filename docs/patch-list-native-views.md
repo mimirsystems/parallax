@@ -34,6 +34,7 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0213](../patches/0213-gestures-for-every-finger.patch) | `Window::current_touch_id`: which finger an event, or a gesture made from one, comes from ([pointer-source.md](pointer-source.md#which-finger-patch-0213)) |
 | [0220](../patches/0220-web-lost-touch-ends.patch) | Web: a finger whose end never came is cancelled by the next start; every finger can tap a text field ([native-view-web-input.md](native-view-web-input.md)) |
 | [0221](../patches/0221-macos-touches-on-several-views.patch) | macOS: fingers on the page and on several native views are gestures of their own ([desktop-touch-macos.md](desktop-touch-macos.md)) |
+| [0222](../patches/0222-ios-native-view-touch-reset.patch) | iOS: a native view's touch recognizer counts each sequence from no fingers ([native-view-ios.md](native-view-ios.md)) |
 
 ---
 *Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
