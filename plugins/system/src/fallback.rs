@@ -90,6 +90,8 @@ pub(crate) fn choice(
     };
     let cancel = buttons.iter().position(|b| b.role == ButtonRole::Cancel);
     let dismissible = look == Look::Sheet || cancel.is_some();
+    // An alert with no button of its own has the dialog's OK.
+    let dialogs_ok = buttons.is_empty();
     let buttons: Rc<[AlertButton]> = buttons.into();
     let answer: Answer1<Option<usize>> = Rc::new(answer);
     Modals::open(window, cx, move |dialog: Dialog, _, _| {
@@ -119,8 +121,8 @@ pub(crate) fn choice(
         let dialog = dialog
             .accessibility_id(id)
             .close_on_escape(dismissible)
-            // Only the buttons answer Enter: a focused button clicks.
-            .on_ok(|_, _| false)
+            // Else only the buttons answer Enter: a focused button clicks.
+            .on_ok(move |_, _| dialogs_ok)
             .on_cancel(move |_, _| dismissible)
             .on_close(move |_, window, cx| on_close(cancel, window, cx));
         match look {

@@ -260,8 +260,7 @@ fn backdrop_is_not_closable_by_default(cx: &mut TestAppContext) {
     assert_eq!(*events.borrow(), [CloseReason::Cancel]);
 }
 
-/// An alert with no footer gets a default OK, so a pointer alone can close it (Escape/Enter are not reachable on
-/// touch).
+/// An alert with nothing to press gets an OK, so a pointer alone can answer it, as Enter does.
 #[gpui::test]
 fn a_footerless_alert_closes_by_pointer(cx: &mut TestAppContext) {
     let (cx, _, events) = harness(cx, |dialog, events| {
@@ -274,13 +273,13 @@ fn a_footerless_alert_closes_by_pointer(cx: &mut TestAppContext) {
     cx.simulate_a11y_activation();
     open(cx);
     let ok = cx
-        .debug_bounds("dialog-alert-ok-0")
+        .debug_bounds("dialog-ok-0")
         .expect("the default OK")
         .center();
     cx.simulate_click(ok, Modifiers::default());
     settle(cx);
     assert!(!shown(cx), "OK closes the alert");
-    assert_eq!(*events.borrow(), [CloseReason::Cancel]);
+    assert_eq!(*events.borrow(), [CloseReason::Confirm]);
 }
 
 /// WAI-ARIA dialog (modal): focus moves to the first control, Tab and Shift-Tab stay inside, closing gives focus

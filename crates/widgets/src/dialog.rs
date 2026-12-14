@@ -72,6 +72,8 @@ const CONTEXT: &str = "Dialog";
 
 /// The close button's accessible name.
 const CLOSE_LABEL: &str = "Close";
+/// The button of an alert that brings none of its own. One in the app's language is its `footer`.
+const OK_LABEL: &str = "OK";
 /// The bottom sheet grabber's accessible name (UIKit's).
 const GRABBER_LABEL: &str = "Sheet grabber";
 
@@ -357,7 +359,8 @@ impl Dialog {
     }
 
     /// An alert dialog: `Role::AlertDialog`; neither the scrim nor a drag closes it, and it has no close button
-    /// (each can be turned back on).
+    /// (each can be turned back on). With no footer and no content of its own to press it gets an OK button, which
+    /// answers like Enter (`CloseReason::Confirm`, through `on_ok`).
     pub fn alert(mut self) -> Self {
         self.kind = DialogKind::Alert;
         self
@@ -1900,6 +1903,13 @@ impl LayerView {
             dialog.close_on_scrim_press.unwrap_or(row.scrim_closes) && answers && modal;
         let close_button = dialog.close_button.unwrap_or(row.close_button);
         let drag_closes = bottom && dialog.drag_to_close.unwrap_or(row.drag_closes);
+        // An alert that a pointer has no way out of gets an OK, which answers as Enter does.
+        let needs_ok = dialog.kind == DialogKind::Alert
+            && dialog.footer.is_empty()
+            && children.is_empty()
+            && !close_button
+            && !drag_closes
+            && !dialog.close_on_scrim_press.unwrap_or(row.scrim_closes);
         let draggable = bottom && (drag_closes || snaps.len() > 1);
         let grabber = bottom && dialog.grabber.unwrap_or(draggable);
         let (on_ok, on_cancel, on_close) = (dialog.on_ok, dialog.on_cancel, dialog.on_close);
@@ -2135,16 +2145,18 @@ impl LayerView {
                         sizes.content = height
                     })),
             );
-        // An alert has no close button and its scrim does not close it; with no footer a pointer user is trapped, so
-        // give it a default OK (Escape/Enter are not reachable on touch).
-        if dialog.kind == DialogKind::Alert && dialog.footer.is_empty() {
-            let close_with = close_with.clone();
+        if needs_ok {
             dialog.footer.push(
-                Button::new(("dialog-alert-ok", id))
-                    .debug_selector(move || format!("dialog-alert-ok-{id}"))
-                    .accessibility_label("OK")
-                    .child("OK")
-                    .on_click(move |_, window, cx| close_with(CloseReason::Cancel, window, cx))
+                Button::new(("dialog-ok", id))
+                    .debug_selector(move || format!("dialog-ok-{id}"))
+                    .when_some(dialog.accessibility_id.clone(), |this, dialog_id| {
+                        this.accessibility_id(SharedString::from(format!("{dialog_id}-ok")))
+                    })
+                    .accessibility_label(OK_LABEL)
+                    .child(OK_LABEL)
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(Confirm { secondary: false }), cx)
+                    })
                     .into_any_element(),
             );
         }

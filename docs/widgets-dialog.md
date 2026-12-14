@@ -32,7 +32,7 @@ Builders: `.sheet(Placement)` (`Left`/`Right` are start/end), `.width(px)` (cent
 | Opening | Focus moves to the first control after the first frame; the close button is last in Tab order |
 | Tab / Shift-Tab | Cycle inside the newest modal dialog (a focus trap) |
 | Escape, close button, `Cancel` | `on_cancel` decides, then `CloseReason::Cancel` |
-| Enter, `Confirm` | `on_ok` decides, then `Confirm` |
+| Enter, `Confirm`, the OK button of an alert with no footer and no content | `on_ok` decides, then `Confirm` |
 | Scrim press | `ScrimPress` if `close_on_scrim_press` (a dialog's default; an alert's is off). The scrim takes every press, wheel and hover: nothing behind scrolls or reacts |
 | Android back or predictive back, iOS edge swipe, browser back, Back key, mouse back | `on_cancel` decides, then `Back` (Flutter's `ModalRoute`): the top dialog claims back before a navigator and calls `set_framework_handles_back(true)` while open ([android-predictive-back.md](android-predictive-back.md)) |
 | A second Enter or click while it closes | Nothing: a closing dialog never answers again, and a shield takes presses during its exit |

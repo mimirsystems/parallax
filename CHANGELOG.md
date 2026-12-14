@@ -23,8 +23,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   one of its rows; the generic overlay's screen and hint use its own frame; the elastic virtual list takes finger
   drags and a scaled scrollbar thumb keeps its minimum; catching a fling stops it and a fast swipe flick does not
   overshoot; a carousel whose pages shrink returns to a shown page; an empty list steps safely and a shrinking one
-  clamps its selection; a footerless alert gets a default OK, so a pointer alone can close it; the time dial takes
-  finger drags.
+  clamps its selection; an alert with no footer, content or other way out for a pointer gets an OK button,
+  which answers like Enter (`on_ok`); the time dial takes finger drags.
 - `parallax-motion`: a zero-width `Interval` is a step at its point instead of NaN (and a debug panic);
   `springify().damping_ratio(..)` takes Reanimated's 550 ms duration form, and a layout move's
   `.springify().duration(..)` is respected; a run latches its reduce-motion reaction on its first frame, so changing
