@@ -68,8 +68,9 @@ final class ParallaxSurfaceView extends SurfaceView implements SurfaceHolder.Cal
 
   static native void nativeSurfaceDestroyed(int activity);
 
-  // Every vsync: GPUI draws if anything changed.
-  static native void nativeFrame(int activity);
+  // Every vsync: GPUI draws if anything changed. Returns whether the loop posts the next vsync:
+  // false parks Choreographer until a wake (input, insets, surface events, GPUI's frame demand).
+  static native boolean nativeFrame(int activity);
 
   // GPUI's pending calls to the platform, or null when there are none: a JSON object of Flutter
   // channel name → that channel's calls, each {"method", "args"} in Flutter's encoding, in order.

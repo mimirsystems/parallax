@@ -67,7 +67,7 @@ fn natives() -> [NativeMethod; 34] {
             "(I)V",
             surface_destroyed as *mut c_void,
         ),
-        row("nativeFrame", "(I)V", frame as *mut c_void),
+        row("nativeFrame", "(I)Z", frame as *mut c_void),
         row("nativeColorScheme", "(IZ)V", color_scheme as *mut c_void),
         row(
             "nativeLayoutDirection",
@@ -729,10 +729,13 @@ extern "system" fn text_scale_factor(_env: JNIEnv, _class: JClass, font_scale: j
     }
 }
 
-/// Every vsync: GPUI draws if anything changed. Java then asks for GPUI's framework calls ([`framework_calls`]) and
-/// runs them after this returns, outside GPUI's draw.
-extern "system" fn frame(_env: JNIEnv, _class: JClass, activity: jint) {
-    with_window(activity, |_, window| window.frame());
+/// Every vsync: GPUI draws if anything changed, and the reply says whether Java posts the next one
+/// (the loop parks while GPUI is idle, [`crate::frame_demand`]). Java then asks for GPUI's framework
+/// calls ([`framework_calls`]) and runs them after this returns, outside GPUI's draw.
+extern "system" fn frame(_env: JNIEnv, _class: JClass, activity: jint) -> jboolean {
+    let mut keep = false;
+    with_window(activity, |_, window| keep = window.frame());
+    keep.into()
 }
 
 /// GPUI's pending calls to Java in Flutter's channel encoding, by channel ([`ActivityWindow::framework_calls`]), or null
@@ -823,11 +826,18 @@ extern "system" fn view_created(
     activity: jint,
     native_views: JObject,
 ) {
-    match env.new_global_ref(native_views) {
-        Ok(native_views) => with_window(activity, |_, window| {
-            window.native_views.created(native_views)
+    // Two global refs to the one Java object: NativeViews keeps its own, the frame waker calls
+    // wakeFrames on the other, possibly off the main thread.
+    let created = (
+        env.new_global_ref(&native_views),
+        env.new_global_ref(native_views),
+    );
+    match created {
+        (Ok(native_views), Ok(wake_host)) => with_window(activity, |_, window| {
+            window.native_views.created(native_views);
+            window.frame_waker.set_host(wake_host);
         }),
-        Err(error) => log::error!("parallax: Activity {activity} shows no native views: {error}"),
+        _ => log::error!("parallax: Activity {activity} shows no native views"),
     }
 }
 
@@ -1276,16 +1286,24 @@ impl Shell {
         });
         *self.lifecycle.borrow_mut() = next;
         if let Some((created, platform_plugin)) = created {
-            let window =
-                ActivityWindow::new(created, self.gpu.clone(), self.device, platform_plugin);
+            let window = ActivityWindow::new(
+                created,
+                self.gpu.clone(),
+                self.device,
+                platform_plugin,
+                self.vm.get_java_vm_pointer(),
+            );
             self.windows.borrow_mut().insert(created, Rc::new(window));
         }
         let window = id.and_then(|id| self.window(id));
         if let (Some(window), Some((was_active, was_visible)), Some((active, visibility))) =
             (&window, was, now)
         {
-            if !runs_frames {
+            if runs_frames {
+                window.resume_frames();
+            } else {
                 // Paused: nobody pulls them now, and a haptic must not play late, on resume.
+                window.stop_frames();
                 window.haptics.borrow_mut().clear();
             }
             if was_active != active && window.focus_owner.get() == FocusOwner::Window {

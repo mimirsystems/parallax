@@ -37,6 +37,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- Android: the Choreographer loop parks while GPUI is idle (no presented or requested frame), so a static
+  screen no longer wakes the UI thread at display rate; input, insets, surface events and GPUI's frame
+  demand wake it.
 - Icons: every `IconSet::default()` shares one built-in table, and an icon that has not moved or changed is not built
   again on each repaint.
 - iOS: quick flings in a row speed up as UIKit's do. A list keeps gliding while another is flung, and a tap just after a

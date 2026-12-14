@@ -433,6 +433,18 @@ final class NativeViews {
   /** A view keeps the drag it is in; the touch dispatcher's. */
   private Runnable viewTakesDrag = () -> {};
 
+  /** Wakes the delegate's parked Choreographer loop (Rust's frame waker calls {@link #wakeFrames});
+   *  set by the delegate that built this. */
+  Runnable frameWake;
+
+  /** Rust's frame waker: GPUI wants a frame, so a parked loop posts its next vsync. Any thread. */
+  public void wakeFrames() {
+    Runnable wake = frameWake;
+    if (wake != null) {
+      wake.run();
+    }
+  }
+
   /**
    * The {@code <application>} {@code <meta-data>} that says native views will come: a first one
    * attached after the first frame recreates GPUI's surface, which blinks.

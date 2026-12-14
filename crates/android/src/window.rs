@@ -216,6 +216,17 @@ impl PlatformWindow for AndroidWindow {
         self.window.callbacks.request_frame.set(callback);
     }
 
+    // GPUI's demand-driven wakeups (an invalidation, a timer, a follow-up after a frame): a parked
+    // Choreographer loop posts its next vsync now (frame_demand).
+    fn schedule_frame(&self) {
+        self.window.wake_frames();
+    }
+
+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+        let waker = self.window.frame_waker.clone();
+        Some(Rc::new(move || waker.wake()))
+    }
+
     fn on_input(&self, callback: Box<dyn FnMut(PlatformInput) -> DispatchEventResult>) {
         self.window.callbacks.input.set(callback);
     }
@@ -337,6 +348,10 @@ impl PlatformWindow for AndroidWindow {
             .window
             .with_renderer(|renderer| renderer.draw(scene))
             .unwrap_or(false);
+        if drawn {
+            // This tick presented: the Choreographer loop keeps posting (frame_demand).
+            self.window.presented();
+        }
         if drawn && self.window.first_frame.replace(FirstFrame::Drawn) == FirstFrame::Pending {
             let size = self.window.metrics.get().size;
             let orientation = if size.width > size.height {

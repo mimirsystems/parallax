@@ -103,8 +103,12 @@ final class ParallaxViewDelegate
   // SystemColors.watchContrast's handle while attached; null before Android 14.
   private Object contrastWatch;
 
-  /** Whether a Choreographer callback is posted: between onResume and onPause. */
+  /** Whether the Activity is resumed (onResume to onPause): the loop may post, and parks when Rust
+   *  says GPUI is idle (nativeFrame's reply), until a wake posts again. */
   private boolean framesRunning;
+
+  /** Whether a Choreographer callback is currently posted. */
+  private boolean framePosted;
 
   /** The id nativeActivityCreated gave the Activity showing this view; tags every event it sends. */
   private final int activity;
@@ -139,6 +143,8 @@ final class ParallaxViewDelegate
     nativeColorScheme(activity, SystemColors.isDarkMode(context));
     nativeLayoutDirection(activity, isRtl(view.getResources().getConfiguration()));
     nativeViews = new NativeViews(activity, view, surface, textInputPlugin);
+    // Rust's frame waker reaches the parked loop through NativeViews.wakeFrames.
+    nativeViews.frameWake = this::wakeFrames;
     nativeViewTouches =
         new NativeViewTouchDispatcher(
             (x, y) -> nativeHitTestNativeView(activity, x, y),
@@ -162,25 +168,42 @@ final class ParallaxViewDelegate
   void startFrames() {
     if (!framesRunning) {
       framesRunning = true;
-      Choreographer.getInstance().postFrameCallback(this);
+      postFrame();
     }
   }
 
   void stopFrames() {
     framesRunning = false;
+    framePosted = false;
     Choreographer.getInstance().removeFrameCallback(this);
   }
 
-  @Override
-  public void doFrame(long frameTimeNanos) {
-    nativeFrame(activity);
-    runFrameworkCalls();
-    if (framesRunning) {
+  // Posts the next vsync when resumed and none is posted: the one place the callback is posted.
+  private void postFrame() {
+    if (framesRunning && !framePosted) {
+      framePosted = true;
       Choreographer.getInstance().postFrameCallback(this);
     }
   }
 
+  // A wake (Rust's frame waker, through NativeViews; or an event below): the next vsync runs on the
+  // main thread, whenever this is called from. Coalesced by postFrame's framePosted.
+  void wakeFrames() {
+    view.post(this::postFrame);
+  }
+
+  @Override
+  public void doFrame(long frameTimeNanos) {
+    framePosted = false;
+    boolean keepPosting = nativeFrame(activity);
+    runFrameworkCalls();
+    if (keepPosting) {
+      postFrame();
+    }
+  }
+
   void surfaceCreated(Surface surface) {
+    wakeFrames();
     nativeViews.surfaceCreated();
     Display display = view.getDisplay();
     float refreshRate = display == null ? 0f : display.getRefreshRate();
@@ -198,6 +221,7 @@ final class ParallaxViewDelegate
   // manifest's configChanges includes locale|layoutDirection, so the Activity is not recreated);
   // Rust ignores an unchanged list.
   void onConfigurationChanged(Configuration newConfig) {
+    wakeFrames();
     nativeLocalesChanged(activity, newConfig.getLocales().toLanguageTags());
     nativeTextScaleFactor(newConfig.fontScale);
     nativeColorScheme(activity, SystemColors.isDarkMode(view.getContext()));
@@ -206,6 +230,7 @@ final class ParallaxViewDelegate
   }
 
   void surfaceChanged(int width, int height) {
+    wakeFrames();
     nativeSurfaceChanged(activity, width, height, density(), touchSlop());
     nativeViews.surfaceChanged();
   }
@@ -216,6 +241,7 @@ final class ParallaxViewDelegate
   }
 
   boolean onTouchEvent(MotionEvent event) {
+    wakeFrames();
     // As FlutterView.onTouchEvent: deliver moves as they arrive, not batched to vsync.
     view.requestUnbufferedDispatch(event);
     // GPUI gets every touch here but those that are a native view's: it competes for some of them in
@@ -232,6 +258,7 @@ final class ParallaxViewDelegate
   // without accessibility, and dispatchHoverEvent passes on those the accessibility adapter did not
   // take.
   boolean onGenericMotionEvent(MotionEvent event) {
+    wakeFrames();
     nativeViewTouches.handleHoverEvent(event);
     if (nativeViewTouches.handleGenericMotionEvent(event)) {
       return true;
@@ -303,6 +330,7 @@ final class ParallaxViewDelegate
   // As FlutterView.dispatchKeyEvent: KeyboardManager answers every event it has not redispatched
   // itself; a redispatched one goes on to Android (back → the Activity, volume → the system).
   boolean dispatchKeyEvent(KeyEvent event) {
+    wakeFrames();
     KeyEvent.DispatcherState state = view.getKeyDispatcherState();
     if (state != null) {
       if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
@@ -396,6 +424,7 @@ final class ParallaxViewDelegate
   }
 
   void onApplyWindowInsets(WindowInsets insets) {
+    wakeFrames();
     if (Build.VERSION.SDK_INT >= 30) {
       Insets safe =
           insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());

@@ -5,7 +5,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::Instant,
 };
 
@@ -17,12 +17,13 @@ use gpui::{
     wheel_scroll_decision::{WheelScrollPhase, WheelScrollStep},
 };
 use gpui_wgpu::{GpuContext, WgpuRenderer};
-use jni::objects::GlobalRef;
+use jni::{JavaVM, objects::GlobalRef};
 use serde_json::Value;
 
 use crate::{
     Error, a11y,
     backend::{self, Device, SeedPolicy},
+    frame_demand::FrameDemand,
     gpui_window::{Gpui, GpuiEffect, GpuiEvent},
     haptics, keys,
     lifecycle::ActivityId,
@@ -85,6 +86,75 @@ impl<F: ?Sized> Slot<F> {
 impl<F: ?Sized> Default for Slot<F> {
     fn default() -> Self {
         Self(RefCell::new(SlotState::Empty))
+    }
+}
+
+/// Posts a parked Choreographer callback again: the Java end of [`FrameDemand`]'s wake, called from
+/// GPUI's frame waker, which may run off the main thread. The Java `NativeViews.wakeFrames` posts to
+/// the view's handler, so the Choreographer callback itself is only ever posted on the main thread.
+#[derive(Debug)]
+pub(crate) struct FrameWaker {
+    demand: Arc<FrameDemand>,
+    /// The JVM's own pointer (`JavaVM::get_java_vm_pointer`): jni's `JavaVM` is not `Clone`, and the
+    /// pointer is process-wide and immortal, so copying it is all a second wrapper needs.
+    vm: *mut jni::sys::JavaVM,
+    /// Java's `NativeViews` for this Activity's view, set when the view is created; `None` until then
+    /// (a wake before it has no view to post to, and the surface events that follow wake again).
+    host: OnceLock<GlobalRef>,
+}
+
+// SAFETY: the only state shared across threads is the demand's mutex, the JVM pointer above (whose
+// `get_env` attaches the calling thread), and the host global ref, which jni makes `Send`/`Sync`.
+unsafe impl Send for FrameWaker {}
+unsafe impl Sync for FrameWaker {}
+
+impl FrameWaker {
+    fn new(demand: Arc<FrameDemand>, vm: *mut jni::sys::JavaVM) -> Self {
+        Self {
+            demand,
+            vm,
+            host: OnceLock::new(),
+        }
+    }
+
+    pub(crate) fn set_host(&self, host: GlobalRef) {
+        if self.host.set(host).is_err() {
+            log::error!("parallax: a second frame-wake host for one Activity ignored");
+        }
+    }
+
+    /// GPUI wants a frame: unpark this Activity's loop, posting its callback when that starts it.
+    pub(crate) fn wake(&self) {
+        if self.demand.wake() {
+            self.post();
+        }
+    }
+
+    /// Tells Java to post the next vsync now (its loop is resumed and unparked on this side already).
+    pub(crate) fn post(&self) {
+        let Some(host) = self.host.get() else {
+            return;
+        };
+        // SAFETY: `vm` is the JVM's own pointer from `get_java_vm_pointer` on the main thread; the
+        // reconstructed wrapper lives for this call, on this thread, and its env with it.
+        let vm = match unsafe { JavaVM::from_raw(self.vm) } {
+            Ok(vm) => vm,
+            Err(error) => return log::warn!("parallax: cannot wake the frame loop: {error}"),
+        };
+        let mut env = match vm.get_env() {
+            Ok(env) => env,
+            Err(error) => return log::warn!("parallax: cannot wake the frame loop: {error}"),
+        };
+        let posted = env.with_local_frame(4, |env| {
+            env.call_method(host.as_obj(), "wakeFrames", "()V", &[])
+                .map(drop)
+        });
+        if posted.is_err() && env.exception_check().unwrap_or(false) {
+            let _ = env.exception_clear();
+        }
+        if let Err(error) = posted {
+            log::warn!("parallax: cannot wake the frame loop: {error}");
+        }
     }
 }
 
@@ -167,6 +237,9 @@ pub(crate) struct ActivityWindow {
     /// Changed only by [`ActivityWindow::gpui_step`].
     gpui: RefCell<Gpui<OpenWindow>>,
     pub(crate) callbacks: Callbacks,
+    /// This Activity's frame demand and its Java wake ([`FrameDemand`], [`FrameWaker`]): the
+    /// Choreographer loop parks while GPUI is idle and wakes on demand.
+    pub(crate) frame_waker: Arc<FrameWaker>,
     pub(crate) pointers: RefCell<pointer::Pointers>,
     pub(crate) keyboard: RefCell<keys::Keyboard>,
     /// Android 13+'s back callback (docs/android-predictive-back.md).
@@ -204,7 +277,9 @@ impl ActivityWindow {
         gpu: GpuContext,
         device: Device,
         platform_plugin: GlobalRef,
+        vm: *mut jni::sys::JavaVM,
     ) -> Self {
+        let frame_waker = Arc::new(FrameWaker::new(Arc::new(FrameDemand::default()), vm));
         Self {
             platform_plugin,
             activity,
@@ -216,6 +291,7 @@ impl ActivityWindow {
             device,
             gpui: RefCell::new(Gpui::Waiting),
             callbacks: Callbacks::default(),
+            frame_waker,
             pointers: RefCell::new(pointer::Pointers::default()),
             keyboard: RefCell::new(keys::Keyboard::default()),
             predictive_back: Cell::new(PredictiveBack::Idle),
@@ -244,6 +320,29 @@ impl ActivityWindow {
             );
             self.appearance_changed();
         }
+    }
+
+    /// The Activity resumed (its lifecycle runs frames): the Choreographer loop starts again.
+    pub(crate) fn resume_frames(&self) {
+        if self.frame_waker.demand.resume() {
+            self.frame_waker.post();
+        }
+    }
+
+    /// The Activity paused: the loop parks for good until the next resume, tick in flight forgotten.
+    pub(crate) fn stop_frames(&self) {
+        self.frame_waker.demand.stop();
+    }
+
+    /// GPUI asked for a frame outside a tick (`schedule_frame`, its frame waker): a parked loop
+    /// posts its next vsync now.
+    pub(crate) fn wake_frames(&self) {
+        self.frame_waker.wake();
+    }
+
+    /// GPUI presented during this tick: the loop keeps posting past it.
+    pub(crate) fn presented(&self) {
+        self.frame_waker.demand.presented();
     }
 
     /// Tells GPUI's appearance observers to read again without a light/dark change: the contrast level changed.
@@ -853,7 +952,11 @@ impl ActivityWindow {
     }
 
     /// Every vsync (Choreographer): GPUI draws if anything changed, or device recovery moves on.
-    pub(crate) fn frame(&self) {
+    /// Returns whether Java should post the next vsync: it parks when this tick neither presented
+    /// nor was woken, unless the surface is recovering (its backoff retries on vsyncs, and nothing
+    /// would wake a parked loop in time).
+    pub(crate) fn frame(&self) -> bool {
+        self.frame_waker.demand.begin_frame();
         let device_lost = self
             .with_renderer(|renderer| renderer.device_lost())
             .unwrap_or(false);
@@ -861,6 +964,8 @@ impl ActivityWindow {
             at: Instant::now(),
             device_lost,
         });
+        let recovering = matches!(&*self.surface.borrow(), Surface::Recovering { .. });
+        self.frame_waker.demand.finish_frame(recovering)
     }
 }
 
