@@ -16,9 +16,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   paints; a default-open popover registers its deferred context; a zero- or over-full elastic menu ignores rows it
   cannot draw instead of panicking; the calendar's month paging and year-view Enter stay inside the bounds and
   offered years; a narrow time dial classifies its inner ring as it paints; a non-finite progress bound does not
-  panic; a snapped value never falls below its minimum; a switch disabled mid-drag drops the grip; `Popup`'s
-  resolved anchor corners use the trigger's real edges; a `DatePicker::set_date_time` the bounds refuse keeps the
-  old time; ink takes the part's own text colour, a zero-duration ink is instant and finite, and a fade-in longer
+  panic; a snapped value never falls below its minimum; a switch disabled mid-drag drops the grip;
+  a `DatePicker::set_date_time` the bounds refuse keeps the old time; ink takes the part's own text colour, a zero-duration ink is instant and finite, and a fade-in longer
   than the radius keeps asking for frames; the floating toolbar's gap folds with it; the elastic menu's start row is
   one of its rows; the generic overlay's screen and hint use its own frame; the elastic virtual list takes finger
   drags and a scaled scrollbar thumb keeps its minimum; catching a fling stops it and a fast swipe flick does not
