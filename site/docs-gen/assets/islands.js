@@ -86,8 +86,7 @@ const STEPS = {
   },
   live: { demo: ["loading", "mount"], evict: ["waiting", "evict"], disconnect: ["gone", "unmount"] },
   failed: { demo: ["loading", "mount"], disconnect: ["gone", "unmount"] },
-  // A mount that finishes after the island left closes again.
-  gone: { connect: ["waiting", "watch"], mounted: ["gone", "unmount"], failed: ["gone", "release"] },
+  gone: { connect: ["waiting", "watch"] },
 };
 const step = (state, event) => STEPS[state][event] ?? [state, "none"];
 
