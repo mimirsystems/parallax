@@ -13,7 +13,8 @@ https://github.com/zed-industries/gpui (pinned in upstream/UPSTREAM) with Parall
 code ported from Flutter, under Flutter's BSD 3-Clause License: patches 0011 (velocity trackers,
 least-squares solver), 0012 (scroll simulations), 0013 (gesture constants, double-tap rule,
 recognizer test cases), 0015 (scale recognizer, overscroll physics and indicators), 0018
-(haptic kinds), 0074 (the web engine's accessibility announcements) and 0075 (scroll actions, showInViewport); parallax-gpui-ios and parallax-gpui-web include Flutter's iOS and web haptic
+(haptic kinds), 0074 (the web engine's accessibility announcements), 0075 (scroll actions, showInViewport), 0212 (a list's estimated
+extent) and 0213 (several pointers in one drag, with its test cases); parallax-gpui-ios and parallax-gpui-web include Flutter's iOS and web haptic
 playback (patch 0018), parallax-gpui-web Flutter's web text-input rules (patch 0034), lifecycle
 mapping and keyboard inset (patch 0035) and its text scale reading (patch 0078), parallax-gpui-apple the iOS and macOS embedders' touch time stamps
 (patch 0024, used by parallax-gpui-ios and parallax-gpui-macos), parallax-gpui-ios Flutter's
