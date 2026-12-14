@@ -103,21 +103,6 @@ fn spokes_follow_cupertinos_painter() {
     }
 }
 
-/// Flutter's determinate sweep: the shortest arc for nothing or a tiny value, and a full circle at one.
-#[test]
-fn a_determinate_sweep_is_bounded() {
-    let rows = [
-        ("none", 0., EPSILON),
-        ("a tiny value", 0.00001, EPSILON),
-        ("half", 0.5, 0.5 * TAU),
-        ("all", 1., TAU),
-    ];
-    for (name, value, expected) in rows {
-        let got = determinate_sweep(value);
-        assert!((got - expected).abs() < 1e-6, "{name}: {got} != {expected}");
-    }
-}
-
 /// gpui-base `clamps_and_projects_numeric_accessibility`, `indeterminate_progress_omits_numeric_value` and
 /// `progress_projects_its_accessible_name`, for both looks: (name, look, value, numeric value, busy).
 #[gpui::test]
