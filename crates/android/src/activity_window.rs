@@ -334,8 +334,8 @@ impl ActivityWindow {
         self.frame_waker.demand.stop();
     }
 
-    /// GPUI asked for a frame outside a tick (`schedule_frame`, its frame waker): a parked loop
-    /// posts its next vsync now.
+    /// GPUI asked for a frame outside a tick (`schedule_frame`, its frame waker), or something waits for Java to
+    /// take it after one ([`Self::framework_calls`]): a parked loop posts its next vsync now.
     pub(crate) fn wake_frames(&self) {
         self.frame_waker.wake();
     }
@@ -927,6 +927,8 @@ impl ActivityWindow {
             let after = read_state(handler).unwrap_or(target);
             self.text_input.borrow_mut().java_edited(java, &after);
         });
+        // A refused edit redraws nothing, and Java takes GPUI's state only after a frame.
+        self.wake_frames();
     }
 
     /// The IME's editor action: GPUI gets Enter, as a hardware key (see [`keys::Keyboard::press`]).

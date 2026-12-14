@@ -135,6 +135,7 @@ impl PlatformWindow for AndroidWindow {
 
     fn text_input_state_changed(&self, change: TextInputStateChange) {
         self.window.text_input.borrow_mut().state_changed(change);
+        self.window.wake_frames();
     }
 
     // Queued for Java, which plays it after the next vsync's frame: GPUI may be mid-dispatch here, and a long press
@@ -148,6 +149,7 @@ impl PlatformWindow for AndroidWindow {
             .runs_frames(self.window.activity)
         {
             self.window.haptics.borrow_mut().push(haptic);
+            self.window.wake_frames();
         }
     }
 
