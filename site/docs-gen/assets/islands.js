@@ -98,7 +98,7 @@ const EVENTS = { live: "island-live", failed: "island-failed" };
 
 const states = new WeakMap(); // Island → its state.
 const windows = new Set(); // Islands holding a window (mounting or mounted).
-const lastSeen = new Map(); // Island holding a window → when it was last in view (Infinity while it is).
+const lastSeen = new Map(); // Island holding a window → when it was last within `margin` of the view (Infinity while it is).
 const posters = new WeakMap(); // Island → the poster wrapping its children, made at its first connect.
 // Island → its latest mount. An async mount whose number is no longer this one is stale: a demo switch, an eviction or
 // a disconnect superseded it, so it must not settle the island's state or leave a window behind.
@@ -207,14 +207,18 @@ const near = new IntersectionObserver(
   { rootMargin: NEAR },
 );
 
-// When each island holding a window was last in view, for makeRoom.
-const seen = new IntersectionObserver((entries) => {
-  for (const entry of entries) {
-    if (windows.has(entry.target)) {
-      lastSeen.set(entry.target, entry.isIntersecting ? Infinity : performance.now());
+// When each island holding a window was last near the viewport, for makeRoom. As near as `near` mounts: one that is
+// evicted can then not mount again at once and evict the next.
+const seen = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (windows.has(entry.target)) {
+        lastSeen.set(entry.target, entry.isIntersecting ? Infinity : performance.now());
+      }
     }
-  }
-});
+  },
+  { rootMargin: NEAR },
+);
 
 // Tells gpui_web who has the gestures over this island's canvas.
 const sharePointerInput = (island) => {
