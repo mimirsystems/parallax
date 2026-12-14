@@ -661,6 +661,7 @@ mod tests {
     // Device ids as uniquePointerIdByType makes them: (pointerId << 3) | toolType (finger 1, mouse 3).
     const FINGER_0: i64 = 1;
     const FINGER_1: i64 = (1 << 3) | 1;
+    const FINGER_2: i64 = (2 << 3) | 1;
     const MOUSE_0: i64 = 3;
 
     /// One GPUI input in short, positions in logical pixels at density 2. Exhaustive for what pointers send.
@@ -930,6 +931,147 @@ mod tests {
                 format!("{expected:?}"),
                 "{name}"
             );
+        }
+    }
+
+    /// Several fingers at once (docs/many-fingers.md): each device keeps its own id, ids are never reused, a lost end is
+    /// cancelled when its device lands again, and a cancel ends only the fingers it names. All the inputs, in order.
+    #[test]
+    fn several_fingers() {
+        let at = |change, device, x: f64| record(change, TOUCH, device, x, 40.);
+        let (f0, f1, f2) = (FINGER_0, FINGER_1, FINGER_2);
+        // (row name, packets sent in order, every input).
+        type Row = (&'static str, Vec<Vec<u8>>, Vec<&'static str>);
+        let rows: Vec<Row> = vec![
+            (
+                "three fingers lift first to last",
+                vec![
+                    at(DOWN, f0, 20.),
+                    at(DOWN, f1, 40.),
+                    at(DOWN, f2, 60.),
+                    [at(MOVE, f0, 22.), at(MOVE, f1, 42.), at(MOVE, f2, 62.)].concat(),
+                    at(UP, f0, 22.),
+                    at(UP, f1, 42.),
+                    at(UP, f2, 62.),
+                ],
+                vec![
+                    "touch 0 Started (10, 20)",
+                    "touch 1 Started (20, 20)",
+                    "touch 2 Started (30, 20)",
+                    "touch 0 Moved (11, 20)",
+                    "touch 1 Moved (21, 20)",
+                    "touch 2 Moved (31, 20)",
+                    "touch 0 Ended (11, 20)",
+                    "touch 1 Ended (21, 20)",
+                    "touch 2 Ended (31, 20)",
+                ],
+            ),
+            (
+                "three fingers lift last to first",
+                vec![
+                    at(DOWN, f0, 20.),
+                    at(DOWN, f1, 40.),
+                    at(DOWN, f2, 60.),
+                    at(UP, f2, 60.),
+                    at(UP, f1, 40.),
+                    at(UP, f0, 20.),
+                ],
+                vec![
+                    "touch 0 Started (10, 20)",
+                    "touch 1 Started (20, 20)",
+                    "touch 2 Started (30, 20)",
+                    "touch 2 Ended (30, 20)",
+                    "touch 1 Ended (20, 20)",
+                    "touch 0 Ended (10, 20)",
+                ],
+            ),
+            (
+                "a device that lands again while another is down gets a new id, the other keeps its own",
+                vec![
+                    at(DOWN, f0, 20.),
+                    at(DOWN, f1, 40.),
+                    at(UP, f0, 20.),
+                    at(DOWN, f0, 80.),
+                    [at(MOVE, f0, 82.), at(MOVE, f1, 42.)].concat(),
+                ],
+                vec![
+                    "touch 0 Started (10, 20)",
+                    "touch 1 Started (20, 20)",
+                    "touch 0 Ended (10, 20)",
+                    "touch 2 Started (40, 20)",
+                    "touch 2 Moved (41, 20)",
+                    "touch 1 Moved (21, 20)",
+                ],
+            ),
+            (
+                "a lost end: the device's next down cancels it and starts a new touch, the others go on",
+                vec![
+                    at(DOWN, f0, 20.),
+                    at(DOWN, f1, 40.),
+                    at(DOWN, f0, 80.),
+                    [at(MOVE, f0, 82.), at(MOVE, f1, 42.)].concat(),
+                    at(UP, f1, 42.),
+                    at(UP, f0, 82.),
+                ],
+                vec![
+                    "touch 0 Started (10, 20)",
+                    "touch 1 Started (20, 20)",
+                    "touch 0 Cancelled (10, 20)",
+                    "touch 2 Started (40, 20)",
+                    "touch 2 Moved (41, 20)",
+                    "touch 1 Moved (21, 20)",
+                    "touch 1 Ended (21, 20)",
+                    "touch 2 Ended (41, 20)",
+                ],
+            ),
+            (
+                "a cancelled finger (a rejected palm) ends alone and its late moves are dropped",
+                vec![
+                    at(DOWN, f0, 20.),
+                    at(DOWN, f1, 40.),
+                    at(DOWN, f2, 60.),
+                    at(CANCEL, f1, 40.),
+                    [at(MOVE, f0, 22.), at(MOVE, f1, 44.), at(MOVE, f2, 62.)].concat(),
+                    at(UP, f1, 44.),
+                    at(UP, f2, 62.),
+                    at(UP, f0, 22.),
+                ],
+                vec![
+                    "touch 0 Started (10, 20)",
+                    "touch 1 Started (20, 20)",
+                    "touch 2 Started (30, 20)",
+                    "touch 1 Cancelled (20, 20)",
+                    "touch 0 Moved (11, 20)",
+                    "touch 2 Moved (31, 20)",
+                    "touch 2 Ended (31, 20)",
+                    "touch 0 Ended (11, 20)",
+                ],
+            ),
+            (
+                "the system cancels every finger",
+                vec![
+                    at(DOWN, f0, 20.),
+                    at(DOWN, f1, 40.),
+                    [at(CANCEL, f0, 20.), at(CANCEL, f1, 40.)].concat(),
+                    [at(MOVE, f0, 22.), at(MOVE, f1, 42.)].concat(),
+                ],
+                vec![
+                    "touch 0 Started (10, 20)",
+                    "touch 1 Started (20, 20)",
+                    "touch 0 Cancelled (10, 20)",
+                    "touch 1 Cancelled (20, 20)",
+                ],
+            ),
+        ];
+        for (name, packets, expected) in rows {
+            let mut pointers = Pointers::default();
+            let mut got = Vec::new();
+            for packet in &packets {
+                let data = decode(packet).expect("a valid packet");
+                let inputs = pointers.events(&data, 2.0, Modifiers::default(), clock(0));
+                got.extend(inputs.iter().map(describe));
+            }
+            assert_eq!(got, expected, "{name}");
         }
     }
 
