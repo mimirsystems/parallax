@@ -49,8 +49,9 @@ GPUIView answers `mouseCancelled:` (macOS 26) with a mouse up, so no button stay
 Emulation and `NSIsTouchNative`: [desktop-touch-macos-emulation.md](desktop-touch-macos-emulation.md).
 
 A finger on a native view painted `SharedWithPage` is the view's recognizers' and GPUI's, until GPUI wins it
-([native-view-style.md](native-view-shared-input.md#touches-a-view-shares-with-gpui)): only then does the recognizer recognize,
-which ends theirs. One on a `ViewOnly` view is the view's.
+([native-view-style.md](native-view-shared-input.md#touches-a-view-shares-with-gpui)): only then does the recognizer recognize
+for it, and GPUI resets theirs. Recognizing ends nothing by itself (patch
+[0221](../patches/0221-macos-touches-on-several-views.patch)), so fingers on the page and on other views go on. One on a `ViewOnly` view is the view's.
 
 ## Limits
 

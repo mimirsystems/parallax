@@ -1,0 +1,111 @@
+macOS: fingers on the page and on several native views are gestures of their own.
+
+What (gpui_platform_macos): `GPUITouchRecognizer` recognizes as soon as GPUI has one finger, and AppKit lets no two
+recognizers recognize at once (NSGestureRecognizer.h), so a finger on the page ended what another did in a native view:
+it answers NO to `canPreventGestureRecognizer:`, and the content view is not exclusive (NSView.h, macOS 27). GPUI
+already resets the recognizers of a view it wins a touch from. `dispatch_touch` returns the views won rather than
+whether any was: touches that waited for GPUI's callback were counted as the current touch's view.
+
+Why a patch: the recognizer is the backend's own.
+
+Tests: none, AppKit's direct touches cannot be synthesized; the rules are the SDK headers'.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
+index 8ef389b..a6cf537 100644
+--- a/gpui_platform_macos/src/window/touch_recognizer.rs
++++ b/gpui_platform_macos/src/window/touch_recognizer.rs
+@@ -8,8 +8,9 @@
+ //! recognizers (taps, pans, pinch) take it from there; the decisions are in `touch.rs`. Before macOS 27 no recognizer is added.
+ //!
+ //! A touch on a native view that takes input of its own is the view's recognizers' too, and GPUI is told so
+-//! (`TouchEvent::also_given_to_native_view`). This recognizer recognizes, which ends theirs, only once GPUI has a touch:
+-//! one that started on its own content, or one it won from the view.
++//! (`TouchEvent::also_given_to_native_view`). This recognizer recognizes only once GPUI has a touch: one that started on
++//! its own content, or one it won from the view, whose recognizers it then resets. Recognizing ends no other's: fingers
++//! on the page and on several native views are gestures of their own.
+ 
+ use super::{
+     MacWindowState, is_macos_version_at_least, native_views,
+@@ -77,6 +78,13 @@ pub(super) unsafe fn register_touch_recognizer_class() {
+             can_be_prevented as extern "C" fn(_, _, *mut AnyObject) -> Bool,
+         )
+     };
++    // SAFETY: the signature matches `- (BOOL)canPreventGestureRecognizer:(NSGestureRecognizer *)prevented`.
++    unsafe {
++        decl.add_method(
++            sel!(canPreventGestureRecognizer:),
++            can_prevent as extern "C" fn(_, _, *mut AnyObject) -> Bool,
++        )
++    };
+     decl.register();
+ }
+ 
+@@ -85,6 +93,16 @@ extern "C" fn can_be_prevented(_: &AnyObject, _: Sel, _: *mut AnyObject) -> Bool
+     Bool::NO
+ }
+ 
++/// By default no two recognizers recognize at once, so a finger on GPUI's content would end what another does in a
++/// native view. The recognizers of a view GPUI wins a touch from are reset by name (`native_views::reset_recognizers_in`).
++extern "C" fn can_prevent(_: &AnyObject, _: Sel, _: *mut AnyObject) -> Bool {
++    Bool::NO
++}
++
++/// `NSViewExclusiveGestureBehaviorNotExclusive` (NSView.h, macOS 27): a recognizer at work in one view does not keep a
++/// second finger from those of another.
++const NOT_EXCLUSIVE: NSInteger = 2;
++
+ /// Gives `view`, a GPUI window's content view, its direct-touch recognizer, on macOS 27 and later.
+ pub(super) unsafe fn add_touch_recognizer(view: *mut AnyObject) {
+     if !is_macos_version_at_least(DIRECT_TOUCH_MACOS) {
+@@ -103,29 +121,32 @@ pub(super) unsafe fn add_touch_recognizer(view: *mut AnyObject) {
+         ];
+         let _: () = msg_send![recognizer, setAllowedTouchTypes: TOUCH_TYPE_MASK_DIRECT];
+         let _: () = msg_send![view, addGestureRecognizer: recognizer];
++        let _: () = msg_send![view, setExclusiveGestureBehavior: NOT_EXCLUSIVE];
+         let _: *mut AnyObject = msg_send![recognizer, autorelease];
+     }
+ }
+ 
+ /// Hands `event` to GPUI through `touch::TouchQueue`, so an end that arrives while GPUI's callback is busy still
+-/// reaches it. Returns whether GPUI has won a touch it shares with a native view.
+-fn dispatch_touch(window_state: &Mutex<MacWindowState>, event: TouchEvent) -> bool {
++/// reaches it. Returns the native views GPUI has won a touch from, those of the waiting touches among them.
++fn dispatch_touch(window_state: &Mutex<MacWindowState>, event: TouchEvent) -> Vec<NativeViewId> {
+     let mut lock = window_state.lock();
+     let callback = lock.event_callback.take();
+     lock.touch_queue.push(event, callback.is_some());
+     drop(lock);
+     let Some(mut callback) = callback else {
+-        return false;
++        return Vec::new();
+     };
+-    let mut won = false;
++    let mut won = Vec::new();
+     // Every touch waiting, those queued while `callback` ran among them.
+     loop {
+         let next = window_state.lock().touch_queue.pop();
+         let Some(event) = next else {
+             break;
+         };
+-        let shared = event.also_given_to_native_view.is_some();
+-        won |= callback(PlatformInput::Touch(event)).default_prevented && shared;
++        let view = event.also_given_to_native_view;
++        if callback(PlatformInput::Touch(event)).default_prevented {
++            won.extend(view);
++        }
+     }
+     window_state.lock().event_callback = Some(callback);
+     won
+@@ -217,8 +238,8 @@ extern "C" fn handle_touches<const CALLBACK: NSUInteger>(
+             let native_view = native_view_of(&window_state, touch, in_window);
+             let event = touch_event(touch, time_stamp).with_also_given_to_native_view(native_view);
+             let won = dispatch_touch(&window_state, event);
+-            gpui_has_one |= won || native_view.is_none();
+-            if let Some(view) = native_view.filter(|_| won) {
++            gpui_has_one |= !won.is_empty() || native_view.is_none();
++            for view in won {
+                 native_views::reset_recognizers_in(&window_state, view);
+             }
+         }
