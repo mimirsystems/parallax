@@ -141,6 +141,11 @@ public class AndroidTouchProcessor {
   boolean onTouchEvent(MotionEvent event, Matrix transformMatrix, int nativeView) {
     int maskedAction = event.getActionMasked();
     int pointerChange = getPointerChangeForAction(event.getActionMasked());
+    // Parallax: a palm the system takes back while other fingers stay (API 33+). Flutter reads it as lifted.
+    if (maskedAction == MotionEvent.ACTION_POINTER_UP
+        && (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0) {
+      pointerChange = PointerChange.CANCEL;
+    }
     boolean updateForSinglePointer =
         maskedAction == MotionEvent.ACTION_DOWN || maskedAction == MotionEvent.ACTION_POINTER_DOWN;
     boolean updateForMultiplePointers =
