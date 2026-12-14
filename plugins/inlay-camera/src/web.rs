@@ -176,8 +176,6 @@ impl Camera {
         // Before the next: a phone gives out one camera at a time.
         self.video.set_src_object(None);
         if !props.running {
-            // Stop the scanner loop too, not just the stream: bump its turn so its next look ends.
-            self.looks.set(self.looks.get() + 1);
             self.life.replace(Life::Off);
             return;
         }
@@ -272,11 +270,13 @@ impl Camera {
             // Every code in sight and when it was last seen: each is told once, not once a look.
             let mut seen: HashMap<(usize, String), f64> = HashMap::new();
             loop {
-                let looks = || this.upgrade().filter(|camera| camera.looks.get() == turn);
+                let looks = || {
+                    this.upgrade().filter(|camera| {
+                        camera.looks.get() == turn
+                            && matches!(*camera.life.borrow(), Life::On { .. })
+                    })
+                };
                 let Some(camera) = looks() else { return };
-                if !matches!(*camera.life.borrow(), Life::On { .. }) {
-                    return;
-                }
                 let video = camera.video.clone();
                 drop(camera);
                 if video.ready_state() >= HAVE_CURRENT_DATA {
