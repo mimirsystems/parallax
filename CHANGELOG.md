@@ -222,6 +222,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- macOS: a web link opened by Handoff or a Universal Link reaches the app's link handler again when a Spotlight hook is
+  registered (it was answered as handled and dropped); only other activity types go to the hook, as on iOS.
 - A huge HDR, EXR, PNG, AVIF or gain map JPEG that claims a vast size now fails to load with an error instead of
   exhausting memory: its declared size is checked against GPUI's decoded-size limit (at 16 bytes per pixel) before any pixel is allocated.
 - Windows: a window nearly as tall as the screen no longer opens with its title bar above the top; a new window moves

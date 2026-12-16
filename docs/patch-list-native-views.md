@@ -41,7 +41,7 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0222](../patches/0222-ios-native-view-touch-reset.patch) | iOS: a native view's touch recognizer counts each sequence from no fingers ([native-view-ios.md](native-view-ios.md)) |
 | [0223](../patches/0223-ios-launch-without-scene.patch) | iOS: GPUI's launch runs when the app finishes launching, before a scene, so a background start runs the app ([run-without-a-window.md](run-without-a-window.md)) |
 | [0224](../patches/0224-apple-app-delegate-hooks.patch) | Apple: GPUI's delegates call functions an app registers for a push token, a push and a home screen shortcut (`AppDelegateHook`), where plugins swizzled ([services-phone.md](services-phone.md)) |
-| [0225](../patches/0225-apple-user-activity-hook.patch) | Apple: GPUI's delegates give an `NSUserActivity` that is not a web link (a Spotlight result) to a registered function ([services-opened.md](services-opened.md)) |
+| [0225](../patches/0225-apple-user-activity-hook.patch) | Apple: GPUI's delegates give an `NSUserActivity` that is not a web link (a Spotlight result) to a registered function ([services-opened.md](services-opened.md)); on macOS a web link goes to `open_urls`, as on iOS, and the function never sees it |
 | [0226](../patches/0226-windows-title-bar-on-screen.patch) | Windows: a new window whose title bar would be above the work area (a centred, nearly screen-tall window) moves down until the bar is on it; x, size and windows that fit are untouched |
 
 ---

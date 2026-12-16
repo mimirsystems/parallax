@@ -2,7 +2,8 @@ Apple: GPUI's delegates call a function an app registers for an activity that is
 
 What (gpui_platform_apple): `AppDelegateHook::UserActivityContinued` (patch 0224's hooks). (gpui_platform_ios): the scene's
 `continueUserActivity` calls it for an activity other than a browsed web page, which still becomes a link as before.
-(gpui_platform_macos): the delegate answers `application:continueUserActivity:restorationHandler:`, true when a function is registered.
+(gpui_platform_macos): the delegate answers `application:continueUserActivity:restorationHandler:`: a web page goes to `open_urls`, as on iOS, any other
+activity to the function (true when one is registered).
 
 Why: Core Spotlight opens an app with an `NSUserActivity` of type `com.apple.corespotlightitem`. GPUI used only the web ones, so
 `parallax-system-search` could not hear which result was tapped.
@@ -74,21 +75,38 @@ index 5d1b06f..01991b1 100644
              decl.add_method(
                  sel!(application:didReceiveRemoteNotification:),
                  did_receive_remote_notification as extern "C-unwind" fn(_, Sel, *mut AnyObject, *mut AnyObject),
-@@ -1595,6 +1600,21 @@ extern "C-unwind" fn did_fail_to_register_for_remote_notifications(
+@@ -1595,6 +1600,38 @@ extern "C-unwind" fn did_fail_to_register_for_remote_notifications(
      );
  }
  
-+/// A Spotlight result or Handoff opened the app: whoever registered for it hears it; `YES` when someone did.
++/// A web link (Handoff, a Universal Link) goes to `open_urls`, as on iOS; any other activity (a Spotlight result)
++/// goes to whoever registered for it, and `YES` says someone did.
 +extern "C-unwind" fn continue_user_activity(
-+    _: &AnyObject,
++    this: &AnyObject,
 +    _: Sel,
 +    _: *mut AnyObject,
 +    activity: *mut AnyObject,
 +    _: *mut AnyObject,
 +) -> Bool {
++    // SAFETY: AppKit passes a live `NSUserActivity`, or nil.
++    let Some(activity) = (unsafe { activity.as_ref() }) else {
++        return Bool::NO;
++    };
++    // SAFETY: both are `NSUserActivity` getters that return a (possibly nil) retained object.
++    let kind: Option<Retained<NSString>> = unsafe { msg_send![activity, activityType] };
++    // The value of the `NSUserActivityTypeBrowsingWeb` constant.
++    if kind.is_some_and(|kind| kind.to_string() == "NSUserActivityTypeBrowsingWeb") {
++        let url: Option<Retained<NSURL>> = unsafe { msg_send![activity, webpageURL] };
++        let Some(url) = url else {
++            return Bool::NO;
++        };
++        let urls = NSArray::from_retained_slice(&[url]);
++        open_urls(this, sel!(application:openURLs:), ptr::null_mut(), Retained::as_ptr(&urls).cast_mut().cast());
++        return Bool::YES;
++    }
 +    Bool::new(gpui_platform_apple::call_app_delegate_hook(
 +        gpui_platform_apple::AppDelegateHook::UserActivityContinued,
-+        activity.cast(),
++        (activity as *const AnyObject).cast_mut().cast(),
 +        ptr::null_mut(),
 +    ))
 +}
