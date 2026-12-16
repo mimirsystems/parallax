@@ -15,6 +15,7 @@ scripts/publish-fork.sh --dry-run
 scripts/publish-fork.sh --published && cargo package -p parallax-web -p parallax-ios -p parallax-android -p parallax-motion -p parallax-platform -p parallax-ext -p parallax-icons -p parallax-widgets -p parallax
 cargo check --workspace --target wasm32-unknown-unknown
 scripts/check-facade-deps.sh        # examples and plugins depend on `parallax` only (facade.md)
+scripts/check-service-arrows.sh     # no 0.10 service crate depends on one that asks for more
 scripts/api-snapshot.sh --check     # Tier A API snapshots; tools and nightly first: api-checks.md
 scripts/semver-check.sh             # no break within the line (api-checks.md)
 scripts/ci-docs-check.py            # links, the docs index, lean docs

@@ -1,6 +1,6 @@
 # Desktop services
 
-The 0.10 crates the desktops have: tray icon, app lifecycle, updater, global shortcuts and media keys (which the iPhone has too). Each is a plugin on the facade ([plugins.md](plugins.md)), and the plan for the set is the 0.10 crate table. Every function answers `Task<Result<_, Error>>` with the crate's own `Error`; where a target has no such thing the crate still compiles and answers `Error::NotAvailable`, never a panic. Events arrive on the main thread. Each README lists what its crate adds to an app.
+The 0.10 crates the desktops have: tray icon, app lifecycle, updater, global shortcuts and media keys (which the iPhone has too). Each is a plugin on the facade ([plugins.md](plugins.md)), and the plan for the set is the 0.10 crate table. The arrows between service crates (push on notifications on permissions, and the others) are checked by [check-service-arrows.sh](../scripts/check-service-arrows.sh): a crate is added to an app only for what it does, so none may drag in another that asks for more. Every function answers `Task<Result<_, Error>>` with the crate's own `Error`; where a target has no such thing the crate still compiles and answers `Error::NotAvailable`, never a panic. Events arrive on the main thread. Each README lists what its crate adds to an app.
 
 ## Tray icon
 
