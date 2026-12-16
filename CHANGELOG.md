@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-widget:<kind>` links reach `on_app_opened` as `AppOpened { by: Widget, page: <kind> }`
+  ([app-opened.md](docs/app-opened.md)).
 - `parallax-os-surfaces`: the surface tree, its SwiftUI renderer extension (`ParallaxSurfaces`), its RemoteViews
   renderer and its buttons move out of `parallax-live-activities` into a crate of their own, shared with
   home-screen widgets and asking for nothing. `parallax-live-activities` re-exports the parts; apps change nothing
