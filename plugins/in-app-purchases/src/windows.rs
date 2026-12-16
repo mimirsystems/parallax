@@ -9,6 +9,8 @@
 //! Windows: the Microsoft Store's `StoreContext` (`Windows.Services.Store`), for an app packaged for the Store (MSIX). Each
 //! call blocks on WinRT's async result, so each runs on its own thread.
 
+use std::sync::Mutex;
+
 use parallax::gpui::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use serde_json::{Value, json};
@@ -83,13 +85,28 @@ fn associated(context: &StoreContext) -> Result<Vec<(String, StoreProduct)>, Err
     Ok(products)
 }
 
-/// A formatted price (`$4.99`) in millionths: the digits and the point, read as a number; 0 when there are none.
+/// A formatted price in millionths. The Store formats per locale (`$4.99`, `4,99 €`,
+/// `1.299,99 €`): digits and both separators are kept, the last separator is the decimal
+/// point and earlier ones are thousands — keeping only `.` made `4,99` read as 499.
+/// No digits (a free product's word) is 0.
 fn micros(formatted: &str) -> i64 {
-    let number: String = formatted
+    let kept: Vec<char> = formatted
         .chars()
-        .filter(|c| c.is_ascii_digit() || *c == '.')
+        .filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',')
         .collect();
-    (number.parse::<f64>().unwrap_or(0.) * 1_000_000.) as i64
+    let split = kept
+        .iter()
+        .rposition(|c| *c == '.' || *c == ',')
+        .unwrap_or(kept.len());
+    let digits =
+        |range: &[char]| -> String { range.iter().filter(|c| c.is_ascii_digit()).collect() };
+    let whole: i64 = digits(&kept[..split]).parse().unwrap_or(0);
+    let mut fraction = digits(&kept[split.min(kept.len())..]);
+    fraction.truncate(6);
+    while fraction.len() < 6 {
+        fraction.push('0');
+    }
+    whole * 1_000_000 + fraction.parse::<i64>().unwrap_or(0)
 }
 
 fn products(context: &StoreContext, ids: &str) -> Result<String, Error> {
@@ -178,7 +195,16 @@ pub(crate) fn call(
 }
 
 /// Calls `push_event` with what is owned whenever the Store says the licenses changed.
+/// Once per process however often called: each call would otherwise leak another
+/// `StoreContext` and stack another handler, firing the event per call forever.
 pub(crate) fn watch(window: &Window) -> Result<(), Error> {
+    static WATCHED: Mutex<bool> = Mutex::new(false);
+    let mut watched = WATCHED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *watched {
+        return Ok(());
+    }
     let context = context(window)?;
     let handler = TypedEventHandler::<StoreContext, IInspectable>::new(|context, _| {
         if let Some(context) = context.as_ref()
@@ -189,7 +215,30 @@ pub(crate) fn watch(window: &Window) -> Result<(), Error> {
         Ok(())
     });
     context.OfflineLicensesChanged(&handler).map_err(failed)?;
+    *watched = true;
     // The subscription lives as long as the context, which the Store keeps for the app.
     std::mem::forget(context);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::micros;
+
+    const CASES: &[(&str, i64)] = &[
+        ("$4.99", 4_990_000),
+        ("4,99 €", 4_990_000),
+        ("1.299,99 €", 1_299_990_000),
+        ("$1,299.99", 1_299_990_000),
+        ("5", 5_000_000),
+        ("Free", 0),
+        ("", 0),
+    ];
+
+    #[test]
+    fn formatted_prices_in_micros() {
+        for (formatted, want) in CASES {
+            assert_eq!(micros(formatted), *want, "{formatted}");
+        }
+    }
 }
