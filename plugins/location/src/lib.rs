@@ -136,7 +136,14 @@ pub fn watch(
         "failed" => handler(Err(Error::from_native("failed", json.to_owned())), cx),
         _ => {}
     })?;
-    bridge::call("start", Some(accuracy.word().to_owned()), None, cx).detach();
+    // A failed start (no provider, permission gone) reaches the handler as `failed`, as on Linux/Apple.
+    let started = bridge::call("start", Some(accuracy.word().to_owned()), None, cx);
+    cx.spawn(async move |_| {
+        if let Err(error) = started.await {
+            events::push("failed", &error.to_string());
+        }
+    })
+    .detach();
     Ok(())
 }
 

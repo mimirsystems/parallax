@@ -64,9 +64,17 @@ fn catch(
         // A connection that says nothing must not hold the sign-in.
         stream.set_nonblocking(false).ok();
         stream.set_read_timeout(Some(Duration::from_secs(5))).ok();
-        let mut head = [0u8; 8192];
-        let read = stream.read(&mut head).unwrap_or(0);
-        let head = String::from_utf8_lossy(&head[..read]);
+        // Read until the head ends: one `read` may hold only a fragment of the request line.
+        let mut bytes: Vec<u8> = Vec::new();
+        let mut chunk = [0u8; 1024];
+        while !bytes.windows(4).any(|w| w == b"\r\n\r\n") && bytes.len() < 8192 {
+            match stream.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(read) => bytes.extend_from_slice(&chunk[..read]),
+                Err(_) => break,
+            }
+        }
+        let head = String::from_utf8_lossy(&bytes);
         let target = head.lines().next().and_then(|line| {
             let mut parts = line.split(' ');
             (parts.next() == Some("GET"))

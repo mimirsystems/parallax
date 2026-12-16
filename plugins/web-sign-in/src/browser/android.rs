@@ -57,6 +57,10 @@ pub(crate) fn open(
     window: &Window,
     cx: &mut App,
 ) -> Task<Result<String, Error>> {
+    // One sign-in at a time: a second would overwrite PENDING and lose the first's answer.
+    if PENDING.with(|pending| pending.borrow().is_some()) {
+        return Task::ready(Err(Error::Failed("a sign-in is already open".into())));
+    }
     let (send, answer) = oneshot::channel();
     let launched = parallax::android::with_activity(window, |env, activity| {
         framed(env, |env| {

@@ -168,7 +168,9 @@ fn plan_renewal(ms: u64) {
         match register() {
             Ok(token) => events::push("token", &token),
             Err(error) => {
-                events::push("failed", &json!({ "words": error.to_string() }).to_string())
+                events::push("failed", &json!({ "words": error.to_string() }).to_string());
+                // A transient renewal failure must not let the channel expire silently: try again in an hour.
+                plan_renewal(3600_000);
             }
         }
     });

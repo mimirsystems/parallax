@@ -167,6 +167,17 @@ async fn unregister() -> Result<String, Error> {
 
 /// Hears the service worker's messages to the app's pages.
 pub(crate) fn watch(_window: Option<&Window>) -> Result<(), Error> {
+    // `listen` may be called again to replace the handler; the page listener is registered once
+    // (it forwards into the event inbox, which is what replacement swaps).
+    static HEARING: std::sync::Mutex<bool> = std::sync::Mutex::new(false);
+    {
+        let Ok(hearing) = HEARING.lock() else {
+            return Err(Error::Failed("the push listener lock is poisoned".into()));
+        };
+        if *hearing {
+            return Ok(());
+        }
+    }
     let container = web_sys::window()
         .ok_or(Error::NotAvailable)?
         .navigator()
@@ -189,5 +200,8 @@ pub(crate) fn watch(_window: Option<&Window>) -> Result<(), Error> {
         .map_err(js_error)?;
     // The page keeps hearing for as long as it lives.
     listener.forget();
+    if let Ok(mut hearing) = HEARING.lock() {
+        *hearing = true;
+    }
     Ok(())
 }
