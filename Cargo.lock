@@ -5896,8 +5896,12 @@ dependencies = [
 name = "parallax-kit-base"
 version = "0.9.0"
 dependencies = [
+ "anyhow",
  "parallax",
+ "serde",
+ "serde_json",
  "smallvec",
+ "tracing",
 ]
 
 [[package]]

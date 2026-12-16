@@ -73,6 +73,8 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
   entitlement, which `cargo parallax` doesn't sign in yet ([passkeys.md](passkeys.md)).
 - Android's inlays below API 35, and a Google map with a key.
 
+- **Dock skin**: `parallax-kit-base` has GPUI Kit's dock behaviour and resizable panels; the skin over them (tab strip, panel menus, buttons: 5k lines on GPUI Kit's `Button`, `Tab` and `PopupMenu`) is not ported, so there is no `parallax-dock-panels` yet.
+
 ---
 *Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
