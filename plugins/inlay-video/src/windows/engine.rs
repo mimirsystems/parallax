@@ -122,7 +122,8 @@ fn run(
                 let now = Instant::now();
                 let at = due.map_or(now + every, |at| at.min(now + every));
                 due = Some(at);
-                match changes.recv_timeout(at - now) {
+                // A change processed below can outlast the interval: `at` may already be past.
+                match changes.recv_timeout(at.saturating_duration_since(now)) {
                     Err(mpsc::RecvTimeoutError::Timeout) => {
                         thread.tell_time();
                         due = None;
