@@ -68,6 +68,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 - `parallax-command-palette`: a command palette (ported from GPUI Kit); `TextField::set_placeholder`, `menu::shortcut_text` public. See [docs/command-palette.md](docs/command-palette.md).
 
+- `parallax-dock-panels`: dockable panels with tab groups, side and bottom docks, zoom and drag to rearrange (the skin over `parallax-kit-base`'s dock, ported from GPUI Kit), `Theme::dock`; six new `Text` strings. See [docs/dock-panels.md](docs/dock-panels.md).
+
 ### Changed
 
 - `cargo parallax`: plugins' Info.plist arrays join instead of failing the build (`UIBackgroundModes` from several

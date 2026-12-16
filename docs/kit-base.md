@@ -10,7 +10,7 @@ sections; this one is the row virtualizer a table needs.
 
 `dock` (the dock area, its layout tree, panels, tab groups, drag geometry and the persisted state: behaviour only, it draws no
 chrome) and `resizable` (resizable panel groups and their handles, which the dock stands on) are in it too. The dock's skin (tabs, buttons,
-menus: `crates/component/src/dock`) is not ported yet, so `parallax-dock-panels` does not exist ([known gaps](known-gaps.md)).
+menus) is [`parallax-dock-panels`](dock-panels.md).
 
 Dropped: the wheel claim between nested scroll areas (it belongs to GPUI Kit's `ScrollBounce`, not ported) and
 `reveal_tab_focus` (a Tab key reveal); both are listed in the ledger. Touch: no touch code of its own; scrolling is GPUI's.

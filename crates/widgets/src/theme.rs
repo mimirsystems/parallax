@@ -82,6 +82,8 @@ pub struct Theme {
     pub feedback: FeedbackTokens,
     /// Chart colours and motion (parallax-charts).
     pub charts: crate::theme_charts::ChartTokens,
+    /// Dockable panel colours and motion (parallax-dock-panels).
+    pub dock: crate::theme_dock::DockTokens,
     /// Data table colours (parallax-data-table).
     pub table: crate::theme_table::TableTokens,
     /// The colour picker's sizes (docs/widgets-color-picker.md).
@@ -126,6 +128,7 @@ impl Theme {
             lists: ListTokens::neutral(behaviour.target),
             feedback: FeedbackTokens::neutral(appearance, &colors),
             charts: crate::theme_charts::ChartTokens::derive(&colors, &MotionTokens::neutral()),
+            dock: crate::theme_dock::DockTokens::derive(&colors),
             table: crate::theme_table::TableTokens::derive(&colors, &size),
             color_picker: ColorPickerTokens::NEUTRAL,
             parts: PartTokens::default(),
