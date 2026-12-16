@@ -73,8 +73,12 @@ impl AccessibilityAnnouncements {
         let modal_dialog = find_topmost_modal_dialog(&window);
         let aria_live_element = self.aria_live_element_for(assertiveness).clone();
         let host = self.host.clone();
-        if let Some(modal_dialog) = &modal_dialog {
-            append(modal_dialog, &aria_live_element);
+        // Re-home the region every time: a dialog removed while its announcement was up
+        // strands the element in the detached subtree, where no screen reader looks —
+        // and neither this announce nor the stale clear timer would ever move it back.
+        match &modal_dialog {
+            Some(modal_dialog) => append(modal_dialog, &aria_live_element),
+            None => append(&host, &aria_live_element),
         }
         let message_text = message.to_string();
         // Set the text in a separate task, so the screen reader sees a change after the region exists.
@@ -91,9 +95,7 @@ impl AccessibilityAnnouncements {
                 return;
             }
             aria_live_element.set_text_content(Some(""));
-            if modal_dialog.is_some() {
-                append(&host, &aria_live_element);
-            }
+            append(&host, &aria_live_element);
         });
     }
 }
