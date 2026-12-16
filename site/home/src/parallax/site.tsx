@@ -19,17 +19,17 @@ const NAV = [
 ];
 const TICKER = ["Desktop", "iOS", "Android", "Web", "Touch", "Apache 2.0", "Rust", "GPUI"];
 const PLATFORMS = [
-  { name: "Desktop", logos: ["apple", "windows", "linux"], sub: "macOS, Windows, Linux", text: "GPUI's home ground. Upstream, as it ships." },
-  { name: "iOS", logos: ["apple"], sub: "iPhone, iPad", text: "Upstream's Metal renderer, gpui_apple." },
-  { name: "Android", logos: ["android"], sub: "Phones, tablets", text: "A new backend on gpui_wgpu: Vulkan, with a GL fallback." },
-  { name: "Web", logos: ["wasm"], sub: "WebAssembly", text: "gpui_web on WebGPU, with a WebGL2 fallback." },
-  { name: "Touch", logos: ["touch"], sub: "Touchscreen laptops", text: "Desktop touch, added as small, gated patches." },
+  { name: "Desktop", logos: ["apple", "windows", "linux"], sub: "macOS, Windows, Linux", text: "Menus, tray, windows that remember, and installers: NSIS, MSI, MSIX, .deb, AppImage and DMG." },
+  { name: "iOS", logos: ["apple"], sub: "iPhone, iPad", text: "Metal, the OS's own views as inlays, home-screen widgets and Live Activities." },
+  { name: "Android", logos: ["android"], sub: "Phones, tablets", text: "Vulkan with a GL fallback, Material's own views as inlays, predictive back." },
+  { name: "Web", logos: ["wasm"], sub: "WebAssembly", text: "WebGPU with a WebGL2 fallback, the browser's back button, and islands in any page." },
+  { name: "Touch", logos: ["touch"], sub: "Touchscreen laptops", text: "Any number of fingers at once, on touchscreen laptops, phones and the web." },
 ];
 const LAYERS = [
-  { name: "Your app", text: "Plain GPUI views and elements. No platform code." },
-  { name: "GPUI", text: "Upstream wherever it already works: desktop, iOS, gestures, the web." },
-  { name: "Parallax", text: "Add-on crates for the gaps: Android, desktop touch, accessibility adapters, lifecycle and mobile build tooling." },
-  { name: "Renderers", text: "Upstream only. Metal, Vulkan and WebGPU, with GL and WebGL2 to fall back on." },
+  { name: "Your app", text: "Rust views made of Parallax's widgets. No platform code." },
+  { name: "Parallax", text: "The framework: widgets, layout, motion, theming, the OS's own views and services, and the CLI." },
+  { name: "GPUI", text: "The engine inside: drawing, layout and input, as a patched fork published beside Parallax." },
+  { name: "Renderers", text: "Metal, Direct3D 11, Vulkan and WebGPU, with GL and WebGL2 to fall back on." },
 ];
 const MOTION = [
   { name: "Slider", demo: "generic_slider", text: "The knob follows your finger, stretches with speed and rubber-bands home when you pull past an end.", hint: "Drag either knob past an end." },
@@ -48,11 +48,11 @@ const BOX = [
   { name: "Make your own", text: "Springs, theme, touch, shaders and screen readers are parts you get, not secrets of our widgets. Restyle ours by changing numbers, or build the control nobody ships." },
   { name: "Inlays", text: "The OS's own map, web page, video, camera, switch or pay button, set into your page like any element. None fits? Describe yours in one file and write only the SwiftUI and Kotlin." },
   { name: "Islands", text: "The other way round: a Parallax view in the Swift or Kotlin app you already have, or on a web page." },
-  { name: "Five looks", text: "Liquid27, Laptop Liquid27, Doors11, Matter and Donux: each a theme given as data over the same widgets. Change the look, keep the app." },
-  { name: "HDR", text: "Opt a window into a float surface and fills can pass SDR white: EDR on Apple, extended sRGB on Vulkan and WebGPU, scRGB on Direct3D 11." },
+  { name: "Phone and PC", text: "Notifications, push, home-screen widgets, Live Activities, location, purchases, sign-in, print, tray and updates: one crate each, the same call on every OS." },
+  { name: "Ready-made parts", text: "Charts, data tables, a tree, a code editor, a diff viewer, rich text, dockable panels and a command palette, all on the same theme." },
   { name: "System UI", text: "The OS's own alerts, action sheets, menus, date pickers and share sheets: one call each, the same on every OS." },
   { name: "Accessibility", text: "A live accessibility tree on every target, and a semantics DOM on the web for apps drawn on a canvas." },
-  { name: "One CLI", text: "parallax.toml in; Xcode and Gradle projects, packages and a static web build out. cargo parallax run android, ios, web or your desktop." },
+  { name: "One CLI", text: "cargo parallax new, run, package and publish: one parallax.toml, every target, installers, and uploads to Play and the App Store." },
 ];
 const DEVICES = [
   { tab: "Phone", runs: "iOS, Android" },
@@ -223,7 +223,7 @@ export function Site({ tube }: { tube: string }) {
             <div ref={stage} class="px-stage" />
             <div class="px-hero-copy">
               <h1 class="px-display">
-                <span data-tube="">One GPUI app.</span>
+                <span data-tube="">One Rust app.</span>
                 <span data-tube="" class="px-outline">Every platform.</span>
               </h1>
               <p class="px-lede" data-tube="">Build the interface your product needs, once, in Rust. Ship it to desktop, iOS, Android, touchscreen laptops and the web.</p>
@@ -239,7 +239,7 @@ export function Site({ tube }: { tube: string }) {
 
           <section class="px-section" id="platforms">
             <h2 class="px-display px-echo" data-tube="">Every platform</h2>
-            <p class="px-lede" data-tube="">Five places to run the same app. Parallax only builds what upstream GPUI doesn't already have.</p>
+            <p class="px-lede" data-tube="">Five places to run the same app, and on each it moves, scrolls and goes back the way that place does.</p>
             <ul class="px-plats">
               {PLATFORMS.map((p, i) => (
                 <li class="px-plat" onPointerEnter={(e) => blink((e.currentTarget as HTMLElement).firstElementChild!)}>
@@ -258,7 +258,7 @@ export function Site({ tube }: { tube: string }) {
 
           <section class="px-section px-start" id="start">
             <h2 class="px-display px-echo" data-tube="">Ship it<br />everywhere</h2>
-            <p class="px-lede" data-tube="">Parallax is open source under Apache 2.0. It adds to GPUI as crates and keeps upstream's renderers.</p>
+            <p class="px-lede" data-tube="">Parallax is open source under Apache 2.0. GPUI is the engine inside, as a patched fork published beside it.</p>
             <pre class="px-pre px-install" data-tube=""><code>{"cargo install cargo-parallax\ncargo parallax run android"}</code></pre>
             <div class="px-row">
               <a class="px-btn px-solid" data-tube="" href={GH}>Star on GitHub</a>
@@ -343,7 +343,7 @@ function Code() {
   return (
     <section class="px-section" id="code">
       <h2 class="px-display px-echo" data-tube="">Write it once</h2>
-      <p class="px-lede" data-tube="">Plain GPUI and Parallax's widgets. Nothing in the view names a platform.</p>
+      <p class="px-lede" data-tube="">Parallax's widgets in plain Rust. Nothing in the view names a platform.</p>
       <div class="px-code">
         <pre class="px-pre" data-tube="" tabIndex={0}><code>{CODE}</code></pre>
         <div class="px-devs" data-tube="">
