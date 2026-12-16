@@ -120,6 +120,7 @@ public class ParallaxActivity extends Activity
     super.onCreate(savedInstanceState);
     // The app's JNI_OnLoad (android_main!) runs here, on the main thread, and binds the natives.
     System.loadLibrary(libName(this));
+    ParallaxSurfaceView.nativeApplicationContext(getApplicationContext());
     PlatformPlugin platformPlugin = new PlatformPlugin(this, this);
     activity = ParallaxSurfaceView.nativeActivityCreated(platformPlugin);
     accessibilityInfo = new AccessibilityInfoModule(getContentResolver());

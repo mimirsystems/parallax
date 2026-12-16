@@ -175,7 +175,7 @@ pub enum Error {
     Refused,
     #[error("Live Activities need `parallax_live_activities::init` at launch")]
     NotStarted,
-    /// Android: the call into Java failed, or the app has no Activity yet (see README).
+    /// Android: the call into Java failed, or Rust has not reached Java yet.
     #[error("Android: {0}")]
     Os(String),
 }

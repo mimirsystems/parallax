@@ -9,6 +9,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- Android: `parallax::android::with_application` works with no Activity shown: the shell holds the app's
+  `Application` from the first Activity's create or `ParallaxStartWithoutWindow`, so a Live Activity's calls and
+  button presses work in an app started without a window ([run-without-a-window.md](docs/run-without-a-window.md)).
 - `parallax-live-activities`: `image(path)`, a file of the app's `app.assets` in a surface, read by the iPhone
   extension from the app's bundle and on Android from the APK ([README](plugins/live-activities/README.md)).
 - `parallax-live-activities` on Android: an activity is an ongoing notification drawing its lock-screen surface

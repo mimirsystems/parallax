@@ -34,8 +34,7 @@ let id = live::start("delivery", &content, false)?;
 - Android: an activity is an ongoing notification drawing `lock_screen` (RemoteViews, android/java/.../Surface.java;
   an SF Symbol shows as a dot), titled `summary`. With a `progress_track` it is instead an Android 16 Live Update,
   promoted to the status bar and lock screen (`Error::NotAvailable` below Android 16). Buttons broadcast to the app,
-  which starts without a window. Calls need an Activity of the app alive (`Error::Os` otherwise): a press that comes
-  to a closed app is heard once one shows. Needs the notification permission, which the app asks for.
+  which starts without a window; calls work with no Activity shown. Needs the notification permission, which the app asks for.
 - Elsewhere every call answers `Error::NotAvailable`.
 
 Credits: the Swift (apple/), the Java (android/) and the JSON keys are ported from [Prism](https://github.com/0xtlt/prismsdk)

@@ -27,6 +27,7 @@ public final class ParallaxStartWithoutWindow {
         () -> {
           // Once per process; loading again does nothing. The app's JNI_OnLoad binds the natives.
           System.loadLibrary(ParallaxActivity.libName(app));
+          ParallaxSurfaceView.nativeApplicationContext(app);
           ParallaxSurfaceView.nativeStartWithoutWindow(
               app.getResources().getConfiguration().getLocales().toLanguageTags());
         };

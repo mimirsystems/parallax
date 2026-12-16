@@ -72,7 +72,7 @@ fn with_live_updates<T>(
 
 pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static) {
     if crate::bridge::start(cx, on_push_token) {
-        // Binds the press native, when an Activity is there to reach Java through.
+        // Binds the press native and hears the presses that waited for it.
         if let Err(error) = with_live_updates(|_, _, _| Ok(())) {
             log::info!("Live Activities: buttons are heard from the first call ({error})");
         }

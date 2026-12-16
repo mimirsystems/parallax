@@ -421,14 +421,19 @@ pub fn gpui_view_position_in_activity_content(
 }
 
 /// Runs `f` with the main thread's JNI env and the app's own `Context` (`getApplicationContext`), for what outlives
-/// every Activity: its class loader, a player, a service. Call it on the main thread, where GPUI runs.
+/// every Activity: its class loader, a player, a service. Call it on the main thread, where GPUI runs. With no
+/// Activity (an app started without a window), the `Application` the shell holds (docs/run-without-a-window.md).
 ///
 /// # Errors
-/// [`Error::NoActivityForWindow`] while the app has no Activity, [`Error::Jni`] when Java fails.
+/// [`Error::NoActivityForWindow`] before any Activity or `ParallaxStartWithoutWindow` ran, [`Error::Jni`] when Java
+/// fails.
 pub fn with_application<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> R) -> Result<R, Error> {
-    let newest = crate::host::shell()?
-        .newest_window()
-        .ok_or(Error::NoActivityForWindow)?;
+    let shell = crate::host::shell()?;
+    let Some(newest) = shell.newest_window() else {
+        let application = shell.application.get().ok_or(Error::NoActivityForWindow)?;
+        let mut env = shell.vm.get_env()?;
+        return Ok(f(&mut env, application.as_obj()));
+    };
     with_activity_of(&newest, |env, activity| {
         let application = env
             .call_method(
