@@ -15,9 +15,10 @@ diff --git a/crates/gpui_platform_web/Cargo.toml b/crates/gpui_platform_web/Carg
      "HtmlCanvasElement",
      "HtmlElement",
      "HtmlInputElement",
-@@ -81,6 +82,7 @@
+@@ -81,7 +82,8 @@
      "OffscreenCanvas",
      "OffscreenCanvasRenderingContext2d",
+     "Performance",
      "PointerEvent",
 +    "PopStateEvent",
      "ReadableStream",

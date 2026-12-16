@@ -9,7 +9,7 @@ diff --git a/Cargo.toml b/Cargo.toml
 +++ b/Cargo.toml
 @@ -121,6 +121,7 @@
  perf-event = { package = "perf-event2", version = "0.7.4" }
- pollster = "0.4.0"
+ pollster = "1.0.3"
  postage = { version = "0.5", default-features = false }
 +proc-macro-crate = "3"
  proc-macro2 = "1.0.93"

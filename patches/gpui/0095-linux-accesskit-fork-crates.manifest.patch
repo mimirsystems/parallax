@@ -3,19 +3,19 @@ zed-industries/gpui, gpui_platform_linux takes accesskit_unix from the root Carg
 this renames that entry to the fork crate. The fork crate is on crates.io (docs/accesskit-fork-crates.md); the
 requirement takes any parallax-gpui revision's build of that AccessKit version (the vendored patch pins `=0.24.2`,
 which fork-crates.sh rewrites to one fork version; a GPUI checkout has no such step, so the requirement keeps the
-relaxed pre-release form). It applies after 0000's and 0090's
-changes to the same lines. sync-fork.sh translates 0095 with --fork and appends this file's diff
+relaxed pre-release form). It applies after 0090's
+change to the same lines. sync-fork.sh translates 0095 with --fork and appends this file's diff
 (docs/patch-translation.md). Change it only when 0095's Cargo.toml hunk changes.
 
 diff --git a/Cargo.toml b/Cargo.toml
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -54,7 +54,7 @@
+@@ -55,7 +55,7 @@
  
  accesskit = { version = "0.25.2", features = ["enumn"] }
  accesskit_macos = { package = "parallax-accesskit-macos", version = "0.27.3-parallax.gpui.0" }
--accesskit_unix = "0.24.1"
+-accesskit_unix = "0.24"
 +accesskit_unix = { package = "parallax-accesskit-unix", version = "0.24.2-parallax.gpui.0" }
  accesskit_windows = { package = "parallax-accesskit-windows", version = "0.35.3-parallax.gpui.0" }
  anyhow = "1.0.86"
- ashpd = { version = "0.13", default-features = false, features = ["async-io", "inhibit", "open_uri", "file_chooser", "settings"] }
+ ashpd = { version = "0.14", default-features = false, features = ["async-io", "inhibit", "open_uri", "file_chooser", "settings"] }

@@ -61,7 +61,8 @@ fork_accesskit_version() {
 # content, so FORK_REVISION records this hash next to the revision.
 fork_content_hash() {
     local patches accesskit_patches
-    patches="$(cd "$fork_root" && find patches -maxdepth 1 -name '*.patch' | LC_ALL=C sort)"
+    # patches/gpui/*.manifest.patch (the GPUI twins sync-fork.sh appends) are part of the content too.
+    patches="$(cd "$fork_root" && find patches -maxdepth 2 -name '*.patch' | LC_ALL=C sort)"
     accesskit_patches="$(cd "$fork_root" && find third_party/accesskit/patches -maxdepth 1 -name '*.patch' 2> /dev/null \
         | LC_ALL=C sort)"
     (cd "$fork_root" && cat upstream/UPSTREAM $patches third_party/accesskit/upstream/UPSTREAM $accesskit_patches) \
