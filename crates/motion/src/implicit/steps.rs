@@ -125,6 +125,9 @@ pub struct Steps<T> {
 impl<T: MotionValue> Steps<T> {
     /// Sequences from `value` moving at `velocity`, one per component of `T` (missing ones hold still).
     pub fn new(value: T, velocity: T, mut steps: Vec<Vec<Step>>) -> Self {
+        // `resize` only grows: more vecs than components would index past the
+        // components array (panic) or run phantom channels nobody reads.
+        steps.truncate(T::COMPONENTS);
         steps.resize(T::COMPONENTS, Vec::new());
         let (value, velocity) = (value.to_components(), velocity.to_components());
         let channels = steps
