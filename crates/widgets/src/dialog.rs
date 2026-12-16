@@ -481,7 +481,7 @@ impl Dialog {
         self
     }
 
-    /// The close button's content in place of "×" (an icon).
+    /// The close button's icon in place of the icon set's "x".
     pub fn close_icon(mut self, element: impl IntoElement) -> Self {
         self.close_icon = Some(element.into_any_element());
         self
@@ -2021,6 +2021,7 @@ impl LayerView {
                 cx,
             )
         });
+        let close_icon_size = cx.theme().size.control(ControlSize::Small).icon_size;
         let close = close_button.then(|| {
             let close_with = close_with.clone();
             // A press here is the button's, not the start of a mouse drag on the header.
@@ -2038,7 +2039,13 @@ impl LayerView {
                         .size(ControlSize::Small)
                         // Last in Tab order, as Radix places `Dialog.Close`: focus opens on the content.
                         .tab_index(1)
-                        .child(dialog.close_icon.unwrap_or_else(|| "×".into_any_element()))
+                        // The icon set's "x" at the button's icon size (`theme.size.control(Small).icon_size`), as the
+                        // title bar's close button: a font's "×" glyph sits small and below the title's line.
+                        .icon(dialog.close_icon.unwrap_or_else(|| {
+                            parallax_icons::icon("x")
+                                .size(close_icon_size)
+                                .into_any_element()
+                        }))
                         .on_click(move |_, window, cx| close_with(CloseReason::Cancel, window, cx)),
                 )
         });

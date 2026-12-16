@@ -208,6 +208,8 @@ Ready-made parts (charts, tables, a code editor, a diff viewer, rich text, docki
 
 ### Fixed
 
+- A dialog's and a sheet's close button shows the icon set's "x" at the button's icon size: the font's "×" glyph sat
+  small and below the title's line.
 - Right-to-left text wraps at its words in a flex item: the min-content width segmented glyphs in paint order, which runs
   backwards for right-to-left text and measured the whole line (patch 0173).
 - `ScaleGestureRecognizer` (public in the gestures module) no longer panics when `accept_gesture` follows `add_pointer` before any
