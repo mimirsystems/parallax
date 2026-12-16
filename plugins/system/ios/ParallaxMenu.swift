@@ -74,12 +74,6 @@ final class ParallaxMenuAnswer {
 @available(iOS 17.4, *)
 final class ParallaxPopupButton: MenuViewImplementation {
     var popup: ParallaxMenuAnswer?
-    /// Set when UIKit actually displays the menu: `performPrimaryAction` gives no answer of its own.
-    private(set) var presented = false
-
-    override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: UIContextMenuInteractionAnimating?) {
-        presented = true
-    }
 
     override func sendButtonAction(_ action: UIAction) {
         popup?.answer(action.identifier.rawValue)
@@ -95,8 +89,6 @@ final class ParallaxPopupButton: MenuViewImplementation {
 final class ParallaxPopupMenu: NSObject, UIEditMenuInteractionDelegate {
     let popup: ParallaxMenuAnswer
     let json: String
-    /// Set when UIKit asks for the menu to present (it does not when it refuses).
-    private(set) var presented = false
 
     init(popup: ParallaxMenuAnswer, json: String) {
         self.popup = popup
@@ -104,7 +96,6 @@ final class ParallaxPopupMenu: NSObject, UIEditMenuInteractionDelegate {
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
-        presented = true
         let children = parallaxMenuElements(json) { [weak self] id in self?.popup.answer(id) }
         return UIMenu(title: "", identifier: nil, children: children)
     }
@@ -128,17 +119,15 @@ enum ParallaxPopupMenus {
 }
 
 /// Shows a menu of `json`'s actions at (x, y) in GPUI's view; the choice (or nil) goes to Rust with `token`.
-/// Returns whether UIKit presented (or already answered): Rust frees its presentation slot on `false`,
-/// and a menu that never presented would never answer the token at all.
 @_cdecl("parallax_system_popup_menu")
-public func parallaxPopupMenu(_ token: UInt64, _ viewPointer: UnsafeMutableRawPointer, _ x: Double, _ y: Double, _ json: UnsafePointer<CChar>) -> Bool {
+public func parallaxPopupMenu(_ token: UInt64, _ viewPointer: UnsafeMutableRawPointer, _ x: Double, _ y: Double, _ json: UnsafePointer<CChar>) {
     let view = Unmanaged<UIView>.fromOpaque(viewPointer).takeUnretainedValue()
     let json = String(cString: json)
     let popup = ParallaxMenuAnswer(token: token)
     // UIKit shows no menu without rows, and then never says it closed: answer the dismissal now.
     if parallaxMenuElements(json, { _ in }).isEmpty {
         popup.answer(nil)
-        return true
+        return
     }
     if #available(iOS 17.4, *) {
         let button = ParallaxPopupButton(frame: CGRect(x: x, y: y, width: 1, height: 1))
@@ -146,14 +135,13 @@ public func parallaxPopupMenu(_ token: UInt64, _ viewPointer: UnsafeMutableRawPo
         button.actions = parallaxMenuActions(json)
         view.addSubview(button)
         button.performPrimaryAction()
-        return button.presented
+        return
     }
     let delegate = ParallaxPopupMenu(popup: popup, json: json)
     ParallaxPopupMenus.shown = delegate
     let interaction = UIEditMenuInteraction(delegate: delegate)
     view.addInteraction(interaction)
     interaction.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: x, y: y)))
-    return delegate.presented
 }
 
 /// GPUI's view's context menus: UIKit's long press (or secondary click) over a region Rust names opens its menu,
