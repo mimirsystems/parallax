@@ -24,8 +24,8 @@ as `payload`), also when the app was closed.
 | Permissions, entitlements | Android: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`; iOS and macOS: the notification question, asked by `ask_permission` |
 | Libraries | `UserNotifications`; none on Android |
 | Native code | Apple: `Notifications.swift`, Android: `Notifications.kt` (ported from tauri-plugin-notifications), compiled by `cargo parallax` |
-| Other targets | Windows, Linux and the Mac show through GPUI's own notifications; the web answers `Error::NotAvailable` |
-| Not here yet | scheduling on Windows and Linux, sounds, attachments, groups |
+| Other targets | Windows, Linux and the Mac show through GPUI's own notifications. Windows keeps a `Notification::at` in its own schedule (shown with the app closed; plain text); Linux and `every` on Windows wait in the app, so they show only while it runs. The web answers `Error::NotAvailable` |
+| Not here yet | sounds, attachments, groups |
 
 ## Compatibility
 

@@ -6,11 +6,14 @@
 mod bridge;
 mod error;
 mod events;
+#[cfg(any(windows, target_os = "linux"))]
+mod timer;
 
 #[cfg_attr(target_vendor = "apple", path = "apple.rs")]
 #[cfg_attr(target_os = "android", path = "android.rs")]
+#[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(
-    not(any(target_vendor = "apple", target_os = "android")),
+    not(any(target_vendor = "apple", target_os = "android", windows)),
     path = "unsupported.rs"
 )]
 mod backend;
@@ -30,9 +33,12 @@ pub use error::Error;
 pub enum When {
     /// Now.
     Now,
-    /// At a time, once. iPhone, Mac and Android; the others answer [`Error::NotAvailable`].
+    /// At a time, once. iPhone, Mac, Android and Windows keep it for the OS to show, even when the app is closed (a
+    /// Windows one is plain text: no buttons, and a tap starts the app). Linux waits in the app, so it is shown only while
+    /// the app runs; the web answers [`Error::NotAvailable`].
     At(SystemTime),
-    /// First after this long, then each time again. iPhone, Mac and Android (Apple wants a minute or more).
+    /// First after this long, then each time again. iPhone, Mac and Android (Apple wants a minute or more); Windows and
+    /// Linux wait in the app, so it repeats only while the app runs.
     Every(Duration),
 }
 
@@ -139,7 +145,7 @@ impl Notification {
 /// Windows, Linux and the Mac show what is for now through GPUI's own notifications (the Mac's scheduled ones go to the
 /// native side, without buttons).
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-fn show_now(notification: &Notification, cx: &mut App) {
+pub(crate) fn show_now(notification: &Notification, cx: &mut App) {
     use parallax::gpui::{SystemNotification, SystemNotificationAction};
     cx.show_system_notification(SystemNotification {
         tag: notification.id.clone(),
@@ -164,6 +170,12 @@ pub fn show(notification: Notification, cx: &mut App) -> Task<Result<(), Error>>
         show_now(&notification, cx);
         return Task::ready(Ok(()));
     }
+    // Windows's OS schedule takes a `When::At`; every other later notification on the PCs waits in the app.
+    #[cfg(any(windows, target_os = "linux"))]
+    if !(cfg!(windows) && matches!(notification.when, When::At(_))) {
+        timer::start(notification, cx);
+        return Task::ready(Ok(()));
+    }
     let json = match notification.to_json() {
         Ok(json) => json,
         Err(error) => return Task::ready(Err(error)),
@@ -177,10 +189,12 @@ pub fn cancel(id: &str, cx: &mut App) -> Task<Result<(), Error>> {
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     cx.dismiss_system_notification(id).detach();
     #[cfg(any(windows, target_os = "linux"))]
+    timer::stop(id, cx);
+    #[cfg(target_os = "linux")]
     {
         Task::ready(Ok(()))
     }
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(not(target_os = "linux"))]
     {
         let done = bridge::call("cancel", Some(id.to_owned()), None, cx);
         cx.spawn(async move |_| done.await.map(drop))

@@ -28,8 +28,11 @@ permission_handler ([ledger](../third_party/permission-handler/PORTED.md)). Wind
 `AppOpened` by `OpenedBy::Notification` with the notification's id as `page`; a reply's text is the `payload`; a button also
 dispatches its action (found by `cx.build_action(name)`).
 
-- Windows, Linux and the Mac: GPUI's `show_system_notification` for what is for now. Scheduling on Windows and Linux, and
-  the Mac's buttons on a scheduled one, are not here (`NotAvailable`).
+- Windows, Linux and the Mac: GPUI's `show_system_notification` for what is for now. Windows hands `at` to the OS as a
+  `ScheduledToastNotification` ([windows.rs](../plugins/notifications/src/windows.rs)), which shows even after the app
+  closed (plain text: no buttons, a tap starts the app). Linux, and `every` on Windows, wait in the app
+  ([timer.rs](../plugins/notifications/src/timer.rs)): shown only while the app runs. The Mac's buttons on a scheduled
+  one are not here.
 - iPhone: `UNUserNotificationCenter` ([Notifications.swift](../plugins/notifications/apple/Notifications.swift)): time-interval triggers,
   categories for buttons, a text-input action for a reply, the badge. Follows GPUI's `system_notifications.rs` and tauri-plugin-notifications.
 - Android: Notification.Builder, channels, an alarm for `at` and `every`, buttons as broadcasts (they run with no window,
