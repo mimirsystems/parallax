@@ -240,6 +240,11 @@ impl Curve for Cubic {
         if t.is_nan() {
             return t;
         }
+        // A non-finite control point makes every estimate non-finite, so no bisection
+        // step ever narrows toward `t`: the loop below would never end.
+        if !(self.a.is_finite() && self.b.is_finite() && self.c.is_finite() && self.d.is_finite()) {
+            return f32::NAN;
+        }
         if t <= 0.0 {
             return 0.0;
         }
@@ -248,7 +253,8 @@ impl Curve for Cubic {
         }
         let mut start = 0.0;
         let mut end = 1.0;
-        loop {
+        // Bounded: 64 halvings of [0, 1] is far past f32 resolution at the error bound.
+        for _ in 0..64 {
             let midpoint = (start + end) / 2.0;
             let estimate = Self::evaluate_cubic(self.a, self.c, midpoint);
             if (t - estimate).abs() < Self::CUBIC_ERROR_BOUND {
@@ -260,6 +266,7 @@ impl Curve for Cubic {
                 end = midpoint;
             }
         }
+        Self::evaluate_cubic(self.b, self.d, (start + end) / 2.0)
     }
 }
 

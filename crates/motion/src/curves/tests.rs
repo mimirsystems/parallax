@@ -1019,3 +1019,14 @@ fn backdrop_material_tween() {
         );
     }
 }
+
+#[test]
+fn cubic_non_finite_control_points_do_not_hang() {
+    for curve in [
+        Cubic::new(f32::NAN, 0., 0., 1.),
+        Cubic::new(0., f32::INFINITY, 0., 1.),
+        Cubic::new(0., 0., f32::NEG_INFINITY, 1.),
+    ] {
+        assert!(curve.transform(0.5).is_nan(), "{curve:?}");
+    }
+}
