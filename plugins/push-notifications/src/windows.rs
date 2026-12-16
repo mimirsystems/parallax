@@ -107,12 +107,9 @@ fn start_manager() -> windows::core::Result<()> {
         return Ok(());
     }
     let manager = PushNotificationManager::Default()?;
-    // Register first, and mark started the moment it lands: if the handler registration
-    // below were first, a failed Register would leave `started` false and the next call
-    // would add a second handler (every push delivered twice).
-    manager.Register()?;
-    *started = true;
-    manager.PushReceived(&TypedEventHandler::new(
+    // The handler before Register, as the Windows App SDK asks, so no push lands unheard. A failed Register takes the
+    // handler off again, so the next call does not add a second one (every push delivered twice).
+    let token = manager.PushReceived(&TypedEventHandler::new(
         |_, args: windows::core::Ref<PushNotificationReceivedEventArgs>| {
             if let Some(args) = args.as_ref() {
                 deliver(&args.Payload()?);
@@ -120,6 +117,11 @@ fn start_manager() -> windows::core::Result<()> {
             Ok(())
         },
     ))?;
+    if let Err(error) = manager.Register() {
+        manager.RemovePushReceived(token).ok();
+        return Err(error);
+    }
+    *started = true;
     Ok(())
 }
 
