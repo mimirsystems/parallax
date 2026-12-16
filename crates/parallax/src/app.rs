@@ -9,7 +9,7 @@ use gpui::{
 
 use crate::{
     platform::{self, behaviour::device_behaviour},
-    run, widgets,
+    run_with_window_when_shown, widgets,
 };
 
 /// Target → who draws the title bar of [`app`]'s window. A Linux compositor without server-side decorations (GNOME)
@@ -165,9 +165,8 @@ fn app_as<V: Render>(
     title: SharedString,
     build: impl Fn(&mut Window, &mut Context<V>) -> V + 'static,
 ) -> Result<(), platform::Error> {
-    run(move |cx| {
-        app_launch(cx);
-        open_app_window_as(cx, body, title, build);
+    run_with_window_when_shown(app_launch, move |cx| {
+        open_app_window_as(cx, body, title, build)
     })
 }
 

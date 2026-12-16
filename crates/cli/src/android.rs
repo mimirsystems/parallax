@@ -155,7 +155,7 @@ const ISLAND_KOTLIN: &str = "android/kotlin";
 
 /// What Compose adds to build.gradle, only when a plugin asks (`android.compose`): `{{key}}` → lines. The compiler
 /// plugin's version is that of the Kotlin AGP brings (AGP 9.3.1's pom: kotlin-gradle-plugin 2.2.10); the BOM is the
-/// last one that compiles against API 35, the default `target_sdk` (from 2026.08 Compose wants 37). `ui` holds
+/// last one that compiles against API 36, the default `target_sdk` (from 2026.08 Compose wants 37). `ui` holds
 /// ComposeView; plugins name other Compose libraries without a version (`androidx.compose.material3:material3`).
 const COMPOSE: [(&str, &str); 3] = [
     (

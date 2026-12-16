@@ -1,0 +1,30 @@
+iOS: GPUI's launch runs when the app finishes launching, before any scene connects.
+
+What (gpui_platform_ios): `application:didFinishLaunchingWithOptions:` runs GPUI's launch callback; the scene
+delegate's call to it, which ran it before, now finds it gone. A window the launch opens before the scene connects is
+attached to the scene when it does, as a reconnected scene's windows already were.
+
+Why: iOS starts an app in the background for a push, a background task or a location change, and connects no scene
+until the person opens the app. GPUI waited for a scene, so the app's Rust code never ran then. Parallax starts the
+app without a window and opens one when the scene comes (`parallax::run_with_window_when_shown`,
+docs/run-without-a-window.md). Why a patch: the app delegate is the backend's own.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui_platform_ios/src/ios/application.rs b/gpui_platform_ios/src/ios/application.rs
+--- a/gpui_platform_ios/src/ios/application.rs
++++ b/gpui_platform_ios/src/ios/application.rs
+@@ -271,7 +271,12 @@
+             _application: &UIApplication,
+             _options: Option<&NSDictionary<UIApplicationLaunchOptionsKey, AnyObject>>,
+         ) -> bool {
+-            // GPUI's launch callback runs when a scene is ready to host its window.
++            // GPUI's launch callback runs here, before any scene: iOS also starts the app in the background (a push,
++            // a background task, a location change), where no scene connects until the person opens it. A window
++            // the launch opens waits for the scene, which `will_connect` attaches it to.
++            if let Some(platform) = self.ivars().upgrade() {
++                platform.application.finish_launching();
++            }
+             true
+         }
+ 

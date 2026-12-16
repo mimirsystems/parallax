@@ -40,7 +40,7 @@ struct AppDefaults {
 /// `[android]` defaults. To add a key: add it here, to `AndroidToml`, `Android` and docs/cli-android.md.
 const ANDROID_DEFAULTS: AndroidDefaults = AndroidDefaults {
     min_sdk: 28,
-    target_sdk: 35,
+    target_sdk: 36,
     abis: &["arm64-v8a", "x86_64"],
 };
 
@@ -746,7 +746,7 @@ mod tests {
                 min_ios: min_ios.into(),
                 team: team.map(String::from),
             },
-            ..config(28, 35, &[ARM64, X86_64])
+            ..config(28, 36, &[ARM64, X86_64])
         }
     }
 
@@ -787,7 +787,7 @@ mod tests {
                 dmg,
                 ..macos(false, &[ARM64_MAC], true)
             },
-            ..config(28, 35, &[ARM64, X86_64])
+            ..config(28, 36, &[ARM64, X86_64])
         }
     }
 
@@ -799,26 +799,26 @@ mod tests {
             (
                 "defaults when [android] is absent",
                 APP.into(),
-                Ok(config(28, 35, &[ARM64, X86_64])),
+                Ok(config(28, 36, &[ARM64, X86_64])),
             ),
             (
                 "every key set",
                 format!(
-                    "{APP}[android]\nmin_sdk = 30\ntarget_sdk = 36\nabis = [\"x86_64\", \"armeabi-v7a\", \"x86\"]\n"
+                    "{APP}[android]\nmin_sdk = 30\ntarget_sdk = 37\nabis = [\"x86_64\", \"armeabi-v7a\", \"x86\"]\n"
                 ),
-                Ok(config(30, 36, &[X86_64, ARMV7, X86])),
+                Ok(config(30, 37, &[X86_64, ARMV7, X86])),
             ),
             (
                 "one key set, rest default",
-                format!("{APP}[android]\ntarget_sdk = 36\n"),
-                Ok(config(28, 36, &[ARM64, X86_64])),
+                format!("{APP}[android]\ntarget_sdk = 37\n"),
+                Ok(config(28, 37, &[ARM64, X86_64])),
             ),
             (
                 "icon set",
                 format!("{APP}icon = \"../../assets/icon.svg\"\n"),
                 Ok(Config {
                     icon: Some(Icon::Svg("../../assets/icon.svg".into())),
-                    ..config(28, 35, &[ARM64, X86_64])
+                    ..config(28, 36, &[ARM64, X86_64])
                 }),
             ),
             (
@@ -907,7 +907,7 @@ mod tests {
                         assets: vec!["frame.html".into()],
                         ..web("Hi", "#102030")
                     },
-                    ..config(28, 35, &[ARM64, X86_64])
+                    ..config(28, 36, &[ARM64, X86_64])
                 }),
             ),
             (
@@ -915,7 +915,7 @@ mod tests {
                 format!("{APP}[web]\nbackground = \"#fff\"\n"),
                 Ok(Config {
                     web: web("Hello", "#fff"),
-                    ..config(28, 35, &[ARM64, X86_64])
+                    ..config(28, 36, &[ARM64, X86_64])
                 }),
             ),
             (
@@ -945,7 +945,7 @@ mod tests {
                 ),
                 Ok(Config {
                     macos: macos(true, &[ARM64_MAC, X86_64_MAC], false),
-                    ..config(28, 35, &[ARM64, X86_64])
+                    ..config(28, 36, &[ARM64, X86_64])
                 }),
             ),
             (
@@ -953,7 +953,7 @@ mod tests {
                 format!("{APP}[macos]\ntouch_native = true\n"),
                 Ok(Config {
                     macos: macos(true, &[ARM64_MAC], true),
-                    ..config(28, 35, &[ARM64, X86_64])
+                    ..config(28, 36, &[ARM64, X86_64])
                 }),
             ),
             (
@@ -1000,7 +1000,7 @@ mod tests {
                         dmg: true,
                         ..macos(false, &[ARM64_MAC], true)
                     },
-                    ..config(28, 35, &[ARM64, X86_64])
+                    ..config(28, 36, &[ARM64, X86_64])
                 }),
             ),
             (
@@ -1089,9 +1089,9 @@ mod tests {
                     version: Some("2.3.1".into()),
                     android: Android {
                         version_code: Some(42),
-                        ..config(28, 35, &[ARM64, X86_64]).android
+                        ..config(28, 36, &[ARM64, X86_64]).android
                     },
-                    ..config(28, 35, &[ARM64, X86_64])
+                    ..config(28, 36, &[ARM64, X86_64])
                 }),
             ),
             (
@@ -1120,9 +1120,9 @@ mod tests {
                             keystore: "keys/upload.jks".into(),
                             key_alias: "upload".into(),
                         }),
-                        ..config(28, 35, &[ARM64, X86_64]).android
+                        ..config(28, 36, &[ARM64, X86_64]).android
                     },
-                    ..config(28, 35, &[ARM64, X86_64])
+                    ..config(28, 36, &[ARM64, X86_64])
                 }),
             ),
             (

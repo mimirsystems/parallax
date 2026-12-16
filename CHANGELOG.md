@@ -9,6 +9,15 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- One way in and one list of actions: `parallax::on_app_opened` hears an `AppOpened { by, page, payload }` (by a link,
+  notification, icon action, shared content, the tray, a voice assistant or a widget), and `AppAction` is a GPUI
+  action with the title and icon the OS shows. Links reach it on every target; on Android an Activity's
+  `ACTION_VIEW` intent now reaches GPUI's `on_open_urls` ([app-opened.md](docs/app-opened.md)).
+- The app runs without a window: `parallax::run_with_window_when_shown(launch, open_window)` keeps the app's setup
+  apart from its window, as `android_main!` does. On Android, `ParallaxStartWithoutWindow.start(context)` starts the
+  app's Rust side from a Service, receiver or Worker; on iOS, GPUI's launch runs when the app finishes launching, so
+  a background start runs it (fork patch 0223), and the window opens when a scene connects. `parallax::app` starts
+  this way ([run-without-a-window.md](docs/run-without-a-window.md)).
 - Android widgets follow the OS layout direction: the view reports the resolved direction (configuration
   changes included) and the facade sets `LayoutDirection` from it; `LayoutDirection::from_locales` reads a
   locale preference list.
@@ -38,6 +47,11 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- `cargo parallax`: plugins' Info.plist arrays join instead of failing the build (`UIBackgroundModes` from several
+  crates), each item once; and a plugin can name keys the app must set (`requires_info_plist`, a reason text the OS
+  shows), so a missing one fails the build by name ([plugins.md](docs/plugins.md)).
+- `cargo parallax`: `android.target_sdk` defaults to 36 (was 35), the level Google Play asks of new apps and updates.
+  An app that sets 35 keeps it.
 - GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its
   breaking changes reach apps that use those APIs: see Migration below.
 - `list` and `uniform_list` overscroll as `div` scroll containers do (a bounce on iOS and macOS, a stretch on Android),

@@ -50,7 +50,7 @@ pub mod windows {
 /// widgets, motion and ext, and [`run`]. `use parallax::prelude::*;`. To extend: add an item every example or
 /// template imports, or a trait whose methods apps call daily.
 pub mod prelude {
-    pub use crate::{app, app_fixed, run};
+    pub use crate::{app, app_fixed, run, run_with_window_when_shown};
     pub use ::parallax_ext::text_field_a11y::TextFieldA11yExt;
     pub use ::parallax_motion::{
         Animatable, AnimateExt, AnimateListExt, AnimatedLayoutExt, Chain, Curve, Curves,
@@ -104,15 +104,21 @@ pub mod parallax_widgets {
     pub use ::parallax_widgets::*;
 }
 
+use std::{cell::RefCell, rc::Rc};
+
 use platform::behaviour::{TuningSource, current_behaviour};
 
 mod app;
+mod app_opened;
 pub mod native_island;
 #[doc(hidden)]
 pub mod visibility_lifecycle;
 pub use app::{AppBody, app, app_fixed};
 #[doc(hidden)]
 pub use app::{app_launch, open_app_window, open_app_window_as};
+#[doc(hidden)]
+pub use app_opened::links_opened;
+pub use app_opened::{AppAction, AppOpened, OpenedBy, deliver_app_opened, on_app_opened};
 
 /// Who set the app's gesture tuning last: a GPUI global, so it lives in the app's own state. Unset until the
 /// platform row or the app sets the tuning.
@@ -228,7 +234,8 @@ pub fn device_touch_slop_changed(
 
 /// Desktop, iOS and web entry point: runs `launch` on the current target's GPUI platform, after applying its
 /// platform behaviour row. Returns when the app quits (on the web, once the browser runs it). Android starts from
-/// [`android_main!`] instead.
+/// [`android_main!`] instead. On iOS `launch` runs before a scene connects, also in a background start; a window it
+/// opens then shows once the scene comes. [`run_with_window_when_shown`] opens it only then.
 ///
 /// On the web the platform carries parallax-web's semantics tree, and its switch is the app's global
 /// (`parallax::web::set_semantics_mode`, docs/web-a11y.md); GPUI's HTTP client is the browser's fetch, so images by
@@ -240,7 +247,18 @@ pub fn run(launch: impl FnOnce(&mut gpui::App) + 'static) -> Result<(), platform
         target_family = "wasm" => platform::web_platform(&semantics),
         _ => platform::current_platform(false)?,
     };
-    gpui::Application::with_platform(platform).run(move |cx| {
+    let links = Rc::new(RefCell::new(Links::BeforeLaunch(Vec::new())));
+    let app = gpui::Application::with_platform(platform);
+    app.on_open_urls({
+        let links = links.clone();
+        move |urls| match &mut *links.borrow_mut() {
+            Links::BeforeLaunch(held) => held.extend(urls),
+            Links::Launched(cx) => cx
+                .spawn(async move |cx| cx.update(|cx| links_opened(cx, urls)))
+                .detach(),
+        }
+    });
+    app.run(move |cx| {
         #[cfg(target_family = "wasm")]
         {
             cx.set_global(semantics);
@@ -248,9 +266,70 @@ pub fn run(launch: impl FnOnce(&mut gpui::App) + 'static) -> Result<(), platform
             cx.set_http_client(std::sync::Arc::new(fetch));
         }
         apply_platform_behaviour(cx);
+        if let Links::BeforeLaunch(held) = links.replace(Links::Launched(cx.to_async())) {
+            links_opened(cx, held);
+        }
         launch(cx)
     });
     Ok(())
+}
+
+/// Where [`run`] sends links that opened the app (`on_open_urls`): held until GPUI launched, since macOS brings a
+/// cold start's link before it finished launching, then to [`on_app_opened`]'s handler on GPUI's next turn.
+enum Links {
+    BeforeLaunch(Vec<String>),
+    Launched(gpui::AsyncApp),
+}
+
+/// When [`run_with_window_when_shown`] opens the window, per target. iOS starts an app in the background (a push, a
+/// background task) with no scene to show a window in, and connects one when the person opens the app; GPUI's
+/// `Foreground` is that moment (patch 0223). Android has `android_main!`, whose `open_window` runs per Activity. To
+/// change a target's: its row.
+#[allow(dead_code, reason = "each target builds one variant")]
+enum WindowOpens {
+    /// Right after `launch`.
+    AfterLaunch,
+    /// On the first `AppLifecyclePhase::Foreground`.
+    WhenForeground,
+}
+
+const WINDOW_OPENS: WindowOpens = cfg_select! {
+    target_os = "ios" => WindowOpens::WhenForeground,
+    _ => WindowOpens::AfterLaunch,
+};
+
+/// [`run`] with the app's setup and its window apart, as [`android_main!`] takes them: `launch` runs once per process,
+/// also when the OS starts the app with nothing on screen; `open_window` runs once, when the app is first shown. On
+/// the desktop and the web that is right after `launch`; on iOS, when a scene connects, which a background start
+/// waits for until the person opens the app (docs/run-without-a-window.md). An app that reaches people while closed
+/// (notifications, background tasks, location) starts this way.
+///
+/// ```ignore
+/// fn main() -> Result<(), parallax::Error> {
+///     parallax::run_with_window_when_shown(launch, open_window)
+/// }
+/// ```
+pub fn run_with_window_when_shown(
+    launch: impl FnOnce(&mut gpui::App) + 'static,
+    open_window: impl FnOnce(&mut gpui::App) + 'static,
+) -> Result<(), platform::Error> {
+    run(move |cx| {
+        launch(cx);
+        match WINDOW_OPENS {
+            WindowOpens::AfterLaunch => open_window(cx),
+            WindowOpens::WhenForeground => {
+                let mut open_window = Some(open_window);
+                cx.on_app_lifecycle(move |phase, cx| {
+                    if phase == gpui::AppLifecyclePhase::Foreground
+                        && let Some(open_window) = open_window.take()
+                    {
+                        open_window(cx);
+                    }
+                })
+                .detach();
+            }
+        }
+    })
 }
 
 /// Android entry point: `parallax_android::android_main!`, applying the platform behaviour row before `launch` and
@@ -260,7 +339,7 @@ pub fn run(launch: impl FnOnce(&mut gpui::App) + 'static) -> Result<(), platform
 /// Both functions are required. `launch` sets the app up (keys, globals) once per process, as desktop GPUI's
 /// launch does; `open_window` opens one window and runs for every `ParallaxActivity`, the first one's right after
 /// `launch` (docs/android-multi-window.md). The desktop equivalent is
-/// `parallax::run(|cx| { launch(cx); open_window(cx) })`.
+/// [`run_with_window_when_shown`]`(launch, open_window)`.
 #[macro_export]
 macro_rules! android_main {
     ($launch:expr, $open_window:expr) => {
@@ -271,7 +350,8 @@ macro_rules! android_main {
             },
             $open_window,
             $crate::device_touch_slop_changed,
-            $crate::device_layout_direction_changed
+            $crate::device_layout_direction_changed,
+            $crate::links_opened
         );
     };
 }

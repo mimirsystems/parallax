@@ -86,6 +86,10 @@ pub struct AppleDeclared {
     /// Keys added to the app's Info.plist (usage descriptions, URL schemes).
     #[serde(default)]
     info_plist: BTreeMap<String, PlistValue>,
+    /// Info.plist keys the app must set, each a reason text the OS shows when the plugin asks the person
+    /// (`NSLocationWhenInUseUsageDescription`). Without one the OS ends the app when it asks; the build fails instead.
+    #[serde(default)]
+    requires_info_plist: Vec<String>,
 }
 
 /// An Info.plist value, from its TOML form. Integer before Real, so whole numbers stay integers.
@@ -399,8 +403,9 @@ impl Apple {
     }
 }
 
-/// Merges every plugin's part for `os`. `taken`: keys cargo parallax's own Info.plist sets, which no plugin may set;
-/// a key set twice must have one value.
+/// Merges every plugin's part for `os`. `taken`: keys cargo parallax's own Info.plist sets, which no plugin may set.
+/// A key set twice must have one value, except lists (`UIBackgroundModes`), which join: the first's items, then each
+/// new one. A key a plugin requires must be set by some plugin or the app.
 pub fn apple(
     plugins: &[Plugin],
     os: &AppleOs,
@@ -409,6 +414,8 @@ pub fn apple(
     let mut merged = Apple::default();
     // Package id and module of the plugins with Swift so far; `plugins` is in dependency order.
     let mut modules: Vec<(&str, String)> = Vec::new();
+    // (plugin, key) for every key a plugin requires, checked once all are merged.
+    let mut required: Vec<(&str, &str)> = Vec::new();
     for plugin in plugins {
         let mut files = Vec::new();
         for (sources_key, table) in os.tables {
@@ -419,6 +426,11 @@ pub fn apple(
                 source_files(&plugin.path(sources_key, dir)?, &mut files)?;
             }
             merged.frameworks.extend(part.frameworks.iter().cloned());
+            required.extend(
+                part.requires_info_plist
+                    .iter()
+                    .map(|key| (plugin.name.as_str(), key.as_str())),
+            );
             for (key, value) in &part.info_plist {
                 if taken.contains(key) {
                     return Err(CliError::PluginPlistKeyTaken {
@@ -430,12 +442,22 @@ pub fn apple(
                     .info_plist
                     .entry(key.clone())
                     .or_insert_with(|| (plugin.name.clone(), value.clone()));
-                if existing != value {
-                    return Err(CliError::PluginPlistConflict {
-                        key: key.clone(),
-                        first: first.clone(),
-                        second: plugin.name.clone(),
-                    });
+                match (existing, value) {
+                    (PlistValue::Array(items), PlistValue::Array(more)) => {
+                        for item in more {
+                            if !items.contains(item) {
+                                items.push(item.clone());
+                            }
+                        }
+                    }
+                    (existing, value) if existing == value => {}
+                    _ => {
+                        return Err(CliError::PluginPlistConflict {
+                            key: key.clone(),
+                            first: first.clone(),
+                            second: plugin.name.clone(),
+                        });
+                    }
                 }
             }
         }
@@ -456,6 +478,15 @@ pub fn apple(
             modules.push((&plugin.id, sources.module.clone()));
         }
         merged.sources.push(sources);
+    }
+    if let Some((plugin, key)) = required
+        .into_iter()
+        .find(|(_, key)| !merged.info_plist.contains_key(*key))
+    {
+        return Err(CliError::PluginPlistKeyMissing {
+            plugin: plugin.to_string(),
+            key: key.to_string(),
+        });
     }
     Ok(merged)
 }

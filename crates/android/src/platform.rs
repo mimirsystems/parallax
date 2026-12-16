@@ -225,8 +225,9 @@ impl Platform for AndroidPlatform {
         services::open_url(&self.shell, url);
     }
 
-    fn on_open_urls(&self, _callback: Box<dyn FnMut(Vec<String>)>) {
-        // Not yet on Android: deep links (onNewIntent).
+    // Links from an Activity's `ACTION_VIEW` intent, held until GPUI listens (docs/app-opened.md).
+    fn on_open_urls(&self, callback: Box<dyn FnMut(Vec<String>)>) {
+        self.shell.listen_for_urls(callback);
     }
 
     fn register_url_scheme(&self, _url: &str) -> Task<anyhow::Result<()>> {

@@ -136,6 +136,28 @@ public class ParallaxActivity extends Activity
     content.addView(view.nativeViews.underlay);
     content.addView(view);
     setContentView(content);
+    // A recreated Activity, or one reopened from Recents, brings the link it was first opened with: heard already.
+    if (savedInstanceState == null
+        && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+      sendLink(getIntent());
+    }
+  }
+
+  // singleTop: a link for the Activity on screen comes here, not to a new one.
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    sendLink(intent);
+  }
+
+  /** An ACTION_VIEW intent's link to Rust, where GPUI's on_open_urls hears it (docs/app-opened.md). */
+  private static void sendLink(Intent intent) {
+    if (intent != null
+        && Intent.ACTION_VIEW.equals(intent.getAction())
+        && intent.getDataString() != null) {
+      ParallaxSurfaceView.nativeOpenUrl(intent.getDataString());
+    }
   }
 
   @Override

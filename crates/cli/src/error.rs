@@ -176,6 +176,10 @@ pub enum CliError {
         "{plugin}: Info.plist key {key} is cargo parallax's own (its Info.plist template sets it); a plugin cannot set it"
     )]
     PluginPlistKeyTaken { plugin: String, key: String },
+    #[error(
+        "{plugin} needs the Info.plist key {key}, the reason text the OS shows when it asks: set it in the app's [package.metadata.parallax.ios] info_plist"
+    )]
+    PluginPlistKeyMissing { plugin: String, key: String },
     #[error(transparent)]
     Inlays(#[from] parallax_inlay_code_generator::Error),
     #[error(

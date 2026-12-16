@@ -35,6 +35,8 @@ For app developers, start here:
 | [touch-and-mouse.md](touch-and-mouse.md) | The touch → mouse rule for app code: what a tap, pan, long press and pinch become, `pointer_source`, opting out with `.on_touch` (deepest wins) |
 | [platform-feel.md](platform-feel.md) | The behaviour table in short (slop, scrolling, overscroll, haptics, touch targets per target) and overriding it with `parallax::set_gesture_tuning` |
 | [facade-app.md](facade-app.md) | The ten-line app: `parallax::app("Hello", Hello::new)` and `android_app!`, what it sets up, the window chrome per target, the web's fallback font |
+| [app-opened.md](app-opened.md) | One way in and one list of actions: `on_app_opened`, `AppOpened`, `OpenedBy`, `AppAction`, links on every target and Android's from the Activity's intent |
+| [run-without-a-window.md](run-without-a-window.md) | The app's setup apart from its window: `run_with_window_when_shown`, `android_main!`, Android's `ParallaxStartWithoutWindow`, iOS's launch before a scene (patch 0223) |
 | [facade.md](facade.md) | The one crate apps and plugins depend on: `parallax::gpui`, the short module names, the prelude, `test-support`, GPUI's macros through the facade (patch 0123), the dependency check |
 | [widgets.md](widgets.md) | `parallax-widgets` overview: its modules and the shared one-rule modules, start-up (`init`, `Theme::set`, `Root`), how a widget reads the theme, how to add a widget |
 | [widget-harness.md](widget-harness.md) | The dev widget harness: blueprint canvas, rulers, loupe, part bounds, the motion timeline and alignment report, owner notes |

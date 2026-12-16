@@ -39,7 +39,8 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0220](../patches/0220-web-lost-touch-ends.patch) | Web: a finger whose end never came is cancelled by the next start; every finger can tap a text field ([native-view-web-input.md](native-view-web-input.md)) |
 | [0221](../patches/0221-macos-touches-on-several-views.patch) | macOS: fingers on the page and on several native views are gestures of their own ([desktop-touch-macos.md](desktop-touch-macos.md)) |
 | [0222](../patches/0222-ios-native-view-touch-reset.patch) | iOS: a native view's touch recognizer counts each sequence from no fingers ([native-view-ios.md](native-view-ios.md)) |
+| [0223](../patches/0223-ios-launch-without-scene.patch) | iOS: GPUI's launch runs when the app finishes launching, before a scene, so a background start runs the app ([run-without-a-window.md](run-without-a-window.md)) |
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
