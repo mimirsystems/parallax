@@ -74,6 +74,11 @@ Ported from Flutter's `packages/flutter_tools/templates/app/ios.tmpl` @ 3.50.1 (
 | An iOS simulator runtime | Xcode → Settings → Components |
 | For `--device`: `ios.team`, a paired, unlocked device, the team's account in Xcode | First run: trust the developer on the device (Settings → General → VPN & Device Management) |
 
+`run ios --simulator` also signs the app and each extension ad hoc (`codesign --sign -`) after the build, with their
+entitlements, `$(PARALLAX_APP_ID)` expanded to the app id ([ios.rs](../crates/cli/src/ios.rs) `adhoc_sign`): a simulator
+reads an App Group from the signature, so a widget draws what the app wrote for it instead of "Open the app to set up
+this widget". `build ios` without a team stays unsigned.
+
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

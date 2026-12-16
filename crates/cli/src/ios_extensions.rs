@@ -62,6 +62,11 @@ fn dir(extension: &Extension) -> String {
     format!("Extensions/{}", extension.name)
 }
 
+/// The extension's entitlements file, relative to the project (written when it has any).
+pub fn entitlements_path(extension: &Extension) -> String {
+    format!("{}/{}.entitlements", dir(extension), extension.name)
+}
+
 /// A stable 24-digit object id for `role` of `extension` (`role` numbers a file too).
 fn id(extension: &Extension, role: &str, number: usize) -> String {
     let mut hasher = std::hash::DefaultHasher::new();

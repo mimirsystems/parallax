@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-live-activities`: `running()` lists the live activities and their ids after a relaunch (iOS), so the app can
+  update or end them.
 - Right to left on every target: the app's language sets the widgets' `LayoutDirection` and a navigator's `TextDirection`
   (`TextDirection::global`), until the app or the platform sets one; Android's OS report still wins there
   ([i18n.md](docs/i18n.md)).
@@ -206,6 +208,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- `cargo parallax run ios --simulator` signs the app and every extension ad hoc with their entitlements, so App Group
+  widgets draw on the simulator ([cli-ios.md](docs/cli-ios.md)).
 - `parallax-home-screen-widgets`: an Android quick-settings tile with `opens_app` delivers its press once, through
   the launcher Activity's intent (`parallax-control:<action>`) only, not also as a broadcast.
 - `cargo parallax`: the generated `ParallaxSurfaces` bundle lists `ParallaxLiveActivity()` only when the app depends on

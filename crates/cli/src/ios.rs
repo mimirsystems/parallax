@@ -381,6 +381,25 @@ pub fn command(
         ),
     )?;
     let app = build_dir.join(format!("{configuration}-{}/Runner.app", row.sdk));
+    // Simulators run what is signed ad hoc, and an App Group is read from the signature's entitlements: without it a
+    // widget cannot read what the app wrote for it.
+    if !row.signs {
+        let mut parts = vec![(
+            app.clone(),
+            entitlements.is_some().then(|| project.join(ENTITLEMENTS)),
+        )];
+        for extension in &native.extensions {
+            parts.insert(
+                0,
+                (
+                    app.join(format!("PlugIns/{}.appex", extension.name)),
+                    (!extension.entitlements.is_empty())
+                        .then(|| project.join(ios_extensions::entitlements_path(extension))),
+                ),
+            );
+        }
+        adhoc_sign(&parts, &config.id, &build_dir)?;
+    }
     let Some(target) = picked else {
         let signed = match &signing {
             Signing::Off => "unsigned (set ios.team in parallax.toml to sign)".to_string(),
@@ -390,6 +409,43 @@ pub fn command(
         return Ok(());
     };
     (row.launch)(&target, &app, &config.id, app_args)
+}
+
+/// Signs each of `parts` ad hoc (`codesign -s -`), extensions first and the app last, with its entitlements when it has
+/// them: the file, `$(PARALLAX_APP_ID)` expanded as Xcode would for a signed build. A bundle that is not there (an
+/// extension the build left out) is skipped.
+fn adhoc_sign(
+    parts: &[(PathBuf, Option<PathBuf>)],
+    app_id: &str,
+    build_dir: &Path,
+) -> Result<(), CliError> {
+    for (bundle, entitlements) in parts.iter().filter(|(bundle, _)| bundle.exists()) {
+        let mut cmd = Command::new("codesign");
+        cmd.args(["--force", "--sign", "-"]);
+        if let Some(source) = entitlements {
+            let text = template::read(source)?;
+            let expanded = build_dir.join("entitlements").join(
+                bundle
+                    .file_stem()
+                    .map(|name| format!("{}.entitlements", name.to_string_lossy()))
+                    .unwrap_or_default(),
+            );
+            write(
+                &expanded,
+                String::from_utf8_lossy(&text)
+                    .replace("$(PARALLAX_APP_ID)", app_id)
+                    .as_bytes(),
+            )?;
+            cmd.arg("--entitlements").arg(&expanded);
+        }
+        step(
+            cmd.arg(bundle),
+            "codesign (ad hoc)",
+            XCODE_FIX,
+            format!("The simulator needs {} signed", bundle.display()),
+        )?;
+    }
+    Ok(())
 }
 
 /// `build ios --native-islands-package`: a framework for devices and one for this Mac's simulators.
