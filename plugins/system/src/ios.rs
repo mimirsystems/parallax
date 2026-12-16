@@ -79,7 +79,7 @@ unsafe extern "C" {
         x: f64,
         y: f64,
         json: *const c_char,
-    );
+    ) -> bool;
     // ios/RCTActionSheetManager.mm
     fn parallax_system_action_sheet(
         token: u64,
@@ -188,7 +188,7 @@ pub(crate) fn popup_menu(
     let view = ui_view(window)?;
     let json = c_string(&rn_menu_actions(&items, Grouping::InlineGroups).to_string())?;
     // SAFETY: the block's contract; `json` lives until the call returns.
-    unsafe {
+    shown(unsafe {
         parallax_system_popup_menu(
             token.raw(),
             view,
@@ -196,8 +196,7 @@ pub(crate) fn popup_menu(
             f64::from(f32::from(position.y)),
             json.as_ptr(),
         )
-    };
-    Ok(())
+    })
 }
 
 /// An element's context menu as last painted: what UIKit's context menu interaction on GPUI's view asks about.
