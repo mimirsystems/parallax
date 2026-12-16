@@ -590,10 +590,10 @@ index 0000000..c16a4e5
 +}
 diff --git a/gpui/src/hdr_image/decode.rs b/gpui/src/hdr_image/decode.rs
 new file mode 100644
-index 0000000..793f474
+index 0000000..66626b5
 --- /dev/null
 +++ b/gpui/src/hdr_image/decode.rs
-@@ -0,0 +1,658 @@
+@@ -0,0 +1,703 @@
 +//! Finds and decodes HDR image files. A file that is not HDR is left to GPUI's 8-bit decoders (`Ok(None)`), except
 +//! AVIF, which only this module decodes (SDR or HDR).
 +//!
@@ -612,6 +612,39 @@ index 0000000..793f474
 +use anyhow::{Context as _, Result, anyhow, bail};
 +use image::{Frame, ImageFormat};
 +use smallvec::SmallVec;
++
++/// Bytes per pixel of the decoded forms an HDR image goes through (`[f32; 4]` texels).
++const HDR_BYTES_PER_PIXEL: u64 = 16;
++
++/// Fails when an image of `width` x `height` pixels would need more than upstream's limit for a decoded still image
++/// ([`crate::MAX_DECODED_IMAGE_BYTES`]) at 16 bytes per pixel. Runs on the size a file declares, before anything is
++/// allocated for it.
++fn check_hdr_size(width: u32, height: u32) -> Result<()> {
++    let limit = crate::MAX_DECODED_IMAGE_BYTES;
++    match u64::from(width)
++        .checked_mul(u64::from(height))
++        .and_then(|pixels| pixels.checked_mul(HDR_BYTES_PER_PIXEL))
++    {
++        Some(bytes) if bytes <= limit => Ok(()),
++        _ => bail!(
++            "image of {width}x{height} pixels needs more than the limit of {limit} bytes to decode (at \
++             {HDR_BYTES_PER_PIXEL} bytes per pixel)"
++        ),
++    }
++}
++
++/// A decoder for `bytes` as `format`, after its declared size passes [`check_hdr_size`].
++fn gated_decoder(
++    bytes: &[u8],
++    format: ImageFormat,
++) -> Result<impl image::ImageDecoder + use<'_>> {
++    let decoder = image::ImageReader::with_format(std::io::Cursor::new(bytes), format)
++        .into_decoder()
++        .context("creating image decoder")?;
++    let (width, height) = image::ImageDecoder::dimensions(&decoder);
++    check_hdr_size(width, height)?;
++    Ok(decoder)
++}
 +
 +/// Decodes `bytes` when they hold an HDR image (or an AVIF); `None` leaves them to the 8-bit decoders.
 +pub(crate) fn decode_hdr(bytes: &[u8]) -> Result<Option<RenderImage>> {
@@ -723,7 +756,7 @@ index 0000000..793f474
 +}
 +
 +fn decode_float(bytes: &[u8], format: ImageFormat) -> Result<RenderImage> {
-+    let image = image::load_from_memory_with_format(bytes, format)?.into_rgba32f();
++    let image = image::DynamicImage::from_decoder(gated_decoder(bytes, format)?)?.into_rgba32f();
 +    let pixels: Vec<[f32; 4]> = image.pixels().map(|p| p.0).collect();
 +    Ok(RenderImage::from_hdr(HdrImage::from_linear(
 +        image.width(),
@@ -757,7 +790,8 @@ index 0000000..793f474
 +    else {
 +        return Ok(None);
 +    };
-+    let image = image::load_from_memory_with_format(bytes, ImageFormat::Png)?.into_rgba32f();
++    let image = image::DynamicImage::from_decoder(gated_decoder(bytes, ImageFormat::Png)?)?
++        .into_rgba32f();
 +    let pixels = image.pixels().map(|p| p.0).collect();
 +    render_image(image.width(), image.height(), pixels, transfer, primaries).map(Some)
 +}
@@ -865,7 +899,8 @@ index 0000000..793f474
 +        .map_or((0.299, 0.114), |(_, kr, kb)| (*kr, *kb));
 +    let kg = 1.0 - kr - kb;
 +    let (width, height) = (picture.width(), picture.height());
-+    let mut pixels = Vec::with_capacity(width as usize * height as usize);
++    let capacity = (width as usize).checked_mul(height as usize).unwrap_or(0);
++    let mut pixels = Vec::with_capacity(capacity);
 +    for y in 0..height {
 +        for x in 0..width {
 +            let l = (luma.sample(x, y) - y_black) / (y_white - y_black);
@@ -898,7 +933,12 @@ index 0000000..793f474
 +            primary.item_type
 +        );
 +    }
++    // The declared size first: decoding allocates the whole picture.
++    if let Some((width, height)) = file.image_size(primary.id)? {
++        check_hdr_size(width, height)?;
++    }
 +    let picture = decode_av1(&file.item_data(primary.id)?)?;
++    check_hdr_size(picture.width(), picture.height())?;
 +    let (primaries, transfer, matrix, full_range) = nclx(&file, primary.id)?.unwrap_or_else(|| {
 +        (
 +            picture.color_primaries() as u16,
@@ -935,6 +975,9 @@ index 0000000..793f474
 +            .any(|p| matches!(p, Property::AuxiliaryType(urn) if ALPHA_URNS.contains(&urn.trim_end_matches('\0'))));
 +        if !is_alpha {
 +            continue;
++        }
++        if let Some((width, height)) = file.image_size(id)? {
++            check_hdr_size(width, height)?;
 +        }
 +        let picture = decode_av1(&file.item_data(id)?)?;
 +        if (picture.width(), picture.height()) != (image.width(), image.height()) {
@@ -1051,6 +1094,8 @@ index 0000000..793f474
 +/// A JPEG as stored, and the EXIF orientation it asks for.
 +fn decode_jpeg(bytes: &[u8]) -> Result<(image::DynamicImage, image::metadata::Orientation)> {
 +    let mut decoder = image::codecs::jpeg::JpegDecoder::new(std::io::Cursor::new(bytes))?;
++    let (width, height) = image::ImageDecoder::dimensions(&decoder);
++    check_hdr_size(width, height)?;
 +    let orientation = image::ImageDecoder::orientation(&mut decoder)?;
 +    Ok((image::DynamicImage::from_decoder(decoder)?, orientation))
 +}

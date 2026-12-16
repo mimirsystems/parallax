@@ -222,6 +222,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- A huge HDR, EXR, PNG, AVIF or gain map JPEG that claims a vast size now fails to load with an error instead of
+  exhausting memory: its declared size is checked against GPUI's decoded-size limit (at 16 bytes per pixel) before any pixel is allocated.
 - Windows: a window nearly as tall as the screen no longer opens with its title bar above the top; a new window moves
   down until its bar is on the screen's work area, and positions that already fit stay as asked.
 - `parallax-live-activities` on Android finds its Live Updates after a relaunch: `running()` reads the active notifications
