@@ -3,7 +3,7 @@
 //! our scrollbar (`parallax-widgets`). The wheel mask and the overscroll bounce are the fork's own (patch 0017), so
 //! theirs draw nothing.
 
-use parallax::gpui::{Axis, Div, ElementId, IntoElement, ScrollHandle, div};
+use parallax::gpui::{Axis, Div, ElementId, IntoElement, div};
 use parallax::widgets::{ScrollbarAxis, ScrollbarHandle, ScrollbarMode};
 
 /// GPUI Kit's `Scrollbar` builder over the theme's scrollbar: one bar, vertical or horizontal.
@@ -71,7 +71,7 @@ impl ScrollableMask {
         clippy::new_ret_no_self,
         reason = "GPUI Kit's `ScrollableMask::new` is a div"
     )]
-    pub fn new(_: Axis, _: &ScrollHandle) -> Div {
+    pub fn new<H: ?Sized>(_: Axis, _: &H) -> Div {
         div()
     }
 }
@@ -87,6 +87,11 @@ impl ScrollBounce {
     )]
     pub fn new<E>(_: impl Into<ElementId>, _: &impl ScrollbarHandle, rows: E) -> KeptRows<E> {
         KeptRows(rows)
+    }
+
+    /// Whether the editor's own stretch past its ends starts on: off, as the fork bounces every scroll area.
+    pub fn enabled_by_default() -> bool {
+        false
     }
 }
 
