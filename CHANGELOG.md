@@ -9,6 +9,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-system-search`: put what the app has in Spotlight (iPhone, Mac); a tapped result arrives as `AppOpened { by: SystemSearch }`. `OpenedBy::SystemSearch` and `OpenedBy::File`. Patch 0225: GPUI's Apple delegates hand non-web `NSUserActivity`s to a registered function.
 - `parallax-voice-assistant-actions`: the app's actions as App Shortcuts for Siri and Shortcuts on iPhone; a spoken action arrives as `AppOpened { by: VoiceAssistant }`
   ([services-opened.md](docs/services-opened.md)).
 - `parallax-receive-shared-content`: your app in the share sheet, on iPhone (a share extension) and Android (`SEND` intents); what is shared arrives as `AppOpened { by: SharedContent }`

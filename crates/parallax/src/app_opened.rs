@@ -25,6 +25,10 @@ pub enum OpenedBy {
     VoiceAssistant,
     /// A home screen widget, a Control Center button or a quick settings tile.
     Widget,
+    /// A result in the system's search (Spotlight) for something the app put there.
+    SystemSearch,
+    /// A file of one of the app's own types, opened from the file manager, the Files app or another app.
+    File,
 }
 
 /// The app was opened: by what, for which page, with what. Built by the crate that heard the OS
@@ -123,13 +127,15 @@ const OPENED_BY_PREFIX: [(&str, OpenedBy, bool); 2] = [
 /// The link an Android plugin's intent reader gives for an `AppOpened` it read from an intent
 /// (`parallax-opened:<by>\n<page>\n<payload>`), and the `by` names it may use.
 const OPENED_PREFIX: &str = "parallax-opened:";
-const OPENED_BY_NAME: [(&str, OpenedBy); 6] = [
+const OPENED_BY_NAME: [(&str, OpenedBy); 8] = [
     ("notification", OpenedBy::Notification),
     ("icon_action", OpenedBy::IconAction),
     ("shared_content", OpenedBy::SharedContent),
     ("tray", OpenedBy::Tray),
     ("voice_assistant", OpenedBy::VoiceAssistant),
     ("widget", OpenedBy::Widget),
+    ("system_search", OpenedBy::SystemSearch),
+    ("file", OpenedBy::File),
 ];
 
 /// What `link` says, if it is an `OPENED_PREFIX` one with a `by` we know.

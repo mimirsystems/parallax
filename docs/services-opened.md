@@ -34,3 +34,15 @@ Shortcuts, `listen(cx)` runs the one the person says and delivers `AppOpened { b
   [plugins-apple.md](plugins-apple.md)).
 - Android, the Mac, Windows, Linux and the web answer `NotAvailable`. Android's Assistant reaches the long-press shortcuts of
   [parallax-app-icon](../plugins/app-icon/README.md); App Actions need capabilities fixed in `shortcuts.xml` at build time and are not here.
+
+## System search
+
+[parallax-system-search](../plugins/system-search/): `index(&[SearchItem], cx)`, `remove(&[ids], cx)` and `remove_all(cx)` keep what the app has in Core
+Spotlight; `listen(cx)` delivers a tapped result as `AppOpened { by: SystemSearch, page: <item id> }`.
+
+- iPhone and Mac: `CSSearchableIndex` ([SystemSearch.swift](../plugins/system-search/apple/SystemSearch.swift)). The tap is an `NSUserActivity` of type
+  `CSSearchableItemActionType`, which GPUI used to ignore; patch [0225](../patches/0225-apple-user-activity-hook.patch) gives it to a registered function
+  (the hooks of patch [0224](../patches/0224-apple-app-delegate-hooks.patch)).
+- Android answers `NotAvailable`. AppSearch is private to the app unless a launcher is allowed to read it (`setPubliclyVisibleSchema`, Android 15 and
+  later, by signature), so indexing into it would find nothing outside the app. The owner decides whether to publish dynamic shortcuts instead.
+- Windows, Linux and the web answer `NotAvailable`.
