@@ -502,6 +502,9 @@ pub struct MotionTokens {
     pub tooltip_grace_period: Duration,
     /// How long a tooltip a long press showed stays after the finger lifts (Flutter's `Tooltip` show duration).
     pub tooltip_touch_duration: Duration,
+    /// How long after a finger went down a mouse press still counts as that finger's tap (the emulated mouse events of a
+    /// tap, a double tap included, arrive within twice GPUI's multi-tap interval).
+    pub touch_press_memory: Duration,
     /// A swiped row settling open, closed or off its edge after the finger lifts (keeps the fling's velocity).
     pub swipe: Transition,
     /// A refresh indicator moving to where it rests while refreshing (Flutter's `_kIndicatorSnapDuration`).
@@ -541,6 +544,7 @@ impl MotionTokens {
             tooltip_show_delay: Duration::from_millis(500),
             tooltip_grace_period: Duration::from_millis(300),
             tooltip_touch_duration: Duration::from_millis(1500),
+            touch_press_memory: gpui::GestureTuning::default().multi_tap_interval * 2,
             swipe: Spring::SNAPPY.into(),
             refresh_snap: Timing::new(Duration::from_millis(150), Curves::EASE_OUT).into(),
             refresh_dismiss: Timing::new(Duration::from_millis(200), Curves::EASE_IN).into(),

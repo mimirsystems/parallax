@@ -28,3 +28,16 @@ proguard = "android/proguard-rules.pro"
 [package.metadata.parallax.apple]
 sources = "apple"
 frameworks = ["PDFKit"]
+
+# Linux (src/linux.rs): the desktop's print portal, at gpui_linux's ashpd (one ashpd in the build).
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "print"] }
+futures = { version = "0.3", default-features = false, features = ["executor"] }
+
+# Windows (src/windows.rs): the common print dialog and Windows.Data.Pdf, on the windows crate gpui_windows uses.
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows = { version = "0.62", features = [
+  "Data_Pdf", "Foundation", "Graphics_Imaging", "Storage", "Storage_Streams", "Win32_Foundation", "Win32_Graphics_Gdi",
+  "Win32_Storage_Xps", "Win32_System_Com", "Win32_UI_Controls_Dialogs",
+] }

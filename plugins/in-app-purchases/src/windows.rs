@@ -1,0 +1,195 @@
+// Ported from Choochmeque/tauri-plugin-iap src/windows.rs (`get_store_context`, `query_associated_products`,
+// `convert_store_product_to_product`, `purchase`, `restore_purchases`, `app_product_id`, `formatted_price_to_micros`)
+// @ 51f529c. Copyright Choochmeque. MIT, see LICENSE-TAURI-PLUGIN-IAP.
+//
+// Dropped (the ledger says more): Tauri's plugin and events, subscription offers and trial phases, the Store ID key
+// (`GetCustomerPurchaseIdAsync`), consuming, the purchase-token envelope, product status. Changed: answers are the crate's
+// JSON; each call blocks on its own thread.
+
+//! Windows: the Microsoft Store's `StoreContext` (`Windows.Services.Store`), for an app packaged for the Store (MSIX). Each
+//! call blocks on WinRT's async result, so each runs on its own thread.
+
+use parallax::gpui::Window;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use serde_json::{Value, json};
+use windows::Foundation::TypedEventHandler;
+use windows::Services::Store::{StoreContext, StoreProduct, StorePurchaseStatus};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::Shell::IInitializeWithWindow;
+use windows::core::{HSTRING, IInspectable, Interface};
+use windows_collections::IIterable;
+
+use crate::{Answer, Error};
+
+/// Nothing to close: the Store's sheet answers.
+pub(crate) struct Open;
+
+/// The add-on kinds the Store lists (Microsoft files subscriptions under `Durable` in practice).
+const KINDS: [&str; 4] = [
+    "Consumable",
+    "UnmanagedConsumable",
+    "Durable",
+    "Subscription",
+];
+
+fn failed(error: windows::core::Error) -> Error {
+    Error::Failed(error.message())
+}
+
+/// The Store of the current person, whose sheets open over `window`.
+fn context(window: &Window) -> Result<StoreContext, Error> {
+    let Ok(RawWindowHandle::Win32(handle)) =
+        HasWindowHandle::window_handle(window).map(|handle| handle.as_raw())
+    else {
+        return Err(Error::Failed("the app's window is gone".into()));
+    };
+    let context = StoreContext::GetDefault().map_err(failed)?;
+    // SAFETY: the window's handle is live while `window` is borrowed, and the Store only keeps it as an owner for its sheets.
+    unsafe {
+        context
+            .cast::<IInitializeWithWindow>()
+            .and_then(|init| init.Initialize(HWND(handle.hwnd.get() as *mut _)))
+            .map_err(failed)?;
+    }
+    Ok(context)
+}
+
+/// The id the app gave the add-on in Partner Center.
+fn app_product_id(product: &StoreProduct) -> Result<String, Error> {
+    let id = product.InAppOfferToken().map_err(failed)?.to_string();
+    match id.trim().is_empty() {
+        true => Err(Error::Failed(
+            "a Store product has no InAppOfferToken".into(),
+        )),
+        false => Ok(id),
+    }
+}
+
+/// Every add-on of this app that the Store lists, with the id the app gave it.
+fn associated(context: &StoreContext) -> Result<Vec<(String, StoreProduct)>, Error> {
+    let kinds: IIterable<HSTRING> = KINDS.map(HSTRING::from).to_vec().into();
+    let found = context
+        .GetAssociatedStoreProductsAsync(&kinds)
+        .and_then(|operation| operation.join())
+        .map_err(failed)?;
+    if let Err(error) = found.ExtendedError().map_err(failed)?.ok() {
+        return Err(Error::Network(error.message()));
+    }
+    let mut products = Vec::new();
+    for entry in found.Products().map_err(failed)? {
+        let product = entry.Value().map_err(failed)?;
+        products.push((app_product_id(&product)?, product));
+    }
+    Ok(products)
+}
+
+/// A formatted price (`$4.99`) in millionths: the digits and the point, read as a number; 0 when there are none.
+fn micros(formatted: &str) -> i64 {
+    let number: String = formatted
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    (number.parse::<f64>().unwrap_or(0.) * 1_000_000.) as i64
+}
+
+fn products(context: &StoreContext, ids: &str) -> Result<String, Error> {
+    let mut found = Vec::new();
+    for id in ids.lines() {
+        let Some((_, product)) = associated(context)?
+            .into_iter()
+            .find(|(known, _)| known == id)
+        else {
+            continue;
+        };
+        let price = product.Price().map_err(failed)?;
+        let formatted = price.FormattedBasePrice().map_err(failed)?.to_string();
+        found.push(json!({
+            "id": id,
+            "name": product.Title().map_err(failed)?.to_string(),
+            "description": product.Description().map_err(failed)?.to_string(),
+            "micros": micros(&formatted),
+            "price": formatted,
+            "currency": price.CurrencyCode().map_err(failed)?.to_string(),
+        }));
+    }
+    Ok(Value::Array(found).to_string())
+}
+
+fn purchase(context: &StoreContext, argument: &str) -> Result<String, Error> {
+    // The account line is Apple's and Google's; the Store has no such field.
+    let id = argument.lines().next().unwrap_or_default();
+    let (_, product) = associated(context)?
+        .into_iter()
+        .find(|(known, _)| known == id)
+        .ok_or_else(|| Error::NoSuchProduct(id.to_owned()))?;
+    let result = context
+        .RequestPurchaseAsync(&product.StoreId().map_err(failed)?)
+        .and_then(|operation| operation.join())
+        .map_err(failed)?;
+    match result.Status().map_err(failed)? {
+        StorePurchaseStatus::Succeeded | StorePurchaseStatus::AlreadyPurchased => Ok("purchased"),
+        StorePurchaseStatus::NotPurchased => Ok("cancelled"),
+        StorePurchaseStatus::NetworkError => {
+            Err(Error::Network("the Store is not reachable".into()))
+        }
+        _ => Err(Error::Failed("the purchase failed".into())),
+    }
+    .map(str::to_owned)
+}
+
+/// The ids of the add-ons whose license is active, as a JSON array.
+fn owned(context: &StoreContext) -> Result<String, Error> {
+    let license = context
+        .GetAppLicenseAsync()
+        .and_then(|operation| operation.join())
+        .map_err(failed)?;
+    let mut ids = Vec::new();
+    for entry in license.AddOnLicenses().map_err(failed)? {
+        let license = entry.Value().map_err(failed)?;
+        if license.IsActive().map_err(failed)? {
+            ids.push(license.InAppOfferToken().map_err(failed)?.to_string());
+        }
+    }
+    Ok(json!(ids).to_string())
+}
+
+pub(crate) fn call(
+    name: &str,
+    argument: Option<&str>,
+    send: Answer,
+    window: &Window,
+) -> Result<Open, Error> {
+    let context = context(window)?;
+    let argument = argument.unwrap_or_default().to_owned();
+    let name = match name {
+        "products" | "purchase" | "owned" | "restore" => name.to_owned(),
+        _ => return Err(Error::NotAvailable),
+    };
+    std::thread::spawn(move || {
+        let answer = match name.as_str() {
+            "products" => products(&context, &argument),
+            "purchase" => purchase(&context, &argument),
+            // The Store gives a person's licenses back from its own cache and servers: there is nothing more to restore.
+            _ => owned(&context),
+        };
+        send.send(answer).ok();
+    });
+    Ok(Open)
+}
+
+/// Calls `push_event` with what is owned whenever the Store says the licenses changed.
+pub(crate) fn watch(window: &Window) -> Result<(), Error> {
+    let context = context(window)?;
+    let handler = TypedEventHandler::<StoreContext, IInspectable>::new(|context, _| {
+        if let Some(context) = context.as_ref()
+            && let Ok(json) = owned(context)
+        {
+            crate::push_event(&json);
+        }
+        Ok(())
+    });
+    context.OfflineLicensesChanged(&handler).map_err(failed)?;
+    // The subscription lives as long as the context, which the Store keeps for the app.
+    std::mem::forget(context);
+    Ok(())
+}

@@ -171,7 +171,7 @@ impl GlobalState {
     pub fn is_touch_press(cx: &App) -> bool {
         cx.try_global::<Self>()
             .and_then(|state| state.last_touch)
-            .is_some_and(|at| at.elapsed() < Duration::from_secs(1))
+            .is_some_and(|at| at.elapsed() < cx.theme().motion.touch_press_memory)
     }
 
     /// Ensures that the global exists.

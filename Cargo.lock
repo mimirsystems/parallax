@@ -5598,6 +5598,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "windows",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -6269,8 +6270,11 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "parallax",
+ "raw-window-handle",
  "serde_json",
  "thiserror 2.0.21",
+ "windows",
+ "windows-collections",
 ]
 
 [[package]]
@@ -6536,6 +6540,7 @@ dependencies = [
  "parallax-permissions",
  "serde_json",
  "thiserror 2.0.21",
+ "windows",
 ]
 
 [[package]]
@@ -6618,22 +6623,32 @@ dependencies = [
 name = "parallax-print"
 version = "0.9.0"
 dependencies = [
+ "ashpd 0.13.13",
+ "futures",
  "futures-channel",
  "parallax",
+ "raw-window-handle",
  "thiserror 2.0.21",
+ "windows",
 ]
 
 [[package]]
 name = "parallax-push-notifications"
 version = "0.9.0"
 dependencies = [
+ "base64 0.22.1",
  "futures-channel",
  "futures-util",
+ "js-sys",
  "parallax",
  "parallax-notifications",
  "parallax-permissions",
  "serde_json",
  "thiserror 2.0.21",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "windows",
 ]
 
 [[package]]

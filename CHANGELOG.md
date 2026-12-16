@@ -24,6 +24,13 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   ([cli-doctor.md](docs/cli-doctor.md)).
 - `cargo parallax new <name>`: an app crate (Cargo.toml, parallax.toml, rust-toolchain.toml, `src/lib.rs`, `src/main.rs`) from
   templates, on the facade alone ([new-app.md](docs/new-app.md)); `new --plugin` is unchanged.
+- `parallax-app-icon`: the badge and progress on Linux launchers, by the Unity LauncherEntry D-Bus signal.
+- `parallax-print`: the print dialog on Windows (`PrintDlgExW`, pages from `Windows.Data.Pdf`) and Linux (the desktop's print portal).
+- `parallax-push-notifications`: WNS on Windows (`PushService::Wns`) and Web Push on the web (`register_web_push`, `PushService::WebPush`,
+  the `WEB_PUSH_WORKER` service worker).
+- `parallax-in-app-purchases`: the Microsoft Store on Windows (`StoreContext`: products, buy, what is owned, licence changes).
+- `parallax-notifications`: `Notification::at` on Windows is a scheduled toast the OS keeps (shown with the app closed), and
+  `at` on Linux and `every` on Windows and Linux wait in the app while it runs.
 - `parallax-home-screen-widgets`: home-screen widgets on iPhone and Android, declared as `[[widgets]]` in
   `parallax.toml` and drawn from Rust surfaces: `register_widget` gives a kind its render function, `reload` writes
   its drawings now and ahead (Prism's timeline). Buttons run an `AppAction` without opening the app; a tap opens it as
@@ -179,6 +186,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 - `cargo parallax run web` and `build web`: the wasm-bindgen check is `doctor`'s row (the same fix text, all unmet tools
   listed); `CliError::WasmBindgen` is `ToolsMissing`.
+- `Theme::diff` and `Theme::rich_text` derive from the theme's text ramp and control sizes (`DiffTokens::derive`,
+  `RichTextTokens::derive`) instead of fixed constants; the diff viewer's and editor's icon sizes are the control sizes'
+  icons, and a touch press is remembered for `MotionTokens::touch_press_memory` (twice GPUI's multi-tap interval).
 - `parallax-widgets`: `Theme::diff` (`DiffTokens`) and `Theme::rich_text` (`RichTextTokens`) hold the diff viewer's row,
   gutter and scroll numbers, the stream fade's timings and the description list's sizes.
 - `parallax-inlay`: the measured-size cache keys on `Language::generation` (a number `Language` bumps on every change)

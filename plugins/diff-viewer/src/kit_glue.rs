@@ -65,14 +65,14 @@ pub enum IconName {
 #[derive(Clone, IntoElement)]
 pub struct Icon {
     name: IconName,
-    size: Pixels,
+    size: parallax::widgets::ControlSize,
 }
 
 impl Icon {
     pub fn new(name: IconName) -> Self {
         Icon {
             name,
-            size: px(16.),
+            size: parallax::widgets::ControlSize::Medium,
         }
     }
 }
@@ -85,11 +85,11 @@ impl From<IconName> for Icon {
 
 impl Sizable for Icon {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
+        // The icon of the control size that is nearest: the theme's, not a fixed pixel count.
         self.size = match size.into() {
-            Size::XSmall => px(12.),
-            Size::Small => px(14.),
-            Size::Medium => px(16.),
-            Size::Large => px(24.),
+            Size::XSmall | Size::Small => parallax::widgets::ControlSize::Small,
+            Size::Medium => parallax::widgets::ControlSize::Medium,
+            Size::Large => parallax::widgets::ControlSize::Large,
         };
         self
     }
@@ -105,7 +105,7 @@ impl RenderOnce for Icon {
             IconName::ChevronsUpDown => "chevrons-up-down",
             IconName::Plus => "plus",
         })
-        .size(self.size)
+        .size(cx.theme().size.control(self.size).icon_size)
         .color(cx.theme().colors.foreground)
     }
 }

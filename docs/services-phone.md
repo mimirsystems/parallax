@@ -28,8 +28,11 @@ permission_handler ([ledger](../third_party/permission-handler/PORTED.md)). Wind
 `AppOpened` by `OpenedBy::Notification` with the notification's id as `page`; a reply's text is the `payload`; a button also
 dispatches its action (found by `cx.build_action(name)`).
 
-- Windows, Linux and the Mac: GPUI's `show_system_notification` for what is for now. Scheduling on Windows and Linux, and
-  the Mac's buttons on a scheduled one, are not here (`NotAvailable`).
+- Windows, Linux and the Mac: GPUI's `show_system_notification` for what is for now. Windows hands `at` to the OS as a
+  `ScheduledToastNotification` ([windows.rs](../plugins/notifications/src/windows.rs)), which shows even after the app
+  closed (plain text: no buttons, a tap starts the app). Linux, and `every` on Windows, wait in the app
+  ([timer.rs](../plugins/notifications/src/timer.rs)): shown only while the app runs. The Mac's buttons on a scheduled
+  one are not here.
 - iPhone: `UNUserNotificationCenter` ([Notifications.swift](../plugins/notifications/apple/Notifications.swift)): time-interval triggers,
   categories for buttons, a text-input action for a reply, the badge. Follows GPUI's `system_notifications.rs` and tauri-plugin-notifications.
 - Android: Notification.Builder, channels, an alarm for `at` and `every`, buttons as broadcasts (they run with no window,
@@ -54,7 +57,9 @@ no yes).
   its endpoint is the token. Pushes start the app with no window ([run-without-a-window.md](run-without-a-window.md)).
 - A tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`: `page` is the message's `link`
   data key, else its id; `payload` its data as a JSON object (`FirebaseTapReader`, [app-opened.md](app-opened.md)).
-- Not here: Windows (WNS) and the web (Web Push) answer `NotAvailable`; Ledgers:
+- Windows: WNS, through the system's `PushNotificationChannelManager` ([windows.rs](../plugins/push-notifications/src/windows.rs)); the channel's URI is the token (`PushService::Wns`) and a raw notification is a `Message`, read from Prism's payload shape. The app must be packaged for the Store; a push for a closed app is not delivered (Prism's Windows App SDK server that starts it is not ported).
+- The web: Web Push. `register_web_push(vapid_public_key, worker_url, cx)`, from a click, starts the service worker the app serves (`WEB_PUSH_WORKER`, ported from Prism's `sw.js`) and subscribes; the token (`PushService::WebPush`) is the subscription as JSON. The worker shows a push as a notification while no page is visible and tells open pages, which `listen` hears.
+- Linux answers `NotAvailable`; Ledgers:
   [tauri-notifications](../third_party/tauri-notifications/PORTED.md), [prism](../third_party/prism/PORTED.md).
 
 ---

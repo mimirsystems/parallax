@@ -33,8 +33,9 @@ Google ID option, ported from Flutter's google_sign_in (needs the server's web c
 `Cancelled`, on every store), `owned`, `restore` and `watch` (called now and on every change: another device, a refund, an
 approved Ask to Buy). StoreKit 2 on iPhone and Mac, ported from Prism's `PrismPurchases.swift`; Google Play Billing on
 Android, ported from tauri-plugin-iap's `IapPlugin.kt` (one client, purchases acknowledged as they arrive). Subscription
-offers, upgrades, consumables and Windows (tauri-plugin-iap's `windows.rs`, the Microsoft Store) are not here yet; those
-targets answer `NotAvailable`. Ledgers: [prism](../third_party/prism/PORTED.md),
+offers, upgrades and consumables are not here yet. Windows is the Microsoft Store's `StoreContext`, ported from
+tauri-plugin-iap's `windows.rs` (the app must be packaged for the Store; `account` is ignored; `watch` follows the Store's
+licence-change event). Linux and the web answer `NotAvailable`. Ledgers: [prism](../third_party/prism/PORTED.md),
 [tauri-plugin-iap](../third_party/tauri-plugin-iap/PORTED.md).
 
 ## Store review
@@ -64,8 +65,11 @@ controller). Follows expo-screen-orientation, expo-screen-capture and expo-keep-
 
 [parallax-print](../plugins/print/): `print_pdf(path, job_name)` shows the OS's print dialog for a PDF file: UIKit's on
 iPhone, PDFKit's on the Mac, Android's print service. Ported from expo-print ([ledger](../third_party/expo/PORTED.md)),
-without its HTML rendering: render to a PDF first. Windows and Linux answer `NotAvailable` (no PDF renderer to feed their
-print dialogs yet).
+without its HTML rendering: render to a PDF first. Linux hands the file to the desktop's print portal through ashpd
+([linux.rs](../plugins/print/src/linux.rs): `PreparePrint`, then `Print`; no GTK). Windows shows the common print dialog
+(`PrintDlgExW`) and draws each page of the PDF as the bitmap `Windows.Data.Pdf` renders onto the printer
+([windows.rs](../plugins/print/src/windows.rs)); it prints every page, once (the dialog's page range is not read), and
+the path must be one the app may open. The web answers `NotAvailable`.
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*

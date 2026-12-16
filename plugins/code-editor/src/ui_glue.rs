@@ -170,11 +170,18 @@ pub enum IconName {
     WholeWord,
 }
 
+/// An icon's size: a control size's icon in the theme, or an exact length.
+#[derive(Clone, Copy)]
+enum IconSize {
+    Control(parallax::widgets::ControlSize),
+    Fixed(Pixels),
+}
+
 /// GPUI Kit's `Icon`: the theme's icon of a name, which takes sizes as GPUI Kit's does.
 #[derive(Clone, IntoElement)]
 pub struct Icon {
     name: IconName,
-    size: Pixels,
+    size: IconSize,
     color: Option<Hsla>,
 }
 
@@ -182,13 +189,13 @@ impl Icon {
     pub fn new(name: IconName) -> Self {
         Icon {
             name,
-            size: px(16.),
+            size: IconSize::Control(parallax::widgets::ControlSize::Medium),
             color: None,
         }
     }
 
     pub fn size(mut self, size: impl Into<Pixels>) -> Self {
-        self.size = size.into();
+        self.size = IconSize::Fixed(size.into());
         self
     }
 
@@ -214,12 +221,12 @@ impl From<IconName> for Icon {
 
 impl Sizable for Icon {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
+        // The icon of the control size that is nearest: the theme's, not a fixed pixel count.
         self.size = match size.into() {
-            Size::XSmall => px(12.),
-            Size::Small => px(14.),
-            Size::Medium => px(16.),
-            Size::Large => px(24.),
-            Size::Size(size) => size,
+            Size::XSmall | Size::Small => IconSize::Control(parallax::widgets::ControlSize::Small),
+            Size::Medium => IconSize::Control(parallax::widgets::ControlSize::Medium),
+            Size::Large => IconSize::Control(parallax::widgets::ControlSize::Large),
+            Size::Size(size) => IconSize::Fixed(size),
         };
         self
     }
@@ -240,7 +247,11 @@ impl RenderOnce for Icon {
             IconName::Search => "search",
             IconName::WholeWord => "whole-word",
         });
-        icon.size(self.size)
+        let size = match self.size {
+            IconSize::Control(control) => cx.theme().size.control(control).icon_size,
+            IconSize::Fixed(size) => size,
+        };
+        icon.size(size)
             .color(self.color.unwrap_or(cx.theme().colors.foreground))
     }
 }

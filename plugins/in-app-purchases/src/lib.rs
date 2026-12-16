@@ -1,13 +1,14 @@
 //! In-app purchases: [`products`], [`purchase`], what the person [`owned`] (and [`restore`]) and [`watch`] for changes, on
-//! StoreKit 2 (iPhone, Mac) and Google Play Billing (Android). Other targets answer [`Error::NotAvailable`]. Per target:
+//! StoreKit 2 (iPhone, Mac), Google Play Billing (Android) and the Microsoft Store (Windows). Other targets answer [`Error::NotAvailable`]. Per target:
 //! README.md.
 
 mod error;
 
 #[cfg_attr(target_vendor = "apple", path = "apple.rs")]
 #[cfg_attr(target_os = "android", path = "android.rs")]
+#[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(
-    not(any(target_vendor = "apple", target_os = "android")),
+    not(any(target_vendor = "apple", target_os = "android", windows)),
     path = "unsupported.rs"
 )]
 mod backend;

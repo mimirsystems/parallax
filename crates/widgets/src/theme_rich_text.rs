@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
-use gpui::{Pixels, px};
+use gpui::Pixels;
 
-use crate::theme_tokens::ControlSize;
+use crate::theme_text::TextTokens;
+use crate::theme_tokens::{ControlSize, SizeTokens};
 
 /// Timings and sizes of rich text.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,15 +40,20 @@ pub struct RichTextTokens {
 }
 
 impl RichTextTokens {
-    /// The neutral rich text.
-    pub const NEUTRAL: Self = RichTextTokens {
-        stream_fade: Duration::from_millis(280),
-        stream_fade_stagger: Duration::from_millis(10),
-        stream_fade_tick: Duration::from_millis(33),
-        description_label_width: px(120.),
-        description_gap: [px(2.), px(4.), px(8.)],
-        description_padding: [(px(4.), px(2.)), (px(8.), px(4.)), (px(12.), px(6.))],
-    };
+    /// The rich text of `text`, and `size`: the fade timings are the measured ones, the label column is a few body-sized digits wide, and a list's gaps and
+    /// padding are half the control's own.
+    pub fn derive(text: &TextTokens, size: &SizeTokens) -> Self {
+        RichTextTokens {
+            stream_fade: Duration::from_millis(280),
+            stream_fade_stagger: Duration::from_millis(10),
+            stream_fade_tick: Duration::from_millis(33),
+            description_label_width: (text.body.size * 8.5).round(),
+            description_gap: size.controls.map(|control| control.gap / 2.),
+            description_padding: size
+                .controls
+                .map(|control| (control.padding_x / 2., control.gap / 2.)),
+        }
+    }
 
     /// The gap of a list of `size`.
     pub fn description_gap(&self, size: ControlSize) -> Pixels {

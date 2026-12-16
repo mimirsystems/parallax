@@ -33,3 +33,9 @@ permissions = ["com.android.vending.BILLING"]
 [package.metadata.parallax.apple]
 sources = "apple"
 frameworks = ["StoreKit"]
+
+# Windows (src/windows.rs): the Microsoft Store's StoreContext, on the windows crate gpui_windows uses.
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Services_Store", "Win32_Foundation", "Win32_UI_Shell"] }
+windows-collections = "0.3"

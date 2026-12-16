@@ -1,7 +1,7 @@
 //! Push notifications: [`register`] for the device's token (APNs on Apple, Firebase or UnifiedPush on Android), [`unregister`],
 //! and [`listen`] for new tokens and for each push that reaches the app, silent ones too. A tapped push is an
-//! [`parallax::AppOpened`] (`OpenedBy::Notification`) through `parallax-notifications`. Windows, Linux and the web answer
-//! [`Error::NotAvailable`]. Per target: README.md.
+//! [`parallax::AppOpened`] (`OpenedBy::Notification`) through `parallax-notifications`. Windows is WNS, the web is Web Push
+//! ([`register_web_push`]); Linux answers [`Error::NotAvailable`]. Per target: README.md.
 
 mod bridge;
 mod error;
@@ -9,8 +9,15 @@ mod events;
 
 #[cfg_attr(target_vendor = "apple", path = "apple.rs")]
 #[cfg_attr(target_os = "android", path = "android.rs")]
+#[cfg_attr(windows, path = "windows.rs")]
+#[cfg_attr(target_family = "wasm", path = "web.rs")]
 #[cfg_attr(
-    not(any(target_vendor = "apple", target_os = "android")),
+    not(any(
+        target_vendor = "apple",
+        target_os = "android",
+        windows,
+        target_family = "wasm"
+    )),
     path = "unsupported.rs"
 )]
 mod backend;
@@ -31,6 +38,11 @@ pub enum PushService {
     Fcm,
     /// UnifiedPush: an Android phone with a distributor app, no Google needed. The token is the endpoint to post to.
     UnifiedPush,
+    /// Web Push (VAPID): a browser. The token is the browser's subscription as JSON (`endpoint` and `keys`), which a Web Push
+    /// library on the app's server takes whole.
+    WebPush,
+    /// Windows Push Notification Services: a Windows app packaged for the Store. The token is the channel's URI.
+    Wns,
 }
 
 impl PushService {
@@ -39,6 +51,8 @@ impl PushService {
             "apns" => Self::Apns,
             "fcm" => Self::Fcm,
             "unifiedpush" => Self::UnifiedPush,
+            "webpush" => Self::WebPush,
+            "wns" => Self::Wns,
             _ => return None,
         })
     }
@@ -166,6 +180,26 @@ pub fn register(
     })
 }
 
+/// The text of the service worker the web needs (`web/push-worker.js`): serve it from the app's own origin and give its URL to
+/// [`register_web_push`]. It shows a push as a notification while no page of the app is visible, and tells the open pages.
+#[cfg(target_family = "wasm")]
+pub const WEB_PUSH_WORKER: &str = include_str!("../web/push-worker.js");
+
+/// The web's [`register`]: asks the person to allow notifications (call it from a click), starts the service worker served at
+/// `worker_url` ([`WEB_PUSH_WORKER`]) and subscribes to Web Push with `vapid_public_key` (base64url, the public half of the key
+/// the app's server signs with). The answer's token is the subscription as JSON, which a Web Push library takes whole. Call
+/// [`listen`] at launch for the pushes that reach an open page.
+#[cfg(target_family = "wasm")]
+pub fn register_web_push(
+    vapid_public_key: &str,
+    worker_url: &str,
+    cx: &mut App,
+) -> Task<Result<PushSubscription, Error>> {
+    let argument = json!({ "vapid_key": vapid_public_key, "worker_url": worker_url }).to_string();
+    let registered = bridge::call("register", Some(argument), None, cx);
+    cx.spawn(async move |_| subscription(&registered.await?))
+}
+
 /// Forgets the token with the push service: the server's copy goes stale.
 pub fn unregister(cx: &mut App) -> Task<Result<(), Error>> {
     let done = bridge::call("unregister", None, None, cx);
@@ -185,6 +219,45 @@ pub fn listen(
             handler(event, cx);
         }
     })
+}
+
+/// A push in Prism's payload shape (what the app's server sends to Web Push and WNS: `title`, `subtitle`, `body`, `link`, `id`,
+/// `silent`, `data`, and any other key as data) as the message event the native sides give.
+#[cfg(any(windows, target_family = "wasm"))]
+pub(crate) fn message_json(payload: &str) -> Option<String> {
+    let Value::Object(fields) = serde_json::from_str(payload).ok()? else {
+        return None;
+    };
+    let mut message = serde_json::Map::new();
+    let mut data = serde_json::Map::new();
+    let (mut subtitle, mut body, mut silent) = (None, None, false);
+    for (key, value) in fields {
+        match (key.as_str(), value) {
+            ("title" | "link" | "id", value @ Value::String(_)) => {
+                message.insert(key, value);
+            }
+            ("subtitle", Value::String(text)) => subtitle = Some(text),
+            ("body", Value::String(text)) => body = Some(text),
+            ("silent", Value::Bool(flag)) => silent = flag,
+            ("data", Value::Object(items)) => data.extend(items),
+            (_, value) => {
+                data.insert(key, value);
+            }
+        }
+    }
+    // The subtitle is a first line of the body: no push service here has a field for it.
+    let body = match (subtitle, body) {
+        (Some(subtitle), Some(body)) => Some(format!("{subtitle}\n{body}")),
+        (subtitle, body) => subtitle.or(body),
+    };
+    // A push with nothing to show is data only.
+    silent |= !message.contains_key("title") && body.is_none();
+    if let Some(body) = body {
+        message.insert("body".into(), body.into());
+    }
+    message.insert("silent".into(), silent.into());
+    message.insert("data".into(), data.into());
+    Some(Value::Object(message).to_string())
 }
 
 /// A native side's event: `token` (the subscription), `message` (the push) or `failed` (`{"words"}`).

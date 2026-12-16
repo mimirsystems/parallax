@@ -34,3 +34,7 @@ permissions = ["android.permission.POST_NOTIFICATIONS", "android.permission.RECE
 [package.metadata.parallax.apple]
 sources = "apple"
 frameworks = ["UserNotifications"]
+
+# Windows (src/windows.rs): scheduled toasts, on the windows crate gpui_windows uses.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["ApplicationModel", "Data_Xml_Dom", "Foundation", "Foundation_Collections", "UI_Notifications", "Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }

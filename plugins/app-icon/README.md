@@ -23,8 +23,9 @@ A chosen action runs its GPUI action, with the app started if it was closed, and
 | Permissions, entitlements | none; the iPhone's icon shows a badge only where the person allowed badges to `parallax-notifications` |
 | Libraries | none; Windows: `ITaskbarList3` (the `windows` crate) |
 | Native code | Apple: `AppIcon.swift`, Android: `AppIcon.java` (both ported from Flutter's quick_actions), compiled by `cargo parallax` |
-| Where | actions: iPhone, Android, the Mac's Dock menu and Windows' jump list (GPUI's); badge: iPhone, Mac; progress: Windows, Mac |
-| Other targets | `Error::NotAvailable`: Linux (a launcher badge needs D-Bus, not here yet) and the web |
+| Where | actions: iPhone, Android, the Mac's Dock menu and Windows' jump list (GPUI's); badge: iPhone, Mac, Linux; progress: Windows, Mac, Linux |
+| Linux | the badge and progress are the Unity LauncherEntry signal (`com.canonical.Unity.LauncherEntry.Update`) over zbus, which Ubuntu Dock, Dash to Dock and KDE's task manager draw; a launcher without it shows nothing. The entry is the desktop file the app was launched from (`GIO_LAUNCHED_DESKTOP_FILE`), else `<executable name>.desktop`; a GNOME Shell without the dock extension does not show it |
+| Other targets | `Error::NotAvailable`: the web |
 
 ## Compatibility
 
