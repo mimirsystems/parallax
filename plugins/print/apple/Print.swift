@@ -16,7 +16,7 @@ public typealias ParallaxPrintDone = @convention(c) (
   UnsafeMutableRawPointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?
 ) -> Void
 
-/// `print_pdf`; the argument is the path, a newline, the job name. `done` is called once, on the main thread.
+/// `print_pdf`; the argument is the path's UTF-8 byte length, a newline, the path, then the job name. `done` is called once, on the main thread.
 @_cdecl("parallax_print_call")
 public func parallaxPrintCall(
   _ name: UnsafePointer<CChar>,
@@ -27,9 +27,13 @@ public func parallaxPrintCall(
   func text(_ value: String) { value.withCString { done(context, $0, nil, nil) } }
   func failure(_ name: String, _ words: String) { name.withCString { n in words.withCString { done(context, nil, n, $0) } } }
   let argument = argument.map { String(cString: $0) } ?? ""
+  // The path's length is in UTF-8 bytes (src/lib.rs, print_args): cut the bytes, not the characters.
   let parts = argument.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-  let path = parts[0]
-  let jobName = parts.count > 1 ? parts[1] : "Printing"
+  let rest = Array((parts.count > 1 ? parts[1] : "").utf8)
+  let length = parts.count > 1 ? Int(parts[0]) ?? -1 : -1
+  let fits = length >= 0 && length <= rest.count
+  let path = fits ? String(decoding: rest[..<length], as: UTF8.self) : ""
+  let jobName = fits ? String(decoding: rest[length...], as: UTF8.self) : ""
   DispatchQueue.main.async {
     guard String(cString: name) == "print_pdf" else { return failure("failed", "unknown call") }
     let url = URL(fileURLWithPath: path)

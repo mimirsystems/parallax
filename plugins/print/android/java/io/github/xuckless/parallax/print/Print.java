@@ -21,20 +21,33 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 /** One print job. {@code reply} is Rust's pointer (src/android.rs), given back once. Main thread only. */
 public final class Print {
     private Print() {}
 
-    /** {@code print_pdf}; the argument is the path, a newline, the job name. */
+    /** {@code print_pdf}; the argument is the path's UTF-8 byte length, a newline, the path, then the job name. */
     public static void call(Activity activity, long reply, String name, String argument) {
         if (!name.equals("print_pdf")) {
             nativeAnswer(reply, "failed", "unknown call");
             return;
         }
+        // The path's length is in UTF-8 bytes (src/lib.rs, print_args): cut the bytes, not the UTF-16 chars.
         int line = argument.indexOf('\n');
-        File file = new File(argument.substring(0, line));
-        String jobName = argument.substring(line + 1);
+        byte[] rest = argument.substring(line + 1).getBytes(StandardCharsets.UTF_8);
+        int length;
+        try {
+            length = Integer.parseInt(argument.substring(0, Math.max(line, 0)));
+        } catch (NumberFormatException e) {
+            length = -1;
+        }
+        if (line < 0 || length < 0 || length > rest.length) {
+            nativeAnswer(reply, "bad_file", "the path and job name did not parse");
+            return;
+        }
+        File file = new File(new String(rest, 0, length, StandardCharsets.UTF_8));
+        String jobName = new String(rest, length, rest.length - length, StandardCharsets.UTF_8);
         if (!file.isFile()) {
             nativeAnswer(reply, "bad_file", "no file at " + file);
             return;

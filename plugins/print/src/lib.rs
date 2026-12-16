@@ -28,7 +28,9 @@ pub use error::Error;
 /// A native call's answer: the text it gave.
 pub(crate) type Answer = oneshot::Sender<Result<String, Error>>;
 
-/// `print_pdf`'s argument back apart: the path's byte length, the path, then the job name.
+/// `print_pdf`'s argument back apart: the path's UTF-8 byte length, the path, then the job name. Android and Apple parse it
+/// in Java and Swift.
+#[cfg(any(target_os = "linux", windows))]
 pub(crate) fn print_args(argument: Option<&str>) -> (String, String) {
     let Some((len, rest)) = argument.unwrap_or_default().split_once('\n') else {
         return (String::new(), String::new());

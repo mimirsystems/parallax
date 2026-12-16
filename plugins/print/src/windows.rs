@@ -11,10 +11,10 @@ use windows::Storage::StorageFile;
 use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{
-    AbortPrinter, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteDC, GetDeviceCaps, HDC,
-    HORZRES, SRCCOPY, StretchDIBits, VERTRES,
+    BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteDC, GetDeviceCaps, HDC, HORZRES, SRCCOPY,
+    StretchDIBits, VERTRES,
 };
-use windows::Win32::Storage::Xps::{DOCINFOW, EndDoc, EndPage, StartDocW, StartPage};
+use windows::Win32::Storage::Xps::{AbortDoc, DOCINFOW, EndDoc, EndPage, StartDocW, StartPage};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::UI::Controls::Dialogs::{
     PD_NOCURRENTPAGE, PD_NOSELECTION, PD_PAGENUMS, PD_RESULT_PRINT, PD_RETURNDC,
@@ -243,7 +243,7 @@ fn print_job(path: &str, job_name: &str, printer: HDC, ranges: &[(u32, u32)]) ->
         })();
         // A job that started but did not end is the spooler's to abort, not to dangle.
         if result.is_err() && started {
-            let _ = AbortPrinter(printer);
+            let _ = AbortDoc(printer);
         }
         result
     }
