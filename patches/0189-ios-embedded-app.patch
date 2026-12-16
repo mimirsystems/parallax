@@ -136,7 +136,7 @@ new file mode 100644
 index 0000000..82c6c64
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/embedded.rs
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,214 @@
 +//! GPUI inside an app someone else wrote: the host app owns `UIApplicationMain`, its delegates and its windows, and
 +//! GPUI's windows are views it places (`IosPlatform::set_runs_inside_host_app`). Kept out of upstream's files behind
 +//! small hooks.
@@ -244,7 +244,10 @@ index 0000000..82c6c64
 +
 +/// `Platform::run` in a host app: hears the app's notifications, makes the (paused) display link, launches, returns.
 +pub(super) fn run(platform: &Rc<IosPlatformState>, on_finish_launching: Box<dyn FnOnce()>) {
-+    let main_thread = main_thread_marker().expect("UIKit requires the main thread");
++    let Some(main_thread) = main_thread_marker() else {
++        log::error!("a host app must run GPUI on UIKit's main thread; not launching");
++        return;
++    };
 +    let application = &platform.application;
 +    observe(platform, &platform.foreground_executor);
 +

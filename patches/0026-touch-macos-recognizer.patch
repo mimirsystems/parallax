@@ -144,7 +144,7 @@ new file mode 100644
 index 0000000..5bd3b12
 --- /dev/null
 +++ b/gpui_platform_macos/src/window/touch_recognizer.rs
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,210 @@
 +//! `GPUITouchRecognizer`: the AppKit glue that hands direct touches to GPUI, from macOS 27.
 +//!
 +//! AppKit hands direct touches to gesture recognizers only, never to a view's responder methods, so every
@@ -193,8 +193,10 @@ index 0000000..5bd3b12
 +
 +/// Registers `GPUITouchRecognizer`; `build_classes` calls it once at load.
 +pub(super) unsafe fn register_touch_recognizer_class() {
-+    let mut decl = ClassBuilder::new(c"GPUITouchRecognizer", class!(NSGestureRecognizer))
-+        .expect("GPUITouchRecognizer is registered once, by build_classes");
++    // `None` when the class is already registered (a second call): it is registered once, so there is nothing to do.
++    let Some(mut decl) = ClassBuilder::new(c"GPUITouchRecognizer", class!(NSGestureRecognizer)) else {
++        return;
++    };
 +    // Callback → the `NSTouchPhase` it handles: AppKit calls each one that a touch of the event is in, all with the
 +    // same event. Extend: one row per `touches…WithEvent:` callback.
 +    let callbacks: [(Sel, extern "C" fn(&'static AnyObject, Sel, *mut AnyObject)); 4] = [
