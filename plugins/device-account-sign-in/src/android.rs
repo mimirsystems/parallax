@@ -110,22 +110,31 @@ fn open<T: Reply>(
     }];
     env.register_native_methods(&class, &natives)?;
     let vm = env.get_java_vm()?;
-    // Kotlin's from here: it gives the pointer back to `native_answer` exactly once. Were the class to fail to load, the
-    // few bytes would leak.
-    let reply = Box::into_raw(Box::new(send)) as jlong;
-    let request = env.new_object(&class, "(J)V", &[JValue::Long(reply)])?;
-    let request = env.new_global_ref(request)?;
+    let options = options.map(|options| env.new_string(options)).transpose()?;
+    // Kotlin's from here: `AccountRequest.answer` gives the pointer back to `native_answer` once and zeroes it. A failed
+    // call below may leak the few bytes, when Kotlin threw before it started a request that `cancel` could end; the
+    // zeroing keeps it from ever answering twice.
+    let reply = Box::into_raw(Box::new(send));
+    let request = env
+        .new_object(&class, "(J)V", &[JValue::Long(reply as jlong)])
+        .and_then(|request| env.new_global_ref(request));
+    let request = match request {
+        Ok(request) => request,
+        Err(error) => {
+            // SAFETY: `reply` is the box made just above, and Kotlin cannot give it back: the constructor only stores
+            // it, no method that answers has run, and without a global ref nothing else can call one.
+            drop(unsafe { Box::from_raw(reply) });
+            return Err(error);
+        }
+    };
     let open = Open { vm, request };
     match options {
-        Some(options) => {
-            let options = env.new_string(options)?;
-            env.call_method(
-                &open.request,
-                method,
-                "(Landroid/app/Activity;Ljava/lang/String;)V",
-                &[JValue::Object(activity), JValue::Object(&options)],
-            )?
-        }
+        Some(options) => env.call_method(
+            &open.request,
+            method,
+            "(Landroid/app/Activity;Ljava/lang/String;)V",
+            &[JValue::Object(activity), JValue::Object(&options)],
+        )?,
         None => env.call_method(
             &open.request,
             method,
