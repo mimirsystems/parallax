@@ -15,7 +15,8 @@ pub struct DescriptionList {
     items: Vec<DescriptionItem>,
     size: Size,
     layout: Axis,
-    label_width: DefiniteLength,
+    /// `None`: the theme's `rich_text.description_label_width`.
+    label_width: Option<DefiniteLength>,
     bordered: bool,
     columns: usize,
 }
@@ -131,7 +132,7 @@ impl DescriptionList {
         Self {
             items: Vec::new(),
             layout: Axis::Horizontal,
-            label_width: px(120.).into(),
+            label_width: None,
             size: Size::default(),
             bordered: true,
             columns: 3,
@@ -152,7 +153,7 @@ impl DescriptionList {
     ///
     /// Default is `120px`.
     pub fn label_width(mut self, label_width: impl Into<DefiniteLength>) -> Self {
-        self.label_width = label_width.into();
+        self.label_width = Some(label_width.into());
         self
     }
 
@@ -268,23 +269,23 @@ impl RenderOnce for DescriptionList {
         _: &mut Window,
         cx: &mut parallax::gpui::App,
     ) -> impl parallax::gpui::IntoElement {
-        let base_gap = match self.size {
-            Size::XSmall | Size::Small => px(2.),
-            Size::Medium => px(4.),
-            Size::Large => px(8.),
-            _ => px(4.),
+        let tokens = cx.theme().rich_text;
+        // The kit's four sizes onto the theme's three: its extra small is the small.
+        let control = match self.size {
+            Size::XSmall | Size::Small => parallax::widgets::ControlSize::Small,
+            Size::Large => parallax::widgets::ControlSize::Large,
+            _ => parallax::widgets::ControlSize::Medium,
         };
+        let base_gap = tokens.description_gap(control);
 
         // Only for Horizontal layout
-        let (mut padding_x, mut padding_y) = match self.size {
-            Size::XSmall | Size::Small => (px(4.), px(2.)),
-            Size::Medium => (px(8.), px(4.)),
-            Size::Large => (px(12.), px(6.)),
-            _ => (px(8.), px(4.)),
-        };
+        let (mut padding_x, mut padding_y) = tokens.description_padding(control);
 
         let label_width = if self.layout.is_horizontal() {
-            Some(self.label_width)
+            Some(
+                self.label_width
+                    .unwrap_or(tokens.description_label_width.into()),
+            )
         } else {
             None
         };
