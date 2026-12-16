@@ -5199,6 +5199,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-command-palette"
+version = "0.9.0"
+dependencies = [
+ "parallax",
+ "parallax-kit-base",
+ "smallvec",
+]
+
+[[package]]
 name = "parallax-data-table"
 version = "0.9.0"
 dependencies = [

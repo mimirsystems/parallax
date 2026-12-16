@@ -66,6 +66,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 - `parallax-data-table`: a virtualized data table (ported from GPUI Kit) and `Theme::table`; two new `Text` strings for its sort button. See [docs/data-table.md](docs/data-table.md).
 
+- `parallax-command-palette`: a command palette (ported from GPUI Kit); `TextField::set_placeholder`, `menu::shortcut_text` public. See [docs/command-palette.md](docs/command-palette.md).
+
 ### Changed
 
 - `cargo parallax`: plugins' Info.plist arrays join instead of failing the build (`UIBackgroundModes` from several

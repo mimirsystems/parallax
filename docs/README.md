@@ -41,6 +41,7 @@ For app developers, start here:
 | [widgets.md](widgets.md) | `parallax-widgets` overview: its modules and the shared one-rule modules, start-up (`init`, `Theme::set`, `Root`), how a widget reads the theme, how to add a widget |
 | [widget-harness.md](widget-harness.md) | The dev widget harness: blueprint canvas, rulers, loupe, part bounds, the motion timeline and alignment report, owner notes |
 | [icons.md](icons.md) | Icons: the whole Lucide set as path data, its generator and how to update Lucide, IconStyle, overriding and adding icons, morph pairs |
+| [command-palette.md](command-palette.md) | `parallax-command-palette`: the command palette on `TextField` and the kit base list |
 | [data-table.md](data-table.md) | `parallax-data-table`: the virtualized data table, `Theme::table`, row menus |
 | [kit-base.md](kit-base.md) | `parallax-kit-base`: GPUI Kit's variable-size virtual list and unstyled table parts |
 | [charts.md](charts.md) | `parallax-charts`: line, area, bar, pie, radar, candlestick and sankey charts, `Theme::charts`, the `kit_glue` module |

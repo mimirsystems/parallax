@@ -281,6 +281,16 @@ impl TextField {
         self
     }
 
+    /// Changes the placeholder of a field that is already built.
+    pub fn set_placeholder(
+        &mut self,
+        placeholder: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        self.placeholder = placeholder.into();
+        cx.notify();
+    }
+
     /// Shown, dimmed, while the field is empty; told to screen readers as its placeholder.
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();

@@ -453,7 +453,7 @@ const KEY_NAMES: [(&str, &str, &str); 15] = [
 
 /// A keystroke as a menu shows it on `os`: "⌃⇧⌘S" on Apple systems, "Ctrl+Shift+S" elsewhere (component's
 /// `Kbd::format`, in its modifier order ⌃⌥⇧⌘ / Ctrl+Alt+Shift+Win).
-pub(crate) fn shortcut_text(modifiers: &Modifiers, key: &str, os: OperatingSystem) -> String {
+pub fn shortcut_text(modifiers: &Modifiers, key: &str, os: OperatingSystem) -> String {
     let apple = matches!(os, OperatingSystem::Mac | OperatingSystem::Ios);
     let name = |key: &str| {
         KEY_NAMES
