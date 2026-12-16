@@ -96,7 +96,9 @@ mod window;
 // Hidden: what the macro below expands to; apps call the facade's `parallax::android_main!`.
 #[doc(hidden)]
 #[cfg(target_os = "android")]
-pub use host::{LayoutDirectionChanged, TouchSlopChanged, UrlsOpened, on_load};
+pub use host::{
+    Hooks, LayoutDirectionChanged, LocalesChanged, TouchSlopChanged, UrlsOpened, on_load,
+};
 /// The `jni` crate this backend is built on: what a plugin's Rust calls its Java with, inside [`with_activity`]
 /// (docs/plugins.md). Tier A: its major version changes only with a new Parallax line.
 #[cfg(target_os = "android")]
@@ -132,38 +134,17 @@ pub fn gpu_backends() -> [gpui_wgpu::wgpu::Backends; 2] {
 /// `parallax_android::android_main!` does not: the table lives in `parallax-platform`, which depends on this crate,
 /// so without the facade GPUI keeps `GestureTuning::default()` (Flutter's iOS values) unless `launch` sets one.
 ///
-/// The optional third argument is a `TouchSlopChanged` hook, run on its own looper turn when an Activity's view
-/// reports a new device touch slop while the app runs (a density change), with that Activity's window. The facade
-/// passes one that re-applies the table's row. The optional fourth is a `LayoutDirectionChanged` hook, run the
-/// same way when the OS layout direction changes; the facade passes one that sets the widgets' global. The optional
-/// fifth is a `UrlsOpened` hook, run the same way with links that opened the app; the facade's makes them `AppOpened`.
+/// The optional third argument is the app's [`Hooks`]: how it hears a changed touch slop, layout direction or
+/// locale list, and links that opened it. The facade passes its own; without it the app hears none.
 ///
 /// Hidden: apps write the facade's `parallax::android_main!`, which calls this one.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! android_main {
     ($launch:expr, $open_window:expr) => {
-        $crate::android_main!($launch, $open_window, |_, _, _| {}, |_, _| {});
+        $crate::android_main!($launch, $open_window, $crate::Hooks::NONE);
     };
-    ($launch:expr, $open_window:expr, $touch_slop_changed:expr) => {
-        $crate::android_main!($launch, $open_window, $touch_slop_changed, |_, _| {});
-    };
-    ($launch:expr, $open_window:expr, $touch_slop_changed:expr, $layout_direction_changed:expr) => {
-        $crate::android_main!(
-            $launch,
-            $open_window,
-            $touch_slop_changed,
-            $layout_direction_changed,
-            |_, _| {}
-        );
-    };
-    (
-        $launch:expr,
-        $open_window:expr,
-        $touch_slop_changed:expr,
-        $layout_direction_changed:expr,
-        $urls_opened:expr
-    ) => {
+    ($launch:expr, $open_window:expr, $hooks:expr) => {
         #[cfg(target_os = "android")]
         #[unsafe(no_mangle)]
         /// # Safety
@@ -174,16 +155,7 @@ macro_rules! android_main {
             _reserved: *mut ::core::ffi::c_void,
         ) -> $crate::jni::sys::jint {
             // SAFETY: the JVM calls JNI_OnLoad with its own JavaVM pointer, on the thread loading the library.
-            unsafe {
-                $crate::on_load(
-                    vm,
-                    $launch,
-                    $open_window,
-                    $touch_slop_changed,
-                    $layout_direction_changed,
-                    $urls_opened,
-                )
-            }
+            unsafe { $crate::on_load(vm, $launch, $open_window, $hooks) }
         }
     };
 }

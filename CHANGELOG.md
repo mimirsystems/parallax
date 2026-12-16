@@ -47,6 +47,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- Android: the app's language (`Language`) follows the Activity's locale list, per-app languages included, after
+  launch and on every change; inlays measure their size per language. parallax-android's hidden `android_main!`
+  takes one `Hooks` value instead of separate hook arguments.
 - `cargo parallax`: plugins' Info.plist arrays join instead of failing the build (`UIBackgroundModes` from several
   crates), each item once; and a plugin can name keys the app must set (`requires_info_plist`, a reason text the OS
   shows), so a missing one fails the build by name ([plugins.md](docs/plugins.md)).

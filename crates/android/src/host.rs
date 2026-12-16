@@ -237,12 +237,32 @@ struct MainThreadHost {
     /// How the app opens one Activity's window ([`crate::android_main!`]'s second argument): run on every
     /// Activity's first surface, the first one's right after `launch`.
     open_window: fn(&mut App),
-    /// The app's hook for a changed device touch slop ([`crate::android_main!`]'s second argument).
-    touch_slop_changed: TouchSlopChanged,
-    /// The app's hook for a changed OS layout direction ([`LayoutDirectionChanged`]).
-    layout_direction_changed: LayoutDirectionChanged,
-    /// The app's hook for links that opened it ([`UrlsOpened`]).
-    urls_opened: UrlsOpened,
+    /// How the app hears what only the platform knows ([`crate::android_main!`]'s third argument).
+    hooks: Hooks,
+}
+
+/// The app's hooks: what only the platform knows, each heard on the main thread in a looper turn of its own. The
+/// facade passes its own; [`Hooks::NONE`] hears nothing. To add one: a field, its type below, a row in `NONE`.
+#[derive(Clone, Copy)]
+pub struct Hooks {
+    /// A changed device touch slop.
+    pub touch_slop_changed: TouchSlopChanged,
+    /// A changed OS layout direction.
+    pub layout_direction_changed: LayoutDirectionChanged,
+    /// Links that opened the app.
+    pub urls_opened: UrlsOpened,
+    /// The app's locales, after launch and when they move.
+    pub locales_changed: LocalesChanged,
+}
+
+impl Hooks {
+    /// Hears nothing.
+    pub const NONE: Hooks = Hooks {
+        touch_slop_changed: |_, _, _| {},
+        layout_direction_changed: |_, _| {},
+        urls_opened: |_, _| {},
+        locales_changed: |_, _| {},
+    };
 }
 
 /// Called on the main thread, in its own looper turn, when the device's touch slop moves to a new value (logical
@@ -260,6 +280,10 @@ pub type LayoutDirectionChanged = fn(&mut App, bool);
 /// intent, at its create or a new intent ([`Shell::open_urls`]). Links that came before GPUI started arrive right
 /// after the app's `launch`. The facade makes each an `AppOpened`.
 pub type UrlsOpened = fn(&mut App, Vec<String>);
+
+/// Called on the main thread with the app's locales (BCP 47 tags, preference order, per-app ones included): right after
+/// `launch`, then whenever they move (a configuration change). The facade sets the widgets' `Language` from them.
+pub type LocalesChanged = fn(&mut App, Vec<String>);
 
 enum AppState {
     /// `JNI_OnLoad` ran; GPUI starts on the first Activity's first surface (it needs one to open a window), or
@@ -297,7 +321,7 @@ impl MainThreadHost {
         if let (Some(new), AppState::Running { cx, .. }) =
             (rescaled.touch_slop_moved, &*self.app.borrow())
         {
-            let (hook, handle) = (self.touch_slop_changed, window.gpui_handle());
+            let (hook, handle) = (self.hooks.touch_slop_changed, window.gpui_handle());
             cx.spawn(async move |cx| cx.update(|cx| hook(cx, handle, new)))
                 .detach();
         }
@@ -377,12 +401,14 @@ impl MainThreadHost {
         let app = Application::with_platform(platform.clone()).run_embedded(launch);
         let cx = app.to_async();
         // After `launch`, so the app hears links that came before it (held by the shell) once it is set up.
-        let (hook, urls_cx) = (self.urls_opened, cx.clone());
+        let (hook, urls_cx) = (self.hooks.urls_opened, cx.clone());
         platform.on_open_urls(Box::new(move |urls| {
             urls_cx
                 .spawn(async move |cx| cx.update(|cx| hook(cx, urls)))
                 .detach();
         }));
+        let locales_changed = self.hooks.locales_changed;
+        app.update(|cx| locales_changed(cx, locales.to_vec()));
         *self.app.borrow_mut() = AppState::Running {
             cx,
             app: Rc::new(app),
@@ -412,9 +438,11 @@ impl MainThreadHost {
             } => (app.clone(), fonts.clone()),
         };
         if fonts.set_locales(locales) {
+            let locales_changed = self.hooks.locales_changed;
             app.update(|cx| {
                 cx.text_system().invalidate_fonts();
                 cx.refresh_windows();
+                locales_changed(cx, locales.to_vec());
             });
         }
     }
@@ -434,7 +462,7 @@ impl MainThreadHost {
         let AppState::Running { cx, .. } = &*self.app.borrow() else {
             return;
         };
-        let hook = self.layout_direction_changed;
+        let hook = self.hooks.layout_direction_changed;
         cx.spawn(async move |cx| cx.update(|cx| hook(cx, rtl)))
             .detach();
     }
@@ -483,23 +511,12 @@ pub unsafe fn on_load(
     vm: *mut jni::sys::JavaVM,
     launch: fn(&mut App),
     open_window: fn(&mut App),
-    touch_slop_changed: TouchSlopChanged,
-    layout_direction_changed: LayoutDirectionChanged,
-    urls_opened: UrlsOpened,
+    hooks: Hooks,
 ) -> jint {
     // SAFETY: the caller passes the JVM's own pointer (see # Safety).
     let installed = unsafe { JavaVM::from_raw(vm) }
         .map_err(Error::Jni)
-        .and_then(|vm| {
-            install(
-                vm,
-                launch,
-                open_window,
-                touch_slop_changed,
-                layout_direction_changed,
-                urls_opened,
-            )
-        });
+        .and_then(|vm| install(vm, launch, open_window, hooks));
     match installed {
         Ok(()) => JNI_VERSION_1_6,
         Err(error) => {
@@ -514,9 +531,7 @@ pub(crate) fn install(
     vm: JavaVM,
     launch: fn(&mut App),
     open_window: fn(&mut App),
-    touch_slop_changed: TouchSlopChanged,
-    layout_direction_changed: LayoutDirectionChanged,
-    urls_opened: UrlsOpened,
+    hooks: Hooks,
 ) -> Result<(), Error> {
     if shell().is_ok() {
         return Ok(());
@@ -536,9 +551,7 @@ pub(crate) fn install(
             app: RefCell::new(AppState::NotStarted),
             launch,
             open_window,
-            touch_slop_changed,
-            layout_direction_changed,
-            urls_opened,
+            hooks,
         });
     });
     Ok(())
