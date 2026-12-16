@@ -127,11 +127,10 @@ mod shell {
         SetWindowSubclass,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        AppendMenuW, CreateMenu, CreatePopupMenu, DefWindowProcW, DestroyMenu, DrawMenuBar,
-        GetWindowRect, HMENU, HTMENU, MENU_ITEM_FLAGS, MF_CHECKED, MF_GRAYED, MF_POPUP,
-        MF_SEPARATOR, MF_STRING, PostMessageW, SetForegroundWindow, SetMenu, TPM_LEFTALIGN,
-        TPM_NONOTIFY, TPM_RETURNCMD, TPM_TOPALIGN, TrackPopupMenuEx, WM_COMMAND, WM_NCDESTROY,
-        WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCRBUTTONDOWN, WM_NULL,
+        AppendMenuW, CreateMenu, CreatePopupMenu, DestroyMenu, DrawMenuBar, GetWindowRect, HMENU,
+        MENU_ITEM_FLAGS, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, PostMessageW,
+        SetForegroundWindow, SetMenu, TPM_LEFTALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_TOPALIGN,
+        TrackPopupMenuEx, WM_COMMAND, WM_NCDESTROY, WM_NULL,
     };
     use windows::core::{HSTRING, IUnknown, Interface, PCWSTR};
 
@@ -806,14 +805,6 @@ mod shell {
                     // SAFETY: passes the message on unchanged.
                     None => unsafe { DefSubclassProc(hwnd, message, wparam, lparam) },
                 }
-            }
-            // A press on the bar is the OS's: GPUI turns non-client presses into its own mouse events and an
-            // element taking one keeps the menu from opening (CI run 47092473862).
-            WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK | WM_NCRBUTTONDOWN
-                if wparam.0 == HTMENU as usize =>
-            {
-                // SAFETY: the default procedure for this live window, its message unchanged.
-                unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
             }
             WM_NCDESTROY => {
                 // SAFETY: the subclass ends here and owned the box (see `menu_bar`); the window destroys its menu.

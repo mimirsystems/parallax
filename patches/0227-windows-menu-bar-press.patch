@@ -1,0 +1,27 @@
+Windows: a press on an `HMENU` menu bar is left to `DefWindowProc` instead of becoming a GPUI mouse event.
+
+What: `handle_nc_mouse_down_msg` returns `None` (the default window procedure runs on the untouched message) when the hit
+test code is `HTMENU`, before it builds a `MouseDown` for the input callback.
+
+Why: GPUI turns every non-client press into its own mouse event and skips `DefWindowProc` when an element takes it, so a
+native menu bar (`SetMenu`) on a GPUI window never opened from a click (CI run 47092473862). parallax-system had to put a
+subclass in front of GPUI to pass such presses on; the fix belongs here (docs/upstream-notes.md, 2026-12-03).
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui_platform_windows/src/events.rs b/gpui_platform_windows/src/events.rs
+index bb9c20b..367c606 100644
+--- a/gpui_platform_windows/src/events.rs
++++ b/gpui_platform_windows/src/events.rs
+@@ -1409,6 +1409,11 @@ impl WindowsWindowInner {
+         wparam: WPARAM,
+         lparam: LPARAM,
+     ) -> Option<isize> {
++        // A press on an `HMENU` menu bar is the OS's: it opens the menu, which `DefWindowProc` does only when the
++        // press is left alone.
++        if wparam.0 as u32 == HTMENU {
++            return None;
++        }
+         if let Some(mut func) = self.state.callbacks.input.take() {
+             let scale_factor = self.state.scale_factor.get();
+             let mut cursor_point = POINT {

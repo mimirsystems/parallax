@@ -222,6 +222,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- Windows: a click on a native menu bar opens the menu in any GPUI window; GPUI no longer treats the press as a mouse event
+  (patch 0227), so the plugin's own workaround is gone.
 - macOS: a web link opened by Handoff or a Universal Link reaches the app's link handler again when a Spotlight hook is
   registered (it was answered as handled and dropped); only other activity types go to the hook, as on iOS.
 - A huge HDR, EXR, PNG, AVIF or gain map JPEG that claims a vast size now fails to load with an error instead of
