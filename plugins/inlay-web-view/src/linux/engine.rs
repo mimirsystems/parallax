@@ -529,19 +529,14 @@ fn answer(id: u32, ask: Ask) {
             run_command(id, web, WebSessionCommand::EvaluateJavascript(script))
         }
         Ask::Show(screen, look) => {
-            let new = page(id, |page| {
-                let new = !page
-                    .screens
-                    .iter()
-                    .any(|(there, _)| there.frames == screen.frames);
-                if new {
-                    page.screens.push((screen, look));
-                }
-                new
+            // Re-showing a registered screen takes the page back, as on Windows: forget its
+            // old place, put it last (the shown one) and hand over — never a no-op.
+            page(id, |page| {
+                page.screens
+                    .retain(|(there, _)| there.frames != screen.frames);
+                page.screens.push((screen, look));
             });
-            if new == Some(true) {
-                hand_over(id);
-            }
+            hand_over(id);
         }
         Ask::Look(screen, look) => {
             page(id, |page| {
