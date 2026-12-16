@@ -1,0 +1,42 @@
+[package]
+name = "parallax-code-editor"
+description = "A code editor for a Parallax app: a rope buffer, line wrapping and folding, selections, undo, search, completions and syntax highlighting."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); ports GPUI Kit's code editor (Apache-2.0, LICENSE-GPUI-KIT). Ledger: third_party/gpui-kit/PORTED.md.
+license = "Apache-2.0"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "editor", "code"]
+categories = ["gui", "text-editors"]
+
+[lints]
+workspace = true
+
+[features]
+# GPUI Kit's own test driver is not ours (`parallax::test`), so this only keeps the cfg lines of the ported files valid.
+test-support = []
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+parallax-kit-base = { path = "../kit-base", version = "0.9.0" }
+anyhow = "1"
+ropey = { version = "=2.0.0-beta.1", features = ["metric_chars", "metric_lines_lf", "metric_utf16"] }
+lsp-types = { version = "0.97.0", features = ["proposed"] }
+gpui_sum_tree = "=0.3.0"
+regex = "1"
+smallvec = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_repr = "0.1"
+schemars = "1"
+tracing = "0.1"
+unicode-bidi = "0.3.18"
+unicode-segmentation = "1"
+unicode-width = "0.2"
+unicode-linebreak = "0.1.5"
+aho-corasick = "1.1.3"
+itertools = "0.14"
+web-time = "1"

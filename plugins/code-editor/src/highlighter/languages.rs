@@ -1,0 +1,681 @@
+use parallax::gpui::SharedString;
+
+use crate::highlighter::GrammarConfig;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, enum_iterator::Sequence)]
+pub enum Language {
+    Json,
+    Plain,
+    #[cfg(feature = "tree-sitter-astro")]
+    Astro,
+    #[cfg(all(feature = "tree-sitter-bash", not(target_family = "wasm")))]
+    Bash,
+    #[cfg(all(feature = "tree-sitter-c", not(target_family = "wasm")))]
+    C,
+    #[cfg(all(feature = "tree-sitter-cmake", not(target_family = "wasm")))]
+    CMake,
+    #[cfg(all(feature = "tree-sitter-csharp", not(target_family = "wasm")))]
+    CSharp,
+    #[cfg(all(feature = "tree-sitter-cpp", not(target_family = "wasm")))]
+    Cpp,
+    #[cfg(feature = "tree-sitter-css")]
+    Css,
+    #[cfg(feature = "tree-sitter-diff")]
+    Diff,
+    #[cfg(feature = "tree-sitter-ejs")]
+    Ejs,
+    #[cfg(feature = "tree-sitter-elixir")]
+    Elixir,
+    #[cfg(feature = "tree-sitter-erb")]
+    Erb,
+    #[cfg(feature = "tree-sitter-go")]
+    Go,
+    #[cfg(feature = "tree-sitter-graphql")]
+    GraphQL,
+    #[cfg(feature = "tree-sitter-html")]
+    Html,
+    #[cfg(feature = "tree-sitter-java")]
+    Java,
+    #[cfg(feature = "tree-sitter-javascript")]
+    JavaScript,
+    #[cfg(feature = "tree-sitter-jsdoc")]
+    JsDoc,
+    #[cfg(feature = "tree-sitter-kotlin")]
+    Kotlin,
+    #[cfg(all(feature = "tree-sitter-lua", not(target_family = "wasm")))]
+    Lua,
+    #[cfg(feature = "tree-sitter-make")]
+    Make,
+    #[cfg(feature = "tree-sitter-markdown")]
+    Markdown,
+    #[cfg(feature = "tree-sitter-markdown")]
+    MarkdownInline,
+    #[cfg(feature = "tree-sitter-php")]
+    Php,
+    #[cfg(feature = "tree-sitter-proto")]
+    Proto,
+    #[cfg(feature = "tree-sitter-python")]
+    Python,
+    #[cfg(feature = "tree-sitter-ruby")]
+    Ruby,
+    #[cfg(feature = "tree-sitter-rust")]
+    Rust,
+    #[cfg(feature = "tree-sitter-scala")]
+    Scala,
+    #[cfg(all(feature = "tree-sitter-sql", not(target_family = "wasm")))]
+    Sql,
+    #[cfg(feature = "tree-sitter-svelte")]
+    Svelte,
+    #[cfg(all(feature = "tree-sitter-swift", not(target_family = "wasm")))]
+    Swift,
+    #[cfg(feature = "tree-sitter-toml")]
+    Toml,
+    #[cfg(feature = "tree-sitter-tsx")]
+    Tsx,
+    #[cfg(feature = "tree-sitter-typescript")]
+    TypeScript,
+    #[cfg(feature = "tree-sitter-yaml")]
+    Yaml,
+    #[cfg(feature = "tree-sitter-zig")]
+    Zig,
+}
+
+impl From<Language> for SharedString {
+    fn from(language: Language) -> Self {
+        language.name().into()
+    }
+}
+
+/// The C++ highlight query: tree-sitter-c's chained under the C++-specific
+/// rules.
+///
+/// The C++ grammar is a superset of the C grammar's node types, but the
+/// highlight query that ships in tree-sitter-cpp covers only the
+/// C++-specific nodes (templates, the C++ keyword list, raw string
+/// literals); comments, ordinary string literals, numbers, operators,
+/// preprocessor lines and primitive types are captured by tree-sitter-c's
+/// query, which runs against the C++ grammar unchanged. Zed and Neovim
+/// chain the two under C++, C first so the C++-specific rules win where
+/// they overlap; the same chain is built here, once.
+#[cfg(all(feature = "tree-sitter-cpp", not(target_family = "wasm")))]
+fn cpp_highlights_query() -> &'static str {
+    use std::sync::OnceLock;
+
+    static CHAINED: OnceLock<String> = OnceLock::new();
+    CHAINED.get_or_init(|| {
+        format!(
+            "{}\n{}",
+            tree_sitter_c::HIGHLIGHT_QUERY,
+            tree_sitter_cpp::HIGHLIGHT_QUERY
+        )
+    })
+}
+
+/// TSX's highlight query. tree-sitter-typescript's own query covers only the
+/// TypeScript-specific nodes: it is written to run after JavaScript's, so
+/// alone it leaves keywords, strings, functions and JSX uncoloured. The TSX
+/// grammar is TypeScript's with JSX, so it takes the TypeScript query this
+/// crate already chains (JavaScript's rules included) and then
+/// tree-sitter-javascript's JSX rules, which name only JSX nodes.
+#[cfg(feature = "tree-sitter-tsx")]
+fn tsx_highlights_query() -> &'static str {
+    use std::sync::OnceLock;
+
+    static CHAINED: OnceLock<String> = OnceLock::new();
+    CHAINED.get_or_init(|| {
+        format!(
+            "{}\n{}",
+            include_str!("languages/typescript/highlights.scm"),
+            tree_sitter_javascript::JSX_HIGHLIGHT_QUERY
+        )
+    })
+}
+
+impl Language {
+    pub fn all() -> impl Iterator<Item = Self> {
+        enum_iterator::all::<Language>()
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Json => "json",
+            Self::Plain => "text",
+            #[cfg(feature = "tree-sitter-astro")]
+            Self::Astro => "astro",
+            #[cfg(all(feature = "tree-sitter-bash", not(target_family = "wasm")))]
+            Self::Bash => "bash",
+            #[cfg(all(feature = "tree-sitter-c", not(target_family = "wasm")))]
+            Self::C => "c",
+            #[cfg(all(feature = "tree-sitter-cmake", not(target_family = "wasm")))]
+            Self::CMake => "cmake",
+            #[cfg(all(feature = "tree-sitter-csharp", not(target_family = "wasm")))]
+            Self::CSharp => "csharp",
+            #[cfg(all(feature = "tree-sitter-cpp", not(target_family = "wasm")))]
+            Self::Cpp => "cpp",
+            #[cfg(feature = "tree-sitter-css")]
+            Self::Css => "css",
+            #[cfg(feature = "tree-sitter-diff")]
+            Self::Diff => "diff",
+            #[cfg(feature = "tree-sitter-ejs")]
+            Self::Ejs => "ejs",
+            #[cfg(feature = "tree-sitter-elixir")]
+            Self::Elixir => "elixir",
+            #[cfg(feature = "tree-sitter-erb")]
+            Self::Erb => "erb",
+            #[cfg(feature = "tree-sitter-go")]
+            Self::Go => "go",
+            #[cfg(feature = "tree-sitter-graphql")]
+            Self::GraphQL => "graphql",
+            #[cfg(feature = "tree-sitter-html")]
+            Self::Html => "html",
+            #[cfg(feature = "tree-sitter-java")]
+            Self::Java => "java",
+            #[cfg(feature = "tree-sitter-javascript")]
+            Self::JavaScript => "javascript",
+            #[cfg(feature = "tree-sitter-jsdoc")]
+            Self::JsDoc => "jsdoc",
+            #[cfg(feature = "tree-sitter-kotlin")]
+            Self::Kotlin => "kotlin",
+            #[cfg(all(feature = "tree-sitter-lua", not(target_family = "wasm")))]
+            Self::Lua => "lua",
+            #[cfg(feature = "tree-sitter-make")]
+            Self::Make => "make",
+            #[cfg(feature = "tree-sitter-markdown")]
+            Self::Markdown => "markdown",
+            #[cfg(feature = "tree-sitter-markdown")]
+            Self::MarkdownInline => "markdown_inline",
+            #[cfg(feature = "tree-sitter-php")]
+            Self::Php => "php",
+            #[cfg(feature = "tree-sitter-proto")]
+            Self::Proto => "proto",
+            #[cfg(feature = "tree-sitter-python")]
+            Self::Python => "python",
+            #[cfg(feature = "tree-sitter-ruby")]
+            Self::Ruby => "ruby",
+            #[cfg(feature = "tree-sitter-rust")]
+            Self::Rust => "rust",
+            #[cfg(feature = "tree-sitter-scala")]
+            Self::Scala => "scala",
+            #[cfg(all(feature = "tree-sitter-sql", not(target_family = "wasm")))]
+            Self::Sql => "sql",
+            #[cfg(feature = "tree-sitter-svelte")]
+            Self::Svelte => "svelte",
+            #[cfg(all(feature = "tree-sitter-swift", not(target_family = "wasm")))]
+            Self::Swift => "swift",
+            #[cfg(feature = "tree-sitter-toml")]
+            Self::Toml => "toml",
+            #[cfg(feature = "tree-sitter-tsx")]
+            Self::Tsx => "tsx",
+            #[cfg(feature = "tree-sitter-typescript")]
+            Self::TypeScript => "typescript",
+            #[cfg(feature = "tree-sitter-yaml")]
+            Self::Yaml => "yaml",
+            #[cfg(feature = "tree-sitter-zig")]
+            Self::Zig => "zig",
+        }
+    }
+
+    #[allow(unused)]
+    pub fn from_str(s: &str) -> Self {
+        Self::from_name(s).unwrap_or(Self::Plain)
+    }
+
+    pub(crate) fn from_name(s: &str) -> Option<Self> {
+        match s {
+            "text" | "plain" | "plaintext" => Some(Self::Plain),
+            "json" | "jsonc" => Some(Self::Json),
+            #[cfg(feature = "tree-sitter-astro")]
+            "astro" => Some(Self::Astro),
+            #[cfg(all(feature = "tree-sitter-bash", not(target_family = "wasm")))]
+            "bash" | "sh" => Some(Self::Bash),
+            #[cfg(all(feature = "tree-sitter-c", not(target_family = "wasm")))]
+            "c" => Some(Self::C),
+            #[cfg(all(feature = "tree-sitter-cmake", not(target_family = "wasm")))]
+            "cmake" => Some(Self::CMake),
+            #[cfg(all(feature = "tree-sitter-cpp", not(target_family = "wasm")))]
+            "cpp" | "c++" => Some(Self::Cpp),
+            #[cfg(all(feature = "tree-sitter-csharp", not(target_family = "wasm")))]
+            "csharp" | "cs" => Some(Self::CSharp),
+            #[cfg(feature = "tree-sitter-css")]
+            "css" | "scss" => Some(Self::Css),
+            #[cfg(feature = "tree-sitter-diff")]
+            "diff" => Some(Self::Diff),
+            #[cfg(feature = "tree-sitter-ejs")]
+            "ejs" => Some(Self::Ejs),
+            #[cfg(feature = "tree-sitter-elixir")]
+            "elixir" | "ex" => Some(Self::Elixir),
+            #[cfg(feature = "tree-sitter-erb")]
+            "erb" => Some(Self::Erb),
+            #[cfg(feature = "tree-sitter-go")]
+            "go" => Some(Self::Go),
+            #[cfg(feature = "tree-sitter-graphql")]
+            "graphql" => Some(Self::GraphQL),
+            #[cfg(feature = "tree-sitter-html")]
+            "html" => Some(Self::Html),
+            #[cfg(feature = "tree-sitter-java")]
+            "java" => Some(Self::Java),
+            #[cfg(feature = "tree-sitter-javascript")]
+            "javascript" | "js" => Some(Self::JavaScript),
+            #[cfg(feature = "tree-sitter-jsdoc")]
+            "jsdoc" => Some(Self::JsDoc),
+            #[cfg(feature = "tree-sitter-kotlin")]
+            "kt" | "kts" | "ktm" | "kotlin" => Some(Self::Kotlin),
+            #[cfg(all(feature = "tree-sitter-lua", not(target_family = "wasm")))]
+            "lua" => Some(Self::Lua),
+            #[cfg(feature = "tree-sitter-make")]
+            "make" | "makefile" => Some(Self::Make),
+            #[cfg(feature = "tree-sitter-markdown")]
+            "markdown" | "md" | "mdx" => Some(Self::Markdown),
+            #[cfg(feature = "tree-sitter-markdown")]
+            "markdown_inline" | "markdown-inline" => Some(Self::MarkdownInline),
+            #[cfg(feature = "tree-sitter-php")]
+            "php" | "php3" | "php4" | "php5" | "phtml" => Some(Self::Php),
+            #[cfg(feature = "tree-sitter-proto")]
+            "proto" | "protobuf" => Some(Self::Proto),
+            #[cfg(feature = "tree-sitter-python")]
+            "python" | "py" => Some(Self::Python),
+            #[cfg(feature = "tree-sitter-ruby")]
+            "ruby" | "rb" => Some(Self::Ruby),
+            #[cfg(feature = "tree-sitter-rust")]
+            "rust" | "rs" => Some(Self::Rust),
+            #[cfg(feature = "tree-sitter-scala")]
+            "scala" => Some(Self::Scala),
+            #[cfg(all(feature = "tree-sitter-sql", not(target_family = "wasm")))]
+            "sql" => Some(Self::Sql),
+            #[cfg(feature = "tree-sitter-svelte")]
+            "svelte" => Some(Self::Svelte),
+            #[cfg(all(feature = "tree-sitter-swift", not(target_family = "wasm")))]
+            "swift" => Some(Self::Swift),
+            #[cfg(feature = "tree-sitter-toml")]
+            "toml" => Some(Self::Toml),
+            #[cfg(feature = "tree-sitter-tsx")]
+            "tsx" => Some(Self::Tsx),
+            #[cfg(feature = "tree-sitter-typescript")]
+            "typescript" | "ts" => Some(Self::TypeScript),
+            #[cfg(feature = "tree-sitter-yaml")]
+            "yaml" | "yml" => Some(Self::Yaml),
+            #[cfg(feature = "tree-sitter-zig")]
+            "zig" => Some(Self::Zig),
+            _ => None,
+        }
+    }
+
+    #[allow(unused)]
+    pub(super) fn injection_languages(&self) -> Vec<SharedString> {
+        let mut languages: Vec<&'static str> = Vec::new();
+
+        match self {
+            #[cfg(feature = "tree-sitter-markdown")]
+            Self::Markdown => {
+                languages.push("markdown_inline");
+                #[cfg(feature = "tree-sitter-html")]
+                languages.push("html");
+                #[cfg(feature = "tree-sitter-toml")]
+                languages.push("toml");
+                #[cfg(feature = "tree-sitter-yaml")]
+                languages.push("yaml");
+            }
+            #[cfg(feature = "tree-sitter-html")]
+            Self::Html => {
+                #[cfg(feature = "tree-sitter-javascript")]
+                languages.push("javascript");
+                #[cfg(feature = "tree-sitter-css")]
+                languages.push("css");
+            }
+            #[cfg(feature = "tree-sitter-rust")]
+            Self::Rust => {
+                languages.push("rust");
+            }
+            #[cfg(feature = "tree-sitter-javascript")]
+            Self::JavaScript => {
+                #[cfg(feature = "tree-sitter-jsdoc")]
+                languages.push("jsdoc");
+                languages.push("json");
+                #[cfg(feature = "tree-sitter-css")]
+                languages.push("css");
+                #[cfg(feature = "tree-sitter-html")]
+                languages.push("html");
+                #[cfg(all(feature = "tree-sitter-sql", not(target_family = "wasm")))]
+                languages.push("sql");
+                #[cfg(feature = "tree-sitter-typescript")]
+                languages.push("typescript");
+                languages.push("javascript");
+                #[cfg(feature = "tree-sitter-tsx")]
+                languages.push("tsx");
+                #[cfg(feature = "tree-sitter-yaml")]
+                languages.push("yaml");
+                #[cfg(feature = "tree-sitter-graphql")]
+                languages.push("graphql");
+            }
+            #[cfg(feature = "tree-sitter-typescript")]
+            Self::TypeScript => {
+                #[cfg(feature = "tree-sitter-jsdoc")]
+                languages.push("jsdoc");
+                languages.push("json");
+                #[cfg(feature = "tree-sitter-css")]
+                languages.push("css");
+                #[cfg(feature = "tree-sitter-html")]
+                languages.push("html");
+                #[cfg(all(feature = "tree-sitter-sql", not(target_family = "wasm")))]
+                languages.push("sql");
+                languages.push("typescript");
+                #[cfg(feature = "tree-sitter-javascript")]
+                languages.push("javascript");
+                #[cfg(feature = "tree-sitter-tsx")]
+                languages.push("tsx");
+                #[cfg(feature = "tree-sitter-yaml")]
+                languages.push("yaml");
+                #[cfg(feature = "tree-sitter-graphql")]
+                languages.push("graphql");
+            }
+            #[cfg(feature = "tree-sitter-astro")]
+            Self::Astro => {
+                #[cfg(feature = "tree-sitter-html")]
+                languages.push("html");
+                #[cfg(feature = "tree-sitter-css")]
+                languages.push("css");
+                #[cfg(feature = "tree-sitter-javascript")]
+                languages.push("javascript");
+                #[cfg(feature = "tree-sitter-typescript")]
+                languages.push("typescript");
+            }
+            #[cfg(feature = "tree-sitter-php")]
+            Self::Php => {
+                languages.push("php");
+                #[cfg(feature = "tree-sitter-html")]
+                languages.push("html");
+                #[cfg(feature = "tree-sitter-css")]
+                languages.push("css");
+                #[cfg(feature = "tree-sitter-javascript")]
+                languages.push("javascript");
+                languages.push("json");
+                #[cfg(feature = "tree-sitter-jsdoc")]
+                languages.push("jsdoc");
+                #[cfg(feature = "tree-sitter-graphql")]
+                languages.push("graphql");
+            }
+            #[cfg(feature = "tree-sitter-svelte")]
+            Self::Svelte => {
+                languages.push("svelte");
+                #[cfg(feature = "tree-sitter-html")]
+                languages.push("html");
+                #[cfg(feature = "tree-sitter-css")]
+                languages.push("css");
+                #[cfg(feature = "tree-sitter-typescript")]
+                languages.push("typescript");
+            }
+            _ => {}
+        }
+
+        languages.into_iter().map(SharedString::from).collect()
+    }
+
+    /// Return the language info for the language.
+    ///
+    /// (language, query, injection, locals)
+    pub(super) fn config(&self) -> GrammarConfig {
+        let (language, query, injection, locals) = match self {
+            Self::Plain => return GrammarConfig::plain(self.name()),
+            Self::Json => (
+                tree_sitter_json::LANGUAGE,
+                include_str!("languages/json/highlights.scm"),
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-markdown")]
+            Self::Markdown => (
+                tree_sitter_md::LANGUAGE,
+                include_str!("languages/markdown/highlights.scm"),
+                include_str!("languages/markdown/injections.scm"),
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-markdown")]
+            Self::MarkdownInline => (
+                tree_sitter_md::INLINE_LANGUAGE,
+                include_str!("languages/markdown_inline/highlights.scm"),
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-toml")]
+            Self::Toml => (
+                tree_sitter_toml_ng::LANGUAGE,
+                tree_sitter_toml_ng::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-yaml")]
+            Self::Yaml => (
+                tree_sitter_yaml::LANGUAGE,
+                tree_sitter_yaml::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-rust")]
+            Self::Rust => (
+                tree_sitter_rust::LANGUAGE,
+                include_str!("languages/rust/highlights.scm"),
+                include_str!("languages/rust/injections.scm"),
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-go")]
+            Self::Go => (
+                tree_sitter_go::LANGUAGE,
+                include_str!("languages/go/highlights.scm"),
+                "",
+                "",
+            ),
+            #[cfg(all(feature = "tree-sitter-c", not(target_family = "wasm")))]
+            Self::C => (
+                tree_sitter_c::LANGUAGE,
+                tree_sitter_c::HIGHLIGHT_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(all(feature = "tree-sitter-cpp", not(target_family = "wasm")))]
+            Self::Cpp => (tree_sitter_cpp::LANGUAGE, cpp_highlights_query(), "", ""),
+            #[cfg(feature = "tree-sitter-javascript")]
+            Self::JavaScript => (
+                tree_sitter_javascript::LANGUAGE,
+                include_str!("languages/javascript/highlights.scm"),
+                include_str!("languages/javascript/injections.scm"),
+                tree_sitter_javascript::LOCALS_QUERY,
+            ),
+            #[cfg(feature = "tree-sitter-jsdoc")]
+            Self::JsDoc => (
+                tree_sitter_jsdoc::LANGUAGE,
+                tree_sitter_jsdoc::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-zig")]
+            Self::Zig => (
+                tree_sitter_zig::LANGUAGE,
+                include_str!("languages/zig/highlights.scm"),
+                include_str!("languages/zig/injections.scm"),
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-java")]
+            Self::Java => (
+                tree_sitter_java::LANGUAGE,
+                tree_sitter_java::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-python")]
+            Self::Python => (
+                tree_sitter_python::LANGUAGE,
+                tree_sitter_python::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-ruby")]
+            Self::Ruby => (
+                tree_sitter_ruby::LANGUAGE,
+                tree_sitter_ruby::HIGHLIGHTS_QUERY,
+                "",
+                tree_sitter_ruby::LOCALS_QUERY,
+            ),
+            #[cfg(all(feature = "tree-sitter-bash", not(target_family = "wasm")))]
+            Self::Bash => (
+                tree_sitter_bash::LANGUAGE,
+                tree_sitter_bash::HIGHLIGHT_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-html")]
+            Self::Html => (
+                tree_sitter_html::LANGUAGE,
+                include_str!("languages/html/highlights.scm"),
+                include_str!("languages/html/injections.scm"),
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-css")]
+            Self::Css => (
+                tree_sitter_css::LANGUAGE,
+                tree_sitter_css::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(all(feature = "tree-sitter-swift", not(target_family = "wasm")))]
+            Self::Swift => (
+                tree_sitter_swift::LANGUAGE,
+                tree_sitter_swift::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-scala")]
+            Self::Scala => (
+                tree_sitter_scala::LANGUAGE,
+                tree_sitter_scala::HIGHLIGHTS_QUERY,
+                "",
+                tree_sitter_scala::LOCALS_QUERY,
+            ),
+            #[cfg(all(feature = "tree-sitter-sql", not(target_family = "wasm")))]
+            Self::Sql => (
+                tree_sitter_sequel::LANGUAGE,
+                tree_sitter_sequel::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(all(feature = "tree-sitter-csharp", not(target_family = "wasm")))]
+            Self::CSharp => (
+                tree_sitter_c_sharp::LANGUAGE,
+                tree_sitter_c_sharp::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-graphql")]
+            Self::GraphQL => (tree_sitter_graphql::LANGUAGE, "", "", ""),
+            #[cfg(feature = "tree-sitter-proto")]
+            Self::Proto => (
+                tree_sitter_proto::LANGUAGE,
+                include_str!("languages/proto/highlights.scm"),
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-make")]
+            Self::Make => (
+                tree_sitter_make::LANGUAGE,
+                tree_sitter_make::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(all(feature = "tree-sitter-cmake", not(target_family = "wasm")))]
+            Self::CMake => (
+                tree_sitter_cmake::LANGUAGE,
+                tree_sitter_cmake::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-typescript")]
+            Self::TypeScript => (
+                tree_sitter_typescript::LANGUAGE_TYPESCRIPT,
+                include_str!("languages/typescript/highlights.scm"),
+                include_str!("languages/javascript/injections.scm"),
+                tree_sitter_typescript::LOCALS_QUERY,
+            ),
+            #[cfg(feature = "tree-sitter-tsx")]
+            Self::Tsx => (
+                tree_sitter_typescript::LANGUAGE_TSX,
+                tsx_highlights_query(),
+                include_str!("languages/javascript/injections.scm"),
+                tree_sitter_typescript::LOCALS_QUERY,
+            ),
+            #[cfg(feature = "tree-sitter-diff")]
+            Self::Diff => (
+                tree_sitter_diff::LANGUAGE,
+                tree_sitter_diff::HIGHLIGHTS_QUERY,
+                "",
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-elixir")]
+            Self::Elixir => (
+                tree_sitter_elixir::LANGUAGE,
+                tree_sitter_elixir::HIGHLIGHTS_QUERY,
+                tree_sitter_elixir::INJECTIONS_QUERY,
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-erb")]
+            Self::Erb => (
+                tree_sitter_embedded_template::LANGUAGE,
+                tree_sitter_embedded_template::HIGHLIGHTS_QUERY,
+                tree_sitter_embedded_template::INJECTIONS_EJS_QUERY,
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-ejs")]
+            Self::Ejs => (
+                tree_sitter_embedded_template::LANGUAGE,
+                tree_sitter_embedded_template::HIGHLIGHTS_QUERY,
+                tree_sitter_embedded_template::INJECTIONS_EJS_QUERY,
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-php")]
+            Self::Php => (
+                tree_sitter_php::LANGUAGE_PHP,
+                tree_sitter_php::HIGHLIGHTS_QUERY,
+                include_str!("languages/php/injections.scm"),
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-astro")]
+            Self::Astro => (
+                tree_sitter_astro_next::LANGUAGE,
+                tree_sitter_astro_next::HIGHLIGHTS_QUERY,
+                tree_sitter_astro_next::INJECTIONS_QUERY,
+                "",
+            ),
+            #[cfg(feature = "tree-sitter-kotlin")]
+            Self::Kotlin => (
+                tree_sitter_kotlin_sg::LANGUAGE,
+                include_str!("languages/kotlin/highlights.scm"),
+                "",
+                "",
+            ),
+            #[cfg(all(feature = "tree-sitter-lua", not(target_family = "wasm")))]
+            Self::Lua => (
+                tree_sitter_lua::LANGUAGE,
+                include_str!("languages/lua/highlights.scm"),
+                tree_sitter_lua::INJECTIONS_QUERY,
+                tree_sitter_lua::LOCALS_QUERY,
+            ),
+            #[cfg(feature = "tree-sitter-svelte")]
+            Self::Svelte => (
+                tree_sitter_svelte_next::LANGUAGE,
+                tree_sitter_svelte_next::HIGHLIGHTS_QUERY,
+                tree_sitter_svelte_next::INJECTIONS_QUERY,
+                tree_sitter_svelte_next::LOCALS_QUERY,
+            ),
+        };
+
+        let language = tree_sitter::Language::new(language);
+
+        GrammarConfig::new(
+            self.name(),
+            language,
+            self.injection_languages(),
+            query,
+            injection,
+            locals,
+        )
+    }
+}
+

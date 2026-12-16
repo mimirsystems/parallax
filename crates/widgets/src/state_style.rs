@@ -204,7 +204,8 @@ pub struct StateStyle {
 }
 
 impl StateStyle {
-    pub(crate) fn into_refinement(self) -> StyleRefinement {
+    /// The style as the plain refinement it builds (for a widget outside this crate that layers states itself).
+    pub fn into_refinement(self) -> StyleRefinement {
         self.refinement
     }
 }
