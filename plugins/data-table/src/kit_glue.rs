@@ -4,9 +4,9 @@
 
 use parallax::gpui::{
     AnyElement, App, Axis, Bounds, Div, Edges, IntoElement, ParentElement, Pixels, StyleRefinement,
-    Styled, Window, canvas, div, px,
+    Styled, Window, canvas, div,
 };
-use parallax::widgets::{ContextMenu, MenuBuilder as _, MenuItem, ScrollbarHandle};
+use parallax::widgets::{ContextMenu, ControlSize, MenuBuilder as _, MenuItem, ScrollbarHandle};
 
 pub use parallax::widgets::{ActiveTheme, ScrollbarMode};
 pub use parallax_kit_base::StyledExt as KitStyledExt;
@@ -24,56 +24,27 @@ pub enum Size {
     Large,
 }
 
-/// A table size's row height and cell padding (top and bottom, then left and right), GPUI Kit's.
-struct SizeRow {
-    height: f32,
-    vertical: f32,
-    horizontal: f32,
-}
-
 impl Size {
-    const fn row(&self) -> SizeRow {
+    /// The theme's control size this table size reads its row and cell numbers from (`Theme::table`).
+    fn control(&self) -> ControlSize {
         match self {
-            Size::XSmall => SizeRow {
-                height: 26.,
-                vertical: 2.,
-                horizontal: 4.,
-            },
-            Size::Small => SizeRow {
-                height: 30.,
-                vertical: 3.,
-                horizontal: 6.,
-            },
-            Size::Large => SizeRow {
-                height: 40.,
-                vertical: 8.,
-                horizontal: 12.,
-            },
-            Size::Medium | Size::Size(_) => SizeRow {
-                height: 32.,
-                vertical: 4.,
-                horizontal: 8.,
-            },
+            Size::XSmall | Size::Small => ControlSize::Small,
+            Size::Medium | Size::Size(_) => ControlSize::Medium,
+            Size::Large => ControlSize::Large,
         }
     }
 
     /// The height of a table row.
-    pub fn table_row_height(&self) -> Pixels {
+    pub fn table_row_height(&self, cx: &App) -> Pixels {
         match self {
             Size::Size(size) => *size,
-            other => px(other.row().height),
+            other => cx.theme().table.row_height(other.control()),
         }
     }
 
     /// The padding of a table cell.
-    pub fn table_cell_padding(&self) -> Edges<Pixels> {
-        let row = self.row();
-        Edges {
-            top: px(row.vertical),
-            bottom: px(row.vertical),
-            left: px(row.horizontal),
-            right: px(row.horizontal),
-        }
+    pub fn table_cell_padding(&self, cx: &App) -> Edges<Pixels> {
+        cx.theme().table.cell_padding(self.control())
     }
 }
 
@@ -88,12 +59,12 @@ pub trait Sizable: Sized {
 
 /// GPUI Kit's `StyleSized::table_cell_size`: text size and padding of a table cell.
 pub trait StyleSized<T: Styled>: Sized {
-    fn table_cell_size(self, size: Size) -> Self;
+    fn table_cell_size(self, size: Size, cx: &App) -> Self;
 }
 
 impl<T: Styled> StyleSized<T> for T {
-    fn table_cell_size(self, size: Size) -> Self {
-        let padding = size.table_cell_padding();
+    fn table_cell_size(self, size: Size, cx: &App) -> Self {
+        let padding = size.table_cell_padding(cx);
         match size {
             Size::XSmall => self.text_xs(),
             Size::Small | Size::Medium => self.text_sm(),
@@ -211,9 +182,10 @@ impl Icon {
 pub struct Scrollbar;
 
 impl Scrollbar {
-    /// The width of a bar's track, as the theme draws it.
-    pub fn width() -> Pixels {
-        px(12.)
+    /// The width of a bar's track: the thumb at its widest and the inset on both sides, as the theme draws it.
+    pub fn width(cx: &App) -> Pixels {
+        let lists = &cx.theme().lists;
+        lists.scrollbar_thumb_active + lists.scrollbar_inset * 2.
     }
 
     pub fn vertical(handle: &(impl ScrollbarHandle + Clone)) -> KitScrollbar {

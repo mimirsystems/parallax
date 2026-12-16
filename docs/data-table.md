@@ -10,8 +10,8 @@ start-up with the widgets' `init`.
 - **Colours** are `Theme::table` ([`TableTokens`](../crates/widgets/src/theme_table.rs): the header, the row line, the selected
   row and cell, the stripe, the hover, the drag line), derived from the colour roles.
 - **`kit_glue`** (`plugins/data-table/src/kit_glue.rs`) is everything the ported files take from GPUI Kit's other crates.
-  `Size` has GPUI Kit's four table sizes with their row height and cell padding as one data row each; to make them theme fields
-  is open ([known gaps](known-gaps.md)).
+  `Size` maps to a control size, and the row height and cell padding of each are `TableTokens::row_height` / `cell_padding`,
+  derived from the control metrics (so from the density); the scrollbar track width is the list tokens'.
 - **Row menus**: the delegate's `context_menu(row_ix, PopupMenu, ..)` adds `MenuItem`s; each row is wrapped in a `ContextMenu`
   (right click or long press) when it adds any.
 - **Strings**: the sort button's label is `Text::SortBy` and `Text::SortPriority`.

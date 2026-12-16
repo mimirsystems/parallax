@@ -108,13 +108,14 @@ impl Theme {
             Appearance::Dark => ColorTokens::NEUTRAL_DARK,
         };
         // The device's density, read once from the row: a hybrid laptop never reflows on a mouse ↔ touch switch.
+        let size = SizeTokens::neutral(behaviour.min_touch_target);
         let space = SpaceTokens::derive(&ElasticBase::DEFAULT, behaviour.primary_input.density());
         let surfaces = SurfaceTokens::material3(appearance);
         Theme {
             appearance,
             colors,
             text: TextTokens::NEUTRAL,
-            size: SizeTokens::neutral(behaviour.min_touch_target),
+            size,
             radius: RadiusTokens::NEUTRAL,
             space,
             layout: LayoutTokens::derive(&space),
@@ -125,7 +126,7 @@ impl Theme {
             lists: ListTokens::neutral(behaviour.target),
             feedback: FeedbackTokens::neutral(appearance, &colors),
             charts: crate::theme_charts::ChartTokens::derive(&colors, &MotionTokens::neutral()),
-            table: crate::theme_table::TableTokens::derive(&colors),
+            table: crate::theme_table::TableTokens::derive(&colors, &size),
             color_picker: ColorPickerTokens::NEUTRAL,
             parts: PartTokens::default(),
             styles: ThemeStyles::default(),

@@ -685,15 +685,15 @@ where
         if self.frozen_rows == 0 {
             return 0;
         }
-        self.frozen_row_count_for(self.delegate.rows_count(cx), self.bounds.size.height)
+        self.frozen_row_count_for(self.delegate.rows_count(cx), self.bounds.size.height, cx)
     }
 
-    fn frozen_row_count_for(&self, rows_count: usize, height: Pixels) -> usize {
+    fn frozen_row_count_for(&self, rows_count: usize, height: Pixels, cx: &App) -> usize {
         if self.frozen_rows == 0 {
             return 0;
         }
-        let row_height = self.options.size.table_row_height();
-        let body_height = (height - self.header_band_height()).max(px(0.));
+        let row_height = self.options.size.table_row_height(cx);
+        let body_height = (height - self.header_band_height(cx)).max(px(0.));
         let capacity = (body_height / row_height).floor() as usize;
         let available = if rows_count > capacity {
             capacity.saturating_sub(1)
@@ -1156,21 +1156,21 @@ where
     }
 
     /// One header row. An unset header height matches the body rows.
-    fn header_row_height(&self) -> Pixels {
+    fn header_row_height(&self, cx: &App) -> Pixels {
         self.options
             .header_row_height
-            .unwrap_or(self.options.size.table_row_height())
+            .unwrap_or(self.options.size.table_row_height(cx))
     }
 
     /// Every header row, including column-group rows. An empty layout still
     /// reserves one row, matching the vertical scrollbar's top inset.
-    fn header_band_height(&self) -> Pixels {
-        self.header_row_height() * self.header_layout.len().max(1) as f32
+    fn header_band_height(&self, cx: &App) -> Pixels {
+        self.header_row_height(cx) * self.header_layout.len().max(1) as f32
     }
 
     fn page_item_count(&self, cx: &App) -> usize {
-        let row_height = self.options.size.table_row_height();
-        let body_height = self.bounds.size.height - self.header_band_height();
+        let row_height = self.options.size.table_row_height(cx);
+        let body_height = self.bounds.size.height - self.header_band_height(cx);
         let scrollable_height =
             (body_height - row_height * self.frozen_row_count(cx) as f32).max(px(0.));
         let count = (scrollable_height / row_height).floor() as usize;
@@ -1725,7 +1725,7 @@ where
             .col_groups
             .get(col_ix)
             .and_then(|group| group.column.paddings)
-            .unwrap_or_else(|| self.options.size.table_cell_padding());
+            .unwrap_or_else(|| self.options.size.table_cell_padding(cx));
         // Layout rounds a width to the nearest device pixel, and text even a
         // fraction of a pixel wider than its cell is truncated, so round every
         // part up to a whole device pixel.
@@ -1997,7 +1997,7 @@ where
             .flex_shrink_0()
             .overflow_hidden()
             .whitespace_nowrap()
-            .table_cell_size(self.options.size)
+            .table_cell_size(self.options.size, cx)
             // Text alignment is inherited, so this aligns the header name and
             // the delegate's cell text without changing how cells lay out.
             // `Left`/`Right` read as start/end, so they swap right to left.
@@ -2304,7 +2304,7 @@ where
             .border_color(cx.theme().table.row_border)
             .bg(cx.theme().table.head)
             .flex_shrink_0()
-            .table_cell_size(self.options.size)
+            .table_cell_size(self.options.size, cx)
             .when(is_head, |this| {
                 // The row header cell is the leftmost part of the header.
                 this.when_some(self.header_corner_radius(cx), |this, radius| {
@@ -2450,7 +2450,7 @@ where
                             .when_some(paddings, |this, paddings| {
                                 // Leave right space for the sort icon, if this column have custom padding
                                 let offset_pr =
-                                    self.options.size.table_cell_padding().right - paddings.right;
+                                    self.options.size.table_cell_padding(cx).right - paddings.right;
                                 this.pr(offset_pr.max(px(0.)))
                             })
                             .children(self.render_sort_icon(col_ix, &col_group, window, cx)),
@@ -2593,7 +2593,7 @@ where
             self.calculate_visible_leaf_col_range(scrollable_cols.clone());
 
         let layout_len = self.header_layout.len();
-        let header_row_height = self.header_row_height();
+        let header_row_height = self.header_row_height(cx);
 
         // Reset fixed head columns bounds, if no fixed columns are present
         if left_columns_count == 0 {
@@ -2808,7 +2808,7 @@ where
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let view = cx.entity();
-        let header_row_height = self.header_row_height();
+        let header_row_height = self.header_row_height(cx);
         let layout = self.header_layout.clone();
         // The left columns are the leftmost part of the header unless the
         // row header cell comes before them; the right ones are always the
@@ -3058,7 +3058,7 @@ where
         // `selected_row()` is `None` outside row mode, so a selected cell or
         // column never highlights its row.
         let is_selected = self.selected_row() == Some(row_ix);
-        let row_height = self.options.size.table_row_height();
+        let row_height = self.options.size.table_row_height(cx);
 
         if row_ix < rows_count {
             let is_last_row = row_ix + 1 == rows_count;
@@ -3188,7 +3188,7 @@ where
                             .w(px(40.))
                             .h_full()
                             .flex_shrink_0()
-                            .table_cell_size(self.options.size),
+                            .table_cell_size(self.options.size, cx),
                     )
                 })
                 // The fake cells paint nothing, so a single spacer as wide as all
@@ -3329,14 +3329,18 @@ where
         self._measure.clear();
     }
 
-    fn render_vertical_scrollbar(&mut self, frozen_height: Pixels) -> Option<impl IntoElement> {
+    fn render_vertical_scrollbar(
+        &mut self,
+        frozen_height: Pixels,
+        cx: &App,
+    ) -> Option<impl IntoElement> {
         Some(
             div()
                 .absolute()
-                .top(self.header_band_height() + frozen_height)
+                .top(self.header_band_height(cx) + frozen_height)
                 .right_0()
                 .bottom_0()
-                .w(Scrollbar::width())
+                .w(Scrollbar::width(cx))
                 .child(
                     Scrollbar::vertical(&self.vertical_scroll_handle)
                         .viewport_from_layout()
@@ -3349,14 +3353,14 @@ where
     fn render_horizontal_scrollbar(
         &mut self,
         _: &mut Window,
-        _: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
         div()
             .absolute()
             .left(self.fixed_head_cols_bounds.size.width)
             .right(self.fixed_right_head_cols_bounds.size.width)
             .bottom_0()
-            .h(Scrollbar::width())
+            .h(Scrollbar::width(cx))
             .child(
                 Scrollbar::horizontal(&self.horizontal_scroll_handle)
                     .viewport_from_layout()
@@ -3387,7 +3391,7 @@ where
         let rows_count = self.delegate.rows_count(cx);
         let loading = self.delegate.loading(cx);
 
-        let row_height = self.options.size.table_row_height();
+        let row_height = self.options.size.table_row_height(cx);
         let total_height = self
             .vertical_scroll_handle
             .0
@@ -3396,7 +3400,7 @@ where
             .bounds()
             .size
             .height;
-        let frozen_rows = self.frozen_row_count_for(rows_count, self.bounds.size.height);
+        let frozen_rows = self.frozen_row_count_for(rows_count, self.bounds.size.height, cx);
         if self.bounds.size.height > px(0.) {
             if let Some((row, strategy)) = self.pending_scroll_to_row.take() {
                 self.scroll_body_to_row(row, strategy, cx);
@@ -3622,7 +3626,7 @@ where
                         let pending =
                             state.pending_scroll_to_row.is_some() && bounds.size.height > px(0.);
                         if pending
-                            || state.frozen_row_count_for(rows_count, bounds.size.height)
+                            || state.frozen_row_count_for(rows_count, bounds.size.height, cx)
                                 != frozen_rows
                         {
                             cx.notify();
@@ -3641,7 +3645,7 @@ where
                         })
                         .when(
                             self.options.scrollbar_visible.right && scrollable_rows > 0,
-                            |this| this.children(self.render_vertical_scrollbar(frozen_height)),
+                            |this| this.children(self.render_vertical_scrollbar(frozen_height, cx)),
                         ),
                 )
             })

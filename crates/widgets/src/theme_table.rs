@@ -1,9 +1,9 @@
 //! The table group of the theme (parallax-data-table): the header, the rows, the active row and cell, and the column
 //! drag line. Every default derives from the colour roles, so a look that changes them changes the tables.
 
-use gpui::Hsla;
+use gpui::{Edges, Hsla, Pixels};
 
-use crate::theme_tokens::ColorTokens;
+use crate::theme_tokens::{ColorTokens, ControlSize, SizeTokens};
 
 /// Colours of the data table.
 #[derive(Clone)]
@@ -27,11 +27,25 @@ pub struct TableTokens {
     pub hover: Hsla,
     /// The line that marks where a dragged column lands.
     pub drag_border: Hsla,
+    /// The height of a row, per [`ControlSize`] (read with [`TableTokens::row_height`]).
+    pub row_height: [Pixels; 3],
+    /// The padding of a cell, per [`ControlSize`] (read with [`TableTokens::cell_padding`]).
+    pub cell_padding: [Edges<Pixels>; 3],
 }
 
 impl TableTokens {
+    /// The height of a row of `size`.
+    pub fn row_height(&self, size: ControlSize) -> Pixels {
+        self.row_height[size as usize]
+    }
+
+    /// The padding of a cell of `size`.
+    pub fn cell_padding(&self, size: ControlSize) -> Edges<Pixels> {
+        self.cell_padding[size as usize]
+    }
+
     /// The table of `colors`: the page background, a muted header, the primary colour faintly on the selected row.
-    pub fn derive(colors: &ColorTokens) -> Self {
+    pub fn derive(colors: &ColorTokens, size: &SizeTokens) -> Self {
         let faint = |color: Hsla, alpha: f32| Hsla { a: alpha, ..color };
         TableTokens {
             background: colors.background,
@@ -43,6 +57,14 @@ impl TableTokens {
             even: faint(colors.foreground, 0.03),
             hover: faint(colors.foreground, 0.06),
             drag_border: colors.primary,
+            // A row is a control's height; a cell's padding is half the control's own, across and between its children.
+            row_height: size.controls.map(|control| control.height),
+            cell_padding: size.controls.map(|control| Edges {
+                top: control.gap / 2.,
+                bottom: control.gap / 2.,
+                left: control.padding_x / 2.,
+                right: control.padding_x / 2.,
+            }),
         }
     }
 }
