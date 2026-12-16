@@ -4,7 +4,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 /// A poisoned lock holds no broken invariant here (a plain delta), so it is used as it is.
 fn lock(shared: &Mutex<Option<Pixels>>) -> MutexGuard<'_, Option<Pixels>> {
-    shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    shared
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 use std::time::Duration;
 
