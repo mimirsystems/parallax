@@ -117,6 +117,8 @@ pub fn plist(types: &[FileType], app_id: &str) -> Vec<(&'static str, PlistValue)
             "UTExportedTypeDeclarations",
             PlistValue::Array(declarations.collect()),
         ),
+        // Xcode warns without it: the app takes a copy (iOS's `Inbox`), never the file where it lies.
+        ("LSSupportsOpeningDocumentsInPlace", PlistValue::Bool(false)),
     ]
 }
 
