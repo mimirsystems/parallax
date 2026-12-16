@@ -1,0 +1,48 @@
+[package]
+name = "parallax-location"
+description = "Where the device is: once, or as it moves while the app is open, on phones, Mac, Windows and Linux."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the Windows side ports robius-location (MIT, LICENSE-ROBIUS), the Apple and Android sides follow it. Ledger: third_party/robius.
+# The Linux side follows parallax-inlay-map's portal code.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "location", "gps", "geolocation"]
+categories = ["os", "gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+thiserror.workspace = true
+parallax-permissions = { path = "../permissions", version = "0.9.0" }
+serde_json = "1"
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+java = "android/java"
+proguard = "android/proguard-rules.pro"
+permissions = ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]
+
+[package.metadata.parallax.apple]
+sources = "apple"
+frameworks = ["CoreLocation"]
+
+# The reason the person reads in the question; the build fails without it.
+[package.metadata.parallax.ios]
+requires_info_plist = ["NSLocationWhenInUseUsageDescription"]
+
+# Windows (src/windows.rs): the WinRT Geolocator, ported from robius-location, on the windows crate gpui_windows uses.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Devices_Geolocation", "Foundation"] }
+
+# Linux (src/linux.rs): the desktop's location portal, at gpui_linux's ashpd (one ashpd in the build).
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "location"] }
+futures = { version = "0.3", default-features = false, features = ["executor"] }

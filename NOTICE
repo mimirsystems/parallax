@@ -629,3 +629,29 @@ android-run.sh, under the same licence. Its Live Updates' progress track ports f
 (https://github.com/MaikuB/flutter_local_notifications @ 3a81a42: FlutterLocalNotificationsPlugin.java's
 setProgressStyle), licensed under the BSD 3-Clause License (third_party/flutter-local-notifications/LICENSE),
 Copyright 2018 Michael Bui.
+the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+
+parallax-permissions' Android and Apple code ports Baseflow's flutter-permission-handler (permission_handler_android's AppSettingsManager.java and PermissionUtils.java, permission_handler_apple's
+PermissionManager.m) @ a19f4bf, licensed under the MIT License (LICENSE-PERMISSION-HANDLER, third_party/permission-handler/PORTED.md), Copyright (c) 2020 Baseflow.
+
+parallax-notifications' Android side ports Choochmeque/tauri-plugin-notifications' android/.../TauriNotificationManager.kt and ChannelManager.kt, and its Apple side its ios/Sources notification files and follows GPUI's system_notifications.rs, @ c542e20, licensed under the MIT License
+(LICENSE-TAURI-NOTIFICATIONS, third_party/tauri-notifications/PORTED.md), Copyright (c) 2025 Vladimir Pankratov.
+
+parallax-push-notifications' Apple and Firebase parts port Choochmeque/tauri-plugin-notifications' ios/Sources/AppDelegateSwizzler.swift, NotificationPlugin.swift, android/.../NotificationPlugin.kt and TauriFirebaseMessagingService.kt @ c542e20, licensed under the MIT License
+(LICENSE-TAURI-NOTIFICATIONS, third_party/tauri-notifications/PORTED.md), Copyright (c) 2025 Vladimir Pankratov; its UnifiedPush side and payload shape port Prism's PrismPush.java and PrismPush.swift @ d8dad48 (MIT, LICENSE-PRISM,
+third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors.
+
+parallax-background-tasks' iPhone scheduler follows Expo's packages/expo-background-task/ios/BackgroundTaskScheduler.swift @ e9e324c, licensed under the MIT License (LICENSE-EXPO,
+third_party/expo/PORTED.md), Copyright 2024-present 650 Industries; its Android job ports Prism's PrismJob.java and its Mac scheduler follows Prism's background.rs @ d8dad48 (MIT, LICENSE-PRISM,
+
+parallax-long-running-tasks' iPhone side ports workmanager's workmanager_apple/ios/.../BGContinuedProcessingTaskScheduler.swift @ 896c4c1, licensed under the MIT License (LICENSE-WORKMANAGER,
+third_party/workmanager/PORTED.md), Copyright (c) 2019 vrtdev, Copyright (c) 2023 Flutter Community; its Android service follows Expo's expo-location BaseForegroundTaskService.kt @ e9e324c (MIT, LICENSE-EXPO,
+third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+
+parallax-location ports robius-location's src/sys/windows.rs and follows its Apple and Android sources (project-robius/robius-location @ 1974355), licensed under the MIT License (LICENSE-ROBIUS,
+third_party/robius/PORTED.md), Copyright (c) the robius authors (Klim Tsoutsman, Kevin Boos, Project Robius Maintainers); its Linux side follows parallax-inlay-map's portal code.
+
+parallax-background-location ports Expo's expo-location task consumers (ios/ExpoLocationObjC/EXLocationTaskConsumer.m, android/.../BaseForegroundTaskService.kt and LocationTaskConsumer.kt) @ e9e324c, licensed under
+
+parallax-app-icon's iPhone and Android long-press actions port Flutter's packages/quick_actions (quick_actions_ios QuickActionsPlugin.swift, quick_actions_android QuickActions.java) @ d97b6c3, licensed under the BSD 3-Clause License
+(LICENSE-FLUTTER, third_party/flutter/PORTED.md), Copyright 2013 The Flutter Authors.

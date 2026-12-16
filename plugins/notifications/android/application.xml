@@ -1,0 +1,2 @@
+<receiver android:name="io.github.xuckless.parallax.notifications.PublisherReceiver" android:exported="false" />
+<receiver android:name="io.github.xuckless.parallax.notifications.ActionReceiver" android:exported="false" />

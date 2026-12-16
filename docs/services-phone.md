@@ -1,0 +1,60 @@
+# Phone services: reaching people
+
+The 0.10 crates that reach the person when the app is not in front. Each is a plugin on the
+facade ([plugins.md](plugins.md)); every function answers `Task<Result<_, Error>>` with the crate's own `Error`, and a target
+without the thing answers `Error::NotAvailable`. What opens the app (a tapped notification, an icon action) arrives through
+[`on_app_opened`](app-opened.md); work that wakes the app with no window is [run-without-a-window.md](run-without-a-window.md).
+Working while closed: [services-background.md](services-background.md). Others: [services-every-app.md](services-every-app.md), [services-accounts.md](services-accounts.md),
+[services-desktop.md](services-desktop.md).
+
+Each crate asks for its own permission and depends only on the services it may (`scripts/check-service-arrows.sh`): push on
+notifications on permissions.
+
+## Permissions
+
+[parallax-permissions](../plugins/permissions/): `PermissionAnswer` (`NotAsked`, `Allowed`, `Provisional`, `Limited`, `Refused`,
+`Restricted`, `Blocked`; `may_use` is true for `Allowed`, `Provisional` and `Limited`) is the one answer every service crate gives when it asks, and
+`open_settings` opens the app's page in the OS's settings, where a `Blocked` is undone. It asks for nothing itself: no
+permission's code is here (Apple looks at what an app contains), so notifications and location each ask for their own. On
+Android its `Permissions.java` is the helper they ask through, with permission_handler's rule for telling `Refused` from
+`Blocked` (the OS does not say; one earlier refusal and no dialog means blocked). Ported from
+permission_handler ([ledger](../third_party/permission-handler/PORTED.md)). Windows, Linux and the web answer `NotAvailable`.
+
+## Notifications
+
+[parallax-notifications](../plugins/notifications/): `Notification::new(id, title)` with `body`, `at`, `every`, `button(AppAction)` and
+`reply(label)`; `show`, `cancel`, `permission`, `ask_permission` (answers `parallax_permissions::PermissionAnswer`), `set_badge` and
+`listen`, which the app calls once at launch (with or without a window) so that a tap, a button or a reply is heard. A tap is an
+`AppOpened` by `OpenedBy::Notification` with the notification's id as `page`; a reply's text is the `payload`; a button also
+dispatches its action (found by `cx.build_action(name)`).
+
+- Windows, Linux and the Mac: GPUI's `show_system_notification` for what is for now. Scheduling on Windows and Linux, and
+  the Mac's buttons on a scheduled one, are not here (`NotAvailable`).
+- iPhone: `UNUserNotificationCenter` ([Notifications.swift](../plugins/notifications/apple/Notifications.swift)): time-interval triggers,
+  categories for buttons, a text-input action for a reply, the badge. Follows GPUI's `system_notifications.rs` and tauri-plugin-notifications.
+- Android: Notification.Builder, channels, an alarm for `at` and `every`, buttons as broadcasts (they run with no window,
+  [run-without-a-window.md](run-without-a-window.md)). A tap opens the Activity with a `parallax-notification:<id>` link
+  ([app-opened.md](app-opened.md)). Scheduled notifications are not restored after a restart. No badge number (`NotAvailable`).
+- The web answers `NotAvailable`. Ledger: [tauri-notifications](../third_party/tauri-notifications/PORTED.md).
+
+## Push notifications
+
+[parallax-push-notifications](../plugins/push-notifications/): `register(Option<Firebase>, window, cx)` answers the device's `PushSubscription` (service and token; the
+token prints hidden), `unregister`, and `listen` (once at launch, with or without a window) tells each `PushEvent`: a new `Token`, a
+`Message` (title, body, link, `silent`, data) and `Failed`. It depends on `parallax-notifications`, so a tapped push is an `AppOpened`
+by `OpenedBy::Notification`, and `register` asks the person to allow notifications first (a refusal still registers: a silent push needs
+no yes).
+
+- iPhone and Mac: APNs. GPUI's app delegate has no push callbacks, so Swift adds the three to its class at run time, as
+  tauri-plugin-notifications' swizzler does. The iPhone gets `UIBackgroundModes: remote-notification` and the `aps-environment` entitlement from
+  the crate; the Mac's entitlement is the app's.
+- Android: Firebase, started in code from the four ids of `google-services.json` (`Firebase::new`), kept on the device so a message can start the
+  app before Rust ran; no Google Gradle plugin. Without them UnifiedPush (ported from Prism) is used when a distributor app is installed;
+  its endpoint is the token. Pushes start the app with no window ([run-without-a-window.md](run-without-a-window.md)).
+- Not here: Windows (WNS) and the web (Web Push) answer `NotAvailable`; taps on a notification Firebase drew itself while the app was
+  closed; Firebase's ids from `parallax.toml` (needs `cargo parallax` to hand them over). Ledgers:
+  [tauri-notifications](../third_party/tauri-notifications/PORTED.md), [prism](../third_party/prism/PORTED.md).
+
+---
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

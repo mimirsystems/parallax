@@ -19,6 +19,18 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `cargo parallax`: a plugin's App Intents (`app_intents = true`) get their metadata extracted into the iOS app's
   bundle (`Metadata.appintents`), so a Live Activity button runs with the app closed
   ([plugins-apple.md](docs/plugins-apple.md)).
+- `parallax-app-icon`: long-press actions (iPhone, Android, the Mac's Dock, Windows' jump list), a badge number, and progress on the taskbar or Dock
+  ([services-background.md](docs/services-background.md)). An icon action's `parallax-icon-action:` link runs its action.
+- `parallax-background-location`: follow the person when the app is closed: iPhone's background updates and an Android foreground service; its own crate because Google reviews every app that has it
+  ([services-background.md](docs/services-background.md)).
+- `parallax-location`: where the device is, once or as it moves while the app is open, on iPhone, Mac, Android, Windows and Linux (the desktop portal)
+- `parallax-long-running-tasks`: a job the person started that goes on when the app is closed, with progress shown by the OS: iOS 26's continued processing and an Android foreground service
+- `parallax-background-tasks`: refresh and overnight work the OS runs while the app is closed, on iPhone, Mac and Android; the app starts with no window
+- `parallax-push-notifications`: the device's token and the pushes that reach the app, on APNs (iPhone, Mac), Firebase (configured in code, no Gradle plugin) and UnifiedPush
+  ([services-phone.md](docs/services-phone.md)).
+- `parallax-notifications`: show, schedule, buttons that run an `AppAction`, reply, cancel and the badge count: GPUI's own notifications on Windows, Linux and the Mac, `UNUserNotificationCenter` on iPhone, Android's notification manager
+  ([services-phone.md](docs/services-phone.md)). A tapped Android notification or icon action opens the app through a `parallax-notification:` or `parallax-icon-action:` link, which the facade makes an `AppOpened` ([app-opened.md](docs/app-opened.md)).
+- `parallax-permissions`: the one answer to "may the app" (`PermissionAnswer`) every service crate gives, and `open_settings`
 - `parallax-live-activities`: Live Activities on the lock screen and in the Dynamic Island, described in Rust as
   small trees of our own parts and drawn by a shipped SwiftUI renderer extension ported from Prism; start, update and
   end, push tokens, and buttons that run an `AppAction` without opening the app ([README](plugins/live-activities/README.md)).
