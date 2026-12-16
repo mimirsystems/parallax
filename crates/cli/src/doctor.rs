@@ -4,6 +4,7 @@
 
 use std::process::Command;
 
+use crate::config::{ANDROID_DEFAULTS, Config, MACOS_DEFAULTS};
 use crate::error::CliError;
 use crate::template::render;
 
@@ -17,13 +18,66 @@ pub struct Needs {
 /// A probe's answer: what it found, or what is wrong (the text fills `{{have}}` in the row's `fix`).
 type Probe = Result<String, String>;
 
-/// The Rust targets the mobile and web builds need, for `doctor` (a build asks for its own).
-const ALL_TRIPLES: [&str; 5] = [
-    "aarch64-linux-android",
-    "x86_64-linux-android",
-    "aarch64-apple-ios",
-    "aarch64-apple-ios-sim",
-    "wasm32-unknown-unknown",
+/// One target's Rust targets.
+struct TripleRow {
+    /// `COMMANDS`' name.
+    target: &'static str,
+    /// The host OS that builds it; empty: any.
+    hosts: &'static [&'static str],
+    /// What its build hands cargo's `--target`, for the app's parallax.toml (`None` outside an app: its defaults) on
+    /// host CPU `std::env::consts::ARCH`.
+    triples: fn(Option<&Config>, &str) -> Vec<&'static str>,
+}
+
+/// Target → host → the Rust targets its build passes to cargo, each read from the target's own table
+/// (`android::ABIS`, ios.rs' destinations, `macos::ARCHS`). linux and windows build for the host itself, with no
+/// `--target`: no row. To add a target: add a row.
+const TRIPLES: [TripleRow; 4] = [
+    TripleRow {
+        target: "android",
+        hosts: &[],
+        triples: |config, _| match config {
+            Some(config) => config
+                .android
+                .abis
+                .iter()
+                .map(|abi| abi.rust_target)
+                .collect(),
+            None => crate::android::ABIS
+                .iter()
+                .filter(|abi| ANDROID_DEFAULTS.abis.contains(&abi.name))
+                .map(|abi| abi.rust_target)
+                .collect(),
+        },
+    },
+    TripleRow {
+        target: "ios",
+        hosts: &["macos"],
+        // Simulator and device: `run` builds one, `build ios --native-islands-package` both.
+        triples: |_, arch| crate::ios::rust_targets(arch),
+    },
+    TripleRow {
+        target: "macos",
+        hosts: &["macos"],
+        triples: |config, _| match config {
+            Some(config) => config
+                .macos
+                .archs
+                .iter()
+                .map(|arch| arch.rust_target)
+                .collect(),
+            None => crate::macos::ARCHS
+                .iter()
+                .filter(|arch| MACOS_DEFAULTS.archs.contains(&arch.name))
+                .map(|arch| arch.rust_target)
+                .collect(),
+        },
+    },
+    TripleRow {
+        target: "web",
+        hosts: &[],
+        triples: |_, _| vec!["wasm32-unknown-unknown"],
+    },
 ];
 
 /// One tool.
@@ -50,7 +104,7 @@ pub const ROWS: [Row; 11] = [
         want: "each target the build uses",
         fix: "rustup target add {{have}}",
         hosts: &[],
-        needed_by: &["android", "ios", "web"],
+        needed_by: &["android", "ios", "macos", "web"],
         probe: rust_targets,
     },
     Row {
@@ -313,7 +367,26 @@ pub fn require(target: &str, host: &str, needs: &Needs) -> Result<(), CliError> 
     }
 }
 
-/// What `doctor` checks outside any build: every Rust target.
-pub fn all_triples() -> Vec<String> {
-    ALL_TRIPLES.map(String::from).to_vec()
+/// The Rust targets `target`'s build passes to cargo (`TRIPLES`), for the app's parallax.toml on host CPU `arch`.
+pub fn triples(target: &str, config: &Config, arch: &str) -> Vec<String> {
+    TRIPLES
+        .iter()
+        .filter(|row| row.target == target)
+        .flat_map(|row| (row.triples)(Some(config), arch))
+        .map(String::from)
+        .collect()
+}
+
+/// What `doctor` checks outside any build: the Rust targets of every target host OS `host` builds, for the app's
+/// parallax.toml when there is one.
+pub fn all_triples(host: &str, config: Option<&Config>, arch: &str) -> Vec<String> {
+    let mut all: Vec<String> = TRIPLES
+        .iter()
+        .filter(|row| row.hosts.is_empty() || row.hosts.contains(&host))
+        .flat_map(|row| (row.triples)(config, arch))
+        .map(String::from)
+        .collect();
+    all.sort();
+    all.dedup();
+    all
 }

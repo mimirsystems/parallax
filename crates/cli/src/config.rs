@@ -40,16 +40,16 @@ struct AppDefaults {
 }
 
 /// `[android]` defaults. To add a key: add it here, to `AndroidToml`, `Android` and docs/cli-android.md.
-const ANDROID_DEFAULTS: AndroidDefaults = AndroidDefaults {
+pub const ANDROID_DEFAULTS: AndroidDefaults = AndroidDefaults {
     min_sdk: 28,
     target_sdk: 36,
     abis: &["arm64-v8a", "x86_64"],
 };
 
-struct AndroidDefaults {
+pub struct AndroidDefaults {
     min_sdk: u32,
     target_sdk: u32,
-    abis: &'static [&'static str],
+    pub abis: &'static [&'static str],
 }
 
 /// `[ios]` defaults. To add a key: add it here, to `IosToml`, `Ios` and docs/cli-ios.md.
@@ -70,7 +70,7 @@ struct WebDefaults {
 }
 
 /// `[macos]` defaults. To add a key: add it here, to `MacosToml`, `Macos` and docs/cli-desktop.md.
-const MACOS_DEFAULTS: MacosDefaults = MacosDefaults {
+pub const MACOS_DEFAULTS: MacosDefaults = MacosDefaults {
     // AppKit's emulation (tap → click, pan → scroll) unless the app opts into raw touches
     // (docs/desktop-touch-macos-emulation.md).
     touch_native: false,
@@ -80,9 +80,9 @@ const MACOS_DEFAULTS: MacosDefaults = MacosDefaults {
     dmg: false,
 };
 
-struct MacosDefaults {
+pub struct MacosDefaults {
     touch_native: bool,
-    archs: &'static [&'static str],
+    pub archs: &'static [&'static str],
     codesign: bool,
     dmg: bool,
 }

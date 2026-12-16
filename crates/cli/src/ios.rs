@@ -585,6 +585,16 @@ fn list_devices(project: &Path) -> Result<Vec<Candidate>, CliError> {
     devices(&template::read(&json)?)
 }
 
+/// The Rust targets of every destination on host CPU `arch` (doctor.rs's `TRIPLES`): none on an unknown host, which
+/// the build itself reports.
+pub fn rust_targets(arch: &str) -> Vec<&'static str> {
+    DESTINATIONS
+        .iter()
+        .filter_map(|destination| rust_target(destination, arch))
+        .map(|(target, _)| target)
+        .collect()
+}
+
 /// (Rust target, clang arch) of `destination` on host CPU `arch`.
 fn rust_target(destination: &Destination, arch: &str) -> Option<(&'static str, &'static str)> {
     destination

@@ -216,16 +216,7 @@ fn main() -> anyhow::Result<()> {
         command.name,
         std::env::consts::OS,
         &doctor::Needs {
-            triples: match command.name {
-                "android" => config
-                    .android
-                    .abis
-                    .iter()
-                    .map(|abi| abi.rust_target.to_string())
-                    .collect(),
-                "web" => vec!["wasm32-unknown-unknown".to_string()],
-                _ => Vec::new(),
-            },
+            triples: doctor::triples(command.name, &config, std::env::consts::ARCH),
             bindgen: None,
         },
     )?;
@@ -241,12 +232,17 @@ fn args_after_parallax(args: &[String]) -> &[String] {
     }
 }
 
-/// `doctor`: every tool's row. In an app directory the wasm-bindgen row asks for the version its lock file names.
+/// `doctor`: every tool's row. In an app directory the wasm-bindgen row asks for the version its lock file names, and
+/// the Rust targets row for the ABIs and archs its parallax.toml names.
 fn doctor_command(app_dir: &Path) -> Result<(), CliError> {
     doctor::doctor(
         std::env::consts::OS,
         &doctor::Needs {
-            triples: doctor::all_triples(),
+            triples: doctor::all_triples(
+                std::env::consts::OS,
+                read_config(app_dir).ok().as_ref(),
+                std::env::consts::ARCH,
+            ),
             bindgen: web::locked_bindgen_version(app_dir),
         },
     )

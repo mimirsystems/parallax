@@ -12,7 +12,7 @@ is not met; a row no target fails without (wasm-opt, adb, the iOS simulators) is
 
 | Tool | Found by | Wanted | Needed by |
 |---|---|---|---|
-| Rust targets | `rustc --print sysroot`, `lib/rustlib/<triple>` | the build's triples (Android: `android.abis`; web: wasm32) | android, ios, web |
+| Rust targets | `rustc --print sysroot`, `lib/rustlib/<triple>` | the build's triples (below) | android, ios, macos, web |
 | Android SDK | `$ANDROID_HOME` | a directory | android |
 | Android NDK | `$ANDROID_NDK_HOME`, else the only one in `$ANDROID_HOME/ndk` | any one, complete | android |
 | adb | `$ANDROID_HOME/platform-tools` | any | `run android` fails on it |
@@ -27,6 +27,17 @@ is not met; a row no target fails without (wasm-opt, adb, the iOS simulators) is
 To check another tool: add a row to `ROWS` in [doctor.rs](../crates/cli/src/doctor.rs): its probe, how it is found, what
 is wanted, the fix (`{{have}}` is what the probe reported) and the targets that need it. This table repeats it.
 
+The Rust targets each build passes to cargo, `TRIPLES` in [doctor.rs](../crates/cli/src/doctor.rs). `doctor` checks
+the targets this host builds, for the app's `parallax.toml` (outside an app, its defaults). linux and windows build for
+the host itself, with no `--target`.
+
+| Target | Host | Triples |
+|---|---|---|
+| android | any | each of `android.abis`: `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android` (default: the first and last) |
+| ios | macOS | simulator and device for this Mac's CPU: `aarch64-apple-ios-sim` and `aarch64-apple-ios` (Apple silicon), `x86_64-apple-ios` and `aarch64-apple-ios` (Intel) |
+| macos | macOS | each of `macos.archs`: `aarch64-apple-darwin`, `x86_64-apple-darwin` (default: arm64) |
+| web | any | `wasm32-unknown-unknown` |
+
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
+*Last updated: 2026-12-16 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

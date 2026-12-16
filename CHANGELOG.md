@@ -28,6 +28,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   before it threw; Rust asks Kotlin which inlays are still alive and lets go of the rest.
 - `parallax-inlay`: `NativeObject::downgrade` and `WeakNativeObject`, for a listener of an object's own events: a clone
   captured there kept the object, and its OS object, for good ([inlay.md](docs/inlay.md)).
+- `cargo parallax run|build ios|macos` check their Rust targets before the long build, with the `rustup target add`
+  that fixes it; `doctor` checks every target this host builds (Android's 32-bit ABIs, macOS, Intel simulators
+  included), from one table ([cli-doctor.md](docs/cli-doctor.md)).
 
 ## [0.10.0] - 2026-12-16
 
