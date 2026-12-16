@@ -7,7 +7,7 @@ use std::ffi::{CStr, CString, c_char};
 use parallax::gpui::App;
 
 use crate::bridge::{take_id, with_app};
-use crate::{ActivityContent, ActivityId, Error, PushToken};
+use crate::{ActivityContent, ActivityId, Error, PushToken, RunningActivity};
 
 // apple/app/ParallaxLiveActivities.swift. Strings are NUL-terminated UTF-8, borrowed for the call.
 unsafe extern "C" {
@@ -22,6 +22,12 @@ unsafe extern "C" {
     ) -> bool;
     fn parallax_live_activities_update(key: *const c_char, json: *const c_char, stale: f64);
     fn parallax_live_activities_end(key: *const c_char, json: *const c_char, immediately: bool);
+    /// A `malloc`ed JSON string, or null.
+    fn parallax_live_activities_running() -> *mut c_char;
+}
+
+unsafe extern "C" {
+    fn free(pointer: *mut std::ffi::c_void);
 }
 
 pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static) {
@@ -34,6 +40,31 @@ pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static)
 pub fn available() -> bool {
     // SAFETY: no arguments; reads ActivityKit's authorisation.
     unsafe { parallax_live_activities_supported() }
+}
+
+pub fn running() -> Result<Vec<RunningActivity>, Error> {
+    crate::bridge::started()?;
+    // SAFETY: no arguments; main thread. The string is `malloc`ed, ours to free once copied.
+    let pointer = unsafe { parallax_live_activities_running() };
+    if pointer.is_null() {
+        return Ok(Vec::new());
+    }
+    // SAFETY: Swift returned a NUL-terminated string.
+    let json = unsafe { CStr::from_ptr(pointer) }
+        .to_string_lossy()
+        .into_owned();
+    // SAFETY: `pointer` came from `strdup` and is not used again.
+    unsafe { free(pointer.cast()) };
+    let listed: Vec<serde_json::Value> = serde_json::from_str(&json).map_err(|_| Error::Refused)?;
+    Ok(listed
+        .iter()
+        .filter_map(|entry| {
+            Some(RunningActivity {
+                id: ActivityId(entry["id"].as_str()?.parse().ok()?),
+                kind: entry["kind"].as_str()?.to_owned(),
+            })
+        })
+        .collect())
 }
 
 /// `text` for C, cut at a NUL (JSON and ids never hold one).

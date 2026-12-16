@@ -2,7 +2,7 @@
 
 use parallax::gpui::App;
 
-use crate::{ActivityContent, ActivityId, Error, PushToken};
+use crate::{ActivityContent, ActivityId, Error, PushToken, RunningActivity};
 
 pub fn init(_: &mut App, _: impl Fn(PushToken, &mut App) + 'static) {}
 
@@ -24,5 +24,9 @@ pub fn end(
     _: Option<&ActivityContent>,
     _: bool,
 ) -> Result<(), Error> {
+    Err(Error::NotAvailable)
+}
+
+pub fn running() -> Result<Vec<RunningActivity>, Error> {
     Err(Error::NotAvailable)
 }

@@ -105,6 +105,20 @@ public func parallaxActivityEnd(_ key: UnsafePointer<CChar>, _ json: UnsafePoint
     Task { await activity.end(c, dismissalPolicy: immediately ? .immediate : .default) }
 }
 
+/// The live activities, as JSON for Rust's `running()`: `[{"id":"<id>","kind":"<kind>"}]`, `strdup`ed (Rust frees it).
+/// An activity of an earlier run that the app does not hold yet is adopted first, so the ids can update and end it.
+@_cdecl("parallax_live_activities_running")
+public func parallaxActivityRunning() -> UnsafeMutablePointer<CChar>? {
+    MainActor.assumeIsolated {
+        for activity in Activity<ParallaxActivityAttributes>.activities { parallaxAdopt(activity) }
+        let running = parallaxActivities
+            .filter { !parallaxIsOver($0.value) }
+            .map { ["id": $0.key, "kind": $0.value.attributes.kind] }
+        let json = (try? JSONSerialization.data(withJSONObject: running)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        return strdup(json)
+    }
+}
+
 /// Reports `activity`'s update token as `key`: the current one (an activity adopted after it started may have it
 /// already), then each new one.
 func parallaxWatchActivityToken(_ key: String, _ kind: String, _ activity: Activity<ParallaxActivityAttributes>) {

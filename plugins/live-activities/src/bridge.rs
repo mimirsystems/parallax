@@ -59,6 +59,15 @@ pub(crate) fn take_id(requested: u64) -> Result<u64, Error> {
     })
 }
 
+/// `Ok` once `init` ran.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+pub(crate) fn started() -> Result<(), Error> {
+    BRIDGE.with_borrow(|bridge| match bridge {
+        Bridge::NotStarted => Err(Error::NotStarted),
+        Bridge::Started { .. } => Ok(()),
+    })
+}
+
 /// Runs `f` with the app, once `init` ran (iOS's push tokens).
 #[cfg_attr(target_os = "android", allow(dead_code))]
 pub(crate) fn with_app(f: impl FnOnce(&OnPushToken, &mut App)) {

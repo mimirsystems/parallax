@@ -202,6 +202,22 @@ pub fn start(
     platform::start(kind, &json, content, push_updates)
 }
 
+/// An activity that is still live, from [`running`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunningActivity {
+    /// The id to [`update`] and [`end`] it with.
+    pub id: ActivityId,
+    /// The `kind` it was started with.
+    pub kind: String,
+}
+
+/// The live activities, with the ids to update and end them: the ones this run started, and the ones an earlier run
+/// or a push started, which a relaunch would otherwise lose the handle of. iOS only (`Error::NotAvailable` elsewhere);
+/// needs [`init`] first, and the main thread.
+pub fn running() -> Result<Vec<RunningActivity>, Error> {
+    platform::running()
+}
+
 /// Shows `content` in a running activity; nothing when it ended.
 pub fn update(id: ActivityId, kind: &str, content: &ActivityContent) -> Result<(), Error> {
     let json = fit(kind, content)?;

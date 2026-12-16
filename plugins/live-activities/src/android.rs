@@ -9,7 +9,7 @@ use parallax::android::jni_helpers::framed;
 use parallax::gpui::App;
 
 use crate::bridge::take_id;
-use crate::{ActivityContent, ActivityId, Error, PushToken};
+use crate::{ActivityContent, ActivityId, Error, PushToken, RunningActivity};
 
 const LIVE_UPDATES: &str = "io.github.xuckless.parallax.liveactivities.LiveUpdates";
 
@@ -138,4 +138,9 @@ pub fn end(
         false => ENDED,
     };
     show(id, json, last, state)
+}
+
+/// Android's ongoing notifications outlive the process, but their ids do not (they restart at 1): not listed yet.
+pub fn running() -> Result<Vec<RunningActivity>, Error> {
+    Err(Error::NotAvailable)
 }
