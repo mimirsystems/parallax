@@ -253,6 +253,15 @@ fn msix_package(
     // The app reads this at run time to ask WNS for its channel (`parallax-push-notifications`).
     let remote_id = windows.wns_remote_id.clone().map(String::into_bytes);
     let logos = icon::AppIcon::read(app_dir, icon)?.app_icon_set(&sizes)?;
+    // The display name becomes a file name: a `/` (or `..`) would write outside
+    // `packages/`, as macOS's bundle_name already refuses for the .app directory.
+    if config.name.is_empty()
+        || config.name.starts_with('.')
+        || config.name.contains(['/', '\\', ':'])
+        || config.name.chars().any(char::is_control)
+    {
+        return Err(CliError::BadBundleName(config.name.clone()));
+    }
     let out = release
         .join("packages")
         .join(format!("{}.msix", config.name));
