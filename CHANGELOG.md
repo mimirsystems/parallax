@@ -25,6 +25,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- `cargo parallax`: `android.target_sdk` defaults to 36 (was 35), the level Google Play asks of new apps and updates.
+  An app that sets 35 keeps it.
 - GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its
   breaking changes reach apps that use those APIs: see Migration below.
 - `list` and `uniform_list` overscroll as `div` scroll containers do (a bounce on iOS and macOS, a stretch on Android),
