@@ -39,6 +39,7 @@ pub mod theme;
 mod theme_styles;
 mod theme_text;
 pub mod theme_tokens;
+pub mod tree;
 mod type_ahead;
 pub mod typography;
 
@@ -331,6 +332,7 @@ pub fn init(cx: &mut App) {
     date_picker::init(cx);
     scroll_view::init(cx);
     list::init(cx);
+    tree::init(cx);
     virtual_list::init(cx);
     toast::init(cx);
 }

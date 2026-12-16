@@ -33,6 +33,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   and drag it, and read `ElementSnapshot`s of what it painted; `.test_support()` registers an element. See
   [docs/test-kit.md](docs/test-kit.md).
 
+- `parallax_widgets::tree`: a virtualized tree view (`TreeState`, `TreeItem`, the themed `Tree`), ported from GPUI Kit.
+  See [docs/tree.md](docs/tree.md).
+
 ### Changed
 
 - GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its
