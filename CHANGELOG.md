@@ -9,6 +9,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-app-icon`: the badge and progress on Linux launchers, by the Unity LauncherEntry D-Bus signal.
 - `parallax-print`: the print dialog on Windows (`PrintDlgExW`, pages from `Windows.Data.Pdf`) and Linux (the desktop's print portal).
 - `parallax-push-notifications`: WNS on Windows (`PushService::Wns`) and Web Push on the web (`register_web_push`, `PushService::WebPush`,
   the `WEB_PUSH_WORKER` service worker).

@@ -72,7 +72,7 @@ action runs when picked, with the app started if it was closed, as an `OpenedBy:
 - Android: dynamic shortcuts of the framework's `ShortcutManager`; each opens the Activity with a `parallax-icon-action:<name>` link,
   which the facade turns into the `AppOpened` and runs ([app-opened.md](app-opened.md)).
 - Mac: GPUI's Dock menu, the Dock badge and a progress bar on the Dock icon. Windows: GPUI's jump list and the taskbar button's
-  progress (`ITaskbarList3`). Linux and the web answer `NotAvailable`. Ledger: [flutter](../third_party/flutter/PORTED.md).
+  progress (`ITaskbarList3`). Linux: the badge and progress by the Unity LauncherEntry D-Bus signal ([linux.rs](../plugins/app-icon/src/linux.rs), over zbus), drawn by Ubuntu Dock, Dash to Dock and KDE; the entry is the desktop file the app was launched from, else `<executable>.desktop`. The web answers `NotAvailable`. Ledger: [flutter](../third_party/flutter/PORTED.md).
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*

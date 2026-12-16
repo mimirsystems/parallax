@@ -1,6 +1,6 @@
 //! What the app's icon can do: long-press [`set_actions`], a [`set_badge`] number, and [`set_progress`] on the taskbar or Dock.
 //! Each is where the OS has it: the actions on iPhone, Android, the Mac's Dock menu and Windows' jump list; the badge on iPhone and
-//! Mac; progress on Windows and the Mac. The others answer [`Error::NotAvailable`]. Per target: README.md.
+//! Mac and Linux's launchers; progress on Windows, the Mac and Linux's launchers. The others answer [`Error::NotAvailable`]. Per target: README.md.
 
 mod bridge;
 mod error;
@@ -9,8 +9,14 @@ mod events;
 #[cfg_attr(target_vendor = "apple", path = "apple.rs")]
 #[cfg_attr(target_os = "android", path = "android.rs")]
 #[cfg_attr(windows, path = "windows.rs")]
+#[cfg_attr(target_os = "linux", path = "linux.rs")]
 #[cfg_attr(
-    not(any(target_vendor = "apple", target_os = "android", windows)),
+    not(any(
+        target_vendor = "apple",
+        target_os = "android",
+        windows,
+        target_os = "linux"
+    )),
     path = "unsupported.rs"
 )]
 mod backend;
@@ -75,14 +81,14 @@ pub fn clear_actions(cx: &mut App) -> Task<Result<(), Error>> {
     set_actions(&[], cx)
 }
 
-/// Sets the number on the icon (0 clears it). The Mac's Dock, and the iPhone's icon, which shows it only while the person
+/// Sets the number on the icon (0 clears it). The Mac's Dock, Linux's launcher (Unity LauncherEntry), and the iPhone's icon, which shows it only while the person
 /// has allowed badges to `parallax-notifications` (the question is that crate's).
 pub fn set_badge(count: u32, cx: &mut App) -> Task<Result<(), Error>> {
     let done = bridge::call("set_badge", Some(count.to_string()), None, cx);
     cx.spawn(async move |_| done.await.map(drop))
 }
 
-/// Shows how far something is, from 0 to 1, on the taskbar button (Windows) or the Dock icon (Mac); `None` takes it away.
+/// Shows how far something is, from 0 to 1, on the taskbar button (Windows), the Dock icon (Mac) or Linux's launcher; `None` takes it away.
 pub fn set_progress(
     fraction: Option<f32>,
     window: &Window,
