@@ -26,4 +26,4 @@ This checks the person. It does not hold a secret behind the check: keep secrets
 
 | parallax-biometric-unlock | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

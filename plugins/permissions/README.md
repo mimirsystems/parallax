@@ -30,4 +30,4 @@ app carries only the questions it uses, and Apple finds no reason text for somet
 
 | parallax-permissions | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

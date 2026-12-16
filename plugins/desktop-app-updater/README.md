@@ -42,4 +42,4 @@ files, their signatures and the manifest come from `cargo packager` (`cargo pack
 
 | parallax-desktop-app-updater | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

@@ -28,4 +28,4 @@ The answer is for now; the crate does not watch. Ask again when it matters (befo
 
 | parallax-device-and-network-info | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

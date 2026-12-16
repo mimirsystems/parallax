@@ -9,8 +9,8 @@ built-in lit cube. It keeps the plugin contract (docs/plugins.md): it depends on
 
 ```toml
 [dependencies]
-parallax = "0.9"
-parallax-3d = "0.9"
+parallax = "0.10"
+parallax-3d = "0.10"
 ```
 
 ```rust
@@ -26,6 +26,7 @@ surface per viewport. Guide: docs/plugin-3d.md.
 
 | parallax-3d | parallax | Rust |
 |---|---|---|
+| 0.10.x | 0.10.x | 1.100.0 |
 | 0.9.x | 0.9.x | 1.100.0 |
 | 0.8.x | 0.8.x | 1.100.0 |
 | 0.7.x | 0.7.x | 1.100.0 |

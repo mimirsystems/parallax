@@ -8,7 +8,7 @@ Play), a generated Xcode project on iOS (simulator or device), a wasm-bindgen si
 `.app` on macOS, and `cargo run` on Linux and Windows.
 
 ```sh
-cargo install cargo-parallax --version "^0.9"   # the same line as the app's `parallax`
+cargo install cargo-parallax --version "^0.10"   # the same line as the app's `parallax`
 cargo parallax run android [--release] [--device <serial>]
 cargo parallax build android [--release] [--apk|--aab|--native-islands-package]
 cargo parallax run ios [--release] [--simulator <name|udid> | --device [<name|udid>]]

@@ -26,4 +26,4 @@ person chose.
 
 | parallax-store-review | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

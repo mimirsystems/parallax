@@ -28,4 +28,4 @@ Ask where the app is about to need it. A `Blocked` answer is the OS's "no, and I
 
 | parallax-location | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

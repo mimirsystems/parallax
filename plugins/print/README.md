@@ -29,4 +29,4 @@ something else, render it to a PDF first.
 
 | parallax-print | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

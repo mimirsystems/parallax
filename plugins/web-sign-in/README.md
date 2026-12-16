@@ -29,4 +29,4 @@ subject and nonce, not for its signature: verify it with the provider's keys on 
 
 | parallax-web-sign-in | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

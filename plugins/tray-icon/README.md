@@ -46,4 +46,4 @@ Staying open with no window is GPUI's default: closing the last window does not 
 
 | parallax-tray-icon | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

@@ -32,4 +32,4 @@ Settings are one file per key (a `localStorage` item in a browser), written whol
 
 | parallax-app-storage | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

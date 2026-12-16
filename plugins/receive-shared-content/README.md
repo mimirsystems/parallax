@@ -31,4 +31,4 @@ A picture, video, sound or file is the path of a copy the app owns, kept a day.
 
 | parallax-receive-shared-content | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

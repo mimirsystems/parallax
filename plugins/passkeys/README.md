@@ -31,4 +31,5 @@ target's limits are in [docs/passkeys.md](https://github.com/xuckless/parallax/b
 
 | parallax-passkeys | parallax | Rust |
 |---|---|---|
+| 0.10.x | 0.10.x | 1.100.0 |
 | 0.9.x | 0.9.x | 1.100.0 |

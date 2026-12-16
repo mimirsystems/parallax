@@ -30,4 +30,4 @@ proof: this crate trusts StoreKit's verified transactions and Play's purchase st
 
 | parallax-in-app-purchases | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

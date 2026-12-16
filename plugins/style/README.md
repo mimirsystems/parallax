@@ -7,8 +7,8 @@ keeps the plugin contract (docs/plugins.md): it depends on the `parallax` facade
 
 ```toml
 [dependencies]
-parallax = "0.9"
-parallax-style = "0.9"
+parallax = "0.10"
+parallax-style = "0.10"
 ```
 
 - `transition`: animate changes to an element's style (CSS `transition`, `@starting-style`); colours blend in OKLab.
@@ -25,6 +25,7 @@ Guide: docs/plugin-style.md and docs/plugin-style-motion.md.
 
 | parallax-style | parallax | Rust |
 |---|---|---|
+| 0.10.x | 0.10.x | 1.100.0 |
 | 0.9.x | 0.9.x | 1.100.0 |
 | 0.8.x | 0.8.x | 1.100.0 |
 

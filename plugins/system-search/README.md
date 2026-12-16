@@ -28,4 +28,4 @@ A tapped result arrives as `AppOpened { by: SystemSearch, page: <the item's id> 
 
 | parallax-system-search | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

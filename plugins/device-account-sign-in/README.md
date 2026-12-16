@@ -27,4 +27,4 @@ Send `Account::id_token` to your server and verify it there with the provider's 
 
 | parallax-device-account-sign-in | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

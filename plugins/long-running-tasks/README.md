@@ -26,4 +26,4 @@ finish("export", true, cx).detach_and_log_err(cx);
 
 | parallax-long-running-tasks | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

@@ -31,4 +31,4 @@ A chosen action runs its GPUI action, with the app started if it was closed, and
 
 | parallax-app-icon | parallax | Rust |
 |---|---|---|
-| 0.9.x | 0.9.x | 1.100.0 |
+| 0.10.x | 0.10.x | 1.100.0 |

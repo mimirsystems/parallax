@@ -6,9 +6,9 @@ The camera in a Parallax app: preview, photos and code scanning. On [`parallax-i
 
 ```toml
 [dependencies]
-parallax = "0.9"
-parallax-inlay = "0.9"
-parallax-inlay-camera = "0.9"
+parallax = "0.10"
+parallax-inlay = "0.10"
+parallax-inlay-camera = "0.10"
 ```
 
 ```rust
@@ -40,4 +40,5 @@ What draws it on each system, and every option: [Inlays](https://xuckless.github
 
 | parallax-inlay-camera | parallax | Rust |
 |---|---|---|
+| 0.10.x | 0.10.x | 1.100.0 |
 | 0.9.x | 0.9.x | 1.100.0 |
