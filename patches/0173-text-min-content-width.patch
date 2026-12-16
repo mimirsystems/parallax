@@ -54,10 +54,10 @@ index 50425b2..89d610f 100644
  pub use font_fallbacks::*;
 diff --git a/gpui/src/text_system/min_content.rs b/gpui/src/text_system/min_content.rs
 new file mode 100644
-index 0000000..a22ced5
+index 0000000..0c64857
 --- /dev/null
 +++ b/gpui/src/text_system/min_content.rs
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,46 @@
 +//! Text's min-content width: its widest unbreakable segment, CSS's `min-content` with `overflow-wrap: normal`.
 +
 +use super::{LineWrapper, WindowTextSystem};
@@ -82,16 +82,24 @@ index 0000000..a22ced5
 +        let mut widest = px(0.);
 +        for line in &lines {
 +            let layout = &line.layout.unwrapped_layout;
-+            // Break indices are ascending byte offsets; a glyph starting at one opens the next segment.
++            // Break indices are ascending byte offsets. A glyph belongs to the segment its byte index falls in, so
++            // right-to-left runs (whose glyphs paint in descending index order) group the same as left-to-right
++            // ones. A glyph's advance is the gap to the next glyph on the line (the last one runs to the end).
 +            let breaks: Vec<usize> = LineWrapper::break_indices(&line.text).collect();
-+            let mut start_x = px(0.);
-+            for glyph in layout.runs.iter().flat_map(|run| run.glyphs.iter()) {
-+                if glyph.position.x > start_x && breaks.binary_search(&glyph.index).is_ok() {
-+                    widest = widest.max(glyph.position.x - start_x);
-+                    start_x = glyph.position.x;
-+                }
++            let mut glyphs: Vec<(f32, usize)> = layout
++                .runs
++                .iter()
++                .flat_map(|run| run.glyphs.iter())
++                .map(|glyph| (f32::from(glyph.position.x), glyph.index))
++                .collect();
++            glyphs.sort_by(|a, b| a.0.total_cmp(&b.0));
++            let end = f32::from(layout.width);
++            let mut segments = vec![0f32; breaks.len() + 1];
++            for (i, (x, index)) in glyphs.iter().enumerate() {
++                let next = glyphs.get(i + 1).map_or(end, |next| next.0);
++                segments[breaks.partition_point(|&at| at <= *index)] += (next - x).max(0.0);
 +            }
-+            widest = widest.max(layout.width - start_x);
++            widest = widest.max(px(segments.into_iter().fold(0.0, f32::max)));
 +        }
 +        widest.ceil()
 +    }

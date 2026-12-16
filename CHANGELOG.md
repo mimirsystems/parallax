@@ -222,6 +222,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- Right-to-left text wraps at its words in a flex item: the min-content width segmented glyphs in paint order, which runs
+  backwards for right-to-left text and measured the whole line (patch 0173).
 - `ScaleGestureRecognizer` (public in the gestures module) no longer panics when `accept_gesture` follows `add_pointer` before any
   event reaches `handle_event`; its focal point starts at the touch (patch 0015).
 - Windows: a click on a native menu bar opens the menu in any GPUI window; GPUI no longer treats the press as a mouse event
