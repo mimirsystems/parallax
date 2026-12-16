@@ -626,3 +626,7 @@ PermissionManager.m) @ a19f4bf, licensed under the MIT License (LICENSE-PERMISSI
 
 parallax-notifications' Android side ports Choochmeque/tauri-plugin-notifications' android/.../TauriNotificationManager.kt and ChannelManager.kt, and its Apple side its ios/Sources notification files and follows GPUI's system_notifications.rs, @ c542e20, licensed under the MIT License
 (LICENSE-TAURI-NOTIFICATIONS, third_party/tauri-notifications/PORTED.md), Copyright (c) 2025 Vladimir Pankratov.
+
+parallax-push-notifications' Apple and Firebase parts port Choochmeque/tauri-plugin-notifications' ios/Sources/AppDelegateSwizzler.swift, NotificationPlugin.swift, android/.../NotificationPlugin.kt and TauriFirebaseMessagingService.kt @ c542e20, licensed under the MIT License
+(LICENSE-TAURI-NOTIFICATIONS, third_party/tauri-notifications/PORTED.md), Copyright (c) 2025 Vladimir Pankratov; its UnifiedPush side and payload shape port Prism's PrismPush.java and PrismPush.swift @ d8dad48 (MIT, LICENSE-PRISM,
+third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors.

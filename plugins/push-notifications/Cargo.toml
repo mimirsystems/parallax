@@ -1,0 +1,44 @@
+[package]
+name = "parallax-push-notifications"
+description = "Push notifications for Parallax apps: the device's token, messages that arrive, silent pushes, on APNs, Firebase and UnifiedPush."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the Apple token and message hooks and Android's Firebase service port Choochmeque/tauri-plugin-notifications (MIT,
+# LICENSE-TAURI-NOTIFICATIONS), the UnifiedPush side and the payload shape Prism (MIT, LICENSE-PRISM). Ledgers: third_party/tauri-notifications,
+# third_party/prism.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "push-notifications", "apns", "fcm"]
+categories = ["gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+thiserror.workspace = true
+parallax-notifications = { path = "../notifications", version = "0.9.0" }
+parallax-permissions = { path = "../permissions", version = "0.9.0" }
+serde_json = "1"
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+kotlin = "android/kotlin"
+java = "android/java"
+application = "android/application.xml"
+proguard = "android/proguard-rules.pro"
+permissions = ["android.permission.POST_NOTIFICATIONS", "android.permission.INTERNET"]
+dependencies = ["com.google.firebase:firebase-messaging:25.0.1"]
+
+[package.metadata.parallax.apple]
+sources = "apple"
+
+# iPhone: silent pushes wake the app; the entitlement is Xcode's default (a distribution profile's `production` is the app's).
+[package.metadata.parallax.ios]
+info_plist = { UIBackgroundModes = ["remote-notification"] }
+entitlements = { "aps-environment" = "development" }

@@ -51,7 +51,11 @@ private final class Delegate: NSObject, UNUserNotificationCenterDelegate {
   ) {
     let id = response.notification.request.identifier
     switch response.actionIdentifier {
-    case UNNotificationDefaultActionIdentifier: send("tapped", ["id": id])
+    case UNNotificationDefaultActionIdentifier:
+      // A push may carry the page to open (`link`).
+      var tapped: [String: Any] = ["id": id]
+      if let link = response.notification.request.content.userInfo["link"] as? String { tapped["link"] = link }
+      send("tapped", tapped)
     case UNNotificationDismissActionIdentifier: break
     case replyActionId:
       let text = (response as? UNTextInputNotificationResponse)?.userText ?? ""

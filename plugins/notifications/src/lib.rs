@@ -260,7 +260,14 @@ fn heard(name: &str, json: &str, cx: &mut App) {
     let Some(id) = text("id") else { return };
     let opened = AppOpened::new(OpenedBy::Notification).page(id);
     match name {
-        "tapped" => deliver_app_opened(cx, opened),
+        // A push may carry the page to open.
+        "tapped" => deliver_app_opened(
+            cx,
+            match text("link") {
+                Some(link) => AppOpened::new(OpenedBy::Notification).page(link),
+                None => opened,
+            },
+        ),
         "reply" => {
             let opened = match text("text") {
                 Some(typed) => opened.payload(typed),

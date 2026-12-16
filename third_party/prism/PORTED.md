@@ -21,3 +21,6 @@ rules 3, 4, 10). Pinned commit: `d8dad480158b9d1a207f745b6b2db30dd6a69bdf`. Its 
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
+| `crates/prism-cli/platform/android/java/dev/prism/PrismPush.java` (UnifiedPush: `distributors`, `distributor`, `token`, `register`, `unregister`, `send`, `meta`, `Receiver`) | `d8dad48` | `plugins/push-notifications/android/java/io/github/xuckless/parallax/push/UnifiedPush.java` | port (Java) | the FCM bridge, `PrismHost`, the service probe. Changed: events are told to `Push.kt` as JSON |
+| `crates/prism-apple-build/apple/Bridge/PrismPush.swift` (`prismPushJSON`, `prismHex`) | `d8dad48` | `plugins/push-notifications/apple/Push.swift` | port (Swift) | Rust delegate hooks, watchOS, tvOS, Live Activity tokens, the macOS delegate (the callbacks are added to the app's own). The payload's keys (`title`, `body`, `link`, `silent`, `data`) are kept |
+| `crates/prism-core/src/push.rs` (`PushService`, `PushSubscription`, `PushMessage`) | `d8dad48` | `plugins/push-notifications/src/lib.rs` | pattern | the `App` methods, futures, Web Push keys, the sandbox flag, WNS and Web Push clients, the server sender (`prism-push`) |

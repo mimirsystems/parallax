@@ -37,6 +37,24 @@ dispatches its action (found by `cx.build_action(name)`).
   ([app-opened.md](app-opened.md)). Scheduled notifications are not restored after a restart. No badge number (`NotAvailable`).
 - The web answers `NotAvailable`. Ledger: [tauri-notifications](../third_party/tauri-notifications/PORTED.md).
 
+## Push notifications
+
+[parallax-push-notifications](../plugins/push-notifications/): `register(Option<Firebase>, window, cx)` answers the device's `PushSubscription` (service and token; the
+token prints hidden), `unregister`, and `listen` (once at launch, with or without a window) tells each `PushEvent`: a new `Token`, a
+`Message` (title, body, link, `silent`, data) and `Failed`. It depends on `parallax-notifications`, so a tapped push is an `AppOpened`
+by `OpenedBy::Notification`, and `register` asks the person to allow notifications first (a refusal still registers: a silent push needs
+no yes).
+
+- iPhone and Mac: APNs. GPUI's app delegate has no push callbacks, so Swift adds the three to its class at run time, as
+  tauri-plugin-notifications' swizzler does. The iPhone gets `UIBackgroundModes: remote-notification` and the `aps-environment` entitlement from
+  the crate; the Mac's entitlement is the app's.
+- Android: Firebase, started in code from the four ids of `google-services.json` (`Firebase::new`), kept on the device so a message can start the
+  app before Rust ran; no Google Gradle plugin. Without them UnifiedPush (ported from Prism) is used when a distributor app is installed;
+  its endpoint is the token. Pushes start the app with no window ([run-without-a-window.md](run-without-a-window.md)).
+- Not here: Windows (WNS) and the web (Web Push) answer `NotAvailable`; taps on a notification Firebase drew itself while the app was
+  closed; Firebase's ids from `parallax.toml` (needs `cargo parallax` to hand them over). Ledgers:
+  [tauri-notifications](../third_party/tauri-notifications/PORTED.md), [prism](../third_party/prism/PORTED.md).
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
