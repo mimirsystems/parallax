@@ -22,9 +22,7 @@ use parallax_inlay::{
 
 use crate::{VideoFit, VideoPlayerCommand, VideoPlayerProps, VideoViewProps};
 use engine::{Change, Engine, Notice};
-use parallax_media_keys::{
-    MediaControls, MediaControlsConfig, MediaKey, MediaKind, NowPlaying, Playback,
-};
+use parallax_media_keys::{MediaControls, MediaControlsConfig, MediaKey, NowPlaying, Playback};
 
 /// The player that has a window's media controls, by its `HWND`. A GPUI global because Windows has one set of controls a
 /// window and tells every listener of them, so the players of a window must know of each other. Set by the first player.
@@ -159,8 +157,7 @@ impl Player {
                 past.controls.take();
             }
             // Windows' overlay has no app id; the person's play and pause go to the engine's own thread.
-            let mut config = MediaControlsConfig::new("", "");
-            config.kind = MediaKind::Video;
+            let config = MediaControlsConfig::new("", "");
             let engine = self.engine.sender();
             let controls = MediaControls::for_hwnd(self.hwnd.0 as isize, &config, move |key| {
                 let playing = match key {

@@ -18,8 +18,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   app's Rust side from a Service, receiver or Worker; on iOS, GPUI's launch runs when the app finishes launching, so
   a background start runs it (fork patch 0223), and the window opens when a scene connects. `parallax::app` starts
   this way ([run-without-a-window.md](docs/run-without-a-window.md)).
-- `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; Windows' is
-  the souvlaki port moved out of `parallax-inlay-video`, which uses it ([services-desktop.md](docs/services-desktop.md)).
+- `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; through souvlaki, which
+  `parallax-inlay-video` uses on Windows ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and
   Wayland (the desktop portal) ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-device-and-network-info`: device model, OS, version, languages and whether the device is online, on every

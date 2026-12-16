@@ -24,17 +24,6 @@ pub enum MediaKey {
     SeekTo(Duration),
 }
 
-/// Whether it is video or audio that plays: Windows' overlay shows them differently.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum MediaKind {
-    /// Music, a podcast.
-    #[default]
-    Audio,
-    /// A film, a clip.
-    Video,
-}
-
 /// How the controls start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -43,23 +32,14 @@ pub struct MediaControlsConfig {
     pub app_id: String,
     /// What the OS shows as the player's name.
     pub display_name: String,
-    /// Audio or video.
-    pub kind: MediaKind,
-    /// Whether the next button is on (Windows; the others always offer it).
-    pub can_go_next: bool,
-    /// Whether the previous button is on (Windows; the others always offer it).
-    pub can_go_previous: bool,
 }
 
 impl MediaControlsConfig {
-    /// Play, pause and stop; no next and previous; audio.
+    /// A config.
     pub fn new(app_id: impl Into<String>, display_name: impl Into<String>) -> Self {
         Self {
             app_id: app_id.into(),
             display_name: display_name.into(),
-            kind: MediaKind::Audio,
-            can_go_next: false,
-            can_go_previous: false,
         }
     }
 }
@@ -72,7 +52,7 @@ pub struct NowPlaying {
     pub title: String,
     /// The artist, or the channel.
     pub artist: String,
-    /// The album (not on Windows' video overlay).
+    /// The album.
     pub album: Option<String>,
     /// How long it is.
     pub duration: Option<Duration>,

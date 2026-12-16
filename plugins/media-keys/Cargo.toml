@@ -4,9 +4,7 @@ description = "Play, pause, next and what is playing, on the lock screen, the me
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
-# Apache-2.0 (LICENSE); the Windows side ports souvlaki (MIT, LICENSE-SOUVLAKI; third_party/souvlaki/PORTED.md), and the
-# other desktops and the iPhone depend on it.
-license = "Apache-2.0 AND MIT"
+license = "Apache-2.0"
 repository.workspace = true
 readme = "README.md"
 keywords = ["parallax", "gpui", "media-keys", "now-playing", "mpris"]
@@ -22,15 +20,13 @@ futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 thiserror.workspace = true
 
-# souvlaki (MIT) on the Mac, the iPhone and Linux: MPRemoteCommandCenter and MPNowPlayingInfoCenter, and MPRIS over D-Bus
-# in Rust (zbus: no libdbus).
-[target.'cfg(any(target_vendor = "apple", target_os = "linux"))'.dependencies]
+# souvlaki (MIT, a dependency) on every desktop and the iPhone: Windows' System Media Transport Controls, the Mac's and the
+# iPhone's MPRemoteCommandCenter and MPNowPlayingInfoCenter, and MPRIS over D-Bus in Rust (zbus: no libdbus).
+[target.'cfg(any(windows, target_vendor = "apple", target_os = "linux"))'.dependencies]
 souvlaki = { version = "0.9", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"] }
 
-# At the fork's windows (one windows in the build).
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"
-windows = { version = "0.62", features = ["Foundation", "Media", "Win32_Foundation", "Win32_System_WinRT"] }

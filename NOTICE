@@ -517,12 +517,7 @@ files in each crate, third_party/expo/PORTED.md, third_party/exact/PORTED.md).
 
 parallax-inlay-video's Windows side (src/windows) ports Microsoft's Media Foundation samples
 (https://github.com/microsoft/media-foundation @ 3939189, samples/MediaEngineDCompWin32Sample), licensed under the MIT
-License (LICENSE-MEDIA-FOUNDATION, third_party/media-foundation/), Copyright (c) Microsoft Corporation. Its media keys
-are parallax-media-keys' (below).
-
-parallax-media-keys' Windows side ports souvlaki (https://github.com/Sinono3/souvlaki @ ba2b21e,
-src/platform/windows/mod.rs), licensed under the MIT License (LICENSE-SOUVLAKI in parallax-media-keys,
-third_party/souvlaki/), Copyright (c) 2021 Aldo Acevedo; the Mac, iPhone and Linux sides depend on souvlaki itself.
+License (LICENSE-MEDIA-FOUNDATION, third_party/media-foundation/), Copyright (c) Microsoft Corporation.
 
 parallax-inlay-video's and parallax-inlay's Linux sides port iced_video_player
 (https://github.com/jazzfool/iced_video_player @ a822ce0), licensed under the Apache License 2.0
