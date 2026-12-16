@@ -194,11 +194,16 @@ impl<T> TweenSequence<T> {
         }
         if let Some(item) = items
             .iter()
-            .find(|item| item.weight <= 0.0 || item.weight.is_nan())
+            .find(|item| !item.weight.is_finite() || item.weight <= 0.0)
         {
             return Err(Error::NonPositiveWeight(item.weight));
         }
-        let total_weight: f32 = items.iter().map(|item| item.weight).sum();
+        // Summed in f64: finite weights like [1e38, 1e38] overflow an f32 total to
+        // infinity, collapsing every interval but the last to (0, 0).
+        let total_weight: f64 = items.iter().map(|item| f64::from(item.weight)).sum();
+        if !total_weight.is_finite() {
+            return Err(Error::NonPositiveWeight(f32::INFINITY));
+        }
         let mut start = 0.0;
         let intervals = items
             .iter()
@@ -207,7 +212,7 @@ impl<T> TweenSequence<T> {
                 let end = if i == items.len() - 1 {
                     1.0
                 } else {
-                    start + item.weight / total_weight
+                    start + (f64::from(item.weight) / total_weight) as f32
                 };
                 let interval = (start, end);
                 start = end;
