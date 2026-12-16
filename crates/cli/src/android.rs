@@ -374,6 +374,55 @@ struct AppCrate {
     native: plugin::Android,
 }
 
+/// The Android tools `doctor`'s rows ask about.
+pub enum Tool {
+    Sdk,
+    Ndk,
+    Adb,
+    Jdk,
+}
+
+/// One of [`Tool`]s found or not, for `doctor`'s rows: what was found, or why not.
+pub fn probe(tool: Tool) -> Result<String, String> {
+    let sdk = || Sdk::find().map_err(|e| e.to_string());
+    match tool {
+        Tool::Sdk => sdk().map(|sdk| sdk.dir.display().to_string()),
+        Tool::Ndk => sdk().map(|sdk| format!("NDK {}", sdk.ndk_version)),
+        Tool::Adb => {
+            let sdk = sdk()?;
+            let adb = sdk
+                .dir
+                .join("platform-tools")
+                .join(format!("adb{}", sdk.host.exe_suffix));
+            match adb.exists() {
+                true => Ok(adb.display().to_string()),
+                false => Err(format!("none at {}", adb.display())),
+            }
+        }
+        Tool::Jdk => {
+            let host = HOSTS
+                .iter()
+                .find(|h| h.os == std::env::consts::OS)
+                .ok_or_else(|| format!("no Android builds on {}", std::env::consts::OS))?;
+            let out = Command::new(jdk_tool(host, "java"))
+                .arg("-version")
+                .output()
+                .map_err(|e| format!("java not found ({e})"))?;
+            // `openjdk version "17.0.9" …` on stderr; Java 8 reads `1.8.0_…`.
+            let text = String::from_utf8_lossy(&out.stderr).into_owned();
+            let version = text.split('"').nth(1).unwrap_or_default();
+            let major = version
+                .split('.')
+                .next()
+                .and_then(|n| n.parse::<u32>().ok());
+            match major {
+                Some(major) if major >= 17 => Ok(format!("java {version}")),
+                _ => Err(format!("java {version:?}")),
+            }
+        }
+    }
+}
+
 /// The Android SDK, NDK and host layout every Android command needs.
 struct Sdk {
     host: &'static Host,

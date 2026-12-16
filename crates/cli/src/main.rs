@@ -6,6 +6,7 @@ mod apple_library;
 mod cargo;
 mod config;
 mod desktop;
+mod doctor;
 mod error;
 mod home_screen_widgets;
 mod icon;
@@ -137,11 +138,12 @@ const COMMANDS: [Command; 6] = [
 ];
 
 /// Usage lines that are no single command.
-const USAGE_NOTES: [&str; 8] = [
+const USAGE_NOTES: [&str; 10] = [
     "  cargo parallax publish play|app-store|microsoft-store [--file <package>] [--track <name>] [--public] [--dry-run] …   (the stores' test tracks, docs/publishing.md)",
     "  cargo parallax package windows|linux|macos [--format nsis|wix|msix|deb|appimage|pacman|dmg]…   (the installers, docs/cli.md)",
     "  cargo parallax run|build [--release]   (no target: this machine's desktop)",
     "  cargo parallax run <target> … -- <app args>   (the app's own arguments)",
+    "  cargo parallax doctor   (every tool the targets need, how each is found and the command that fixes it, docs/cli-doctor.md)",
     "  cargo parallax new <name>            (an app crate in ./<name>, docs/new-app.md)",
     "  cargo parallax new --plugin <name>   (a plugin crate in ./<name>, docs/plugins.md)",
     "  cargo parallax inlays [--check]   (a plugin's inlay kinds, generated from inlays/*.toml, docs/cli-inlays.md)",
@@ -203,10 +205,50 @@ fn main() -> anyhow::Result<()> {
         }
         return Ok(());
     }
+    if args_after_parallax(&args).first().map(String::as_str) == Some("doctor") {
+        return Ok(doctor_command(&app_dir)?);
+    }
     let (command, verb, flags, app_args) = parse(&args, std::env::consts::OS)?;
     let config = read_config(&app_dir)?;
+    // The target's tools, before any long build (doctor.rs's table).
+    doctor::require(
+        command.name,
+        std::env::consts::OS,
+        &doctor::Needs {
+            triples: match command.name {
+                "android" => config
+                    .android
+                    .abis
+                    .iter()
+                    .map(|abi| abi.rust_target.to_string())
+                    .collect(),
+                "web" => vec!["wasm32-unknown-unknown".to_string()],
+                _ => Vec::new(),
+            },
+            bindgen: None,
+        },
+    )?;
     (command.handler)(verb, &app_dir, &config, flags, app_args)?;
     Ok(())
+}
+
+/// `args` without cargo's leading `parallax`.
+fn args_after_parallax(args: &[String]) -> &[String] {
+    match args.first().map(String::as_str) {
+        Some("parallax") => &args[1..],
+        _ => args,
+    }
+}
+
+/// `doctor`: every tool's row. In an app directory the wasm-bindgen row asks for the version its lock file names.
+fn doctor_command(app_dir: &Path) -> Result<(), CliError> {
+    doctor::doctor(
+        std::env::consts::OS,
+        &doctor::Needs {
+            triples: doctor::all_triples(),
+            bindgen: web::locked_bindgen_version(app_dir),
+        },
+    )
 }
 
 /// The app directory's `parallax.toml`, parsed and checked.

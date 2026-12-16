@@ -10,6 +10,7 @@ use std::process::Command;
 use crate::Verb;
 use crate::cargo::{App, Metadata, Profile, step};
 use crate::config::{Config, Icon, Rgb, Web};
+use crate::doctor;
 use crate::error::CliError;
 use crate::icon::{ICON_KEY, Layers};
 use crate::splash::Splash;
@@ -187,15 +188,16 @@ fn parse_args(verb: Verb, args: &[String]) -> Result<WebArgs, CliError> {
 fn build_dist(app_dir: &Path, config: &Config, profile: Profile) -> Result<PathBuf, CliError> {
     let app = App::find(app_dir)?;
     let lib = app.package.cdylib()?;
-    // Fail on a missing or mismatched wasm-bindgen before the long build.
+    // Fail on a missing or mismatched wasm-bindgen before the long build (doctor.rs's table).
     let want = bindgen_version(&app.metadata, &app.package.name)?;
-    let have = match Command::new("wasm-bindgen").arg("--version").output() {
-        Ok(out) => cli_version(&String::from_utf8_lossy(&out.stdout)),
-        Err(_) => None,
-    };
-    if have.as_deref() != Some(want.as_str()) {
-        return Err(CliError::WasmBindgen { have, want });
-    }
+    doctor::require(
+        "web",
+        std::env::consts::OS,
+        &doctor::Needs {
+            triples: vec!["wasm32-unknown-unknown".into()],
+            bindgen: Some(want),
+        },
+    )?;
 
     let read = |rel: &Path| template::read(&app_dir.join(rel));
     let index = match &config.web.index {
@@ -332,8 +334,14 @@ fn bindgen_version(metadata: &Metadata, package: &str) -> Result<String, CliErro
     }
 }
 
+/// The wasm-bindgen version the app in `app_dir` locks, when it is an app that has one (for `doctor`).
+pub fn locked_bindgen_version(app_dir: &Path) -> Option<String> {
+    let app = App::find(app_dir).ok()?;
+    bindgen_version(&app.metadata, &app.package.name).ok()
+}
+
 /// `0.2.130` from `wasm-bindgen --version`'s `wasm-bindgen 0.2.130`.
-fn cli_version(stdout: &str) -> Option<String> {
+pub fn cli_version(stdout: &str) -> Option<String> {
     stdout
         .trim()
         .strip_prefix("wasm-bindgen ")
@@ -1227,35 +1235,6 @@ mod tests {
         ];
         for (name, stdout, want) in cases {
             assert_eq!(cli_version(stdout).as_deref(), want, "{name}");
-        }
-    }
-
-    #[test]
-    fn wasm_bindgen_error_names_the_fix() {
-        // (row name, installed version, expected text)
-        let cases = [
-            (
-                "missing",
-                None,
-                "cargo install wasm-bindgen-cli --version 0.2.130",
-            ),
-            (
-                "mismatch",
-                Some("0.2.120"),
-                "cargo install wasm-bindgen-cli --version 0.2.130",
-            ),
-            (
-                "mismatch names the installed one",
-                Some("0.2.120"),
-                "0.2.120",
-            ),
-        ];
-        for (name, have, text) in cases {
-            let error = CliError::WasmBindgen {
-                have: have.map(String::from),
-                want: "0.2.130".into(),
-            };
-            assert!(error.to_string().contains(text), "{name}: {error}");
         }
     }
 }

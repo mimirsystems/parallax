@@ -19,6 +19,7 @@ them as the usage text; change both together.
 | `run\|build linux\|windows [--release]` | `cargo run` / `cargo build` of the app crate | [cli-desktop.md](cli-desktop.md) |
 | `run\|build [--release]` | No target: this machine's desktop | [cli-desktop.md](cli-desktop.md) |
 | `package windows\|linux\|macos [--format <name>]…`, `publish play\|app-store\|microsoft-store [--file <package>] [--track <name>] [--public] [--dry-run]` | Installers from the release build (NSIS, MSI, deb, AppImage, pacman through cargo-packager 0.11, and MSIX; the Mac's dmg is `build macos`'s own); a built `.aab`, `.ipa` or `.msix` checked and sent to the store's test track, `--public` for a production one | [publishing.md](publishing.md) |
+| `doctor` | Every tool the targets need as one table: how it is found, the version wanted, the command that fixes it; `run` and `build` check the same rows | [cli-doctor.md](cli-doctor.md) |
 | `new <name>`, `new --plugin <name>` | An app crate in `./<name>` (the five files of new-app.md); a plugin crate: lib on the facade, Java and Swift, example app, CI | [new-app.md](new-app.md), [plugins.md](plugins.md) |
 | `inlays [--check]` | In a plugin crate: the Rust, Swift and Kotlin of its inlay kinds, from `inlays/*.toml`; `--check` fails when they are stale | [cli-inlays.md](cli-inlays.md) |
 | `shot\|record [--release] [--out …] [--crop x,y,w,h] [--weston <dir>] …` | Linux: the app in a private headless Weston, a PNG (`shot`) or frames, mp4, webm or gif (`record`) taken from outside; the app needs no code | [cli-shot.md](cli-shot.md) |

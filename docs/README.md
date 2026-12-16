@@ -227,6 +227,7 @@ How the code works:
 | [releasing.md](releasing.md) | Cutting a release: patch or line, version bump, CHANGELOG and migration guide, fork crates first, crate publish order, tag and branch, the fresh-install check |
 | [ci-local.md](ci-local.md) | Running CI's checks locally: the commands, the Android NDK setup, desktop touch runs |
 | [cli.md](cli.md) | cargo-parallax: every command, links to each target's doc |
+| [cli-doctor.md](cli-doctor.md) | `cargo parallax doctor`: the table of tools (Rust targets, Android SDK, NDK, JDK, Xcode, Metal, wasm-bindgen, wasm-opt, Linux packages) that `run` and `build` check too |
 | [cli-source.md](cli-source.md) | cargo-parallax's source: one `Verb` enum and `COMMANDS` table, shared cargo, template, icon and version modules |
 | [cli-toml.md](cli-toml.md) | `parallax.toml`: the `[app]` keys, `[[widgets]]`, `[[controls]]`, assets, links to each target's table |
 | [cli-android.md](cli-android.md) | `run android` / `build android`: the `[android]` keys, what run android does step by step, the generated Gradle project, SDK/NDK/JDK requirements |

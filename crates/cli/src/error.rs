@@ -335,11 +335,10 @@ pub enum CliError {
     ToolOutput { tool: &'static str, reason: String },
     #[error("parallax.toml: {key} {value:?} is not a CSS hex colour (#rgb or #rrggbb)")]
     BadColour { key: &'static str, value: String },
-    #[error(
-        "{} wasm-bindgen {want} (the wasm-bindgen crate in Cargo.lock). Install that version: cargo install wasm-bindgen-cli --version {want}",
-        match have { Some(have) => format!("wasm-bindgen on PATH is {have}, not"), None => "wasm-bindgen is not on PATH; the app needs".into() }
-    )]
-    WasmBindgen { have: Option<String>, want: String },
+    #[error("tools missing (cargo parallax doctor lists them all):\n  {}", .0.join("\n  "))]
+    ToolsMissing(Vec<String>),
+    #[error("{0} tool(s) need fixing; the table above has the command for each")]
+    DoctorFailed(usize),
     #[error(
         "package {0} does not depend on wasm-bindgen. Add to its Cargo.toml: [target.'cfg(target_family = \"wasm\")'.dependencies] wasm-bindgen = \"0.2\", and a #[wasm_bindgen(start)] function"
     )]

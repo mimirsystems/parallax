@@ -9,6 +9,10 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `cargo parallax doctor`: one table of the tools the targets need (Rust targets, Android SDK, NDK, JDK, Xcode, simulators,
+  Metal Toolchain, wasm-bindgen at the locked version, wasm-opt, Linux packages), each with how it is found, the version
+  wanted and the fixing command; `run` and `build` check the same rows first and list every problem
+  ([cli-doctor.md](docs/cli-doctor.md)).
 - `cargo parallax new <name>`: an app crate (Cargo.toml, parallax.toml, rust-toolchain.toml, `src/lib.rs`, `src/main.rs`) from
   templates, on the facade alone ([new-app.md](docs/new-app.md)); `new --plugin` is unchanged.
 - `parallax-home-screen-widgets`: home-screen widgets on iPhone and Android, declared as `[[widgets]]` in
@@ -148,6 +152,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- `cargo parallax run web` and `build web`: the wasm-bindgen check is `doctor`'s row (the same fix text, all unmet tools
+  listed); `CliError::WasmBindgen` is `ToolsMissing`.
 - `parallax-inlay`: the measured-size cache keys on `Language::generation` (a number `Language` bumps on every change)
   instead of a copy of the language tag, so a cache lookup no longer allocates; `parallax-widgets` adds
   `Language::generation`.

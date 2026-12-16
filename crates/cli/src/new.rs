@@ -203,10 +203,27 @@ pub enum Kind {
 
 /// Per kind: the flag that picks it, its files, and whether `parallax*` names are refused (they are the project's own
 /// crates: a plugin's name is public, an app's is the owner's).
-const KINDS: [(Kind, Option<&str>, &[(&str, &str)], bool); 2] = [
-    (Kind::App, None, &APP_FILES, false),
-    (Kind::Plugin, Some("--plugin"), &FILES, true),
+const KINDS: [KindRow; 2] = [
+    KindRow {
+        kind: Kind::App,
+        flag: None,
+        files: &APP_FILES,
+        refuse_own_prefix: false,
+    },
+    KindRow {
+        kind: Kind::Plugin,
+        flag: Some("--plugin"),
+        files: &FILES,
+        refuse_own_prefix: true,
+    },
 ];
+
+struct KindRow {
+    kind: Kind,
+    flag: Option<&'static str>,
+    files: &'static [(&'static str, &'static str)],
+    refuse_own_prefix: bool,
+}
 
 /// `new [--plugin] <name>` (cargo passes a leading `parallax`); `None` when the arguments are no `new` command.
 pub fn parse(args: &[String]) -> Option<Result<(Kind, &str), CliError>> {
@@ -218,9 +235,9 @@ pub fn parse(args: &[String]) -> Option<Result<(Kind, &str), CliError>> {
         [new, rest @ ..] if new == "new" => Some(
             KINDS
                 .iter()
-                .find_map(|(kind, flag, _, _)| match (flag, rest) {
-                    (Some(flag), [given, name]) if given == flag => Some((*kind, name.as_str())),
-                    (None, [name]) if !name.starts_with('-') => Some((*kind, name.as_str())),
+                .find_map(|row| match (row.flag, rest) {
+                    (Some(flag), [given, name]) if given == flag => Some((row.kind, name.as_str())),
+                    (None, [name]) if !name.starts_with('-') => Some((row.kind, name.as_str())),
                     _ => None,
                 })
                 .ok_or_else(|| CliError::Usage("new takes <name>, or --plugin <name>".into())),
@@ -276,12 +293,13 @@ fn vars(name: &str, refuse_own_prefix: bool) -> Result<Vec<(&'static str, String
 
 /// The crate's files of `kind`: (path, text).
 fn files(kind: Kind, name: &str) -> Result<Vec<(String, String)>, CliError> {
-    let (_, _, table, refuse_own_prefix) = KINDS
+    let row = KINDS
         .iter()
-        .find(|row| row.0 == kind)
+        .find(|row| row.kind == kind)
         .ok_or_else(|| CliError::Usage("no such kind".into()))?;
-    let vars = vars(name, *refuse_own_prefix)?;
-    Ok(table
+    let vars = vars(name, row.refuse_own_prefix)?;
+    Ok(row
+        .files
         .iter()
         .map(|(path, text)| (render(path, &vars), render(text, &vars)))
         .collect())
