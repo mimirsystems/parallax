@@ -21,9 +21,10 @@ use unsupported as target;
 
 pub use error::Error;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::marker::PhantomData;
+use std::rc::Rc;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
@@ -47,8 +48,10 @@ static EVENTS: LazyLock<Events> = LazyLock::new(|| {
 });
 
 thread_local! {
-    /// Main thread only: what each shortcut does.
-    static CALLBACKS: RefCell<HashMap<String, Callback>> = RefCell::new(HashMap::new());
+    /// Main thread only: what each shortcut does, with the flag its `GlobalShortcut`
+    /// clears on drop. The pump takes the callback out to run it; a shortcut dropped
+    /// inside its own callback must not be put back afterwards.
+    static CALLBACKS: RefCell<HashMap<String, (Rc<Cell<bool>>, Callback)>> = RefCell::new(HashMap::new());
     /// The pump, for the rest of the run once the first shortcut is made.
     // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
     #[allow(clippy::missing_const_for_thread_local)]
@@ -81,27 +84,44 @@ fn ensure_pump(cx: &mut App) {
             while let Some(id) = receiver.next().await {
                 // The callback is taken out while it runs, so it may make or drop shortcuts itself.
                 let taken = CALLBACKS.with(|callbacks| callbacks.borrow_mut().remove(&id));
-                if let Some(mut callback) = taken {
+                if let Some((alive, mut callback)) = taken {
                     cx.update(|cx| callback(cx));
-                    CALLBACKS.with(|callbacks| {
-                        callbacks.borrow_mut().entry(id).or_insert(callback);
-                    });
+                    if alive.get() {
+                        CALLBACKS.with(|callbacks| {
+                            callbacks
+                                .borrow_mut()
+                                .entry(id)
+                                .or_insert((alive, callback));
+                        });
+                    }
                 }
             }
         }));
     });
 }
 
-/// A shortcut that works while it lives. Dropping it lets the shortcut go. It stays on the main thread.
+/// A shortcut that works while it lives. Dropping it lets the shortcut go. It stays on the main thread:
+/// `PhantomData<Rc<()>>` makes it `!Send` (`*const ()` would not), so it cannot be dropped on a
+/// background thread where its thread-locals belong to nobody.
 pub struct GlobalShortcut {
     id: String,
     _handle: target::Handle,
-    main_thread: PhantomData<*const ()>,
+    alive: Rc<Cell<bool>>,
+    main_thread: PhantomData<Rc<()>>,
 }
 
 impl Drop for GlobalShortcut {
     fn drop(&mut self) {
-        CALLBACKS.with(|callbacks| callbacks.borrow_mut().remove(&self.id));
+        self.alive.set(false);
+        CALLBACKS.with(|callbacks| {
+            let mut callbacks = callbacks.borrow_mut();
+            if callbacks
+                .get(&self.id)
+                .is_some_and(|(alive, _)| Rc::ptr_eq(alive, &self.alive))
+            {
+                callbacks.remove(&self.id);
+            }
+        });
     }
 }
 
@@ -121,15 +141,21 @@ pub fn register_global_shortcut(
     cx.spawn(async move |cx| {
         let (id, handle) = registered.await?;
         let callback = on_pressed.take();
+        let alive = Rc::new(Cell::new(true));
         cx.update(|cx| {
             ensure_pump(cx);
             if let Some(callback) = callback {
-                CALLBACKS.with(|callbacks| callbacks.borrow_mut().insert(id.clone(), callback));
+                CALLBACKS.with(|callbacks| {
+                    callbacks
+                        .borrow_mut()
+                        .insert(id.clone(), (alive.clone(), callback));
+                });
             }
         });
         Ok(GlobalShortcut {
             id,
             _handle: handle,
+            alive,
             main_thread: PhantomData,
         })
     })
