@@ -186,25 +186,46 @@ mod shell {
     /// A popup's first command id: 0 is a dismissal (and every separator and disabled row).
     const POPUP_FIRST: usize = 1;
 
+    /// A menu this code still owns: destroyed (its appended submenus with it) when dropped, unless `release`d to
+    /// its new owner (a parent menu, a window, or the caller).
+    struct OwnedMenu(HMENU);
+
+    impl OwnedMenu {
+        /// Hands the menu on; nothing destroys it here any more.
+        fn release(self) -> HMENU {
+            let menu = self.0;
+            std::mem::forget(self);
+            menu
+        }
+    }
+
+    impl Drop for OwnedMenu {
+        fn drop(&mut self) {
+            // SAFETY: a menu this thread created and nobody else owns (`release` forgets the guard otherwise).
+            let _ = unsafe { DestroyMenu(self.0) };
+        }
+    }
+
     /// GPUI Kit's `build_menu` and muda's `attach_item`: `rows` as a menu; a choice's command id is `first` + its
-    /// command (0 without one: it cannot be chosen).
+    /// command (0 without one: it cannot be chosen). On an error every menu it made is destroyed.
     ///
     /// # Safety
     /// Win32 menu calls; the caller destroys the returned menu or gives it to a window (its submenus go with it).
     unsafe fn build_menu(rows: &[Row], kind: MenuKind, first: usize) -> Result<HMENU, Error> {
         // SAFETY: as the function's.
-        let menu = match kind {
+        let created = match kind {
             MenuKind::Bar => unsafe { CreateMenu() },
             MenuKind::Popup => unsafe { CreatePopupMenu() },
         }
         .map_err(os)?;
+        let menu = OwnedMenu(created);
         for row in rows {
             let grayed = |enabled: bool| match enabled {
                 true => MENU_ITEM_FLAGS(0),
                 false => MF_GRAYED,
             };
-            let (flags, id, label) = match row {
-                Row::Separator => (MF_SEPARATOR, 0, String::new()),
+            let (flags, id, label, submenu) = match row {
+                Row::Separator => (MF_SEPARATOR, 0, String::new(), None),
                 Row::Choice {
                     title,
                     enabled,
@@ -216,27 +237,37 @@ mod shell {
                         false => MENU_ITEM_FLAGS(0),
                     };
                     let id = command.map_or(0, |command| first + command);
-                    (MF_STRING | grayed(*enabled) | check, id, menu_label(title))
+                    (
+                        MF_STRING | grayed(*enabled) | check,
+                        id,
+                        menu_label(title),
+                        None,
+                    )
                 }
                 Row::Submenu {
                     title,
                     enabled,
                     rows,
                 } => {
-                    // SAFETY: as the function's; the submenu is owned by `menu` once appended.
-                    let submenu = unsafe { build_menu(rows, MenuKind::Popup, first) }?;
+                    // SAFETY: as the function's; the submenu is ours until appended, then `menu`'s.
+                    let submenu = OwnedMenu(unsafe { build_menu(rows, MenuKind::Popup, first) }?);
                     (
                         MF_POPUP | grayed(*enabled),
-                        submenu.0 as usize,
+                        submenu.0.0 as usize,
                         menu_label(title),
+                        Some(submenu),
                     )
                 }
             };
             let label = wide(&label);
             // SAFETY: `label` outlives the call, which copies it.
-            unsafe { AppendMenuW(menu, flags, id, PCWSTR(label.as_ptr())) }.map_err(os)?;
+            unsafe { AppendMenuW(menu.0, flags, id, PCWSTR(label.as_ptr())) }.map_err(os)?;
+            // Appended: `menu` owns the submenu now and destroys it with itself.
+            if let Some(submenu) = submenu {
+                submenu.release();
+            }
         }
-        Ok(menu)
+        Ok(menu.release())
     }
 
     /// GPUI Kit's `show`: `rows` as a menu at `at` (window coordinates). `TrackPopupMenuEx` runs a modal loop, so it
