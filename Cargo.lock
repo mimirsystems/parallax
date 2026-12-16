@@ -6994,6 +6994,7 @@ version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
+ "log",
  "parallax",
  "thiserror 2.0.21",
  "tray-icon",

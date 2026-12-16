@@ -23,4 +23,5 @@ thiserror.workspace = true
 [target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
 futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+log = "0.4"
 tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }

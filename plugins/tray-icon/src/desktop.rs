@@ -241,11 +241,12 @@ impl Tray {
         self.icon.set_tooltip(tooltip).map_err(failed)
     }
 
-    /// Changes the menu. If the OS refuses a row the menu is left as it was (never deleted),
-    /// and the refusal is the error returned (the live menu's actions stay as they were).
-    pub fn set_menu(&self, items: &[TrayMenuItem]) -> Result<(), Error> {
-        let menu = menu(items, &self.actions)?;
-        self.icon.set_menu(Some(Box::new(menu) as _));
-        Ok(())
+    /// Changes the menu. If the OS refuses a row the menu is left as it was (never deleted) and the refusal is
+    /// logged; the live menu's actions stay as they were. (Returning it is 0.11's change: it would break 0.10.)
+    pub fn set_menu(&self, items: &[TrayMenuItem]) {
+        match menu(items, &self.actions) {
+            Ok(menu) => self.icon.set_menu(Some(Box::new(menu) as _)),
+            Err(error) => log::error!("tray-icon: the OS refused the new menu: {error}"),
+        }
     }
 }

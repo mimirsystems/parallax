@@ -15,11 +15,6 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   native name, then its words) is written and read back.
 - `parallax-system`: `MINUTE_INTERVALS`, the minute intervals `pick_date` accepts.
 
-### Changed
-
-- `parallax-tray-icon`: `Tray::set_menu` returns `Result<(), Error>` and reports a menu the OS refused (it returned `()`
-  and failed silently).
-
 ### Fixed
 
 - `parallax-live-activities` on Android: a new activity's id starts past every activity still on screen, read at each
@@ -115,7 +110,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-push-sender`: an expired APNs provider token is read from the reply's reason and the push is sent again
   once, as FCM already did; a stale 401 clears only its own token, not a fresher one a concurrent send stored.
 - `parallax-tray-icon`: events of a dropped tray never reach the next one (their menu ids matched the new tray's
-  actions).
+  actions); `Tray::set_menu` logs a menu the OS refused, where it dropped it silently.
 - `parallax-global-keyboard-shortcuts`: a shortcut dropped inside its own press handler stays dropped, where the pump
   put it back.
 - `parallax-data-table`: End and Home select no cell that does not exist (a table with no columns or rows fired
