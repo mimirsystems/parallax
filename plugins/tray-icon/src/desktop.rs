@@ -197,7 +197,8 @@ impl Tray {
         }
         let icon = builder.build().map_err(failed)?;
         *SHOWN.lock().unwrap_or_else(PoisonError::into_inner) = true;
-        let generation = GENERATION.fetch_add(1, Ordering::Relaxed);
+        // fetch_add answers the old value; this tray owns the new one, which the OS callbacks stamp.
+        let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
         let pump_actions = actions.clone();
         let pump = cx.spawn(async move |cx| {
             let mut receiver = EVENTS.receive.lock().await;
