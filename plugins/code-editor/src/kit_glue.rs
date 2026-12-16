@@ -230,7 +230,7 @@ impl GlobalState {
     pub fn is_touch_press(cx: &App) -> bool {
         cx.try_global::<Self>()
             .and_then(|state| state.last_touch)
-            .is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(1))
+            .is_some_and(|at| at.elapsed() < cx.theme().motion.touch_press_memory)
     }
 
     pub fn is_in_deferred_context(_: &App) -> bool {

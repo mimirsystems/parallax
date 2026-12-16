@@ -162,6 +162,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- `Theme::diff` and `Theme::rich_text` derive from the theme's text ramp and control sizes (`DiffTokens::derive`,
+  `RichTextTokens::derive`) instead of fixed constants; the diff viewer's and editor's icon sizes are the control sizes'
+  icons, and a touch press is remembered for `MotionTokens::touch_press_memory` (twice GPUI's multi-tap interval).
 - `parallax-widgets`: `Theme::diff` (`DiffTokens`) and `Theme::rich_text` (`RichTextTokens`) hold the diff viewer's row,
   gutter and scroll numbers, the stream fade's timings and the description list's sizes.
 - `parallax-inlay`: the measured-size cache keys on `Language::generation` (a number `Language` bumps on every change)

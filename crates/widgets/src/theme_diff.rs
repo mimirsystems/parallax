@@ -4,6 +4,10 @@
 
 use gpui::Pixels;
 
+use crate::ControlSize;
+use crate::theme_text::TextTokens;
+use crate::theme_tokens::SizeTokens;
+
 /// Sizes of the diff viewer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
@@ -32,19 +36,28 @@ pub struct DiffTokens {
     pub split_ratio: [f32; 2],
 }
 
+/// The window's rem, in px: the root font size the `_rem` fields are lengths of.
+const REM: f32 = 16.;
+
 impl DiffTokens {
-    /// The neutral diff viewer.
-    pub const NEUTRAL: Self = DiffTokens {
-        row_height_em: 1.6,
-        digit_width_em: 0.7,
-        gutter_padding_rem: 1.,
-        content_margin_rem: 2.,
-        marker_gap_rem: 0.5,
-        status_strip: gpui::px(3.),
-        click_slop: gpui::px(3.),
-        line_step_rem: 1.5,
-        column_step_rem: 3.,
-        page_step: 0.9,
-        split_ratio: [0.1, 0.9],
-    };
+    /// The diff viewer of `text` and `size`: a row is the mono role's line, the gutter and the marker gap are the medium
+    /// control's padding and gap, the strip and the click slop are borders, and a key scrolls a row or two.
+    pub fn derive(text: &TextTokens, size: &SizeTokens) -> Self {
+        let control = size.control(ControlSize::Medium);
+        let row_rem = text.mono.size / gpui::px(REM) * text.mono.line_height;
+        DiffTokens {
+            row_height_em: text.mono.line_height,
+            // A monospaced face's advance is about 0.6 em; the digit column leaves a tenth over for the gutter's rule.
+            digit_width_em: 0.7,
+            gutter_padding_rem: control.padding_x / gpui::px(REM),
+            content_margin_rem: control.padding_x / gpui::px(REM) * 2.,
+            marker_gap_rem: control.gap / gpui::px(REM),
+            status_strip: size.border_width * 3.,
+            click_slop: size.border_width * 3.,
+            line_step_rem: row_rem,
+            column_step_rem: row_rem * 2.,
+            page_step: 0.9,
+            split_ratio: [0.1, 0.9],
+        }
+    }
 }

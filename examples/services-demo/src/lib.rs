@@ -147,7 +147,11 @@ impl Services {
 }
 
 /// One button on the demo's screen: its id, its label and what it runs.
-type DemoButton = (&'static str, &'static str, fn(&mut Services, &mut Context<Services>));
+type DemoButton = (
+    &'static str,
+    &'static str,
+    fn(&mut Services, &mut Context<Services>),
+);
 
 impl Render for Services {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
