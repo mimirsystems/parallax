@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-notifications`: show, schedule, buttons that run an `AppAction`, reply, cancel and the badge count: GPUI's own notifications on Windows, Linux and the Mac, `UNUserNotificationCenter` on iPhone, Android's notification manager
+  ([services-phone.md](docs/services-phone.md)). A tapped Android notification or icon action opens the app through a `parallax-notification:` or `parallax-icon-action:` link, which the facade makes an `AppOpened` ([app-opened.md](docs/app-opened.md)).
 - `parallax-permissions`: the one answer to "may the app" (`PermissionAnswer`) every service crate gives, and `open_settings`
   ([services-phone.md](docs/services-phone.md)).
 - `parallax-live-activities`: Live Activities on the lock screen and in the Dynamic Island, described in Rust as

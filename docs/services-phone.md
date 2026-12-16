@@ -20,6 +20,23 @@ Android its `Permissions.java` is the helper they ask through, with permission_h
 `Blocked` (the OS does not say; one earlier refusal and no dialog means blocked). Ported from
 permission_handler ([ledger](../third_party/permission-handler/PORTED.md)). Windows, Linux and the web answer `NotAvailable`.
 
+## Notifications
+
+[parallax-notifications](../plugins/notifications/): `Notification::new(id, title)` with `body`, `at`, `every`, `button(AppAction)` and
+`reply(label)`; `show`, `cancel`, `permission`, `ask_permission` (answers `parallax_permissions::PermissionAnswer`), `set_badge` and
+`listen`, which the app calls once at launch (with or without a window) so that a tap, a button or a reply is heard. A tap is an
+`AppOpened` by `OpenedBy::Notification` with the notification's id as `page`; a reply's text is the `payload`; a button also
+dispatches its action (found by `cx.build_action(name)`).
+
+- Windows, Linux and the Mac: GPUI's `show_system_notification` for what is for now. Scheduling on Windows and Linux, and
+  the Mac's buttons on a scheduled one, are not here (`NotAvailable`).
+- iPhone: `UNUserNotificationCenter` ([Notifications.swift](../plugins/notifications/apple/Notifications.swift)): time-interval triggers,
+  categories for buttons, a text-input action for a reply, the badge. Follows GPUI's `system_notifications.rs` and tauri-plugin-notifications.
+- Android: Notification.Builder, channels, an alarm for `at` and `every`, buttons as broadcasts (they run with no window,
+  [run-without-a-window.md](run-without-a-window.md)). A tap opens the Activity with a `parallax-notification:<id>` link
+  ([app-opened.md](app-opened.md)). Scheduled notifications are not restored after a restart. No badge number (`NotAvailable`).
+- The web answers `NotAvailable`. Ledger: [tauri-notifications](../third_party/tauri-notifications/PORTED.md).
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
