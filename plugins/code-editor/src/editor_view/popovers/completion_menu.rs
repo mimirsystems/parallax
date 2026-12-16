@@ -1,14 +1,16 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/popovers/completion_menu.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use std::{ops::Range, rc::Rc};
 
+use crate::TestSupportExt as _;
+use crate::input::CompletionHighlighter;
+use lsp_types::CompletionItem;
 use parallax::gpui::{
     Action, AnyElement, App, AppContext, Context, DismissEvent, Empty, Entity, EventEmitter,
     HighlightStyle, InteractiveElement as _, IntoElement, ParentElement, Pixels, Render,
     RenderOnce, SharedString, Styled, StyledText, Subscription, WeakEntity, Window, deferred, div,
     prelude::FluentBuilder, px, rems,
 };
-use gpui_base::TestSupportExt as _;
-use crate::input::CompletionHighlighter;
-use lsp_types::CompletionItem;
 
 const MAX_MENU_HEIGHT: Pixels = px(240.);
 const POPOVER_GAP: Pixels = px(4.);
@@ -50,11 +52,10 @@ fn retained_highlight_ranges(
 
 use crate::beyond_window::{ExtendBeyondWindow as _, beyond_window_area};
 use crate::{
-    ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions, h_flex,
-    input::{
-        self, EditorState,
-        popovers::{CaretAnchoredPopup, editor_popover, render_markdown},
-    },
+    ActiveTheme, IndexPath, Selectable, ThemeStyled as _, actions,
+    editor_view::popovers::{CaretAnchoredPopup, editor_popover, render_markdown},
+    h_flex,
+    input::{self, EditorState},
     label::Label,
     list::{List, ListDelegate, ListEvent, ListState},
     menu::MenuItemElement,
@@ -136,7 +137,7 @@ impl RenderOnce for CompletionMenuItem {
             (
                 range,
                 HighlightStyle {
-                    color: Some(cx.theme().blue),
+                    color: Some(cx.theme().colors.primary),
                     ..Default::default()
                 },
             )
@@ -151,7 +152,7 @@ impl RenderOnce for CompletionMenuItem {
             .px_2()
             .h(rems(26. / 16.))
             .mb_0p5()
-            .rounded(cx.theme().radius)
+            .rounded(cx.theme().radius.md)
             .when(item.deprecated.unwrap_or(false), |this| this.line_through())
             .child(
                 h_flex()
@@ -162,7 +163,7 @@ impl RenderOnce for CompletionMenuItem {
                     .when_some(item.detail.as_ref(), |this, detail| {
                         this.child(
                             Label::new(detail.clone())
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.theme().colors.muted_foreground)
                                 .when(deprecated, |this| this.line_through())
                                 .italic(),
                         )
@@ -500,9 +501,8 @@ impl Render for CompletionMenu {
                     .into_any_element()
             },
         ))
-        .with_priority(gpui_base::POPUP_PRIORITY)
+        .with_priority(crate::POPUP_PRIORITY)
         .extend_beyond_window(cx)
         .into_any_element()
     }
 }
-

@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/editor.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use std::rc::Rc;
 
 use parallax::gpui::{
@@ -34,7 +36,8 @@ pub struct Editor {
     /// If set, this overrides the built-in context menu.
     context_menu_builder: Option<Rc<dyn Fn(NativeMenu, &mut Window, &mut App) -> NativeMenu>>,
 
-    paste_handler: Option<Rc<dyn Fn(&parallax::gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
+    paste_handler:
+        Option<Rc<dyn Fn(&parallax::gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
 }
 
 impl Editor {
@@ -165,8 +168,8 @@ impl RenderOnce for Editor {
             // follow that size. These come first so that a text style set on
             // this editor refines over them: `.text_sm()` and `.font_family()`
             // keep working.
-            .font_family(cx.theme().mono_font_family.clone())
-            .text_size(cx.theme().mono_font_size)
+            .font_family(cx.theme().text.mono_families[0])
+            .text_size(cx.theme().text.mono.size)
             .line_height(relative(EDITOR_LINE_HEIGHT))
             .with_size(self.size)
             .appearance(self.appearance)
@@ -187,4 +190,3 @@ impl RenderOnce for Editor {
             .refine_style(&self.style)
     }
 }
-

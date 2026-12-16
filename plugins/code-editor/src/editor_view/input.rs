@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/input.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use std::rc::Rc;
 
 use parallax::gpui::prelude::FluentBuilder as _;
@@ -8,20 +10,20 @@ use parallax::gpui::{
 };
 
 use crate::button::{Button, ButtonRounded, ButtonVariants as _};
-use crate::input::clear_button;
+use crate::editor_view::clear_button;
+use crate::input::Editor as BaseEditor;
+use crate::input::InputBase as BaseInput;
+use crate::input::InputContextMenuCapabilities;
 use crate::list::{ListDelegate, ListState};
 use crate::native_menu::NativeMenu;
 use crate::spinner::Spinner;
-use crate::touch_selection::{EditMenuItem, TouchSelectionOverlay};
+use crate::t;
+use crate::touch_overlay::{EditMenuItem, TouchSelectionOverlay};
 use crate::{ActiveTheme, Colorize, v_flex};
 use crate::{IconName, Size};
+use crate::{LayoutDirection, LogicalPadding as _, LogicalStyledExt as _};
 use crate::{RoleOverride, Selectable, StyledExt, h_flex};
 use crate::{Sizable, StyleSized};
-use gpui_base::InputBase as BaseInput;
-use crate::input::Editor as BaseEditor;
-use crate::input::InputContextMenuCapabilities;
-use gpui_base::{LayoutDirection, LogicalStyledExt as _};
-use rust_i18n::t;
 
 use super::state::{TextInputState, sync_focused_input_registry};
 use super::{GutterStyle, InputContentType, InputState, sync_native_content_type};
@@ -159,16 +161,9 @@ pub fn default_context_menu(
     // Offered whenever the text can change, without peeking
     // at the clipboard: the synchronous read is always empty
     // on the web, and an empty clipboard pastes nothing.
-    .menu_with_disabled(
-        t!("Input.Paste"),
-        !editable,
-        Box::new(crate::input::Paste),
-    )
+    .menu_with_disabled(t!("Input.Paste"), !editable, Box::new(crate::input::Paste))
     .separator()
-    .menu(
-        t!("Input.Select All"),
-        Box::new(crate::input::SelectAll),
-    )
+    .menu(t!("Input.Select All"), Box::new(crate::input::SelectAll))
 }
 
 /// Append what can be done about `misspelling` to `menu` and return it: each
@@ -211,11 +206,14 @@ pub fn spelling_context_menu(
 pub(crate) fn input_style(disabled: bool, cx: &App) -> (Hsla, Hsla) {
     if disabled {
         (
-            cx.theme().input.mix_oklab(cx.theme().transparent, 0.8),
-            cx.theme().muted_foreground,
+            cx.theme()
+                .colors
+                .input
+                .mix_oklab(parallax::gpui::transparent_black(), 0.8),
+            cx.theme().colors.muted_foreground,
         )
     } else {
-        (cx.theme().input_background(), cx.theme().foreground)
+        (cx.theme().colors.background, cx.theme().colors.foreground)
     }
 }
 
@@ -254,10 +252,8 @@ pub struct Input {
 
     /// An optional paste handler. If set, it is invoked with the clipboard item
     /// before the default text insertion. Return `true` if handled.
-    paste_handler: Option<Rc<dyn Fn(&parallax::gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
-
-    /// The list offered under the field while typing; see [`Input::list`].
-    list: Option<Rc<dyn super::list_popup::InputList>>,
+    paste_handler:
+        Option<Rc<dyn Fn(&parallax::gpui::ClipboardItem, &mut Window, &mut App) -> bool>>,
 }
 
 impl Sizable for Input {
@@ -367,7 +363,6 @@ impl Input {
             token_renderer: None,
             token_click_listener: None,
             token_hover_listener: None,
-            list: None,
         }
     }
 
@@ -385,29 +380,6 @@ impl Input {
 
     pub(crate) fn is_disabled(&self) -> bool {
         self.disabled
-    }
-
-    /// Offer a [`List`](crate::list::List) under the field while the user
-    /// types, as an HTML `<input list>` does. The input still accepts any
-    /// text: the list only helps type it.
-    ///
-    /// The list searches with the field's text through
-    /// [`ListDelegate::perform_search`], so the delegate decides what matches,
-    /// how long to wait and how rows look. Nothing is highlighted until the
-    /// user presses Down, so Enter on the typed text emits
-    /// [`InputEvent::PressEnter`](super::InputEvent::PressEnter). Write the
-    /// accepted value in [`ListDelegate::confirm`], for example with
-    /// [`InputState::replace_all`]. The popup shows while there are rows or
-    /// [`ListDelegate::loading`] is true, and only while the input has focus.
-    /// A disabled or read-only input offers none.
-    ///
-    /// ```ignore
-    /// let hosts = cx.new(|cx| ListState::new(HostDelegate::new(&input), window, cx));
-    /// Input::new(&input).list(&hosts)
-    /// ```
-    pub fn list<D: ListDelegate>(mut self, list: &Entity<ListState<D>>) -> Self {
-        self.list = Some(Rc::new(list.clone()));
-        self
     }
 
     pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
@@ -677,7 +649,7 @@ fn start_text_align(cx: &App) -> TextAlign {
 }
 
 impl RenderOnce for Input {
-    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         const LINE_HEIGHT: Rems = Rems(1.25);
         // Unless the caller aligns the text, it starts on the start edge.
         let text_align = self
@@ -704,22 +676,22 @@ impl RenderOnce for Input {
         state.ensure_highlighter_factory(crate::highlighter::input_highlighter_factory(), cx);
         state.set_editor_style(
             crate::input::InputEditorStyle {
-                foreground: cx.theme().foreground,
-                muted_foreground: cx.theme().muted_foreground,
-                background: cx.theme().editor_background(),
-                border: cx.theme().border,
-                selection: cx.theme().selection,
-                caret: cx.theme().caret,
+                foreground: cx.theme().colors.foreground,
+                muted_foreground: cx.theme().colors.muted_foreground,
+                background: cx.theme().colors.background,
+                border: cx.theme().colors.border,
+                selection: cx.theme().colors.selection,
+                caret: cx.theme().colors.foreground,
                 diagnostics: crate::input::DiagnosticColors {
-                    error: cx.theme().highlight_theme.style.status.error(cx),
-                    warning: cx.theme().highlight_theme.style.status.warning(cx),
-                    info: cx.theme().highlight_theme.style.status.info(cx),
-                    hint: cx.theme().highlight_theme.style.status.hint(cx),
+                    error: cx.theme().feedback.status.danger.fill,
+                    warning: cx.theme().feedback.status.warning.fill,
+                    info: cx.theme().feedback.status.info.fill,
+                    hint: cx.theme().feedback.status.neutral.fill,
                 },
-                highlight_styles: cx.theme().highlight_theme.clone(),
-                editor_invisible: cx.theme().highlight_theme.style.editor_invisible,
-                editor_active_line: cx.theme().highlight_theme.style.editor_active_line,
-                editor_gutter_background: cx.theme().highlight_theme.style.editor_gutter_background,
+                highlight_styles: crate::highlight_theme(cx),
+                editor_invisible: Some(cx.theme().code.invisible),
+                editor_active_line: Some(cx.theme().code.active_line),
+                editor_gutter_background: Some(cx.theme().code.gutter_background),
                 fold_icon_renderer: Some(Rc::new(|ix, is_folded| {
                     Button::new(("fold-icon", ix))
                         .ghost()
@@ -741,19 +713,19 @@ impl RenderOnce for Input {
         state.set_editor_paddings(
             if presentation.is_multi_line() {
                 let gutter_padding = if presentation.is_code_editor() {
-                    self.size.input_px().min(px(6.))
+                    self.size.input_px(cx).min(px(6.))
                 } else {
-                    self.size.input_px()
+                    self.size.input_px(cx)
                 };
                 let (left, right) = if presentation.gutter_side().is_left() {
-                    (gutter_padding, self.size.input_px())
+                    (gutter_padding, self.size.input_px(cx))
                 } else {
-                    (self.size.input_px(), gutter_padding)
+                    (self.size.input_px(cx), gutter_padding)
                 };
                 Edges {
-                    top: self.size.input_py(),
+                    top: self.size.input_py(cx),
                     right,
-                    bottom: self.size.input_py(),
+                    bottom: self.size.input_py(cx),
                     left,
                 }
             } else {
@@ -795,24 +767,12 @@ impl RenderOnce for Input {
         let presentation = state.presentation(cx);
         let content_type = self.content_type;
         let disabled = self.disabled;
-        // A list belongs to a single-line input, like an HTML `<input list>`.
-        let list_popup = match (&state, self.list.take()) {
-            (TextInputState::Input(input), Some(list)) => Some(super::list_popup::ListPopup::new(
-                input,
-                list,
-                !self.disabled && !self.readonly,
-                self.size,
-                window,
-                cx,
-            )),
-            _ => None,
-        };
         let is_multi_line = presentation.is_multi_line();
         // Without a content type, a masked input is a password field to screen
         // readers, so they announce it as one.
         // An input with a list is a combo box, which tells whether its popup
         // is open, as an HTML `<input list>` is.
-        let list_expanded = list_popup.as_ref().map(|popup| popup.is_visible());
+        let list_expanded: Option<bool> = None;
         let accessibility_role = match (list_expanded, self.role) {
             (Some(_), RoleOverride::Implicit) => Some(Role::ComboBox),
             _ => accessibility_role(
@@ -846,7 +806,7 @@ impl RenderOnce for Input {
 
         let (bg, _) = input_style(presentation.is_disabled(), cx);
         let bg = if presentation.is_code_editor() {
-            cx.theme().editor_background()
+            cx.theme().colors.background
         } else {
             bg
         };
@@ -926,7 +886,7 @@ impl RenderOnce for Input {
                 styles.focused(|style| {
                     style.when(
                         self.appearance && self.bordered && self.focus_bordered,
-                        |style| style.border_1().border_color(cx.theme().ring),
+                        |style| style.border_1().border_color(cx.theme().colors.ring),
                     )
                 })
             })
@@ -934,9 +894,9 @@ impl RenderOnce for Input {
             .size_full()
             .line_height(LINE_HEIGHT)
             .when(!is_multi_line, |this| {
-                this.input_px(self.size).input_py(self.size)
+                this.input_px(self.size, cx).input_py(self.size, cx)
             })
-            .input_h(self.size)
+            .input_h(self.size, cx)
             .input_text_size(self.size)
             .items_center()
             .when(presentation.is_multi_line(), |this| {
@@ -945,16 +905,16 @@ impl RenderOnce for Input {
             })
             .when(self.appearance, |this| {
                 this.bg(bg)
-                    .rounded(cx.theme().radius)
+                    .rounded(cx.theme().radius.md)
                     .when(self.bordered, |this| {
-                        this.border_1().border_color(cx.theme().input)
+                        this.border_1().border_color(cx.theme().colors.input)
                     })
             })
             .items_center()
             .gap(gap_x)
             // The text element paints in the color it inherits, and a host
             // other than `Root` may hand down none.
-            .text_color(cx.theme().foreground)
+            .text_color(cx.theme().colors.foreground)
             .refine_style(&self.style)
             .when(
                 focused && self.appearance && self.bordered && self.focus_bordered,
@@ -977,7 +937,7 @@ impl RenderOnce for Input {
                 this.child(state.clone().into_any_element())
             })
             .when(has_suffix, |this| {
-                this.pe(self.size.input_px(), cx).child(
+                this.pe(self.size.input_px(cx), cx).child(
                     h_flex()
                         .flex_row_dir(cx)
                         .id("suffix")
@@ -986,7 +946,7 @@ impl RenderOnce for Input {
                         .cursor_default()
                         .when(presentation.is_disabled(), |this| this.opacity(0.5))
                         .when(presentation.is_loading(), |this| {
-                            this.child(Spinner::new().color(cx.theme().muted_foreground))
+                            this.child(Spinner::new().color(cx.theme().colors.muted_foreground))
                         })
                         .when(self.mask_toggle, |this| {
                             this.child(Self::render_toggle_mask_button(&state, cx))
@@ -1005,7 +965,6 @@ impl RenderOnce for Input {
             })
             .relative()
             .children(overlays.floating)
-            .when_some(list_popup, |this, popup| popup.attach(this, cx))
             .when_some(paste_handler, |this, handler| {
                 this.capture_action(move |_: &crate::input::Paste, window, cx| {
                     if let Some(clipboard) = cx.read_from_clipboard() {
@@ -1033,4 +992,3 @@ impl RenderOnce for Input {
             .render(window, cx)
     }
 }
-

@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/popovers/hover_popover.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use std::{ops::Range, rc::Rc};
 
 use parallax::gpui::{
@@ -6,13 +8,12 @@ use parallax::gpui::{
     Point, Render, Style, StyleRefinement, Styled, Window, deferred, div, point, px,
 };
 
-use gpui_base::TestSupportExt as _;
+use crate::TestSupportExt as _;
 
 use crate::beyond_window::{ExtendBeyondWindow as _, beyond_window_area};
 use crate::{
-    ActiveTheme as _, StyledExt, ThemeStyled as _,
-    input::{EditorState, popovers::render_markdown},
-    scroll::ScrollableElement as _,
+    ActiveTheme as _, StyledExt, ThemeStyled as _, editor_view::popovers::render_markdown,
+    input::EditorState, scroll::ScrollableElement as _,
 };
 
 pub struct HoverPopover {
@@ -40,7 +41,11 @@ impl HoverPopover {
 }
 
 impl Render for HoverPopover {
-    fn render(&mut self, _: &mut Window, _: &mut parallax::gpui::Context<Self>) -> impl IntoElement {
+    fn render(
+        &mut self,
+        _: &mut Window,
+        _: &mut parallax::gpui::Context<Self>,
+    ) -> impl IntoElement {
         let contents = match self.hover.contents.clone() {
             lsp_types::HoverContents::Scalar(scalar) => match scalar {
                 lsp_types::MarkedString::String(s) => s,
@@ -139,7 +144,7 @@ impl Element for Popover {
             content_builder: self.content_builder.clone(),
             content: None,
         })
-        .with_priority(gpui_base::POPUP_PRIORITY)
+        .with_priority(crate::POPUP_PRIORITY)
         .extend_beyond_window(cx)
         .into_any_element();
         (layer.request_layout(window, cx), Some(layer))
@@ -238,7 +243,7 @@ impl Element for PopoverSurface {
             .test_support()
             .flex_none()
             .occlude()
-            .font_family(cx.theme().font_family.clone())
+            .font_family(cx.theme().text.font_family.clone().unwrap_or_default())
             .text_sm()
             .popover_style(cx)
             .w(max_width)
@@ -331,8 +336,10 @@ impl Element for PopoverSurface {
 
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
-    use parallax::gpui::{MouseButton, TestAppContext, VisualTestContext, WindowBounds, WindowOptions, size};
     use lsp_types::{Hover, HoverContents, MarkedString};
+    use parallax::gpui::{
+        MouseButton, TestAppContext, VisualTestContext, WindowBounds, WindowOptions, size,
+    };
 
     use super::*;
     use crate::input::Editor;
@@ -343,7 +350,11 @@ mod tests {
     }
 
     impl Render for Probe {
-        fn render(&mut self, _: &mut Window, _: &mut parallax::gpui::Context<Self>) -> impl IntoElement {
+        fn render(
+            &mut self,
+            _: &mut Window,
+            _: &mut parallax::gpui::Context<Self>,
+        ) -> impl IntoElement {
             div()
                 .size_full()
                 .child(div().h(px(60.)).child(Editor::new(&self.state).size_full()))
@@ -411,7 +422,7 @@ mod tests {
 
     fn popover(cx: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
         cx.update(|window, _| {
-            gpui_base::test_support::find(window, &[], &ElementId::from("hover-popover-content"))
+            crate::test_support::find(window, &[], &ElementId::from("hover-popover-content"))
                 .map(|popover| popover.bounds())
         })
     }

@@ -16,10 +16,14 @@ overview-ruler decorations, and touch selection with handles.
   neither, and always on wasm32 (where `build.rs` leaves the grammars out), text is drawn plain. The syntax colours are
   `Theme::code`, derived from the colour roles; diagnostics read `Theme::feedback`'s status colours. Call `init(cx)` at start-up and
   give each editor `highlighter_factory()`.
-- Not ported yet: the styled layer over the engine (`crates/component/src/input`: `Editor` with its border and sizes, the
-  completion menu, hover popover, code-action menu, search and replace panel, the list popup). It stands on GPUI Kit's
-  list, searchable list and beyond-window popups, about 5k lines more, so the engine's own unstyled `input::Editor` is what an
-  app draws today; it fills any colour left unset from the theme ([known gaps](known-gaps.md)).
+- The styled layer (`src/editor_view/`, GPUI Kit's `crates/component/src/input`): `editor_view::Editor` with its border and sizes,
+  the completion menu, hover popover, diagnostic popover, code-action menu, search and replace panel, and the touch selection
+  overlay (`src/touch_overlay/`). It stands on GPUI Kit's `List` (`src/list/`) and menu row (`src/menu/`); `src/ui_glue.rs` maps
+  the rest of the names those files call (sizes, icons, button, label, spinner, popup surface) onto ours. Input heights and
+  paddings are `Theme::code` rows, derived from the control sizes. The list popup (`Input::list`) and the number and
+  one-time-code inputs are left out; our [`TextField`](widgets.md) is the field. The hover's Markdown shows as written until
+  `parallax-rich-text` draws it (it depends on this crate's highlighting, so the editor cannot depend on it). The right-click
+  menu's `show` draws nothing: the OS menu is `parallax-system`'s, which an editor does not depend on ([known gaps](known-gaps.md)).
 - Left out: the editor's own overscroll bounce and its wheel claiming among nested scrollers (the fork bounces every scroll area,
   patch 0017), the scrollbar placement (the theme's scrollbar sits right and bottom), the cursor blink policy of the theme.
 - Tests: GPUI Kit's are in `third_party/gpui-kit/tests/code-editor/`, unbuilt and not run.

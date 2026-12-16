@@ -1,9 +1,9 @@
 //! The code group of the theme (parallax-code-editor): the colour of each syntax capture, and the editor's gutter and
 //! line colours. Every default derives from the colour roles, so a look that changes them changes the editor.
 
-use gpui::{Hsla, hsla};
+use gpui::{Hsla, Pixels, hsla};
 
-use crate::theme_tokens::ColorTokens;
+use crate::theme_tokens::{ColorTokens, ControlSize, SizeTokens};
 
 /// How one syntax capture is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,6 +34,29 @@ pub struct CodeTokens {
     pub invisible: Hsla,
     /// The gutter's background.
     pub gutter_background: Hsla,
+    /// The height of an input, per [`ControlSize`] (read with [`CodeTokens::input_height`]).
+    pub input_height: [Pixels; 3],
+    /// The padding of an input, left and right, per [`ControlSize`].
+    pub input_padding_x: [Pixels; 3],
+    /// The padding of an input, top and bottom, per [`ControlSize`].
+    pub input_padding_y: [Pixels; 3],
+}
+
+impl CodeTokens {
+    /// The height of an input of `size`.
+    pub fn input_height(&self, size: ControlSize) -> Pixels {
+        self.input_height[size as usize]
+    }
+
+    /// The padding of an input of `size`, left and right.
+    pub fn input_padding_x(&self, size: ControlSize) -> Pixels {
+        self.input_padding_x[size as usize]
+    }
+
+    /// The padding of an input of `size`, top and bottom.
+    pub fn input_padding_y(&self, size: ControlSize) -> Pixels {
+        self.input_padding_y[size as usize]
+    }
 }
 
 /// Where a capture's colour comes from.
@@ -94,7 +117,7 @@ const HUE_STEP: f32 = 0.381_966;
 impl CodeTokens {
     /// The code colours of `colors`: keywords in the primary colour, the other captures in hues turned from it, comments
     /// and punctuation muted, and the gutter on the background.
-    pub fn derive(colors: &ColorTokens) -> Self {
+    pub fn derive(colors: &ColorTokens, size: &SizeTokens) -> Self {
         let primary = colors.primary;
         let hue = |n: usize| Hsla {
             h: (primary.h + HUE_STEP * n as f32).fract(),
@@ -129,6 +152,10 @@ impl CodeTokens {
             active_line_number: colors.foreground,
             invisible: faint(colors.muted_foreground, 0.4),
             gutter_background: colors.background,
+            // An input is a control's height and side padding; its top and bottom padding is a quarter of the control's gap.
+            input_height: size.controls.map(|control| control.height),
+            input_padding_x: size.controls.map(|control| control.padding_x),
+            input_padding_y: size.controls.map(|control| control.gap / 4.),
         }
     }
 }

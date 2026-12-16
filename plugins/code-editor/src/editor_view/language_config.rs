@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/language_config.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 //! Language editing configuration. Grammar resources live in `highlighter`.
 
 pub use crate::input::language_config::LanguageConfig;
@@ -70,4 +72,3 @@ fn default_language_config(language: &str) -> LanguageConfig {
         _ => LanguageConfig::default(),
     }
 }
-

@@ -1,5 +1,7 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/search.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
+use crate::t;
 use ropey::Rope;
-use rust_i18n::t;
 use std::ops::Range;
 
 use parallax::gpui::{
@@ -11,16 +13,16 @@ use parallax::gpui::{
 use crate::{
     ActiveTheme, Disableable, ElementExt, IconName, Selectable, Sizable,
     button::{Button, ButtonVariants},
+    editor_view::Input,
     h_flex,
     input::{
-        Enter, Escape, IndentInline, Input, InputBaseState, InputEvent, InputState, OutdentInline,
-        Replace,
+        Enter, Escape, IndentInline, InputBaseState, InputEvent, InputState, OutdentInline, Replace,
     },
     label::Label,
     v_flex,
 };
 
-const CONTEXT: &'static str = "SearchPanel";
+const CONTEXT: &str = "SearchPanel";
 
 actions!(
     input,
@@ -67,7 +69,7 @@ fn prev_scroll_direction(
     }
 }
 
-pub(super) struct SearchPanel<M: crate::input::overlay::OverlayMode> {
+pub(super) struct SearchPanel<M: crate::editor_view::overlay::OverlayMode> {
     editor: WeakEntity<InputBaseState<M>>,
     search_input: Entity<InputState>,
     replace_input: Entity<InputState>,
@@ -77,7 +79,7 @@ pub(super) struct SearchPanel<M: crate::input::overlay::OverlayMode> {
     _subscriptions: Vec<Subscription>,
 }
 
-impl<M: crate::input::overlay::OverlayMode> SearchPanel<M> {
+impl<M: crate::editor_view::overlay::OverlayMode> SearchPanel<M> {
     pub(super) fn replace_mode(&self) -> bool {
         self.session.replace_mode
     }
@@ -336,13 +338,13 @@ impl<M: crate::input::overlay::OverlayMode> SearchPanel<M> {
     }
 }
 
-impl<M: crate::input::overlay::OverlayMode> Focusable for SearchPanel<M> {
+impl<M: crate::editor_view::overlay::OverlayMode> Focusable for SearchPanel<M> {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
         self.search_input.read(cx).focus_handle(cx)
     }
 }
 
-impl<M: crate::input::overlay::OverlayMode> Render for SearchPanel<M> {
+impl<M: crate::editor_view::overlay::OverlayMode> Render for SearchPanel<M> {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.session.open {
             return Empty.into_any_element();
@@ -364,16 +366,16 @@ impl<M: crate::input::overlay::OverlayMode> Render for SearchPanel<M> {
             .on_action(cx.listener(Self::on_action_tab))
             .on_action(cx.listener(Self::on_action_tab_prev))
             .on_action(cx.listener(Self::on_action_replace))
-            .font_family(cx.theme().font_family.clone())
+            .font_family(cx.theme().text.font_family.clone().unwrap_or_default())
             .items_center()
             .py_2()
             .px_3()
             .w_full()
             .gap_1()
-            .bg(cx.theme().tokens.popover)
+            .bg(cx.theme().colors.surface)
             .border_b_1()
-            .rounded(cx.theme().radius.half())
-            .border_color(cx.theme().border)
+            .rounded(cx.theme().radius.md / 2.)
+            .border_color(cx.theme().colors.border)
             .child(
                 h_flex()
                     .w_full()
@@ -465,7 +467,7 @@ impl<M: crate::input::overlay::OverlayMode> Render for SearchPanel<M> {
                     .child(
                         Label::new(self.session.matcher.label())
                             .when(!has_matches, |this| {
-                                this.text_color(cx.theme().muted_foreground)
+                                this.text_color(cx.theme().colors.muted_foreground)
                             })
                             .text_left()
                             .min_w_16(),
@@ -516,4 +518,3 @@ impl<M: crate::input::overlay::OverlayMode> Render for SearchPanel<M> {
             .into_any_element()
     }
 }
-
