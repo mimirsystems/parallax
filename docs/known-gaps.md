@@ -48,7 +48,7 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
 
 [live-images.md](live-images.md), patch 0214.
 
-- Metal and Direct3D 11 draw no live image yet, and glass over a native view there keeps its fallback colour.
+- No GPU-texture form: a wgpu renderer can't hand GPUI a texture, and no plugin can reach GPUI's device (the 0.11 plan).
 - Android has no zero-copy form: frames from a decoder are copied to memory first.
 - A dmabuf is imported anew each frame, and there is no fence: hand over a frame once its pixels are written. Run on
   NVIDIA only; AMD and Intel are unchecked. A compressed layout (more than one plane a texture) is refused.
@@ -66,18 +66,16 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
 - No real phones: releases are emulator- and simulator-verified. The keyboard runs used `google_apis` images;
   Play images (Gboard as users get it) for API 28, 33 and 35 are still to install.
 
-## Not run by hand yet (0.9.0)
+## Not run by hand yet (0.10.0)
 
-- Inlays and native islands on real phones: CI compiles them there and runs their tests. Windows 11 was looked at by
-  hand in a VM (2026-12-16). Open from it: ZoomView spills about 4 px at its top and left, rounded `overflow_hidden`
-  clips square, and two-finger pinches went unrecognised with Windows' 3/4-finger gestures off (taps worked).
+- Inlays and native islands on real phones: CI compiles them there and runs their tests. Windows was checked in a VM:
+  what it left open is in [known-gaps-windows.md](known-gaps-windows.md).
 - Passkeys against a real website's server, in the OS's own sheets. On Apple they also need the associated-domains
   entitlement, which `cargo parallax` doesn't sign in yet ([passkeys.md](passkeys.md)).
 - Android's inlays below API 35, and a Google map with a key.
-
 - **Code editor**: `parallax-code-editor`'s styled layer builds, its right-click menu is our in-app `ContextMenu` and its hover draws Markdown with `parallax-rich-text`. Not run on a screen yet. The editor's own overscroll bounce and its wheel claiming are left out (the fork's, patch 0017), and so is the scrollbar placement. The menu's wrapper may change how a single-line input sizes in a flex row: check on a screen.
 - **Dock skin on phones**: `parallax-dock-panels` is desktop first: tabs drag with a pointer, and the tab bar and dock toggles are not checked against the touch target or on a phone.
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
+*Last updated: 2026-12-16 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
