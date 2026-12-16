@@ -115,11 +115,13 @@ pub fn deliver_app_opened(cx: &mut App, opened: AppOpened) {
 /// Links Android's notifications and icon actions, and a home-screen widget's tap on both systems, open the app with (an
 /// `ACTION_VIEW` intent is all an Activity hears of them): the prefix, what it means, and whether the page names an action to run (an icon action; a notification's buttons
 /// run theirs in `parallax-notifications`). The page is what follows the prefix. Data, so another way in is one row.
-const OPENED_BY_PREFIX: [(&str, OpenedBy, bool); 3] = [
+const OPENED_BY_PREFIX: [(&str, OpenedBy, bool); 4] = [
     ("parallax-notification:", OpenedBy::Notification, false),
     ("parallax-icon-action:", OpenedBy::IconAction, true),
     // The page is the widget's kind; its buttons run their actions in parallax-os-surfaces.
     ("parallax-widget:", OpenedBy::Widget, false),
+    // A control's tile that opens the app: the press and the open are this one intent, the page the action's name.
+    ("parallax-control:", OpenedBy::Widget, true),
 ];
 
 /// Links that opened the app, from the platform (`Platform::on_open_urls`), each as an [`OpenedBy::Link`], or as the

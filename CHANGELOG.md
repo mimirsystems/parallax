@@ -173,6 +173,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- `parallax-home-screen-widgets`: an Android quick-settings tile with `opens_app` delivers its press once, through
+  the launcher Activity's intent (`parallax-control:<action>`) only, not also as a broadcast.
 - `cargo parallax`: the generated `ParallaxSurfaces` bundle lists `ParallaxLiveActivity()` only when the app depends on
   `parallax-live-activities` (new `ios.extension_widgets`, [ios-extensions.md](docs/ios-extensions.md)).
 - Android: the Choreographer loop parks while GPUI is idle (no presented or requested frame), so a static

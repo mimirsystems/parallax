@@ -46,7 +46,7 @@ widgets::reload(cx, "orders", &WidgetTimeline::default())?;
   the person gave the widget; the lock screen's families are iPhone only.
 - Controls: `[[controls]]` (`id`, `title`, `action` the `AppAction`'s name, `symbol` an SF Symbol, `android_icon` a
   drawable, `opens_app`) are a Control Center button on iOS 18 and a quick-settings tile on Android. A press runs the
-  action in the app, without a window unless `opens_app`, and reaches `on_app_opened` as
+  action in the app, without a window unless `opens_app` (then through the Activity's intent alone), and reaches `on_app_opened` as
   `AppOpened { by: Widget, page: <the action's name> }`. Neither is a toggle.
 - Elsewhere `reload` answers `Error::NotAvailable`.
 
