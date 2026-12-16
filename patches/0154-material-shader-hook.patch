@@ -983,10 +983,10 @@ index 0000000..5710d04
 +                "parse error on line 3",
 +            ),
 +            (
-+                "a type error does not validate",
++                "naga type-checks while parsing, so a type error is a parse error",
 +                "// material prelude 1\nfn material(i: MaterialInput) -> vec4<f32> {\n    return i.local;\n}\n"
 +                    .to_string(),
-+                "invalid",
++                "parse error on line 3",
 +            ),
 +            (
 +                "a missing entry point",
