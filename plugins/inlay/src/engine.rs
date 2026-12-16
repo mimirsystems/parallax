@@ -11,6 +11,7 @@ use parallax::gpui::{
     App, Global, Hsla, NativeView, Pixels, SharedString, Size, Window, WindowId, transparent_black,
 };
 use parallax::widgets::Appearance;
+use parallax::widgets::i18n::Language;
 
 use crate::Error;
 use crate::group::Group;
@@ -89,6 +90,8 @@ pub struct Measured {
     height: Option<u32>,
     /// The OS sizes a control's text by this, so the same props measure anew when the reader changes it.
     text_scale: u32,
+    /// The app's language tag (`Language`): a control's own text, and so its size, changes with it.
+    language: String,
 }
 
 /// One OS view, in an inlay or in the pool.
@@ -460,6 +463,10 @@ impl Engine {
             width: bits(constraint.width),
             height: bits(constraint.height),
             text_scale: cx.text_scale_factor().to_bits(),
+            language: cx
+                .try_global::<Language>()
+                .map_or("en", Language::tag)
+                .to_string(),
         };
         if let Some(size) = self.sizes.borrow().get(&key) {
             return Some((*size, key));

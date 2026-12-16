@@ -9,6 +9,15 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-live-activities`: Live Activities on the lock screen and in the Dynamic Island, described in Rust as
+  small trees of our own parts and drawn by a shipped SwiftUI renderer extension ported from Prism; start, update and
+  end, push tokens, and buttons that run an `AppAction` without opening the app ([README](plugins/live-activities/README.md)).
+- `cargo parallax`: plugins declare iPhone extensions (a widget, a notification service, a share extension) built
+  from their own Swift, each a target of the generated Runner project embedded in the app
+  ([ios-extensions.md](docs/ios-extensions.md)).
+- `cargo parallax`: iOS entitlements from plugins and the app (`entitlements` in `[package.metadata.parallax.ios]`),
+  merged and signed into the app; and Swift conditions per cargo feature (`swift_conditions`), so a plugin's optional
+  Swift is only in apps that turn the feature on ([plugins-apple.md](docs/plugins-apple.md)).
 - One way in and one list of actions: `parallax::on_app_opened` hears an `AppOpened { by, page, payload }` (by a link,
   notification, icon action, shared content, the tray, a voice assistant or a widget), and `AppAction` is a GPUI
   action with the title and icon the OS shows. Links reach it on every target; on Android an Activity's
@@ -70,6 +79,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- Android: the app's language (`Language`) follows the Activity's locale list, per-app languages included, after
+  launch and on every change; inlays measure their size per language. parallax-android's hidden `android_main!`
+  takes one `Hooks` value instead of separate hook arguments.
 - `cargo parallax`: plugins' Info.plist arrays join instead of failing the build (`UIBackgroundModes` from several
   crates), each item once; and a plugin can name keys the app must set (`requires_info_plist`, a reason text the OS
   shows), so a missing one fails the build by name ([plugins.md](docs/plugins.md)).

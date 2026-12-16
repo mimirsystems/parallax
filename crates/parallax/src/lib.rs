@@ -182,6 +182,16 @@ pub fn apply_platform_behaviour(cx: &mut gpui::App) {
     }
 }
 
+/// What the facade hears from parallax-android ([`android_main!`], native islands); public only for the macro.
+#[cfg(target_os = "android")]
+#[doc(hidden)]
+pub const ANDROID_HOOKS: android::Hooks = android::Hooks {
+    touch_slop_changed: device_touch_slop_changed,
+    layout_direction_changed: device_layout_direction_changed,
+    urls_opened: links_opened,
+    locales_changed: widgets::i18n::Language::set_system,
+};
+
 /// The OS layout direction changed (`nativeLayoutDirection`): the widgets' global follows it, which
 /// redraws every window. What [`android_main!`] hands parallax-android; public only for the macro.
 #[doc(hidden)]
@@ -349,9 +359,7 @@ macro_rules! android_main {
                 ($launch)(cx)
             },
             $open_window,
-            $crate::device_touch_slop_changed,
-            $crate::device_layout_direction_changed,
-            $crate::links_opened
+            $crate::ANDROID_HOOKS
         );
     };
 }

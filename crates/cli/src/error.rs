@@ -165,7 +165,7 @@ pub enum CliError {
         path: PathBuf,
     },
     #[error(
-        "Info.plist key {key} is set by both {first} and {second} with different values; one plugin must drop it"
+        "Info.plist or entitlements key {key} is set by both {first} and {second} with different values; one plugin must drop it"
     )]
     PluginPlistConflict {
         key: String,
@@ -180,6 +180,20 @@ pub enum CliError {
         "{plugin} needs the Info.plist key {key}, the reason text the OS shows when it asks: set it in the app's [package.metadata.parallax.ios] info_plist"
     )]
     PluginPlistKeyMissing { plugin: String, key: String },
+    #[error(
+        "{plugin}: iPhone extension kind {kind} is not one cargo parallax knows (docs/ios-extensions.md)"
+    )]
+    PluginExtensionKind { plugin: String, kind: String },
+    #[error(
+        "{plugin}: iPhone extension name {name} must be letters, digits and `-` (it ends the extension's bundle id)"
+    )]
+    PluginExtensionName { plugin: String, name: String },
+    #[error("iPhone extension {name} is declared by both {first} and {second}; one must rename it")]
+    PluginExtensionClash {
+        name: String,
+        first: String,
+        second: String,
+    },
     #[error(transparent)]
     Inlays(#[from] parallax_inlay_code_generator::Error),
     #[error(

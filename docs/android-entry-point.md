@@ -20,7 +20,7 @@ runs on every Activity's first surface, the first one's right after `launch`
 Apps that pick a platform themselves call `parallax_platform::current_platform`, which routes Android to
 `parallax_android::current_platform` (hidden, [platform.md](platform.md)).
 
-This crate's own `android_main!`, `on_load` and `TouchSlopChanged` are `#[doc(hidden)]`: apps write the facade's
+This crate's own `android_main!`, `on_load` and `Hooks` (slop, layout direction, links, locales) are `#[doc(hidden)]`: apps write the facade's
 macro. `Error` is `#[non_exhaustive]` since 0.4.0 (the deprecated `OneWindow` and `AddFonts` are gone), so new
 variants are not breaking changes ([api-surface-core.md](api-surface-core.md)).
 
@@ -31,5 +31,5 @@ What GPUI asks of a platform that Android does not do yet: [android-stubs.md](an
 `cargo parallax run android --device <serial>` ([cli-android.md](cli-android.md)) on an emulator started with `-gpu host`; then `adb logcat -s parallax` shows the font and renderer load times, the renderer backend, surface events, insets and `parallax: first frame drawn on a WxH portrait|landscape surface` (once per surface, when its first scene reaches the screen).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

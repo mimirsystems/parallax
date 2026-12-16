@@ -48,6 +48,12 @@ impl Language {
 
     /// The OS's preferred languages changed: what the platform calls when the user changes them.
     pub fn set_system(cx: &mut App, system: Vec<String>) {
+        if cx
+            .try_global::<Language>()
+            .is_some_and(|language| language.system == system)
+        {
+            return;
+        }
         Self::update(cx, |language| language.system = system);
     }
 

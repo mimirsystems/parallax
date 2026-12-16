@@ -1,0 +1,33 @@
+# parallax-live-activities
+
+Live Activities for Parallax apps: what the app is doing right now, on the iPhone's lock screen and in its Dynamic
+Island, drawn by the OS while the app is closed. Each region is a small tree of our own parts, described in Rust and
+drawn by this crate's renderer extension; the app writes no Swift.
+
+```rust
+use parallax_live_activities::{self as live, ActivityContent, column, row, symbol, text, timer};
+
+live::init(cx, |token, _cx| log::info!("send this to the server: {token:?}"));
+let content = ActivityContent {
+    lock_screen: Some(row().gap(8.0).padding(16.0)
+        .child(symbol("bicycle").font_size(24.0))
+        .child(column().child(text("Rider on the way")).child(timer(arrives, "Arrived")))),
+    compact_leading: Some(symbol("bicycle")),
+    compact_trailing: Some(timer(arrives, "")),
+    minimal: Some(symbol("bicycle")),
+    summary: "Your order arrives soon".into(),
+    ..Default::default()
+};
+let id = live::start("delivery", &content, false)?;
+```
+
+- Parts: `column`, `row`, `text`, `symbol` (an SF Symbol), `timer` (a countdown the OS ticks), `progress`; any of them
+  is a button with `.button(AppAction)`, which dispatches the action in the app without opening it, and opens on a
+  URL with `.link(url)`. Their keys are Prism's compact JSON; content over ActivityKit's 4 KB is `Error::TooLarge`.
+- `start`, `update` and `end` from the app; with `push_updates` the activity's push token reaches `init`'s handler,
+  and from iOS 17.2 a push-to-start token too, so the app's server can start, update and end activities.
+- The crate declares its renderer as an iPhone extension (`ParallaxSurfaces`, [ios-extensions.md](../../docs/ios-extensions.md))
+  and `NSSupportsLiveActivities`; elsewhere than iOS every call answers `Error::NotAvailable`.
+
+Credits: the Swift (apple/) and the JSON keys are ported from [Prism](https://github.com/0xtlt/prismsdk) (MIT,
+LICENSE-PRISM); see [third_party/prism](../../third_party/prism/PORTED.md).

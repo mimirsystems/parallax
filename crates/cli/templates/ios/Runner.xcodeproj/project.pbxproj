@@ -5,7 +5,8 @@
    third_party/flutter/LICENSE. Parallax changes: no Swift sources, plugins, Flutter framework, Main.storyboard,
    RunnerTests or Profile configuration; the "Run Script" phase copies the app's Rust binary (built by cargo
    parallax, path in Parallax/Generated.xcconfig) in as the executable; ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES
-   copies in the Swift libraries the plugins' Swift needs and iOS lacks; Flutter/ is Parallax/. Ledger:
+   copies in the Swift libraries the plugins' Swift needs and iOS lacks; Flutter/ is Parallax/; plugins' iPhone
+   extensions are targets of their own, embedded in the app (crates/cli/src/ios_extensions.rs). Ledger:
    third_party/flutter/PORTED.md. */
 {
 	archiveVersion = 1;
@@ -14,7 +15,7 @@
 	objectVersion = 54;
 	objects = {
 
-/* Begin PBXBuildFile section */
+{{extension_objects}}/* Begin PBXBuildFile section */
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
@@ -45,7 +46,7 @@
 			children = (
 				9740EEB11CF90186004384FC /* Parallax */,
 				97C146F01CF9000F007C117D /* Runner */,
-				97C146EF1CF9000F007C117D /* Products */,
+{{extension_groups}}				97C146EF1CF9000F007C117D /* Products */,
 			);
 			sourceTree = "<group>";
 		};
@@ -53,7 +54,7 @@
 			isa = PBXGroup;
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
-			);
+{{extension_products}}			);
 			name = Products;
 			sourceTree = "<group>";
 		};
@@ -76,11 +77,11 @@
 			buildPhases = (
 				9740EEB61CF901F6004384FC /* Run Script */,
 				97C146EC1CF9000F007C117D /* Resources */,
-			);
+{{extension_phase}}			);
 			buildRules = (
 			);
 			dependencies = (
-			);
+{{extension_dependencies}}			);
 			name = Runner;
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
@@ -115,7 +116,7 @@
 			projectRoot = "";
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
-			);
+{{extension_targets}}			);
 		};
 /* End PBXProject section */
 

@@ -10,6 +10,16 @@ cargo build, once per architecture, for iOS ([cli-ios.md](cli-ios.md)) and macOS
   Objective-C (no bridging header).
 - Modules build in dependency order, and Swift may `import` the module of any plugin its crate depends on: a plugin
   whose Cargo.toml has `parallax-inlay` writes `import parallax_inlay`. Other plugins' modules are not on its path.
+- `requires_info_plist`: keys the app must set in its own `info_plist`, each a reason text the OS shows when the
+  plugin asks (`NSLocationWhenInUseUsageDescription`); the build fails naming a missing one (`PluginPlistKeyMissing`).
+- `swift_conditions` (`{ "location-always" = "PARALLAX_LOCATION_ALWAYS" }`): with the crate's cargo feature on, its
+  Swift builds with `-D PARALLAX_LOCATION_ALWAYS`, so `#if` code, and the frameworks it imports, are only in apps
+  that turn the feature on (App Store review asks for a reason text for every protected API the binary names).
+  Shaped after Prism's `BridgeFeatures::swift_flags`.
+- `entitlements` from every plugin and the app's own crate are merged as `info_plist` is (lists join, other values
+  must agree) into `Runner/Runner.entitlements`, which `CODE_SIGN_ENTITLEMENTS` names; without any, none is written.
+- `extensions`: iPhone extensions built from the plugin's Swift by Xcode, as targets of their own
+  ([ios-extensions.md](ios-extensions.md)).
 - The deployment target is `ios.min_ios` or macOS 12.0. Newer APIs go behind `@available` and `if #available`.
 - The objects go to the app's link through `cargo rustc`, whole: an `@objc` class nothing references stays in debug
   and release binaries. Their names carry a hash of the sources, so an edited file relinks the app (an edited `.h`
@@ -18,5 +28,5 @@ cargo build, once per architecture, for iOS ([cli-ios.md](cli-ios.md)) and macOS
   the bundle's `Frameworks` by `swift-stdlib-tool` when the binary needs them.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

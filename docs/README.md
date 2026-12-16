@@ -91,6 +91,7 @@ For app developers, start here:
 | [system-android.md](system-android.md) | The system UI on Android: the list dialog action sheet, PopupMenu at a point, the date and time dialogs, the share chooser with a FileProvider, the photo picker; the JNI seam, the ports and their Robolectric tests |
 | [system-windows.md](system-windows.md) | The system UI on Windows: TrackPopupMenuEx menus and action sheets, the HMENU menu bar, ChooseColorW, the share window, upstream's TaskDialog and file dialogs; the UIA checks from the desktop root |
 | [system-web.md](system-web.md) | The system UI on the web: file input, `showSaveFilePicker` or `<a download>`, `showPicker()` on date, time and colour inputs, `navigator.share`; the user-activation rule, probes, and the Playwright checks (filechooser, download, init-script spies) |
+| [ios-extensions.md](ios-extensions.md) | iPhone extensions (widgets, notification services, share) a plugin declares, as targets of the Runner project |
 | [plugins-apple.md](plugins-apple.md) | How plugins' Swift and Objective-C are built for iOS and macOS, and how one plugin's Swift imports another's |
 | [plugins-android.md](plugins-android.md) | Android plugin Java: `ParallaxActivity` result and destroy listeners (Flutter's `ActivityPluginBinding` shape), request codes |
 | [plugins.md](plugins.md) | Writing a plugin: depend on `parallax` only, `cargo parallax new --plugin`, `[package.metadata.parallax]` native code (Java, Swift, manifest and Info.plist), the sample plugin's results |

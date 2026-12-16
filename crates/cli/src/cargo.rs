@@ -114,6 +114,9 @@ pub struct Resolve {
 pub struct ResolveNode {
     pub id: String,
     pub deps: Vec<NodeDep>,
+    /// The package's cargo features turned on in this build.
+    #[serde(default)]
+    pub features: Vec<String>,
 }
 
 #[derive(Deserialize)]

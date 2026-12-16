@@ -586,3 +586,13 @@ third_party/prism/PORTED.md). Copyright (c) 2026 Prism contributors.
 parallax-device-and-network-info's Android network check ports Expo's packages/expo-network/android/.../NetworkUtils.kt
 @ e9e324c, licensed under the MIT License (LICENSE-EXPO in parallax-device-and-network-info, third_party/expo/PORTED.md).
 Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+
+cargo-parallax's iPhone extension targets (crates/cli/src/ios_extensions.rs) port the extension kinds and build
+settings of apple-targets (https://github.com/EvanBacon/expo-apple-targets @ 8aa4c95: packages/apple-targets/src/
+target.ts, configuration-list.ts), licensed under the MIT License (third_party/apple-targets/), Copyright (c) 2025 Evan
+Bacon.
+
+parallax-live-activities includes code ported from Prism (https://github.com/0xtlt/prismsdk @ d8dad48: its Swift
+renderer, Live Activity widget, activity attributes, widget action intent and the Live Activities part of its bridge,
+and prism-core's surface JSON keys), licensed under the MIT License (LICENSE-PRISM, third_party/prism/), Copyright (c)
+2026 Prism contributors. cargo-parallax's Swift conditions follow Prism's prism-apple-build.

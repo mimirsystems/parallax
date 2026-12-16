@@ -21,7 +21,7 @@ the versioning rules are in [api-stability.md](api-stability.md).
 Public for a sibling crate or for tests outside the crate, never for apps, and not covered by semver:
 
 - `parallax-platform`: `web_platform`, `Behaviour::retune`, `TuningSource` (the facade's `run` and slop hook).
-- `parallax-android`: `android_main!`, `on_load`, `TouchSlopChanged` (what the facade's `android_main!` expands
+- `parallax-android`: `android_main!`, `on_load`, `Hooks` (what the facade's `android_main!` expands
   to), `current_platform` (the platform table's Android arm).
 - `parallax-web`: the `semantics` module (the ported Flutter tests in `tests/`) and `Semantics` (the facade's `run`).
 - `parallax-ios`: `Adapter`, `SubclassingAdapter`, `QueuedEvents` and the objc2 re-exports (the ported AccessKit
@@ -63,5 +63,5 @@ a next-line change, noted in that line's migration guide:
 | `PathFilter` (new, `#[non_exhaustive]`: `new` + `extensions` / `mime`) | 0128 | build |
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

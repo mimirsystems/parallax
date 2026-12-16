@@ -5905,6 +5905,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-live-activities"
+version = "0.9.0"
+dependencies = [
+ "log",
+ "parallax",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "parallax-looks"
 version = "0.9.0"
 dependencies = [
