@@ -18,6 +18,7 @@ them as the usage text; change both together.
 | `build macos … [--notarize <keychain profile>] [--dry-run]` | Notarize, staple and check the Developer ID bundle (and dmg); `--dry-run` prints the steps | [cli-macos-signing.md](cli-macos-signing.md) |
 | `run\|build linux\|windows [--release]` | `cargo run` / `cargo build` of the app crate | [cli-desktop.md](cli-desktop.md) |
 | `run\|build [--release]` | No target: this machine's desktop | [cli-desktop.md](cli-desktop.md) |
+| `package windows\|linux\|macos [--format <name>]…` | Installers from the release build: NSIS or MSI (`nsis`, `wix`), `.deb`, AppImage, pacman, and the Mac's dmg (`build macos`'s own, signed and notarized as it is); on that OS only; cargo-packager 0.11 does the work | [publishing.md](publishing.md) |
 | `new --plugin <name>` | A plugin crate in `./<name>`: lib on the facade, Java and Swift, example app, CI; `new` without `--plugin` points at the app's five files instead of generating them | [plugins.md](plugins.md), [new-app.md](new-app.md) |
 | `inlays [--check]` | In a plugin crate: the Rust, Swift and Kotlin of its inlay kinds, from `inlays/*.toml`; `--check` fails when they are stale | [cli-inlays.md](cli-inlays.md) |
 | `shot\|record [--release] [--out …] [--crop x,y,w,h] [--weston <dir>] …` | Linux: the app in a private headless Weston, a PNG (`shot`) or frames, mp4, webm or gif (`record`) taken from outside; the app needs no code | [cli-shot.md](cli-shot.md) |

@@ -31,6 +31,14 @@ pub enum Mode {
     DryRun,
 }
 
+impl Signing<'_> {
+    /// Also pack the dmg, whatever `macos.dmg` says (`cargo parallax package macos`).
+    pub fn with_dmg(mut self) -> Self {
+        self.dmg = true;
+        self
+    }
+}
+
 /// What this command signs, notarizes and packs, checked before the build.
 #[derive(Debug, PartialEq)]
 pub struct Signing<'a> {

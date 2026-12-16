@@ -19,6 +19,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-home-screen-widgets`: `[[controls]]` in parallax.toml, a Control Center button on iOS 18 and a
   quick-settings tile on Android, each running an `AppAction` in the app (`opens_app` also brings it to the front) and
   reaching `on_app_opened` as `AppOpened { by: Widget }` ([README](plugins/home-screen-widgets/README.md)).
+- `cargo parallax package <windows|linux|macos>`: the release build as an installer: NSIS and MSI, `.deb`, AppImage and
+  pacman through cargo-packager 0.11, configured from parallax.toml; the Mac's dmg is `build macos --dmg`
+  ([publishing.md](docs/publishing.md)).
 - `parallax-widget:<kind>` links reach `on_app_opened` as `AppOpened { by: Widget, page: <kind> }`
   ([app-opened.md](docs/app-opened.md)).
 - `parallax-os-surfaces`: the surface tree, its SwiftUI renderer extension (`ParallaxSurfaces`), its RemoteViews

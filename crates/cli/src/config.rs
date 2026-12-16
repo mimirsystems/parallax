@@ -10,9 +10,7 @@ use serde::Deserialize;
 
 use crate::android::{ABIS, Abi};
 use crate::error::CliError;
-use crate::home_screen_widgets::{
-    Control, ControlToml, HomeScreenWidget, HomeScreenWidgetToml,
-};
+use crate::home_screen_widgets::{Control, ControlToml, HomeScreenWidget, HomeScreenWidgetToml};
 use crate::macos::{ARCHS, Arch};
 use crate::version;
 

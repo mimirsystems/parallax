@@ -15,6 +15,7 @@ mod ios_extensions;
 mod macos;
 mod macos_sign;
 mod new;
+mod package;
 mod plugin;
 mod shot;
 mod splash;
@@ -134,7 +135,8 @@ const COMMANDS: [Command; 6] = [
 ];
 
 /// Usage lines that are no single command.
-const USAGE_NOTES: [&str; 6] = [
+const USAGE_NOTES: [&str; 7] = [
+    "  cargo parallax package windows|linux|macos [--format nsis|wix|deb|appimage|pacman|dmg]…   (the installers, docs/cli.md)",
     "  cargo parallax run|build [--release]   (no target: this machine's desktop)",
     "  cargo parallax run <target> … -- <app args>   (the app's own arguments)",
     "  cargo parallax new --plugin <name>   (a plugin crate in ./<name>, docs/plugins.md)",
@@ -175,6 +177,11 @@ fn main() -> anyhow::Result<()> {
     // `inlays` works on a plugin crate, which has no parallax.toml.
     if let Some(mode) = inlays::parse(&args) {
         inlays::command(&app_dir, mode?)?;
+        return Ok(());
+    }
+    if let Some(parsed) = package::parse(&args) {
+        let (target, formats) = parsed?;
+        package::command(&app_dir, &read_config(&app_dir)?, target, &formats)?;
         return Ok(());
     }
     if let Some(parsed) = shot::parse(&args) {

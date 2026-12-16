@@ -94,6 +94,9 @@ pub struct Metadata {
 pub struct MetaPackage {
     pub name: String,
     pub version: String,
+    /// `package.description`; the installers' one line.
+    #[serde(default)]
+    pub description: Option<String>,
     /// Cargo's package id, what `resolve` names packages by.
     #[serde(default)]
     pub id: String,
@@ -385,6 +388,7 @@ mod tests {
             let package = MetaPackage {
                 name: "hello".into(),
                 version: "0.1.0".into(),
+                description: None,
                 id: String::new(),
                 manifest_path: "/app/Cargo.toml".into(),
                 targets,

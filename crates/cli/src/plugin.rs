@@ -604,9 +604,11 @@ pub fn apple(
                 }
                 merged.extensions.push(extension);
             }
-            extra_widgets.extend(part.extension_widgets.iter().map(|(name, widgets)| {
-                (plugin.name.as_str(), name.as_str(), widgets.as_slice())
-            }));
+            extra_widgets.extend(
+                part.extension_widgets.iter().map(|(name, widgets)| {
+                    (plugin.name.as_str(), name.as_str(), widgets.as_slice())
+                }),
+            );
             conditions.extend(
                 part.swift_conditions
                     .iter()
@@ -1134,6 +1136,7 @@ mod tests {
         MetaPackage {
             name: name.into(),
             version: "0.1.0".into(),
+            description: None,
             id: format!("{name}-id"),
             manifest_path: format!("/{name}/Cargo.toml").into(),
             targets: Vec::new(),

@@ -194,6 +194,8 @@ pub enum CliError {
         "parallax.toml declares [[widgets]] but nothing draws them: add parallax-home-screen-widgets to the app's dependencies"
     )]
     WidgetsWithoutRenderer,
+    #[error("cargo-packager: {0}")]
+    Packager(String),
     #[error("parallax.toml [[controls]] `{id}`: {reason}")]
     BadControl { id: String, reason: String },
     #[error(

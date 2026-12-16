@@ -57,6 +57,10 @@ pub fn command(
     let flags = parse_flags(verb, flags)?;
     // Checked before the long build.
     let signing = macos_sign::resolve(verb, &config.macos, flags.notarize)?;
+    let signing = match flags.dmg {
+        true => signing.with_dmg(),
+        false => signing,
+    };
     let executable = bundle(app_dir, config, flags.profile, &signing, flags.mode)?;
     if verb == Verb::Build {
         return Ok(());
@@ -78,14 +82,17 @@ struct Flags {
     /// `--notarize <keychain profile>`: the notarytool keychain profile's name.
     notarize: Option<String>,
     mode: Mode,
+    /// `--dmg` (`build` only): pack the dmg whatever `macos.dmg` says; `cargo parallax package macos` passes it.
+    dmg: bool,
 }
 
-/// `[--release]`; `build` also `[--notarize <keychain profile>] [--dry-run]` (`run` only signs, for this Mac).
+/// `[--release]`; `build` also `[--notarize <keychain profile>] [--dry-run] [--dmg]` (`run` only signs, for this Mac).
 fn parse_flags(verb: Verb, args: &[String]) -> Result<Flags, CliError> {
     let mut flags = Flags {
         profile: Profile::Debug,
         notarize: None,
         mode: Mode::Execute,
+        dmg: false,
     };
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -96,7 +103,8 @@ fn parse_flags(verb: Verb, args: &[String]) -> Result<Flags, CliError> {
                 flags.notarize = Some(profile.ok_or(CliError::NoKeychainProfile)?.clone());
             }
             (Verb::Build, "--dry-run") => flags.mode = Mode::DryRun,
-            (Verb::Run, "--notarize" | "--dry-run") => {
+            (Verb::Build, "--dmg") => flags.dmg = true,
+            (Verb::Run, "--notarize" | "--dry-run" | "--dmg") => {
                 return Err(CliError::Usage(format!(
                     "{arg} is for build macos; run macos signs for this Mac only"
                 )));
