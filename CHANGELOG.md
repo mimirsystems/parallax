@@ -84,6 +84,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- `parallax-inlay`: the measured-size cache keys on `Language::generation` (a number `Language` bumps on every change)
+  instead of a copy of the language tag, so a cache lookup no longer allocates; `parallax-widgets` adds
+  `Language::generation`.
 - Android: the app's language (`Language`) follows the Activity's locale list, per-app languages included, after
   launch and on every change; inlays measure their size per language. parallax-android's hidden `android_main!`
   takes one `Hooks` value instead of separate hook arguments.
