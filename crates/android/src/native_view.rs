@@ -22,7 +22,7 @@ use jni::{
 
 use crate::{
     Error,
-    a11y::{Importance, Stitched},
+    a11y::Stitched,
     activity_window::ActivityWindow,
     native_view_placement::{self, GroupPlacement, Placement, placements},
 };
@@ -275,9 +275,9 @@ impl NativeViews {
         let Some(host) = self.host.get() else {
             return;
         };
-        // Committed per successful call: a change Java refused is re-derived (and
-        // retried) next update, instead of being recorded as done.
-        let mut applied = self.stitched.borrow().clone();
+        // Next, except where Java refused a change: that View keeps its previous placeholders, so the change is
+        // re-derived (and retried) next update instead of being recorded as done.
+        let mut applied = next;
         for (handle, importance) in changes {
             let set = with_env(|env| {
                 let args = [JValue::Int(handle), JValue::Int(importance as i32)];
@@ -289,22 +289,13 @@ impl NativeViews {
                 )?
                 .v()
             });
-            match set {
-                Ok(()) => match importance {
-                    Importance::Auto => {
-                        applied
-                            .0
-                            .extend(next.0.iter().filter(|(_, h)| *h == handle).cloned());
-                    }
-                    Importance::NoHideDescendants => {
-                        applied.0.retain(|(_, h)| *h != handle);
-                    }
-                },
-                Err(error) => {
-                    log::error!(
-                        "parallax: cannot set native view {handle}'s accessibility: {error}"
-                    )
-                }
+            if let Err(error) = set {
+                log::error!("parallax: cannot set native view {handle}'s accessibility: {error}");
+                applied.0.retain(|(_, h)| *h != handle);
+                let previous = self.stitched.borrow();
+                applied
+                    .0
+                    .extend(previous.0.iter().filter(|(_, h)| *h == handle).cloned());
             }
         }
         self.stitched.replace(applied);
