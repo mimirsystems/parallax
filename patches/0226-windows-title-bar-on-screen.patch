@@ -1,0 +1,66 @@
+Windows: a new window whose title bar would be above the work area is moved down until the bar is on it.
+
+Why: a centred window centres its content and forgets the title bar above it. Since the sync brought GPUI's fix for
+every window opening about 12 px too low, a window nearly as tall as the screen (700 pt on a 768 px screen) opens with
+its top 21 px off the screen and the close button cut off. Only the top is clamped, and only when it is above the
+work area (rcWork, the screen minus the taskbar); x, the size, fullscreen and windows that already fit are untouched.
+Not for upstream yet; Prism's prism-windows keeps a new frame on the work area the same way (MIT).
+
+diff --git a/gpui_platform_windows/src/display.rs b/gpui_platform_windows/src/display.rs
+index aec4187..62b49cc 100644
+--- a/gpui_platform_windows/src/display.rs
++++ b/gpui_platform_windows/src/display.rs
+@@ -28,6 +28,8 @@ pub(crate) struct WindowsDisplay {
+     bounds: Bounds<Pixels>,
+     visible_bounds: Bounds<Pixels>,
+     physical_bounds: Bounds<DevicePixels>,
++    /// Top of the work area (the screen minus the taskbar), in device pixels.
++    work_area_top: i32,
+     uuid: Uuid,
+ }
+ 
+@@ -72,6 +74,7 @@ impl WindowsDisplay {
+                 origin: point(monitor_size.left.into(), monitor_size.top.into()),
+                 size: physical_size,
+             },
++            work_area_top: work_area.top,
+             uuid,
+         })
+     }
+@@ -134,6 +137,10 @@ impl WindowsDisplay {
+             .collect()
+     }
+ 
++    pub(crate) fn work_area_top(&self) -> i32 {
++        self.work_area_top
++    }
++
+     pub(crate) fn physical_bounds(&self) -> Bounds<DevicePixels> {
+         self.physical_bounds
+     }
+diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
+index 66ac5ef..7e93b9b 100644
+--- a/gpui_platform_windows/src/window.rs
++++ b/gpui_platform_windows/src/window.rs
+@@ -550,10 +550,19 @@ impl WindowsWindow {
+         .or_else(WindowsDisplay::primary_monitor)
+         .context("failed to find any monitor")?;
+         let appearance = system_appearance().unwrap_or_default();
+-        let restore_bounds = restore_bounds(display, params.window_bounds.get_bounds());
++        let mut restore_bounds = restore_bounds(display, params.window_bounds.get_bounds());
+         let border_offset =
+             WindowBorderOffset::new(dwstyle, dwexstyle, display.dpi(), hide_title_bar)?;
+-        let window_rect = calculate_window_rect(restore_bounds, &border_offset);
++        let mut window_rect = calculate_window_rect(restore_bounds, &border_offset);
++        // A centred window centres its content and forgets the title bar above it, so a window nearly
++        // as tall as the screen opens with the bar off the top. Move it down until the bar is on the
++        // work area; a window that already fits is left exactly as asked.
++        let off_top = display.work_area_top() - window_rect.top;
++        if off_top > 0 && !matches!(params.window_bounds, WindowBounds::Fullscreen(_)) {
++            window_rect.top += off_top;
++            window_rect.bottom += off_top;
++            restore_bounds.origin.y.0 += off_top;
++        }
+         let fullscreen = matches!(params.window_bounds, WindowBounds::Fullscreen(_));
+         let monitor = display.physical_bounds();
+         // What leaving fullscreen restores.

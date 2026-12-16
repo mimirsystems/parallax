@@ -222,6 +222,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- Windows: a window nearly as tall as the screen no longer opens with its title bar above the top; a new window moves
+  down until its bar is on the screen's work area, and positions that already fit stay as asked.
 - `cargo parallax run ios --simulator` signs the app and every extension ad hoc with their entitlements, so App Group
   widgets draw on the simulator ([cli-ios.md](docs/cli-ios.md)).
 - `parallax-home-screen-widgets`: an Android quick-settings tile with `opens_app` delivers its press once, through
