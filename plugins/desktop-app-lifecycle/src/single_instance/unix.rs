@@ -20,7 +20,7 @@ use crate::{Error, OtherLaunch};
 
 /// A socket path must stay under `sun_path`'s 104 bytes (macOS).
 const LONGEST_SOCKET_PATH: usize = 100;
-/// A launch is a working directory and arguments; a writer that sends more is not one.
+/// A launch is a working directory and arguments; a writer that sends more is not one, and is dropped.
 const MAX_LAUNCH_BYTES: u64 = 4 << 20;
 /// A real second copy writes and closes at once. This bounds how long a connection
 /// that sends nothing can hold the single listener thread (and every later launch behind it).
@@ -104,11 +104,12 @@ pub(crate) fn claim(app_id: &str, sender: UnboundedSender<OtherLaunch>) -> Resul
                 let Ok(mut stream) = stream else { continue };
                 stream.set_read_timeout(Some(READ_TIMEOUT)).ok();
                 let mut text = String::new();
-                if (&mut stream)
-                    .take(MAX_LAUNCH_BYTES)
-                    .read_to_string(&mut text)
-                    .is_err()
-                {
+                // One byte past the cap tells an oversized message from one that fits:
+                // it is dropped whole rather than delivered as cut-off arguments.
+                let read = (&mut stream)
+                    .take(MAX_LAUNCH_BYTES + 1)
+                    .read_to_string(&mut text);
+                if read.is_err() || text.len() as u64 > MAX_LAUNCH_BYTES {
                     continue;
                 }
                 let (cwd, arguments) = text.split_once("\0\0").unwrap_or_default();
