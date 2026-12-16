@@ -133,14 +133,22 @@ pub fn watch(
 ) -> Result<(), Error> {
     events::listen(None, cx, move |name, json, cx| match name {
         "location" => handler(location_from_json(json), cx),
-        "failed" => handler(Err(Error::from_native("failed", json.to_owned())), cx),
+        "failed" => {
+            let error = match json.split_once('\n') {
+                Some((name, words)) => Error::from_native(name, words.to_owned()),
+                None => Error::from_native("failed", json.to_owned()),
+            };
+            handler(Err(error), cx)
+        }
         _ => {}
     })?;
-    // A failed start (no provider, permission gone) reaches the handler as `failed`, as on Linux/Apple.
+    // A failed start (no provider, permission gone) reaches the handler as `failed`, as on Linux/Apple,
+    // with its variant intact.
     let started = bridge::call("start", Some(accuracy.word().to_owned()), None, cx);
     cx.spawn(async move |_| {
         if let Err(error) = started.await {
-            events::push("failed", &error.to_string());
+            let (name, words) = error.native_name();
+            events::push("failed", &format!("{name}\n{words}"));
         }
     })
     .detach();

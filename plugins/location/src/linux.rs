@@ -131,7 +131,8 @@ pub(crate) fn call(
             }
             std::thread::spawn(move || {
                 if let Err(error) = futures::executor::block_on(follow(accuracy, stop)) {
-                    events::push("failed", &error.to_string());
+                    let (name, words) = error.native_name();
+                    events::push("failed", &format!("{name}\n{words}"));
                 }
             });
             send.send(Ok("done".into())).ok();
