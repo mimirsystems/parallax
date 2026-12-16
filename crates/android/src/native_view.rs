@@ -22,7 +22,7 @@ use jni::{
 
 use crate::{
     Error,
-    a11y::Stitched,
+    a11y::{Importance, Stitched},
     activity_window::ActivityWindow,
     native_view_placement::{self, GroupPlacement, Placement, placements},
 };
@@ -168,7 +168,10 @@ impl NativeViews {
             .borrow_mut()
             .retain(|view| view.strong_count() > 0);
         let (groups, placed) = placements(&scene.native_views);
-        let records: Vec<i32> = self
+        // Nothing is committed yet: placements, groups and background are recorded only
+        // once Java has taken them, so a failed call is retried by the next identical
+        // frame instead of leaving the views misplaced until something else changes.
+        let pending: Vec<(Rc<AttachedView>, Placement)> = self
             .attached()
             .iter()
             .filter_map(|view| {
@@ -180,15 +183,17 @@ impl NativeViews {
                     .find(|(painted, _)| painted.id == view.id)
                     .and_then(|(_, placement)| *placement)
                     .unwrap_or(Placement::Hidden);
-                (view.placement.replace(next) != next).then(|| next.record(view.handle))
+                (view.placement.get() != next).then(|| (Rc::clone(view), next))
             })
-            .flatten()
+            .collect();
+        let records: Vec<i32> = pending
+            .iter()
+            .flat_map(|(view, next)| next.record(view.handle))
             .collect();
         let regrouped = *self.groups.borrow() != groups;
         let group_records: Vec<i32> = groups.iter().flat_map(|group| group.record()).collect();
-        self.groups.replace(groups);
         let background = native_view_placement::argb(background(&scene.native_views));
-        let recoloured = self.background.replace(background) != background;
+        let recoloured = self.background.get() != background;
         let Some(host) = self
             .host
             .get()
@@ -211,8 +216,15 @@ impl NativeViews {
             env.call_method(host.as_obj(), "place", "(I[I[I)V", &args)?
                 .v()
         });
-        if let Err(error) = placed {
-            log::error!("parallax: cannot place native views: {error}");
+        match placed {
+            Ok(()) => {
+                for (view, next) in &pending {
+                    view.placement.set(*next);
+                }
+                self.groups.replace(groups);
+                self.background.replace(background);
+            }
+            Err(error) => log::error!("parallax: cannot place native views: {error}"),
         }
     }
 
@@ -260,10 +272,12 @@ impl NativeViews {
                 .collect(),
         );
         let changes = self.stitched.borrow().importance_changes(&next);
-        self.stitched.replace(next);
         let Some(host) = self.host.get() else {
             return;
         };
+        // Committed per successful call: a change Java refused is re-derived (and
+        // retried) next update, instead of being recorded as done.
+        let mut applied = self.stitched.borrow().clone();
         for (handle, importance) in changes {
             let set = with_env(|env| {
                 let args = [JValue::Int(handle), JValue::Int(importance as i32)];
@@ -275,10 +289,25 @@ impl NativeViews {
                 )?
                 .v()
             });
-            if let Err(error) = set {
-                log::error!("parallax: cannot set native view {handle}'s accessibility: {error}");
+            match set {
+                Ok(()) => match importance {
+                    Importance::Auto => {
+                        applied
+                            .0
+                            .extend(next.0.iter().filter(|(_, h)| *h == handle).cloned());
+                    }
+                    Importance::NoHideDescendants => {
+                        applied.0.retain(|(_, h)| *h != handle);
+                    }
+                },
+                Err(error) => {
+                    log::error!(
+                        "parallax: cannot set native view {handle}'s accessibility: {error}"
+                    )
+                }
             }
         }
+        self.stitched.replace(applied);
     }
 
     /// The View accessibility `node` stands for, which its parent's node info adds as a real child

@@ -28,7 +28,7 @@ pub(crate) use action::PlatformAction;
 pub(crate) use adapter::{Adapter, Hover};
 pub(crate) use event::QueuedEvents;
 #[cfg(target_os = "android")]
-pub(crate) use stitch::Stitched;
+pub(crate) use stitch::{Importance, Stitched};
 
 /// GPUI's accessibility callbacks for one window (`PlatformWindow::a11y_init`), as AccessKit's handlers.
 pub(crate) struct Handlers(A11yCallbacks);
