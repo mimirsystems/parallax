@@ -9,6 +9,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-syntax-highlighting`: the code editor's highlighter and rope helpers, moved into a crate of their own so rich text and the diff viewer share them; the editor's grammar features forward to it. See [docs/syntax-highlighting.md](docs/syntax-highlighting.md).
 - `parallax-code-editor`: the right-click menu is the in-app `ContextMenu`, rebuilt each frame around the input.
 - `parallax-live-activities`: `image(path)`, a file of the app's `app.assets` in a surface, read by the iPhone
   extension from the app's bundle and on Android from the APK ([README](plugins/live-activities/README.md)).

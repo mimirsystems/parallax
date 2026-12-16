@@ -87,7 +87,7 @@ pub trait RopeExt {
     /// # Example
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     ///
     /// let rope = Rope::from("Hello\nWorld\r\nThis is a test 中文\nRope");
     /// assert_eq!(rope.line_start_offset(0), 0);
@@ -100,7 +100,7 @@ pub trait RopeExt {
     /// Return the end of the rope if the row is out of bounds.
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let rope = Rope::from("Hello\nWorld\r\nThis is a test 中文\nRope");
     /// assert_eq!(rope.line_end_offset(0), 5); // "Hello\n"
     /// assert_eq!(rope.line_end_offset(1), 12); // "World\r\n"
@@ -110,7 +110,7 @@ pub trait RopeExt {
     /// Return a line slice at the given row (0-based) index. including `\r` if present, but not `\n`.
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let rope = Rope::from("Hello\nWorld\r\nThis is a test 中文\nRope");
     /// assert_eq!(rope.slice_line(0).to_string(), "Hello");
     /// assert_eq!(rope.slice_line(1).to_string(), "World\r");
@@ -124,7 +124,7 @@ pub trait RopeExt {
     /// If the range is out of bounds, it will be clamped to the valid range.
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let rope = Rope::from("Hello\nWorld\r\nThis is a test 中文\nRope");
     /// assert_eq!(rope.slice_lines(0..2).to_string(), "Hello\nWorld\r");
     /// assert_eq!(rope.slice_lines(1..3).to_string(), "World\r\nThis is a test 中文");
@@ -139,7 +139,7 @@ pub trait RopeExt {
     /// Each line slice includes `\r` if present, but not `\n`.
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let rope = Rope::from("Hello\nWorld\r\nThis is a test 中文\nRope");
     /// let lines: Vec<_> = rope.iter_lines().map(|r| r.to_string()).collect();
     /// assert_eq!(lines, vec!["Hello", "World\r", "This is a test 中文", "Rope"]);
@@ -149,7 +149,7 @@ pub trait RopeExt {
     /// Return the number of lines in the rope.
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let rope = Rope::from("Hello\nWorld\r\nThis is a test 中文\nRope");
     /// assert_eq!(rope.lines_len(), 4);
     /// ```
@@ -160,7 +160,7 @@ pub trait RopeExt {
     /// If the row is out of bounds, return 0.
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let rope = Rope::from("Hello\nWorld\r\nThis is a test 中文\nRope");
     /// assert_eq!(rope.line_len(0), 5); // "Hello"
     /// assert_eq!(rope.line_len(1), 6); // "World\r"
@@ -177,7 +177,7 @@ pub trait RopeExt {
     /// - If the range is out of bounds.
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let mut rope = Rope::from("Hello\nWorld\r\nThis is a test 中文\nRope");
     /// rope.replace(6..11, "Universe");
     /// assert_eq!(rope.to_string(), "Hello\nUniverse\r\nThis is a test 中文\nRope");
@@ -233,7 +233,7 @@ pub trait RopeExt {
     /// - Otherwise return the ix.
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// use sum_tree::Bias;
     ///
     /// let rope = Rope::from("Hello 中文🎉 test\nRope");
@@ -251,7 +251,7 @@ pub trait RopeExt {
     /// # Example
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let rope = Rope::from("a 中文🎉 test\nRope");
     /// assert_eq!(rope.char_index_to_offset(0), 0);
     /// assert_eq!(rope.char_index_to_offset(1), 1);
@@ -267,7 +267,7 @@ pub trait RopeExt {
     /// # Example
     ///
     /// ```
-    /// use crate::input::{Rope, RopeExt};
+    /// use crate::{Rope, RopeExt};
     /// let rope = Rope::from("a 中文🎉 test\nRope");
     /// assert_eq!(rope.offset_to_char_index(0), 0);
     /// assert_eq!(rope.offset_to_char_index(1), 1);
@@ -459,7 +459,7 @@ fn is_word_char(c: char) -> bool {
 }
 
 /// The start of the grapheme cluster before `offset`, or of the cluster `offset` is inside.
-pub(crate) fn previous_grapheme_boundary(rope: &Rope, offset: usize) -> usize {
+pub fn previous_grapheme_boundary(rope: &Rope, offset: usize) -> usize {
     let offset = rope.clip_offset(offset, Bias::Right);
     if offset == 0 {
         return 0;
@@ -482,7 +482,7 @@ pub(crate) fn previous_grapheme_boundary(rope: &Rope, offset: usize) -> usize {
 }
 
 /// The end of the grapheme cluster at `offset`, or of the cluster `offset` is inside.
-pub(crate) fn next_grapheme_boundary(rope: &Rope, offset: usize) -> usize {
+pub fn next_grapheme_boundary(rope: &Rope, offset: usize) -> usize {
     let offset = rope.clip_offset(offset, Bias::Left);
     if offset >= rope.len() {
         return rope.len();
@@ -509,7 +509,7 @@ pub(crate) fn next_grapheme_boundary(rope: &Rope, offset: usize) -> usize {
 /// Matches `UnicodeSegmentation::split_word_bound_indices` over `rope[..offset]`,
 /// scanning only the local chunks around `offset` instead of materializing the
 /// full prefix into a `String`.
-pub(crate) fn previous_word_start(rope: &Rope, offset: usize) -> usize {
+pub fn previous_word_start(rope: &Rope, offset: usize) -> usize {
     let mut end = rope.clip_offset(offset, Bias::Left);
     if end == 0 {
         return 0;
@@ -567,7 +567,7 @@ pub(crate) fn previous_word_start(rope: &Rope, offset: usize) -> usize {
 /// Matches `UnicodeSegmentation::split_word_bound_indices` over `rope[offset..]`,
 /// scanning only the local chunks around `offset` instead of materializing the
 /// full suffix into a `String`.
-pub(crate) fn next_word_end(rope: &Rope, offset: usize) -> usize {
+pub fn next_word_end(rope: &Rope, offset: usize) -> usize {
     let len = rope.len();
     let mut cursor = rope.clip_offset(offset, Bias::Left);
     if cursor >= len {

@@ -40,7 +40,7 @@ impl SyntaxHighlighter {
 
     pub fn update(
         &mut self,
-        _edit: Option<crate::input::InputEdit>,
+        _edit: Option<crate::InputEdit>,
         _text: &ropey::Rope,
         _timeout: Option<Duration>,
     ) -> bool {
@@ -48,17 +48,14 @@ impl SyntaxHighlighter {
         true
     }
 
-    pub(crate) fn capture_names(
-        &mut self,
-        _text: &ropey::Rope,
-    ) -> Vec<(Range<usize>, SharedString)> {
+    pub fn capture_names(&mut self, _text: &ropey::Rope) -> Vec<(Range<usize>, SharedString)> {
         #[cfg(feature = "syntect")]
         return super::syntect_backend::capture_names(&self.language, &_text.to_string());
         #[cfg(not(feature = "syntect"))]
         Vec::new()
     }
 
-    pub fn edit_tree(&mut self, _edit: Option<crate::input::InputEdit>, _text: &ropey::Rope) {
+    pub fn edit_tree(&mut self, _edit: Option<crate::InputEdit>, _text: &ropey::Rope) {
         // No-op in WASM
     }
 
@@ -481,7 +478,7 @@ impl HighlightTheme {
     }
 }
 
-impl crate::input::HighlightStyleResolver for HighlightTheme {
+impl crate::HighlightStyleResolver for HighlightTheme {
     fn style(&self, name: &str) -> Option<HighlightStyle> {
         self.style.syntax.style(name)
     }
@@ -507,7 +504,7 @@ impl LanguageRegistry {
             .insert(lang.to_string().into(), config.clone());
     }
 
-    pub(crate) fn editing_language_name(&self, name: &str) -> SharedString {
+    pub fn editing_language_name(&self, name: &str) -> SharedString {
         self.languages
             .lock()
             .unwrap()

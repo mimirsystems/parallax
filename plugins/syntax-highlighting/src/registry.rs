@@ -15,8 +15,8 @@ use std::{
 
 use anyhow::Result;
 
-use crate::ActiveTheme as _;
-use crate::{DEFAULT_THEME_COLORS, ThemeMode, highlighter::languages};
+use crate::{DEFAULT_THEME_COLORS, ThemeMode, languages};
+use parallax::widgets::ActiveTheme as _;
 
 pub(super) const HIGHLIGHT_NAMES: [&str; 41] = [
     "attribute",
@@ -525,7 +525,7 @@ impl HighlightTheme {
     }
 }
 
-impl crate::input::HighlightStyleResolver for HighlightTheme {
+impl crate::HighlightStyleResolver for HighlightTheme {
     fn style(&self, name: &str) -> Option<HighlightStyle> {
         self.style.syntax.style(name)
     }
@@ -604,16 +604,13 @@ impl LanguageRegistry {
     /// A counter that changes whenever a language or parser factory is
     /// registered, so caches of highlighted output can tell when a language
     /// they could not resolve before may now resolve.
-    pub(crate) fn generation(&self) -> u64 {
+    pub fn generation(&self) -> u64 {
         self.generation.load(Ordering::Relaxed)
     }
 
     /// Returns a fresh parser and grammar for `name`, preferring a registered
     /// parser factory over the statically linked grammar.
-    pub(crate) fn parser(
-        &self,
-        name: &str,
-    ) -> Result<(tree_sitter::Parser, tree_sitter::Language)> {
+    pub fn parser(&self, name: &str) -> Result<(tree_sitter::Parser, tree_sitter::Language)> {
         let config = self
             .language(name)
             .ok_or_else(|| anyhow::anyhow!("language {name:?} is not registered"))?;
@@ -639,7 +636,7 @@ impl LanguageRegistry {
 
     /// Returns whether `name` can produce a parser, either through a registered
     /// parser factory or a statically linked grammar.
-    pub(crate) fn has_parser(&self, name: &str) -> bool {
+    pub fn has_parser(&self, name: &str) -> bool {
         let Some(config) = self.language(name) else {
             return false;
         };
@@ -653,11 +650,11 @@ impl LanguageRegistry {
     }
 
     /// Returns the grammar for `name`, preferring a registered parser factory.
-    pub(crate) fn grammar(&self, name: &str) -> Result<tree_sitter::Language> {
+    pub fn grammar(&self, name: &str) -> Result<tree_sitter::Language> {
         Ok(self.parser(name)?.1)
     }
 
-    pub(crate) fn editing_language_name(&self, name: &str) -> SharedString {
+    pub fn editing_language_name(&self, name: &str) -> SharedString {
         self.languages
             .lock()
             .unwrap()

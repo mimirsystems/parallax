@@ -46,13 +46,13 @@ use crate::Side;
 use crate::actions::{SelectDown, SelectLeft, SelectRight, SelectUp};
 use crate::input::blink_cursor::CURSOR_WIDTH;
 use crate::input::movement::MoveDirection;
-use crate::input::rope_ext::{
-    next_grapheme_boundary, next_word_end, previous_grapheme_boundary, previous_word_start,
-};
 use crate::input::{
     EditorLineNumberRenderer, InputEdit, InputExtras as _, Position, RopeExt as _,
     element::RIGHT_MARGIN,
     layout::{InputHit, InputHitArea, LastLayout},
+};
+use crate::input::{
+    next_grapheme_boundary, next_word_end, previous_grapheme_boundary, previous_word_start,
 };
 use crate::overscroll::Overscroll;
 use crate::{AutoScroll, StepAction, TestSupportExt as _};

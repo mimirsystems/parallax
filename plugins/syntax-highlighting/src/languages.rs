@@ -2,7 +2,7 @@
 // third_party/gpui-kit/LICENSE. Changed: theme, status colours and grammar cfg read through `kit_glue` (docs/code-editor.md); tests left out.
 use parallax::gpui::SharedString;
 
-use crate::highlighter::GrammarConfig;
+use crate::GrammarConfig;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, enum_iterator::Sequence)]
 pub enum Language {
@@ -222,7 +222,7 @@ impl Language {
         Self::from_name(s).unwrap_or(Self::Plain)
     }
 
-    pub(crate) fn from_name(s: &str) -> Option<Self> {
+    pub fn from_name(s: &str) -> Option<Self> {
         match s {
             "text" | "plain" | "plaintext" => Some(Self::Plain),
             "json" | "jsonc" => Some(Self::Json),

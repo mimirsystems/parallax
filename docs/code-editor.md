@@ -11,7 +11,7 @@ overview-ruler decorations, and touch selection with handles.
 - `src/input/` is GPUI Kit's base input; `src/support/` the four base files it stands on (text boundaries, touch selection,
   auto scroll, select actions); `src/kit_glue.rs` the rest of its base crate mapped to ours: our `Scrollbar`, `StateStyle`,
   `RoleOverride`, `LayoutDirection` and the colour roles.
-- Highlighting (`src/highlighter/`): off by default. `tree-sitter` plus one feature per language (`tree-sitter-rust`, ...;
+- Highlighting is [`parallax-syntax-highlighting`](syntax-highlighting.md) (`src/highlighter/` keeps the editor's adapters over it): off by default. `tree-sitter` plus one feature per language (`tree-sitter-rust`, ...;
   `tree-sitter-languages` for all) builds the grammars, each a C library; `syntect` is the portable, regex-based one. With
   neither, and always on wasm32 (where `build.rs` leaves the grammars out), text is drawn plain. The syntax colours are
   `Theme::code`, derived from the colour roles; diagnostics read `Theme::feedback`'s status colours. Call `init(cx)` at start-up and

@@ -19,9 +19,9 @@ use parallax::gpui::{HighlightStyle, SharedString, Task};
 use ropey::{LineType, Rope};
 use tree_sitter::{InputEdit, ParseOptions, Point};
 
-use super::{
-    LanguageRegistry, SyntaxHighlighter,
-    highlighter::{INJECTION_PARSE_TIMEOUT, collect_changed_ranges, parse_input_bytes},
+use parallax_syntax_highlighting::{
+    INJECTION_PARSE_TIMEOUT, LanguageRegistry, SyntaxHighlighter, collect_changed_ranges,
+    parse_input_bytes,
 };
 
 pub(crate) fn input_highlighter_factory() -> InputHighlighterFactory {
@@ -193,17 +193,6 @@ impl TreeSitterInputHighlighter {
             }
         });
         parse_task.borrow_mut().replace(task);
-    }
-}
-
-impl SyntaxHighlighter {
-    pub(crate) fn update_input(
-        &mut self,
-        edit: Option<BaseInputEdit>,
-        text: &Rope,
-        timeout: Option<Duration>,
-    ) -> bool {
-        self.update(edit.map(to_tree_sitter_edit), text, timeout)
     }
 }
 

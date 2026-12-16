@@ -285,8 +285,8 @@ third_party/gpui-kit/LICENSE, third_party/gpui-kit/PORTED.md). Copyright 2024 - 
 
 parallax-command-palette ports GPUI Kit's command palette (crates/component/src/command), Apache-2.0, same files as below.
 
-parallax-code-editor ports GPUI Kit's input engine (crates/base/src/input, crates/component/src/input, crates/component/src/highlighter, and
-the base files they stand on), Apache-2.0, same files as below.
+parallax-code-editor ports GPUI Kit's input engine (crates/base/src/input, crates/component/src/input, and
+the base files they stand on), Apache-2.0, same files as below. parallax-syntax-highlighting ports its highlighter (crates/component/src/highlighter, crates/base/src/input/base/rope_ext.rs), Apache-2.0, same files.
 
 parallax-dock-panels ports GPUI Kit's dock skin (crates/component/src/dock, crates/component/src/resizable.rs), Apache-2.0, same files as below.
 

@@ -1,10 +1,10 @@
 // Ported from longbridge/gpui-kit crates/component/src/highlighter/highlighter.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
 // third_party/gpui-kit/LICENSE. Changed: theme, status colours and grammar cfg read through `kit_glue` (docs/code-editor.md); tests left out.
 #[cfg(test)]
-use crate::highlighter::HighlightTheme;
-use crate::highlighter::LanguageRegistry;
+use crate::HighlightTheme;
+use crate::LanguageRegistry;
 
-use crate::input::RopeExt as _;
+use crate::RopeExt as _;
 use anyhow::{Context, Result, anyhow};
 use parallax::gpui::{HighlightStyle, SharedString};
 use ropey::{ChunkCursor, Rope};
@@ -39,7 +39,7 @@ const MAX_DEFERRED_PARSES_PER_CALL: usize = 128;
 const DEFERRED_PARSE_BUDGET: Duration = Duration::from_millis(4);
 /// Budget of one injection layer when the caller bounded the parse. A layer
 /// past it is dropped; an unbounded parse gives its layers no budget either.
-pub(crate) const INJECTION_PARSE_TIMEOUT: Duration = Duration::from_millis(20);
+pub const INJECTION_PARSE_TIMEOUT: Duration = Duration::from_millis(20);
 #[cfg(test)]
 thread_local! {
     /// Injection layers this thread has started parsing, so tests can check
@@ -88,7 +88,7 @@ struct IncrementalQueryMeta {
 
 /// A compiled tree-sitter injections query with precomputed pattern settings
 /// and incremental-patching metadata, shared between main and background parses.
-pub(crate) struct CompiledInjectionsQuery {
+pub struct CompiledInjectionsQuery {
     query: Query,
     content_capture_index: Option<u32>,
     language_capture_index: Option<u32>,
@@ -274,7 +274,7 @@ fn parse_pattern_root(
 /// One raw match contributing ranges to a combined injection layer (e.g. an
 /// `(inline)` node in Markdown or a `(text)` node in PHP).
 #[derive(Clone)]
-pub(crate) struct CombinedMatchEntry {
+pub struct CombinedMatchEntry {
     match_byte_range: Range<usize>,
     ranges: SmallVec<[tree_sitter::Range; 1]>,
 }
@@ -409,7 +409,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// An injection match left unparsed because the parse budget ran out.
-pub(crate) struct DeferredInjection {
+pub struct DeferredInjection {
     language_name: SharedString,
     highlight_query: Arc<CompiledHighlightQuery>,
     ranges: Vec<tree_sitter::Range>,
@@ -425,11 +425,11 @@ pub(crate) struct DeferredInjection {
 
 /// Injection layers computed from a host tree.
 #[derive(Default)]
-pub(crate) struct ComputedInjections {
-    pub(crate) layers: Vec<InjectionLayer>,
-    pub(crate) deferred: Vec<DeferredInjection>,
+pub struct ComputedInjections {
+    pub layers: Vec<InjectionLayer>,
+    pub deferred: Vec<DeferredInjection>,
     /// Budget of one deferred layer.
-    pub(crate) timeout: Option<Duration>,
+    pub timeout: Option<Duration>,
     combined_entries: HashMap<SharedString, Vec<CombinedMatchEntry>>,
     combined_truncated: bool,
     has_guarded_pattern_layer: bool,
@@ -440,41 +440,41 @@ pub(crate) struct ComputedInjections {
 
 /// A parsed injection layer.
 /// Stores the parsed tree and the ranges it covers.
-pub(crate) struct InjectionLayer {
-    pub(crate) language_name: SharedString,
+pub struct InjectionLayer {
+    pub language_name: SharedString,
     highlight_query: Arc<CompiledHighlightQuery>,
-    pub(crate) ranges: Vec<tree_sitter::Range>,
-    pub(crate) byte_range: Range<usize>,
+    pub ranges: Vec<tree_sitter::Range>,
+    pub byte_range: Range<usize>,
     /// Bounding byte range of the pattern-root host node that produced this layer.
     match_byte_range: Range<usize>,
     /// Prefix maximum of `byte_range.end` across `injection_layers[0..=i]` for
     /// O(log N) viewport overlap queries.
     prefix_max_end: usize,
-    pub(crate) tree: Tree,
+    pub tree: Tree,
     /// Whether this layer parses the ranges of every match combined.
-    pub(crate) combined: bool,
+    pub combined: bool,
     /// True once any edit, column shift, or host-tree changed range has touched
     /// this layer since it was last parsed.
     dirty: bool,
 }
 
 /// Data needed to compute injection layers on a background thread.
-pub(crate) struct InjectionParseData {
-    pub(crate) query: Arc<CompiledInjectionsQuery>,
+pub struct InjectionParseData {
+    pub query: Arc<CompiledInjectionsQuery>,
     /// Old injection layers, edited to match the text being parsed, whose
     /// trees are reused as the old trees of the new layers (or reused directly
     /// when untouched).
-    pub(crate) old_layers: Vec<ReusableInjectionLayer>,
+    pub old_layers: Vec<ReusableInjectionLayer>,
     registry_generation: u64,
 }
 
-pub(crate) struct ReusableInjectionLayer {
-    pub(crate) language_name: SharedString,
+pub struct ReusableInjectionLayer {
+    pub language_name: SharedString,
     highlight_query: Arc<CompiledHighlightQuery>,
-    pub(crate) ranges: Vec<tree_sitter::Range>,
+    pub ranges: Vec<tree_sitter::Range>,
     byte_range: Range<usize>,
-    pub(crate) tree: Tree,
-    pub(crate) combined: bool,
+    pub tree: Tree,
+    pub combined: bool,
     dirty: bool,
 }
 
@@ -663,7 +663,7 @@ fn resolve_capture_slot(
     highlight_name: &SharedString,
     cached_names: &mut Vec<SharedString>,
     palette: &mut Vec<HighlightStyle>,
-    theme: &dyn crate::input::HighlightStyleResolver,
+    theme: &dyn crate::HighlightStyleResolver,
 ) -> u32 {
     if *slot == 0 {
         let style = theme.style(highlight_name.as_ref()).unwrap_or_default();
@@ -680,7 +680,7 @@ fn resolve_capture_slot(
 /// can ask for an offset inside a multi-byte character. Slicing `&str` there
 /// panics, and a panic inside tree-sitter's `extern "C"` read callback aborts
 /// the process, so the chunk is sliced as bytes.
-pub(crate) fn parse_input_bytes(text: &Rope, offset: usize) -> &[u8] {
+pub fn parse_input_bytes(text: &Rope, offset: usize) -> &[u8] {
     if offset >= text.len() {
         return &[];
     }
@@ -762,7 +762,7 @@ fn merge_ranges(ranges: &mut Vec<Range<usize>>) {
 
 /// Collect and merge the host-tree byte ranges that structurally changed
 /// between an edited `old_tree` and a freshly parsed `new_tree`.
-pub(crate) fn collect_changed_ranges(old_tree: &Tree, new_tree: &Tree) -> Vec<Range<usize>> {
+pub fn collect_changed_ranges(old_tree: &Tree, new_tree: &Tree) -> Vec<Range<usize>> {
     let mut ranges: Vec<Range<usize>> = old_tree
         .changed_ranges(new_tree)
         .map(|r| r.start_byte..r.end_byte)
@@ -1540,7 +1540,7 @@ impl SyntaxHighlighter {
     /// Like [`Self::update`] for several edits, in the order they were applied
     /// to reach `text`: the tree takes every edit, then reparses once. No
     /// edits means the change is unknown, as `None` does for `update`.
-    pub(crate) fn update_edits(
+    pub fn update_edits(
         &mut self,
         edits: &[InputEdit],
         text: &Rope,
@@ -1648,7 +1648,7 @@ impl SyntaxHighlighter {
 
     /// Returns the data needed to compute injection layers on a background thread.
     /// Returns `None` if this language has no injections.
-    pub(crate) fn injection_parse_data(&self) -> Option<InjectionParseData> {
+    pub fn injection_parse_data(&self) -> Option<InjectionParseData> {
         let query = self.injections_query.clone()?;
         Some(InjectionParseData {
             query,
@@ -1671,7 +1671,7 @@ impl SyntaxHighlighter {
     /// Non-combined matches past [`MAX_NON_COMBINED_INJECTION_PARSES`] are
     /// returned unparsed, for [`Self::styles`] to parse when it reaches them.
     #[cfg(test)]
-    pub(crate) fn compute_injection_layers(
+    pub fn compute_injection_layers(
         data: InjectionParseData,
         tree: &Tree,
         text: &Rope,
@@ -1691,7 +1691,7 @@ impl SyntaxHighlighter {
     /// Like [`Self::compute_injection_layers`], additionally invalidating any
     /// old injection layer intersecting `host_changed_ranges` (from
     /// `old_tree.changed_ranges(tree)`).
-    pub(crate) fn compute_injection_layers_with_changed_ranges(
+    pub fn compute_injection_layers_with_changed_ranges(
         data: InjectionParseData,
         tree: &Tree,
         text: &Rope,
@@ -2305,7 +2305,7 @@ impl SyntaxHighlighter {
     ///
     /// `injection_layers` must also be pre-computed in the background via
     /// [`compute_injection_layers`] to avoid blocking the main thread.
-    pub(crate) fn apply_background_tree(
+    pub fn apply_background_tree(
         &mut self,
         tree: Tree,
         text: &Rope,
@@ -3361,7 +3361,7 @@ impl SyntaxHighlighter {
     ///
     /// Injected languages are skipped: building their layers compiles a query
     /// on every parse, which dominates the cost of many short fragments.
-    pub(crate) fn capture_names(&mut self, text: &Rope) -> Vec<(Range<usize>, SharedString)> {
+    pub fn capture_names(&mut self, text: &Rope) -> Vec<(Range<usize>, SharedString)> {
         self.tree = None;
         self.text = Rope::new();
         self.edit_injection_layers(None);
@@ -3403,7 +3403,7 @@ impl SyntaxHighlighter {
     pub fn styles(
         &self,
         range: &Range<usize>,
-        theme: &dyn crate::input::HighlightStyleResolver,
+        theme: &dyn crate::HighlightStyleResolver,
     ) -> Vec<(Range<usize>, HighlightStyle)> {
         let Some(tree) = &self.tree else {
             return vec![(range.start..range.end, HighlightStyle::default())];
@@ -3823,7 +3823,7 @@ fn sweep_sorted_endpoints(
 ///
 /// AABCCDDCEEEE
 #[cfg(test)]
-pub(crate) fn unique_styles(
+pub fn unique_styles(
     total_range: &Range<usize>,
     styles: Vec<(Range<usize>, HighlightStyle)>,
 ) -> Vec<(Range<usize>, HighlightStyle)> {
