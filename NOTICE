@@ -546,3 +546,9 @@ v0.4.2), Copyright (c) 2023-present Peter Ferguson, and from react-native-passke
 (LICENSE-REACT-NATIVE-PASSKEYS, LICENSE-REACT-NATIVE-PASSKEY), and from Chromium's device/fido/win @ 159.0.8154.59,
 licensed under the BSD 3-Clause License (LICENSE-CHROMIUM), Copyright The Chromium Authors. See
 third_party/react-native-passkeys, third_party/react-native-passkey and third_party/chromium.
+
+parallax-desktop-app-lifecycle's single-instance and link-scheme code ports Tauri's plugins
+(https://github.com/tauri-apps/plugins-workspace @ e469f01: plugins/single-instance/src/platform_impl/macos.rs and
+windows.rs, plugins/deep-link/src/lib.rs and template.desktop), licensed under the Apache License 2.0 or the MIT License,
+used under the Apache License 2.0 (LICENSE-TAURI in parallax-desktop-app-lifecycle, third_party/tauri/PORTED.md).
+Copyright 2019-2023 Tauri Programme within The Commons Conservancy.

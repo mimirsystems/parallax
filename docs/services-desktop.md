@@ -6,6 +6,10 @@ The 0.10 crates only the three desktops have: tray icon, app lifecycle, updater,
 
 [parallax-tray-icon](../plugins/tray-icon/): `show_tray_icon(config, on_event, cx)` puts an icon and a menu in the tray and keeps it while the returned `Tray` lives; one at a time. [tray-icon](https://github.com/tauri-apps/tray-icon) does the work (a dependency, no port): the OS on Windows and macOS, the StatusNotifier D-Bus service (`ksni`, no GTK) on Linux. The menu is plain items for now; `AppAction` replaces them when it lands. `popup_bounds_beside` places a small window next to the icon from the click's `icon` rectangle (device pixels; Linux gives none). Staying open with no window is GPUI's default.
 
+## App lifecycle
+
+[parallax-desktop-app-lifecycle](../plugins/desktop-app-lifecycle/): `claim_single_instance` (the second copy gets `AnotherCopyIsRunning` and the app quits it; nothing exits by itself), `set_start_at_login` (`auto-launch`, a dependency), `restored_window_bounds` and `remember_window_bounds` (a text file per app), and `register_link_scheme` (the registry, `.desktop` and `xdg-mime`). The first and the last are ported from Tauri's single-instance and deep-link plugins ([ledger](../third_party/tauri/PORTED.md)); a Linux copy talks over a Unix socket, not D-Bus.
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-desktop-app-lifecycle`: one running copy, start at login, windows where you left them and link schemes on
+  Mac, Windows and Linux; single-instance and deep-link code ported from Tauri's plugins ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-tray-icon`: a tray icon with a menu and a small window beside it on Mac, Windows and Linux (StatusNotifier, no
   GTK), through tray-icon; every other target answers `NotAvailable` ([services-desktop.md](docs/services-desktop.md)).
 - Android widgets follow the OS layout direction: the view reports the resolved direction (configuration

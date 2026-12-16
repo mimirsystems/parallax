@@ -1,0 +1,37 @@
+[package]
+name = "parallax-desktop-app-lifecycle"
+description = "A desktop Parallax app's life: one running copy, start at login, windows where you left them, link schemes."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the single-instance and link-scheme code ports Tauri's plugins (Apache-2.0 OR MIT, used under
+# Apache-2.0, LICENSE-TAURI). Ledger: third_party/tauri/PORTED.md.
+license = "Apache-2.0"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "single-instance", "autostart", "deep-link"]
+categories = ["gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+thiserror.workspace = true
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+auto-launch = "0.6"
+dirs = "6"
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Threading",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rust-ini = "0.21"
