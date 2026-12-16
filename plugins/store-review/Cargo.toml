@@ -1,0 +1,31 @@
+[package]
+name = "parallax-store-review"
+description = "Ask the person for a rating with the store's own prompt, on the App Store and Google Play."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the Apple and Android code ports expo-store-review (MIT, LICENSE-EXPO; third_party/expo/PORTED.md).
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "review", "rating", "app-store"]
+categories = ["api-bindings", "gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+thiserror.workspace = true
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+kotlin = "android/kotlin"
+proguard = "android/proguard-rules.pro"
+dependencies = ["com.google.android.play:review:2.0.2"]
+
+[package.metadata.parallax.apple]
+sources = "apple"
+frameworks = ["StoreKit"]

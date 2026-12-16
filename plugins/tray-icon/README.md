@@ -24,6 +24,9 @@ let tray = show_tray_icon(
 );
 ```
 
+A row made with `TrayMenuItem::action(AppAction::new(NewNote).title("New note"))` is the same action shown in other places: choosing it
+delivers `AppOpened` (`OpenedBy::Tray`, page = the action's name) to `on_app_opened` and dispatches the action.
+
 Keep the `Tray` you get from the task: dropping it removes the icon. Events arrive on the main thread.
 
 ## What it adds to an app

@@ -4,7 +4,7 @@ The 0.10 crates the desktops have: tray icon, app lifecycle, updater, global sho
 
 ## Tray icon
 
-[parallax-tray-icon](../plugins/tray-icon/): `show_tray_icon(config, on_event, cx)` puts an icon and a menu in the tray and keeps it while the returned `Tray` lives; one at a time. [tray-icon](https://github.com/tauri-apps/tray-icon) does the work (a dependency, no port): the OS on Windows and macOS, the StatusNotifier D-Bus service (`ksni`, no GTK) on Linux. The menu is plain items for now; `AppAction` replaces them when it lands. `popup_bounds_beside` places a small window next to the icon from the click's `icon` rectangle (device pixels; Linux gives none). Staying open with no window is GPUI's default.
+[parallax-tray-icon](../plugins/tray-icon/): `show_tray_icon(config, on_event, cx)` puts an icon and a menu in the tray and keeps it while the returned `Tray` lives; one at a time. [tray-icon](https://github.com/tauri-apps/tray-icon) does the work (a dependency, no port): the OS on Windows and macOS, the StatusNotifier D-Bus service (`ksni`, no GTK) on Linux. A menu row is a plain item (`TrayEvent::MenuItemChosen`) or an `AppAction`: choosing that one tells the app it was opened by the tray (`AppOpened` with `OpenedBy::Tray`, the action's name as the page) and dispatches the action. `popup_bounds_beside` places a small window next to the icon from the click's `icon` rectangle (device pixels; Linux gives none). Staying open with no window is GPUI's default.
 
 ## App lifecycle
 
@@ -20,7 +20,7 @@ The 0.10 crates the desktops have: tray icon, app lifecycle, updater, global sho
 
 ## Media keys
 
-[parallax-media-keys](../plugins/media-keys/): `start_media_controls` answers a `MediaControls` with `set_now_playing` and `set_playback`; presses (`MediaKey`) arrive on the main thread. Windows' overlay is the souvlaki port that lived in `parallax-inlay-video`, which now uses this crate ([ledger](../third_party/souvlaki/PORTED.md)); the Mac, iPhone and Linux depend on souvlaki. Android and the web answer `NotAvailable` until their media sessions are written.
+[parallax-media-keys](../plugins/media-keys/): `start_media_controls` answers a `MediaControls` with `set_now_playing` and `set_playback`; presses (`MediaKey`) arrive on the main thread. Windows' overlay, the Mac's and iPhone's now-playing and MPRIS all come from the souvlaki dependency (the port that lived in `parallax-inlay-video` is gone; it uses this crate). Android and the web answer `NotAvailable` until their media sessions are written.
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*

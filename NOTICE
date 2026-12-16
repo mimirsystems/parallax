@@ -527,12 +527,7 @@ files in each crate, third_party/expo/PORTED.md, third_party/exact/PORTED.md).
 
 parallax-inlay-video's Windows side (src/windows) ports Microsoft's Media Foundation samples
 (https://github.com/microsoft/media-foundation @ 3939189, samples/MediaEngineDCompWin32Sample), licensed under the MIT
-License (LICENSE-MEDIA-FOUNDATION, third_party/media-foundation/), Copyright (c) Microsoft Corporation. Its media keys
-are parallax-media-keys' (below).
-
-parallax-media-keys' Windows side ports souvlaki (https://github.com/Sinono3/souvlaki @ ba2b21e,
-src/platform/windows/mod.rs), licensed under the MIT License (LICENSE-SOUVLAKI in parallax-media-keys,
-third_party/souvlaki/), Copyright (c) 2021 Aldo Acevedo; the Mac, iPhone and Linux sides depend on souvlaki itself.
+License (LICENSE-MEDIA-FOUNDATION, third_party/media-foundation/), Copyright (c) Microsoft Corporation.
 
 parallax-inlay-video's and parallax-inlay's Linux sides port iced_video_player
 (https://github.com/jazzfool/iced_video_player @ a822ce0), licensed under the Apache License 2.0
@@ -596,3 +591,32 @@ parallax-live-activities includes code ported from Prism (https://github.com/0xt
 renderer, Live Activity widget, activity attributes, widget action intent and the Live Activities part of its bridge,
 and prism-core's surface JSON keys), licensed under the MIT License (LICENSE-PRISM, third_party/prism/), Copyright (c)
 2026 Prism contributors. cargo-parallax's Swift conditions follow Prism's prism-apple-build.
+
+parallax-web-sign-in's Apple session (apple/WebAuthSession.swift) ports Expo's packages/expo-web-browser/ios/WebAuthSession.swift
+and its Android Custom Tab follows CustomTabsActivitiesHelper.kt, both @ e9e324c, licensed under the MIT License
+(LICENSE-EXPO in parallax-web-sign-in, third_party/expo/PORTED.md). Copyright (c) 2015-present 650 Industries, Inc. (aka
+Expo). Its OAuth code (src/oauth.rs) ports Prism's crates/prism-http/src/oauth.rs @ d8dad48, licensed under the MIT License
+(LICENSE-PRISM, third_party/prism/PORTED.md). Copyright (c) 2026 Prism contributors.
+
+parallax-device-account-sign-in's Apple sheet ports Expo's packages/expo-apple-authentication/ios @ e9e324c, licensed under
+the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo); its
+Android side ports Flutter's packages/google_sign_in/google_sign_in_android GoogleSignInPlugin.kt, licensed under the BSD
+3-Clause License (LICENSE-FLUTTER, third_party/flutter/PORTED.md), Copyright 2013 The Flutter Authors.
+
+parallax-in-app-purchases' Apple side ports Prism's crates/prism-apple-build/apple/Bridge/PrismPurchases.swift @ d8dad48, licensed
+under the MIT License (LICENSE-PRISM, third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors; its Android side ports
+Choochmeque/tauri-plugin-iap's android/.../IapPlugin.kt @ 51f529c, licensed under the MIT License
+(LICENSE-TAURI-PLUGIN-IAP, third_party/tauri-plugin-iap/PORTED.md), Copyright (c) 2025 Vladimir Pankratov.
+
+parallax-store-review ports Expo's packages/expo-store-review (ios/StoreReviewModule.swift, android/.../StoreReviewModule.kt) @ e9e324c,
+licensed under the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+
+parallax-biometric-unlock's Android side ports Prism's PrismSecurity.java @ d8dad48 (MIT, LICENSE-PRISM, third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors;
+its Windows side ports robius-authentication's src/sys/windows/mod.rs @ 17c6a25 (MIT, LICENSE-ROBIUS, third_party/robius/PORTED.md), Copyright (c) the
+robius-authentication authors (Klim Tsoutsman, Kevin Boos, Project Robius Maintainers).
+
+parallax-screen-control's Android and Apple code follows Expo's packages/expo-screen-capture, expo-keep-awake and expo-screen-orientation @ e9e324c, licensed under
+the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+
+parallax-print's native code ports Expo's packages/expo-print (ios/ExpoPrintWithPrinter.swift, android/.../PrintDocumentAdapter.kt, FileUtils.kt) @ e9e324c, licensed under
+the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).

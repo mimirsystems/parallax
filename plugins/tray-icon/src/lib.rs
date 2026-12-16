@@ -18,6 +18,7 @@ pub use error::Error;
 pub use geometry::{IconBounds, popup_bounds_beside};
 pub use tray::Tray;
 
+use parallax::AppAction;
 use parallax::gpui::{App, Task};
 
 /// The icon: RGBA, 8 bits a channel, `width * height * 4` bytes. 32 by 32 or larger; the OS scales it down.
@@ -34,7 +35,7 @@ pub struct TrayImage {
 }
 
 /// One row of the tray's menu.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum TrayMenuItem {
     /// A row that can be chosen; [`TrayEvent::MenuItemChosen`] says `id` when it is.
@@ -46,11 +47,20 @@ pub enum TrayMenuItem {
         /// `false` greys it out.
         enabled: bool,
     },
+    /// An [`AppAction`]: shown with its title, and when chosen the app is told it was opened by the tray
+    /// (`AppOpened { by: OpenedBy::Tray, page: Some(action name) }`, through `parallax::on_app_opened`) and the action
+    /// is dispatched. [`TrayEvent::MenuItemChosen`] is not sent for it.
+    Action(AppAction),
     /// A line between rows.
     Separator,
 }
 
 impl TrayMenuItem {
+    /// A row for `action`.
+    pub fn action(action: AppAction) -> Self {
+        TrayMenuItem::Action(action)
+    }
+
     /// An enabled row.
     pub fn item(id: impl Into<String>, title: impl Into<String>) -> Self {
         TrayMenuItem::Item {
@@ -62,7 +72,7 @@ impl TrayMenuItem {
 }
 
 /// What to show.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct TrayConfig {
     /// The icon.
     pub image: TrayImage,

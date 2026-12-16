@@ -3,8 +3,8 @@
 > **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
 
 Play, pause, next and what is playing: the keyboard's media keys, the lock screen, the media overlay, a headset's buttons.
-The Windows side is ported from [souvlaki](https://github.com/Sinono3/souvlaki); the Mac, iPhone and Linux sides depend on
-it (MPRemoteCommandCenter and MPNowPlayingInfoCenter, and MPRIS over D-Bus with zbus, no libdbus).
+On [souvlaki](https://github.com/Sinono3/souvlaki) (a dependency): Windows' media overlay, the Mac's and iPhone's
+MPRemoteCommandCenter and MPNowPlayingInfoCenter, and MPRIS over D-Bus with zbus (no libdbus).
 
 ```rust
 use parallax_media_keys::{MediaControlsConfig, MediaKey, NowPlaying, Playback, start_media_controls};

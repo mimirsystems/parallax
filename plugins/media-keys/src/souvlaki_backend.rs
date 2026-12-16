@@ -1,4 +1,5 @@
-//! The Mac, the iPhone and Linux, through souvlaki (MIT): MPRemoteCommandCenter and MPNowPlayingInfoCenter, and MPRIS.
+//! Every desktop and the iPhone, through souvlaki (MIT): Windows' System Media Transport Controls, the Mac's and
+//! iPhone's MPRemoteCommandCenter and MPNowPlayingInfoCenter, and MPRIS.
 
 use std::time::Duration;
 
@@ -43,12 +44,13 @@ impl Backend {
     /// `on_key` is called on a thread the OS chooses. Make it on the main thread (a Mac needs that).
     pub(crate) fn new(
         config: &MediaControlsConfig,
+        hwnd: Option<isize>,
         on_key: impl Fn(MediaKey) + Send + 'static,
     ) -> Result<Self, Error> {
         let mut controls = MediaControls::new(PlatformConfig {
             dbus_name: &dbus_name(&config.app_id),
             display_name: &config.display_name,
-            hwnd: None,
+            hwnd: hwnd.map(|hwnd| hwnd as *mut std::ffi::c_void),
         })
         .map_err(Error::failed)?;
         controls

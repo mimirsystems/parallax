@@ -1,11 +1,15 @@
 //! Windows, macOS and Linux, through tray-icon (Tauri, MIT OR Apache-2.0).
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::{LazyLock, Mutex, Once, PoisonError};
 
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures_util::StreamExt;
 use futures_util::lock::Mutex as AsyncMutex;
 use parallax::gpui::{App, Task};
+use parallax::{AppAction, AppOpened, OpenedBy, deliver_app_opened};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -30,6 +34,7 @@ static SHOWN: Mutex<bool> = Mutex::new(false);
 /// The icon in the tray; dropping it removes it.
 pub struct Tray {
     icon: TrayIcon,
+    actions: Actions,
     _pump: Task<()>,
 }
 
@@ -48,12 +53,22 @@ fn icon(image: &TrayImage) -> Result<Icon, Error> {
         .map_err(|error| Error::BadIcon(error.to_string()))
 }
 
-fn menu(items: &[TrayMenuItem]) -> Result<Menu, Error> {
+/// The actions by the id their rows have: the action's name.
+type Actions = Rc<RefCell<HashMap<String, AppAction>>>;
+
+fn menu(items: &[TrayMenuItem], actions: &Actions) -> Result<Menu, Error> {
     let menu = Menu::new();
+    actions.borrow_mut().clear();
     for row in items {
         match row {
             TrayMenuItem::Item { id, title, enabled } => {
                 menu.append(&MenuItem::with_id(id.as_str(), title, *enabled, None))
+            }
+            TrayMenuItem::Action(action) => {
+                let id = action.action.name().to_owned();
+                let row = MenuItem::with_id(id.as_str(), action.title.as_str(), true, None);
+                actions.borrow_mut().insert(id, action.clone());
+                menu.append(&row)
             }
             TrayMenuItem::Separator => menu.append(&PredefinedMenuItem::separator()),
         }
@@ -149,6 +164,7 @@ impl Tray {
                 EVENTS.0.unbounded_send(Raw::Menu(menu)).ok();
             })));
         });
+        let actions = Actions::default();
         let image = icon(&config.image)?;
         let mut builder = TrayIconBuilder::new();
         builder = with_icon(builder, image, config.image.is_template);
@@ -156,19 +172,36 @@ impl Tray {
             builder = builder.with_tooltip(tooltip);
         }
         if !config.menu.is_empty() {
-            builder = builder.with_menu(Box::new(menu(&config.menu)?));
+            builder = builder.with_menu(Box::new(menu(&config.menu, &actions)?));
         }
         let icon = builder.build().map_err(failed)?;
         *SHOWN.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        let pump_actions = actions.clone();
         let pump = cx.spawn(async move |cx| {
             let mut receiver = EVENTS.1.lock().await;
             while let Some(raw) = receiver.next().await {
-                if let Some(event) = event(raw) {
-                    cx.update(|cx| on_event(event, cx));
-                }
+                let Some(event) = event(raw) else { continue };
+                cx.update(|cx| match &event {
+                    // An action's row goes the one way in, and runs.
+                    TrayEvent::MenuItemChosen { id } if pump_actions.borrow().contains_key(id) => {
+                        let action = pump_actions.borrow().get(id).cloned();
+                        if let Some(action) = action {
+                            deliver_app_opened(
+                                cx,
+                                AppOpened::new(OpenedBy::Tray).page(id.as_str()),
+                            );
+                            cx.dispatch_action(&*action.action);
+                        }
+                    }
+                    _ => on_event(event, cx),
+                });
             }
         });
-        Ok(Tray { icon, _pump: pump })
+        Ok(Tray {
+            icon,
+            actions,
+            _pump: pump,
+        })
     }
 
     /// Changes the icon.
@@ -184,7 +217,10 @@ impl Tray {
 
     /// Changes the menu. Rows the OS refuses are left out.
     pub fn set_menu(&self, items: &[TrayMenuItem]) {
-        self.icon
-            .set_menu(menu(items).ok().map(|menu| Box::new(menu) as _));
+        self.icon.set_menu(
+            menu(items, &self.actions)
+                .ok()
+                .map(|menu| Box::new(menu) as _),
+        );
     }
 }

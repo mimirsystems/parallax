@@ -27,8 +27,18 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   app's Rust side from a Service, receiver or Worker; on iOS, GPUI's launch runs when the app finishes launching, so
   a background start runs it (fork patch 0223), and the window opens when a scene connects. `parallax::app` starts
   this way ([run-without-a-window.md](docs/run-without-a-window.md)).
-- `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; Windows' is
-  the souvlaki port moved out of `parallax-inlay-video`, which uses it ([services-desktop.md](docs/services-desktop.md)).
+- `parallax-web-sign-in`: sign in through the OS's browser (`ASWebAuthenticationSession`, a Custom Tab, or the default
+  browser with a one-shot loopback) and OAuth's code exchange with PKCE ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-device-account-sign-in`: Apple's sign-in sheet on iPhone and Mac and Google's on Android
+  ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-in-app-purchases`: products, buy, what is owned and its changes, on StoreKit 2 and Google Play Billing
+  ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-store-review`: the store's rating prompt on iPhone, Mac and Android ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-biometric-unlock`: face, finger or the device's code on iPhone, Mac, Android and Windows ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-screen-control`: lock rotation, hide from screenshots and keep the screen on ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-print`: the OS print dialog for a PDF on iPhone, Mac and Android ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; through souvlaki, which
+  `parallax-inlay-video` uses on Windows ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and
   Wayland (the desktop portal) ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-device-and-network-info`: device model, OS, version, languages and whether the device is online, on every

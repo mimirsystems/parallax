@@ -31,6 +31,13 @@ PLUGINS = {
     "looks": ["plugins/looks"],
     # passkeys shares the row: it has no checks of its own beyond the cargo steps and its Kotlin.
     "inlays-and-passkeys": ["plugins/inlay", "plugins/inlay/example", "plugins/inlay-*", "plugins/passkeys"],
+    # The 0.10 service crates (docs/services-desktop.md, docs/services-every-app.md): cargo steps and their Java, no checks
+    # of their own. A new service crate adds its directory here.
+    "services": [
+        "plugins/tray-icon", "plugins/desktop-app-lifecycle", "plugins/desktop-app-updater",
+        "plugins/global-keyboard-shortcuts", "plugins/media-keys", "plugins/app-storage",
+        "plugins/device-and-network-info", "plugins/web-sign-in", "plugins/device-account-sign-in", "plugins/in-app-purchases", "plugins/print", "plugins/screen-control", "plugins/biometric-unlock", "plugins/store-review",
+    ],
 }
 
 # Path → tier, first match wins (fnmatch globs, `*` crosses `/`). Pristine third-party copies come before the docs
@@ -82,6 +89,7 @@ CASCADE = {
     "essentials": {"essentials", "plugins", "plugin-builds"},
     "plugin:3d": {"plugin:3d", "plugin-builds"},
     "plugin:inlays-and-passkeys": {"plugin:inlays-and-passkeys", "plugin-builds"},
+    "plugin:services": {"plugin:services", "plugin-builds"},
     "docs": {"docs"},
     "looks": {"looks"},
 }
@@ -243,6 +251,7 @@ TESTS = [
     ("3d's change runs its devices", ["plugins/3d/src/gpu.rs"], PR, dict(core=False, essentials=False, docs=True, devices=THREE_D, plugins=["3d"])),
     ("an inlay plugin's change compiles it everywhere", ["plugins/inlay-map/apple/MapView.swift"], PR, dict(core=False, essentials=False, docs=True, devices=BUILDS, plugins=["inlays-and-passkeys"])),
     ("the inlay engine's push skips devices", ["plugins/inlay/src/engine.rs"], PUSH, dict(core=False, essentials=False, devices=NONE, plugins=["inlays-and-passkeys"])),
+    ("a service crate compiles on every target", ["plugins/tray-icon/src/lib.rs"], PR, dict(core=False, essentials=False, docs=True, devices=BUILDS, plugins=["services"])),
     ("passkeys shares the inlays' row", ["plugins/passkeys/src/lib.rs"], PR, dict(core=False, essentials=False, devices=BUILDS, plugins=["inlays-and-passkeys"])),
     ("system's push skips devices", ["plugins/system/example/checks/expected.json"], PUSH, dict(core=False, essentials=False, devices=NONE, plugins=["system"])),
     ("main runs all", ["docs/ci.md"], ("push", "refs/heads/main"), dict(core=True, essentials=True, docs=True, devices=ALL, plugins=EVERY_PLUGIN)),

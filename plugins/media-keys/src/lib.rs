@@ -1,18 +1,12 @@
 //! Play, pause, next and what is playing: the keyboard's media keys, the lock screen, the media overlay, a headset's
-//! buttons. The Windows side is ported from souvlaki; the Mac, iPhone and Linux sides depend on it. Per target:
-//! README.md.
+//! buttons, on souvlaki (a dependency). Per target: README.md.
 
 mod error;
 mod types;
 
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-use windows as backend;
-
-#[cfg(any(target_vendor = "apple", target_os = "linux"))]
+#[cfg(any(windows, target_vendor = "apple", target_os = "linux"))]
 mod souvlaki_backend;
-#[cfg(any(target_vendor = "apple", target_os = "linux"))]
+#[cfg(any(windows, target_vendor = "apple", target_os = "linux"))]
 use souvlaki_backend as backend;
 
 #[cfg(not(any(windows, target_vendor = "apple", target_os = "linux")))]
@@ -21,7 +15,7 @@ mod unsupported;
 use unsupported as backend;
 
 pub use error::Error;
-pub use types::{MediaControlsConfig, MediaKey, MediaKind, NowPlaying, Playback};
+pub use types::{MediaControlsConfig, MediaKey, NowPlaying, Playback};
 
 use futures_channel::mpsc::unbounded;
 use futures_util::StreamExt;
@@ -69,11 +63,12 @@ pub fn start_media_controls(
         sender.unbounded_send(key).ok();
     };
     #[cfg(windows)]
-    let backend = window_handle(window).and_then(|hwnd| backend::Backend::new(hwnd, &config, send));
+    let backend =
+        window_handle(window).and_then(|hwnd| backend::Backend::new(&config, Some(hwnd), send));
     #[cfg(not(windows))]
     let backend = {
         let _ = window;
-        backend::Backend::new(&config, send)
+        backend::Backend::new(&config, None, send)
     };
     Task::ready(backend.map(|backend| {
         let pump = cx.spawn(async move |cx| {
@@ -96,10 +91,10 @@ impl MediaControls {
     pub fn for_hwnd(
         hwnd: isize,
         config: &MediaControlsConfig,
-        on_key: impl Fn(MediaKey) + Send + Sync + 'static,
+        on_key: impl Fn(MediaKey) + Send + 'static,
     ) -> Result<Self, Error> {
         Ok(MediaControls {
-            backend: backend::Backend::new(hwnd, config, on_key)?,
+            backend: backend::Backend::new(config, Some(hwnd), on_key)?,
             _pump: None,
         })
     }

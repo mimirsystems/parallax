@@ -1,0 +1,35 @@
+[package]
+name = "parallax-screen-control"
+description = "Lock the screen's rotation, hide the window from screenshots and keep the screen on, on phones and desktops."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the native code follows expo-screen-orientation, expo-screen-capture and expo-keep-awake (MIT,
+# LICENSE-EXPO; third_party/expo/PORTED.md).
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "orientation", "screenshot", "keep-awake"]
+categories = ["os", "gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+thiserror.workspace = true
+
+# At the fork's windows (one windows in the build).
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+java = "android/java"
+proguard = "android/proguard-rules.pro"
+
+[package.metadata.parallax.apple]
+sources = "apple"

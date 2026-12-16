@@ -5190,6 +5190,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-biometric-unlock"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "parallax",
+ "raw-window-handle",
+ "thiserror 2.0.21",
+ "windows",
+ "windows-future",
+]
+
+[[package]]
 name = "parallax-charts"
 version = "0.9.0"
 dependencies = [
@@ -5239,6 +5251,16 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "parallax",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "parallax-device-account-sign-in"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "parallax",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
@@ -5727,6 +5749,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-in-app-purchases"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "parallax",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "parallax-inlay"
 version = "0.9.0"
 dependencies = [
@@ -5932,7 +5965,6 @@ dependencies = [
  "raw-window-handle",
  "souvlaki",
  "thiserror 2.0.21",
- "windows",
 ]
 
 [[package]]
@@ -6010,6 +6042,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-print"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "parallax",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "parallax-screen-control"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "parallax",
+ "raw-window-handle",
+ "thiserror 2.0.21",
+ "windows",
+]
+
+[[package]]
+name = "parallax-store-review"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "parallax",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "parallax-style"
 version = "0.9.0"
 dependencies = [
@@ -6062,6 +6123,19 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-bindgen-test",
  "web-sys",
+]
+
+[[package]]
+name = "parallax-web-sign-in"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "getrandom 0.3.4",
+ "parallax",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "ureq",
 ]
 
 [[package]]

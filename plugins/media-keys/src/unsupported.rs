@@ -7,6 +7,7 @@ pub(crate) struct Backend;
 impl Backend {
     pub(crate) fn new(
         _config: &MediaControlsConfig,
+        _hwnd: Option<isize>,
         _on_key: impl Fn(MediaKey) + Send + 'static,
     ) -> Result<Self, Error> {
         Err(Error::NotAvailable)
