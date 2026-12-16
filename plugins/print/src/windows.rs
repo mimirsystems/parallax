@@ -86,7 +86,9 @@ fn draw(printer: HDC, bmp: &[u8]) -> Result<(), Error> {
         || header.biWidth <= 0
         || header.biHeight == 0
         || offset < 14 + header.biSize as usize
-        || row_bytes.checked_mul(height as u64).is_none_or(|need| need > pixels.len() as u64)
+        || row_bytes
+            .checked_mul(height as u64)
+            .is_none_or(|need| need > pixels.len() as u64)
     {
         return Err(insane());
     }
