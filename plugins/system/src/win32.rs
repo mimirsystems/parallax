@@ -708,6 +708,12 @@ mod shell {
             .collect();
         let handle = Window::window_handle(window);
         cx.spawn(async move |cx| {
+            // The window may have closed since this task was planned: resolve its HWND again
+            // through the handle (as macOS does) and bail rather than touch a stale HWND.
+            let resolved = handle.update(cx, |_, window, _| hwnd(window));
+            let Ok(Ok(hwnd)) = resolved else {
+                return;
+            };
             // A frame since may have put this generation on already.
             // SAFETY: as above.
             let current = attached(hwnd).map(|bar| unsafe { (*bar).generation });

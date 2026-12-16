@@ -32,7 +32,9 @@ private var running: [String: (NSBackgroundActivityScheduler.CompletionHandler)]
 private func identifier(_ id: String) -> String { (Bundle.main.bundleIdentifier ?? "app") + "." + id }
 
 private func send(_ name: String, _ id: String) {
-  let json = "{\"id\":\"\(id)\"}"
+  // Built as JSON, not interpolated: an id with a quote or backslash must still parse in Rust.
+  let data = (try? JSONSerialization.data(withJSONObject: ["id": id])) ?? Data()
+  let json = String(data: data, encoding: .utf8) ?? "{}"
   DispatchQueue.main.async {
     guard let eventSink else { return held.append((name, json)) }
     name.withCString { n in json.withCString { eventSink(n, $0) } }
@@ -54,6 +56,8 @@ private func submit(_ id: String) throws {
     request = BGAppRefreshTaskRequest(identifier: identifier(id))
   }
   request.earliestBeginDate = Date().addingTimeInterval(seconds)
+  // One pending request per id: rescheduling replaces, never queues a second (or throws tooManyPending).
+  BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier(id))
   try BGTaskScheduler.shared.submit(request)
 }
 

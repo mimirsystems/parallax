@@ -67,6 +67,8 @@ object Push {
             }
         } else if (UnifiedPush.available(context)) {
             // The endpoint comes to UnifiedPush.Receiver; the first one answers.
+            // A second register answers the first (failed) instead of leaking its reply.
+            waiting?.let { answer(it, "failed", "another registration is open") }
             waiting = reply
             UnifiedPush.register(context)
         } else {
@@ -80,6 +82,8 @@ object Push {
                 if (task.isSuccessful) answer(reply, null, "done") else answer(reply, "failed", "Failed to delete the FCM token: ${task.exception?.message}")
             }
         } else {
+            // A register still waiting for its endpoint will never get one now.
+            waiting?.let { answer(it, "failed", "unregistered"); waiting = null }
             UnifiedPush.unregister(context)
             answer(reply, null, "done")
         }
@@ -106,6 +110,15 @@ object Push {
     }
 
     private fun subscription(service: String, token: String) = JSONObject().put("service", service).put("token", token).toString()
+
+    /** A UnifiedPush failure answers a waiting `register` instead of the event stream; `false` when none waits. */
+    @JvmStatic
+    fun failed(words: String): Boolean {
+        val reply = waiting ?: return false
+        waiting = null
+        answer(reply, "failed", words)
+        return true
+    }
 
     /** The first UnifiedPush endpoint answers `register`; later ones are events. */
     @JvmStatic

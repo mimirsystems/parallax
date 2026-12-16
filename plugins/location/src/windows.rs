@@ -102,10 +102,13 @@ fn follow(precise: bool) -> Result<(), Error> {
         }
         Ok(())
     });
+    // Registration and the WATCHING insert are one step under the lock a `stop` also takes:
+    // a stop can then never slip between them and leave fixes arriving after it answered.
+    let mut watching = WATCHING
+        .lock()
+        .map_err(|_| Error::Failed("the location watch is poisoned".into()))?;
     let token = locator.PositionChanged(&handler).map_err(failed)?;
-    if let Ok(mut watching) = WATCHING.lock()
-        && let Some((old, old_token)) = watching.replace((locator, token))
-    {
+    if let Some((old, old_token)) = watching.replace((locator, token)) {
         old.RemovePositionChanged(old_token).ok();
     }
     Ok(())

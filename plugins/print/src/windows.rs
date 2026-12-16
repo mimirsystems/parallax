@@ -74,6 +74,22 @@ fn draw(printer: HDC, bmp: &[u8]) -> Result<(), Error> {
     let pixels = bmp.get(offset..).ok_or_else(too_short)?;
     // SAFETY: `info` holds a whole BITMAPINFOHEADER (checked), which is read unaligned; `pixels` is the bitmap's data.
     let header = unsafe { std::ptr::read_unaligned(info.as_ptr().cast::<BITMAPINFOHEADER>()) };
+    // GDI trusts this header and the pixel extent: the renderer's word is checked against the buffer,
+    // or a malformed BMP becomes a native over-read inside StretchDIBits.
+    let insane = || Error::Failed("the page's bitmap header does not fit its pixels".into());
+    let height = header.biHeight.unsigned_abs();
+    let row_bytes = (header.biWidth as u64 * header.biBitCount as u64 + 31) / 32 * 4;
+    if header.biSize < size_of::<BITMAPINFOHEADER>() as u32
+        || header.biPlanes != 1
+        || header.biCompression != 0
+        || !matches!(header.biBitCount, 24 | 32)
+        || header.biWidth <= 0
+        || header.biHeight == 0
+        || offset < 14 + header.biSize as usize
+        || row_bytes.checked_mul(height as u64).is_none_or(|need| need > pixels.len() as u64)
+    {
+        return Err(insane());
+    }
     // SAFETY: the printer's context is live, and the header and pixels are the bitmap's own, as `StretchDIBits` reads them.
     let drawn = unsafe {
         StretchDIBits(
@@ -81,11 +97,11 @@ fn draw(printer: HDC, bmp: &[u8]) -> Result<(), Error> {
             0,
             0,
             header.biWidth,
-            header.biHeight.abs(),
+            height as i32,
             0,
             0,
             header.biWidth,
-            header.biHeight.abs(),
+            height as i32,
             Some(pixels.as_ptr().cast()),
             info.as_ptr().cast::<BITMAPINFO>(),
             DIB_RGB_COLORS,

@@ -25,7 +25,8 @@ public typealias ParallaxPushEvent = @convention(c) (UnsafePointer<CChar>?, Unsa
 
 private var eventSink: ParallaxPushEvent?
 private var lastToken: String?
-private var waiting: [(String?, String?) -> Void] = []
+/// Each waiter carries its own id: a timeout answers only its own register call, never a later one.
+private var waiting: [(id: UUID, finish: (String?, String?) -> Void)] = []
 private var hooked = false  // the hooks are set
 
 private func sendNow(_ name: String, _ json: [String: Any]) {
@@ -81,7 +82,7 @@ private func didRegister(_ token: UnsafeMutableRawPointer?, _: UnsafeMutableRawP
   let token = hex(data)
   lastToken = token
   DispatchQueue.main.async {
-    let done = waiting
+    let done = waiting.map(\.finish)
     waiting = []
     done.forEach { $0(nil, tokenJSON(token)) }
     sendNow("token", ["service": "apns", "token": token])
@@ -91,7 +92,7 @@ private func didRegister(_ token: UnsafeMutableRawPointer?, _: UnsafeMutableRawP
 private func didFail(_ error: UnsafeMutableRawPointer?, _: UnsafeMutableRawPointer?) {
   let words = (object(error) as? Error)?.localizedDescription ?? "registration failed"
   DispatchQueue.main.async {
-    let done = waiting
+    let done = waiting.map(\.finish)
     waiting = []
     done.forEach { $0("failed", words) }
     sendNow("failed", ["words": words])
@@ -137,17 +138,22 @@ public func parallaxPushNotificationsCall(
       guard Bundle.main.bundleIdentifier != nil else { return finish("not_configured", "push needs a bundled app") }
       hookDelegate()
       if let lastToken { return finish(nil, tokenJSON(lastToken)) }
-      waiting.append(finish)
+      let id = UUID()
+      waiting.append((id: id, finish: finish))
       PushApplication.shared.registerForRemoteNotifications()
       // No answer in ten seconds: no entitlement, no network, or a simulator without an account.
+      // Only this waiter times out; a later register keeps its own ten seconds.
       DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-        guard !waiting.isEmpty else { return }
-        let stuck = waiting
-        waiting = []
-        stuck.forEach { $0("not_configured", "APNs gave no token: is the push entitlement set?") }
+        guard let at = waiting.firstIndex(where: { $0.id == id }) else { return }
+        let stuck = waiting.remove(at: at).finish
+        stuck("not_configured", "APNs gave no token: is the push entitlement set?")
       }
     case "unregister":
       lastToken = nil
+      // A register still waiting will never get its token now.
+      let stuck = waiting.map(\.finish)
+      waiting = []
+      stuck.forEach { $0("failed", "unregistered") }
       PushApplication.shared.unregisterForRemoteNotifications()
       finish(nil, "done")
     default:

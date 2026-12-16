@@ -123,15 +123,19 @@ internal object Billing : PurchasesUpdatedListener {
 
     private fun purchase(activity: Activity, client: BillingClient, reply: Long, id: String, account: String?) {
         if (pendingReply != 0L) return answer(reply, "failed", "another purchase is open")
+        // Claimed now, before the async details query: a second purchase must see it, not race into the gap.
+        pendingReply = reply
         details(client, listOf(id)) { list, result ->
             val product = list?.firstOrNull { it.productId == id }
-                ?: return@details answer(reply, if (result == null) "no_such_product" else failureName(result), if (result == null) id else result.debugMessage)
+            if (product == null) {
+                pendingReply = 0L
+                return@details answer(reply, if (result == null) "no_such_product" else failureName(result), if (result == null) id else result.debugMessage)
+            }
             val params = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product)
             // A subscription needs an offer: the first one, as tauri-plugin-iap does by default.
             product.subscriptionOfferDetails?.firstOrNull()?.offerToken?.let { params.setOfferToken(it) }
             val flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(params.build()))
             account?.let { flow.setObfuscatedAccountId(it) }
-            pendingReply = reply
             val launched = client.launchBillingFlow(activity, flow.build())
             if (launched.responseCode != BillingClient.BillingResponseCode.OK) {
                 pendingReply = 0L

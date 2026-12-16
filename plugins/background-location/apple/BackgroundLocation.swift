@@ -37,7 +37,8 @@ private func json(_ location: CLLocation) -> String {
 
 private final class Follower: NSObject, CLLocationManagerDelegate {
   let manager = CLLocationManager()
-  var answers: [(String) -> Void] = []
+  /// Each answer carries its own id: a timeout answers only its own ask, never a later one.
+  var answers: [(id: UUID, answer: (String) -> Void)] = []
 
   override init() {
     super.init()
@@ -58,7 +59,7 @@ private final class Follower: NSObject, CLLocationManagerDelegate {
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
     // "While using" is answered at once; "always" comes later, in Settings, and is told when it does.
     guard manager.authorizationStatus != .notDetermined else { return }
-    let done = answers
+    let done = answers.map(\.answer)
     answers = []
     done.forEach { $0(word()) }
   }
@@ -98,14 +99,15 @@ public func parallaxBackgroundLocationCall(
       if follower.manager.authorizationStatus == .authorizedAlways || follower.manager.authorizationStatus == .denied {
         return ok(follower.word())
       }
-      follower.answers.append { ok($0) }
+      let id = UUID()
+      follower.answers.append((id: id, answer: { ok($0) }))
       follower.manager.requestAlwaysAuthorization()
       // The system answers "while using" on the spot and "always" in Settings: do not wait on the second.
+      // Only this ask times out; a later ask keeps its own sixty seconds.
       DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
-        guard !follower.answers.isEmpty else { return }
-        let waiting = follower.answers
-        follower.answers = []
-        waiting.forEach { $0(follower.word()) }
+        guard let at = follower.answers.firstIndex(where: { $0.id == id }) else { return }
+        let answer = follower.answers.remove(at: at).answer
+        answer(follower.word())
       }
     case "start":
       guard follower.manager.authorizationStatus == .authorizedAlways else {

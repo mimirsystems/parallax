@@ -137,7 +137,8 @@ public final class UnifiedPush {
                 Push.tell(c, "message", json);
             } else {
                 json.put("words", event.optString("err"));
-                Push.tell(c, "failed", json);
+                // A waiting `register` takes the failure as its answer; otherwise it is an event.
+                if (!Push.failed(event.optString("err"))) Push.tell(c, "failed", json);
             }
         } catch (JSONException ignored) {
         }

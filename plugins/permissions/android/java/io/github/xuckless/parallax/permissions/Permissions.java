@@ -93,7 +93,11 @@ public final class Permissions {
             preferences(activity).edit().putBoolean(permission, true).apply();
             return "blocked";
         }
-        return deniedBefore(activity, permission) ? "blocked" : "refused";
+        if (deniedBefore(activity, permission)) return "blocked";
+        // Denied on the first ask with no rationale ever shown: still a denial on record, or
+        // the next check() would call it not_asked and ask forever instead of reporting blocked.
+        preferences(activity).edit().putBoolean(permission, true).apply();
+        return "refused";
     }
 
     private static SharedPreferences preferences(Context context) {
