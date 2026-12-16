@@ -119,7 +119,7 @@ fn chars_eq_ignore_case(left: char, right: char) -> bool {
 /// configured separately, on [`super::Lsp::completion_highlighter`].
 ///
 /// ```
-/// use crate::input::CompletionMenuOptions;
+/// use parallax_code_editor::input::CompletionMenuOptions;
 /// let options = CompletionMenuOptions {
 ///     max_width: parallax::gpui::px(480.),
 /// };

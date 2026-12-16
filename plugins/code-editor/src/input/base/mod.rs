@@ -14,7 +14,7 @@ use parallax::gpui::{
 /// breaking the menu builders.
 ///
 /// ```
-/// use crate::input::InputContextMenuCapabilities;
+/// use parallax_code_editor::input::InputContextMenuCapabilities;
 ///
 /// let capabilities = InputContextMenuCapabilities::new()
 ///     .code_editor(true)
