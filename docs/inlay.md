@@ -22,7 +22,7 @@ Inlay::new("wifi", Switch::new(self.on))                       // a kind and its
 | `.stacking(NativeViewStacking::BelowGpuiContent)` | Puts glass under a page of the app's own that covers it. Dialogs, sheets, drawers, popovers and menus need nothing: the inlay goes below them by itself |
 | `.command_sender(&sender)` | Connects an `InlayCommandSender` to the live view: `sender.send_command(MapViewCommand::AnimateCameraTo(to), cx)` |
 | `.on_native_view_attached(\|view, window, cx\| …)` | The real OS object, for what the spec doesn't cover |
-| `NativeObject::new(props, window, cx)` | A video player, a web session, a camera session: OS state the app holds, and gives to a view as a prop. `update_props`, `send_command`, `on_event` |
+| `NativeObject::new(props, window, cx)` | A video player, a web session, a camera session: OS state the app holds, and gives to a view as a prop. `update_props`, `send_command`, `on_event`; a listener that needs the object holds its `downgrade()`, since a clone would keep it for good |
 | `InlayScrollGroup::new(id, scroller)` | Round a list: the pooled inlays in it scroll as one OS container |
 | `InlayIcon::new("house.fill", "house")` | Apple's symbol, and a Parallax icon's name for the other targets |
 | `bundled_asset_address("video/intro.mp4")` | A shipped file's address ([cli-assets.md](cli-assets.md)), for a player, a PDF view or a web session |

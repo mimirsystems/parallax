@@ -26,6 +26,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   and closes its wake fd; a failed wake of the main thread is logged, a full counter (a wake already pending) is not.
 - `parallax-inlay` on Android: a batch that throws in Kotlin no longer leaks the views and glass pictures it destroyed
   before it threw; Rust asks Kotlin which inlays are still alive and lets go of the rest.
+- `parallax-inlay`: `NativeObject::downgrade` and `WeakNativeObject`, for a listener of an object's own events: a clone
+  captured there kept the object, and its OS object, for good ([inlay.md](docs/inlay.md)).
 
 ## [0.10.0] - 2026-12-16
 

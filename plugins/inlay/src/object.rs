@@ -2,7 +2,7 @@
 //! recycling or sleeping the view never stops it.
 
 use std::cell::RefCell;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use parallax::gpui::{App, Window};
 
@@ -115,9 +115,31 @@ impl<K: InlayObjectKind> NativeObject<K> {
         engine.flush_after(cx);
     }
 
-    /// Hears every event from now on, for the object's life.
+    /// Hears every event from now on, for the object's life. The object keeps `listener`, so a listener that needs the
+    /// object holds a [`downgrade`](Self::downgrade) of it: a clone would keep the object, and its OS object, for good.
     pub fn on_event(&self, listener: impl Fn(&K::Event, &mut App) + 'static) {
         self.0.heard.borrow_mut().push(Rc::new(listener));
+    }
+
+    /// The same object, without keeping it: what a listener of its own events holds.
+    pub fn downgrade(&self) -> WeakNativeObject<K> {
+        WeakNativeObject(Rc::downgrade(&self.0))
+    }
+}
+
+/// A [`NativeObject`] that does not keep it: gone once the last `NativeObject` clone is.
+pub struct WeakNativeObject<K: InlayObjectKind>(Weak<Inner<K>>);
+
+impl<K: InlayObjectKind> WeakNativeObject<K> {
+    /// The object, while a `NativeObject` clone still keeps it.
+    pub fn upgrade(&self) -> Option<NativeObject<K>> {
+        self.0.upgrade().map(NativeObject)
+    }
+}
+
+impl<K: InlayObjectKind> Clone for WeakNativeObject<K> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
     }
 }
 

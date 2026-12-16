@@ -48,7 +48,7 @@ pub use kind::{
     InlayKind, InlayKindSpec, InlayObjectKind, InlayViewKind, InlayViewSpec, OffScreenPolicy,
     RustConstructor, SendEventToApp,
 };
-pub use object::NativeObject;
+pub use object::{NativeObject, WeakNativeObject};
 pub use parallax::visibility_lifecycle::ScreenProximity;
 pub use picture_for_glass::{PictureForGlassChanged, TakePictureForGlass};
 pub use scrollable_edges::ScrollableEdges;
