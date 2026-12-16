@@ -132,8 +132,9 @@ fn sample<C: Curve2D + ?Sized>(
     let pr = p.value - r.value;
     let qr = q.value - r.value;
     let z = pr.x * qr.y - qr.x * pr.y;
-    // At float resolution the subdivision point stops moving: stop there whatever the area.
-    if !force_subdivide && ((z * z) < tolerance || q.t - p.t < 1e-15) {
+    // At float resolution the midpoint lands on an end: stop there whatever the area
+    // (a relative test, so it holds at any magnitude of `t`).
+    if !force_subdivide && ((z * z) < tolerance || r.t <= p.t || r.t >= q.t) {
         samples.push(q);
     } else {
         sample(curve, rand, samples, tolerance, p, r, false);

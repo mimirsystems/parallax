@@ -199,11 +199,9 @@ impl<T> TweenSequence<T> {
             return Err(Error::NonPositiveWeight(item.weight));
         }
         // Summed in f64: finite weights like [1e38, 1e38] overflow an f32 total to
-        // infinity, collapsing every interval but the last to (0, 0).
+        // infinity, collapsing every interval but the last to (0, 0). An f64 sum of
+        // finite f32s stays finite for any list that fits in memory.
         let total_weight: f64 = items.iter().map(|item| f64::from(item.weight)).sum();
-        if !total_weight.is_finite() {
-            return Err(Error::NonPositiveWeight(f32::INFINITY));
-        }
         let mut start = 0.0;
         let intervals = items
             .iter()
