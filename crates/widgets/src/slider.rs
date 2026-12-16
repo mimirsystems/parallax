@@ -230,14 +230,12 @@ impl SliderState {
     /// Sets the minimum, default 0.
     pub fn min(mut self, min: f32) -> Self {
         self.min = min;
-        self.value = self.clamped(self.value);
         self
     }
 
     /// Sets the maximum, default 100.
     pub fn max(mut self, max: f32) -> Self {
         self.max = max;
-        self.value = self.clamped(self.value);
         self
     }
 
@@ -276,7 +274,7 @@ impl SliderState {
 
     /// Sets the starting value: an `f32` for one thumb, a tuple or range for two.
     pub fn default_value(mut self, value: impl Into<SliderValue>) -> Self {
-        self.value = self.clamped(value.into());
+        self.value = value.into();
         self
     }
 
@@ -286,9 +284,9 @@ impl SliderState {
         cx.notify();
     }
 
-    /// The current value.
+    /// The current value, brought inside the bounds when read, so the builders may come in any order.
     pub fn value(&self) -> SliderValue {
-        self.value
+        self.clamped(self.value)
     }
 
     /// The minimum.
@@ -329,11 +327,12 @@ impl SliderState {
 
     /// Where the fill starts and ends along the track (a single value's starts at 0).
     pub fn fractions(&self) -> Range<f32> {
-        let start = match self.value {
+        let value = self.value();
+        let start = match value {
             SliderValue::Single(_) => 0.,
             SliderValue::Range(start, _) => self.value_to_fraction(start),
         };
-        start..self.value_to_fraction(self.value.end())
+        start..self.value_to_fraction(value.end())
     }
 
     /// How far `position` is from the minimum end: the start edge of a horizontal slider (the right in RTL) or the
@@ -356,7 +355,7 @@ impl SliderState {
         radius: Pixels,
         rtl: bool,
     ) -> Option<Thumb> {
-        if !self.value.is_range() {
+        if !self.value().is_range() {
             return Some(Thumb::End);
         }
         let total = self.bounds.size.along(axis);
@@ -376,7 +375,7 @@ impl SliderState {
         rtl: bool,
         cx: &mut Context<Self>,
     ) {
-        cx.emit(SliderEvent::Start(self.value));
+        cx.emit(SliderEvent::Start(self.value()));
         self.move_thumb_to(axis, position, thumb, rtl, cx);
     }
 
@@ -395,7 +394,7 @@ impl SliderState {
         }
         let fraction = self.offset_along(axis, position, rtl).clamp(px(0.), total) / total;
         let target = self.mapping.to_value(fraction, self.min, self.max);
-        self.value = thumb_value_at(self.value, thumb, target, self.min, self.max, self.step);
+        self.value = thumb_value_at(self.value(), thumb, target, self.min, self.max, self.step);
         cx.emit(SliderEvent::Change(self.value));
         cx.notify();
     }
@@ -404,7 +403,7 @@ impl SliderState {
     /// release if it moved. The thumb lands on the step grid counted from `min` and stops at the other thumb and at
     /// the ends.
     pub fn step_thumb(&mut self, thumb: Thumb, delta: f32, cx: &mut Context<Self>) {
-        let value = step_thumb(self.value, thumb, delta, self.min, self.max, self.step);
+        let value = step_thumb(self.value(), thumb, delta, self.min, self.max, self.step);
         self.commit(value, cx);
     }
 
@@ -413,11 +412,11 @@ impl SliderState {
         let Some(ActionData::NumericValue(target)) = data else {
             return;
         };
-        if !target.is_finite() || !steppable(self.value, self.min, self.max) {
+        if !target.is_finite() || !steppable(self.value(), self.min, self.max) {
             return;
         }
         let value = thumb_value_at(
-            self.value,
+            self.value(),
             thumb,
             *target as f32,
             self.min,
@@ -429,7 +428,7 @@ impl SliderState {
 
     fn commit(&mut self, value: SliderValue, cx: &mut Context<Self>) {
         // A NaN never equals itself: `steppable` kept it out before here.
-        if value != self.value {
+        if value != self.value() {
             self.set_value(value, cx);
             cx.emit(SliderEvent::Change(value));
             // A key or screen reader step is a whole gesture.
@@ -453,7 +452,7 @@ impl SliderState {
         let held = self.held_thumb().is_some();
         self.hold = Hold::Idle;
         if held {
-            cx.emit(SliderEvent::Release(self.value));
+            cx.emit(SliderEvent::Release(self.value()));
             cx.notify();
         }
     }
@@ -1062,12 +1061,12 @@ impl ThumbNode<'_> {
             tab_stop,
         } = self;
         let s = state.read(cx);
-        let (min, max) = match (s.value, thumb) {
+        let (min, max) = match (s.value(), thumb) {
             (SliderValue::Range(_, end), Thumb::Start) => (s.min, end),
             (SliderValue::Range(start, _), Thumb::End) => (start, s.max),
             (SliderValue::Single(_), _) => (s.min, s.max),
         };
-        let value = s.value.thumb(thumb);
+        let value = s.value().thumb(thumb);
         let step = s.accessibility_step();
         let actions: [(AccessibleAction, f32); 2] = [
             (AccessibleAction::Increment, step),
@@ -1149,7 +1148,7 @@ impl RenderOnce for Slider {
 
         let (value, fractions, held) = {
             let s = self.state.read(cx);
-            (s.value, s.fractions(), s.held_thumb())
+            (s.value(), s.fractions(), s.held_thumb())
         };
         let held_any = held.is_some();
         let view = window.use_keyed_state(("slider-view", entity_id), cx, |_, cx| SliderView {

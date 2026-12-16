@@ -440,7 +440,7 @@ fn a_press_jumps_and_a_drag_snaps_to_steps(cx: &mut TestAppContext) {
     assert_eq!(
         events[..2],
         [
-            SliderEvent::Start(SliderValue::Single(0.)),
+            SliderEvent::Start(SliderValue::Single(3.)),
             SliderEvent::Change(SliderValue::Single(8.))
         ]
     );

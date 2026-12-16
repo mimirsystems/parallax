@@ -1439,7 +1439,11 @@ jobs:
           cargo clippy $PACKAGES --all-targets -- -D warnings
           cargo test $PACKAGES
           cargo clippy $PACKAGES --all-targets --target aarch64-linux-android -- -D warnings
-          cargo check $PACKAGES --target wasm32-unknown-unknown
+          # The push sender's `send` feature (reqwest, tokio's sockets, ring) is server-side and does not build for the
+          # browser; its payloads and Web Push encryption do, so that part is checked without its default features.
+          others=${PACKAGES//-p parallax-push-sender/}
+          [[ -z ${others// } ]] || cargo check $others --target wasm32-unknown-unknown
+          [[ $PACKAGES != *parallax-push-sender* ]] || cargo check -p parallax-push-sender --no-default-features --target wasm32-unknown-unknown
       # A plugin's ci.sh may run Gradle (system's Robolectric tests, the inlays' Kotlin): JDK 21, and what the row's
       # builds download, Robolectric's android-all jars among it. A cache per row: setup-java's one Gradle cache holds
       # what the first job to save it needed, and Maven Central refuses a share of the downloads (docs/known-flaky.md).
