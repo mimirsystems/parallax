@@ -12,8 +12,8 @@ unified or split, with word-level changes, folded unchanged lines, selection and
 - Code is highlighted by [`parallax-syntax-highlighting`](syntax-highlighting.md) (the `tree-sitter` or `syntect` feature here,
   the grammars there); without them it is plain. It does not depend on the editor.
 - Left out: the overscroll bounce and the wheel mask (the fork's, patch 0017). Button text colour and width calls are
-  no-ops. Row heights and gutter sizes are GPUI Kit's numbers, not theme fields yet. The highlight theme is built from `Theme::code` on each
-  call (`highlight_theme`): cache it if the profile asks.
+  no-ops. Row height, gutter, strip and scroll steps are `Theme::diff`
+  ([`DiffTokens`](../crates/widgets/src/theme_diff.rs)). The highlight theme is built from `Theme::code` and cached until the colours or code tokens change.
 - Tests: GPUI Kit's are in `third_party/gpui-kit/tests/diff-viewer/`, unbuilt and not run.
 
 Touch: selection is the window's (long press, handles); to check on phones: the expand buttons against the touch target, and

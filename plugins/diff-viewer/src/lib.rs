@@ -371,15 +371,11 @@ impl Diff {
         self
     }
     /// Gives the original column this share of the width in split mode,
-    /// clamped to 0.1..=0.9. Default is 0.5. Without soft wrap, each column
+    /// clamped to the theme's `diff.split_ratio` (0.1..=0.9). Default is 0.5. Without soft wrap, each column
     /// keeps its share and clips its long lines, and the code of both columns
     /// scrolls horizontally together.
     pub fn split_ratio(mut self, ratio: f32) -> Self {
-        self.split_ratio = if ratio.is_finite() {
-            ratio.clamp(0.1, 0.9)
-        } else {
-            0.5
-        };
+        self.split_ratio = if ratio.is_finite() { ratio } else { 0.5 };
         self
     }
     /// Supplies annotations with stable identities and targets.
@@ -632,9 +628,10 @@ fn render_diff(
     state.set_window(window.window_handle().window_id());
     state.ensure_presentation(cx);
     let rem = window.rem_size();
+    let tokens = cx.theme().diff;
     let font_size = rem * (f32::from(cx.theme().text.mono.size) / 16.);
     let font_family = parallax_rich_text::typography(cx).mono;
-    let row_height = font_size * 1.6;
+    let row_height = font_size * tokens.row_height_em;
     let digits = state
         .files()
         .iter()
@@ -642,10 +639,14 @@ fn render_diff(
         .max()
         .unwrap_or(1);
     let gutter_width = if props.line_number {
-        font_size * 0.7 * digits as f32 + rem
+        font_size * tokens.digit_width_em * digits as f32 + rem * tokens.gutter_padding_rem
     } else {
         px(0.)
     };
+    let content_margin = rem * tokens.content_margin_rem;
+    let split_ratio = props
+        .split_ratio
+        .clamp(tokens.split_ratio[0], tokens.split_ratio[1]);
     let mode = state.mode();
     let soft_wrap = props.soft_wrap;
     let horizontal_scrollbar_mode = props.horizontal_scrollbar_mode;
@@ -659,7 +660,7 @@ fn render_diff(
         props.line_number,
         marker_lane,
         soft_wrap,
-        props.split_ratio,
+        split_ratio,
     );
     if state.update_layout(layout, row_height) {
         // Wrapped rows take the viewport width instead of their longest line.
@@ -672,6 +673,7 @@ fn render_diff(
                 &font_family,
                 gutter_width,
                 lane_width,
+                content_margin,
                 mode,
                 window,
                 cx,
@@ -682,8 +684,8 @@ fn render_diff(
     state.sync_annotations(&props.annotations.items);
     let viewport_width = state.viewport().width;
     let (content_width, column_width, modified_width, split_offset) = if mode == DiffMode::Split {
-        let original = viewport_width * props.split_ratio;
-        let modified = viewport_width * (1. - props.split_ratio);
+        let original = viewport_width * split_ratio;
+        let modified = viewport_width * (1. - split_ratio);
         let overflow = (state.content_width() / 2. - original.min(modified)).max(px(0.));
         let offset = (!soft_wrap).then(|| {
             (-state.horizontal_scroll().offset().x)
@@ -707,6 +709,7 @@ fn render_diff(
         row_height,
         gutter_width,
         rem,
+        tokens,
         expansion_lines: state.expansion_lines(),
         line_number: props.line_number,
         syntax_highlight: props.syntax_highlight,
@@ -859,14 +862,16 @@ fn render_diff(
             if !body_focused(this, window, cx) {
                 return;
             }
-            this.list().scroll_by(-window.rem_size() * 1.5);
+            this.list()
+                .scroll_by(-window.rem_size() * cx.theme().diff.line_step_rem);
             cx.notify();
         }))
         .on_action(cx.listener(|this, _: &ScrollDown, window, cx| {
             if !body_focused(this, window, cx) {
                 return;
             }
-            this.list().scroll_by(window.rem_size() * 1.5);
+            this.list()
+                .scroll_by(window.rem_size() * cx.theme().diff.line_step_rem);
             cx.notify();
         }))
         .on_action(cx.listener(|this, _: &ScrollLeft, window, cx| {
@@ -874,8 +879,10 @@ fn render_diff(
                 return;
             }
             let offset = this.horizontal_scroll().offset();
-            this.horizontal_scroll()
-                .set_offset(point(offset.x + window.rem_size() * 3., offset.y));
+            this.horizontal_scroll().set_offset(point(
+                offset.x + window.rem_size() * cx.theme().diff.column_step_rem,
+                offset.y,
+            ));
             cx.notify();
         }))
         .on_action(cx.listener(|this, _: &ScrollRight, window, cx| {
@@ -883,22 +890,26 @@ fn render_diff(
                 return;
             }
             let offset = this.horizontal_scroll().offset();
-            this.horizontal_scroll()
-                .set_offset(point(offset.x - window.rem_size() * 3., offset.y));
+            this.horizontal_scroll().set_offset(point(
+                offset.x - window.rem_size() * cx.theme().diff.column_step_rem,
+                offset.y,
+            ));
             cx.notify();
         }))
         .on_action(cx.listener(|this, _: &PageUp, window, cx| {
             if !body_focused(this, window, cx) {
                 return;
             }
-            this.list().scroll_by(-this.viewport().height * 0.9);
+            this.list()
+                .scroll_by(-this.viewport().height * cx.theme().diff.page_step);
             cx.notify();
         }))
         .on_action(cx.listener(|this, _: &PageDown, window, cx| {
             if !body_focused(this, window, cx) {
                 return;
             }
-            this.list().scroll_by(this.viewport().height * 0.9);
+            this.list()
+                .scroll_by(this.viewport().height * cx.theme().diff.page_step);
             cx.notify();
         }))
         .on_action(cx.listener(|this, _: &First, window, cx| {
@@ -959,7 +970,7 @@ fn render_diff(
                                 px(0.)
                             } else {
                                 let painted = state.geometry().borrow().painted_width();
-                                code_width(painted, gutter_width, lane_width, rem, mode)
+                                code_width(painted, gutter_width, lane_width, content_margin, mode)
                             };
                             if state.record_paint(bounds.size, painted, sticky) || rehinted {
                                 cx.notify();
@@ -1030,6 +1041,7 @@ struct CodePresentation {
     row_height: Pixels,
     gutter_width: Pixels,
     rem: Pixels,
+    tokens: parallax::widgets::DiffTokens,
     expansion_lines: usize,
     line_number: bool,
     syntax_highlight: bool,
@@ -1083,13 +1095,13 @@ fn code_width(
     width: Pixels,
     gutter_width: Pixels,
     lane_width: Pixels,
-    rem: Pixels,
+    margin: Pixels,
     mode: DiffMode,
 ) -> Pixels {
     if mode == DiffMode::Split {
-        (width + gutter_width + lane_width + rem * 2.) * 2.
+        (width + gutter_width + lane_width + margin) * 2.
     } else {
-        width + gutter_width * 2. + lane_width + rem * 2.
+        width + gutter_width * 2. + lane_width + margin
     }
 }
 
@@ -1102,6 +1114,7 @@ fn measure_code_width(
     family: &SharedString,
     gutter_width: Pixels,
     lane_width: Pixels,
+    margin: Pixels,
     mode: DiffMode,
     window: &mut Window,
     cx: &App,
@@ -1152,7 +1165,7 @@ fn measure_code_width(
                 .width
         })
         .fold(px(0.), Pixels::max);
-    code_width(width, gutter_width, lane_width, window.rem_size(), mode)
+    code_width(width, gutter_width, lane_width, margin, mode)
 }
 
 fn render_row(
@@ -2145,7 +2158,7 @@ fn code_line(
                 (true, DiffSide::Modified) => "+",
             }),
         DiffChangeIndicator::Bars => div().w_4().h_full().flex_shrink_0().when(changed, |this| {
-            this.child(div().w(px(3.)).h_full().bg(status))
+            this.child(div().w(code.tokens.status_strip).h_full().bg(status))
         }),
         DiffChangeIndicator::None => div().w_2().flex_shrink_0(),
     };
@@ -2157,7 +2170,7 @@ fn code_line(
         file,
         side,
         ix,
-        gutters_width + code.lane_width + code.rem / 2.,
+        gutters_width + code.lane_width + code.rem * code.tokens.marker_gap_rem,
         &code,
         cx,
     );
@@ -2231,11 +2244,12 @@ fn code_line(
                 let line_click = code.on_line_click.clone();
                 let text_click = code.on_text_click.clone();
                 let geometry = code.geometry.clone();
+                let slop = code.tokens.click_slop;
                 this.on_click(move |event, window, cx| {
                     // A drag selects text; only a stationary press is a click.
                     if let ClickEvent::Mouse(mouse) = event {
                         let moved = mouse.up.position - mouse.down.position;
-                        if moved.x.abs() > px(3.) || moved.y.abs() > px(3.) {
+                        if moved.x.abs() > slop || moved.y.abs() > slop {
                             return;
                         }
                         // The borrow ends before the handler runs: it

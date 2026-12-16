@@ -15,8 +15,9 @@ touch handles. Call `init(cx)` at start-up; `markdown(source)` and `html(source)
   feature here, and the grammar features there. Without them code is plain.
 - The code editor draws its hover Markdown with it. The editor depends on this crate and on highlighting; this crate never
   depends on the editor.
+- The stream fade's timings and the description list's sizes are `Theme::rich_text`
+  ([`RichTextTokens`](../crates/widgets/src/theme_rich_text.rs)).
 - Left out: the overscroll bounce and the wheel mask (the fork's, patch 0017), `window_selection.rs` (tests only), the
-  description list's sizes stay GPUI Kit's numbers, the stream fade's 280 ms and 10 ms are not theme fields yet, and the
   frame cover of rounded table corners.
 - Tests: GPUI Kit's are in `third_party/gpui-kit/tests/rich-text/`, unbuilt and not run.
 

@@ -49,8 +49,6 @@ const MAX_COALESCED_UPDATES_PER_PARSE: usize = 64;
 // Preserve exact first-layout height for small documents while bounding the
 // amount of source parsed synchronously on the UI thread.
 const MAX_SYNC_FULL_REPLACE_BYTES: usize = 4 * 1024;
-// Repaint a streamed fade at about 30 fps, not at the display refresh rate.
-const STREAM_FADE_TICK: Duration = Duration::from_millis(33);
 
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys(vec![
@@ -1402,8 +1400,12 @@ impl Render for TextViewState {
         let state = cx.entity();
         let stream_fade = self.stream_fade.frame(Instant::now(), cx.reduce_motion());
         if stream_fade.is_some() && self.fade_tick.is_none() {
+            let app: &App = cx;
+            let tick = parallax::widgets::ActiveTheme::theme(app)
+                .rich_text
+                .stream_fade_tick;
             self.fade_tick = Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(STREAM_FADE_TICK).await;
+                cx.background_executor().timer(tick).await;
                 _ = this.update(cx, |state, cx| {
                     state.fade_tick = None;
                     cx.notify();

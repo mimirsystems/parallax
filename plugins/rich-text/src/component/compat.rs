@@ -14,24 +14,6 @@ use super::{
 };
 use crate::{Easing, text::CodeBlock};
 
-/// How long a word of streamed text takes to reach full color, and how much later each further
-/// word of the same chunk starts. Measured frame by frame from claude.ai: a chunk lands as
-/// ~6 words every ~100 ms and goes from transparent to solid in ~250-300 ms, its words lighting
-/// up a few milliseconds apart rather than all at once.
-///
-/// The two pull in opposite directions and both matter.
-///
-/// `stagger × words` is how long a chunk takes to light up end to end, and it has to stay well
-/// under the interval between chunks: let it reach that and chunks overlap into one continuous
-/// drip of single words, which is what staggering was meant to avoid. At 10 ms a 6-word chunk
-/// lights up in 60 ms -- one gesture, with a visible gradient inside it.
-///
-/// The fade has to outlast that interval instead. How many words are visibly mid-fade at any
-/// moment is the reveal rate times the fade, so a short fade leaves a couple of grey glyphs on
-/// the tail and no gradient to speak of.
-const STREAM_FADE: Duration = Duration::from_millis(280);
-const STREAM_FADE_STAGGER: Duration = Duration::from_millis(10);
-
 /// The component-level rich text element.
 ///
 /// The rendering, parsing and selection all live in [`crate::text::TextView`];
@@ -307,13 +289,14 @@ impl Element for TextView {
             ));
         }
         let motion = self.motion.clone().or_else(|| {
+            let tokens = crate::ActiveTheme::theme(cx).rich_text;
             self.stream_fade.map(|fade| {
                 if !fade {
                     return TextViewMotion::default();
                 }
                 TextViewMotion::default()
-                    .with_stream_fade(STREAM_FADE)
-                    .with_stream_fade_stagger(STREAM_FADE_STAGGER)
+                    .with_stream_fade(tokens.stream_fade)
+                    .with_stream_fade_stagger(tokens.stream_fade_stagger)
                     .with_stream_fade_easing(Easing::EaseOut)
             })
         });

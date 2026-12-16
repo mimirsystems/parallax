@@ -162,6 +162,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- `parallax-widgets`: `Theme::diff` (`DiffTokens`) and `Theme::rich_text` (`RichTextTokens`) hold the diff viewer's row,
+  gutter and scroll numbers, the stream fade's timings and the description list's sizes.
 - `parallax-inlay`: the measured-size cache keys on `Language::generation` (a number `Language` bumps on every change)
   instead of a copy of the language tag, so a cache lookup no longer allocates; `parallax-widgets` adds
   `Language::generation`.

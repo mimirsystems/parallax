@@ -14,6 +14,7 @@ pub use parallax::widgets::{
     A11yDisabledExt, ActiveTheme, ScrollbarAxis, ScrollbarHandle, StateStyle, Theme,
 };
 pub use parallax::widgets::{ColorTokens, LayoutDirection, RoleOverride};
+pub use parallax_kit_base::scroll::{ScrollBounce, ScrollableMask};
 pub use parallax_kit_base::{StyledExt, TestSupportExt};
 #[cfg(not(grammars))]
 pub use parallax_syntax_highlighting::Tree;
@@ -239,23 +240,6 @@ impl GlobalState {
     pub fn suppress_text_selection(_: &mut App) {}
 }
 
-/// GPUI Kit's `ScrollBounce`: the editor's own stretch past its ends is off, as the fork bounces every scroll area (patch 0017).
-pub struct ScrollBounce;
-
-impl ScrollBounce {
-    #[allow(
-        clippy::new_ret_no_self,
-        reason = "GPUI Kit's `ScrollBounce::new` wraps the rows"
-    )]
-    pub fn new<E>(_: &'static str, _: &impl ScrollbarHandle, rows: E) -> KeptRows<E> {
-        KeptRows(rows)
-    }
-
-    pub fn enabled_by_default() -> bool {
-        false
-    }
-}
-
 /// GPUI Kit's `Overscroll`, inert: with the bounce off it never leaves its edge.
 #[derive(Default)]
 pub(crate) struct Overscroll;
@@ -369,22 +353,5 @@ pub(crate) mod scroll_bounce {
         pub(crate) fn holds(&self, _: &ScrollEvent, _: Instant) -> bool {
             false
         }
-    }
-}
-
-/// The rows [`ScrollBounce`] was handed, unchanged.
-pub struct KeptRows<E>(E);
-
-impl<E> KeptRows<E> {
-    pub fn enabled(self, _: bool) -> Self {
-        self
-    }
-}
-
-impl<E: IntoElement> IntoElement for KeptRows<E> {
-    type Element = E::Element;
-
-    fn into_element(self) -> Self::Element {
-        self.0.into_element()
     }
 }
