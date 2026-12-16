@@ -132,8 +132,10 @@ pub fn on_run(
             "run" => {
                 let work = handler(&id, cx);
                 let finished = id.clone();
+                let done = Rc::clone(&running);
                 let task = cx.spawn(async move |cx| {
                     let ok = work.await;
+                    done.borrow_mut().remove(&finished);
                     // The call's own answer carries nothing to act on.
                     cx.update(|cx| {
                         bridge::call("finished", Some(format!("{finished}\n{ok}")), None, cx)
@@ -142,10 +144,12 @@ pub fn on_run(
                 });
                 running.borrow_mut().insert(id, task);
             }
-            // The OS's time is up: the work stops, and the OS is told so.
+            // The OS's time is up: the work stops, and the OS is told so. A run that already
+            // finished took itself off the map and told the OS already: nothing to say twice.
             "expired" => {
-                running.borrow_mut().remove(&id);
-                bridge::call("finished", Some(format!("{id}\nfalse")), None, cx).detach();
+                if running.borrow_mut().remove(&id).is_some() {
+                    bridge::call("finished", Some(format!("{id}\nfalse")), None, cx).detach();
+                }
             }
             _ => {}
         }
