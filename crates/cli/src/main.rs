@@ -17,6 +17,7 @@ mod macos_sign;
 mod new;
 mod package;
 mod plugin;
+mod publish;
 mod shot;
 mod splash;
 mod template;
@@ -135,7 +136,8 @@ const COMMANDS: [Command; 6] = [
 ];
 
 /// Usage lines that are no single command.
-const USAGE_NOTES: [&str; 7] = [
+const USAGE_NOTES: [&str; 8] = [
+    "  cargo parallax publish play|app-store [--file <package>] [--track <name>] [--public] [--dry-run] …   (the stores' test tracks, docs/publishing.md)",
     "  cargo parallax package windows|linux|macos [--format nsis|wix|deb|appimage|pacman|dmg]…   (the installers, docs/cli.md)",
     "  cargo parallax run|build [--release]   (no target: this machine's desktop)",
     "  cargo parallax run <target> … -- <app args>   (the app's own arguments)",
@@ -177,6 +179,11 @@ fn main() -> anyhow::Result<()> {
     // `inlays` works on a plugin crate, which has no parallax.toml.
     if let Some(mode) = inlays::parse(&args) {
         inlays::command(&app_dir, mode?)?;
+        return Ok(());
+    }
+    if let Some(parsed) = publish::parse(&args) {
+        let (store, flags) = parsed?;
+        publish::command(&app_dir, &read_config(&app_dir)?, store, &flags)?;
         return Ok(());
     }
     if let Some(parsed) = package::parse(&args) {

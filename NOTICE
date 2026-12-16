@@ -657,3 +657,6 @@ parallax-background-location ports Expo's expo-location task consumers (ios/Expo
 
 parallax-app-icon's iPhone and Android long-press actions port Flutter's packages/quick_actions (quick_actions_ios QuickActionsPlugin.swift, quick_actions_android QuickActions.java) @ d97b6c3, licensed under the BSD 3-Clause License
 (LICENSE-FLUTTER, third_party/flutter/PORTED.md), Copyright 2013 The Flutter Authors.
+
+cargo-parallax's `publish` (crates/cli/src/publish/) ports Prism's crates/prism-cli/src/{jwt,play,appstore,temp_dir}.rs @ d8dad48, licensed under the MIT License or the Apache License 2.0, used under the MIT License
+(LICENSE-MIT in third_party/prism, third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors.

@@ -23,6 +23,11 @@ icns = { version = "0.5.0", default-features = false, features = ["pngio"] }
 # Same version GPUI uses; tiny-skia's default `png-format` encodes the launcher PNGs.
 # `cargo parallax package`: NSIS, MSI, deb, AppImage and pacman installers (CrabNebula and Tauri, Apache-2.0 OR MIT).
 cargo-packager = { version = "0.11", default-features = false, features = ["rustls-tls"] }
+# `cargo parallax publish`: the stores' HTTPS APIs and their signed tokens (src/publish/).
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+ring = "0.17"
+base64 = "0.22"
+tempfile = "3"
 resvg = { version = "0.46.0", default-features = false }
 # `cargo parallax inlays` (docs/cli-inlays.md).
 parallax-inlay-code-generator = { path = "../inlay-code-generator", version = "0.9.0" }

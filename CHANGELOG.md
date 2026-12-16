@@ -22,6 +22,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `cargo parallax package <windows|linux|macos>`: the release build as an installer: NSIS and MSI, `.deb`, AppImage and
   pacman through cargo-packager 0.11, configured from parallax.toml; the Mac's dmg is `build macos --dmg`
   ([publishing.md](docs/publishing.md)).
+- `cargo parallax publish play|app-store`: checks a built bundle or `.ipa` against the store's rules and sends it to
+  the test track (Google Play's internal, TestFlight); keys come from the environment and are never printed, `--public`
+  is needed for a production track, `--dry-run` sends nothing ([publishing.md](docs/publishing.md)).
 - `parallax-widget:<kind>` links reach `on_app_opened` as `AppOpened { by: Widget, page: <kind> }`
   ([app-opened.md](docs/app-opened.md)).
 - `parallax-os-surfaces`: the surface tree, its SwiftUI renderer extension (`ParallaxSurfaces`), its RemoteViews

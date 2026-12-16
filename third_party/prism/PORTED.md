@@ -26,6 +26,11 @@ rules 3, 4, 10). Pinned commit: `d8dad480158b9d1a207f745b6b2db30dd6a69bdf`. Its 
 | `crates/prism-cli/platform/scripts/android-run.sh` (the `prism_<kind>_<size>.xml` loop) | `d8dad48` | `plugins/os-surfaces/android/res/layout/parallax_surface_*.xml` | port (generated once) | nothing; renamed |
 | `crates/prism-cli/platform/android/java/dev/prism/PrismSurface.java` (`activity`, `open`) | `d8dad48` | `plugins/live-activities/android/java/io/github/xuckless/parallax/liveactivities/LiveUpdates.java`, `Surface.java` (`open`) | port | `PrismDevice.whenAllowed` (→ a result), the `prism:` scheme (→ the link as given, to the launcher Activity) |
 | `crates/prism-cli/platform/android/java/dev/prism/PrismWidget.java` (`Action`) | `d8dad48` | `plugins/os-surfaces/android/java/io/github/xuckless/parallax/ossurfaces/SurfacePress.java` | port | the async job and `finished` (→ `ParallaxStartWithoutWindow` and a native call) |
+| `crates/prism-cli/src/jwt.rs` | `d8dad48` | `crates/cli/src/publish/jwt.rs` | port (Rust) | none |
+| `crates/prism-cli/src/temp_dir.rs` | `d8dad48` | `crates/cli/src/publish/temp_dir.rs` | port (Rust), tests only | none |
+| `crates/prism-cli/src/play.rs` (the bundle's checks, `ServiceAccount`, `Release`, the edits.* calls) | `d8dad48` | `crates/cli/src/publish/play.rs` | port (Rust) | `PRISM_*` names → `PARALLAX_*`; bundletool is a program, not Prism's embedded script; hints name parallax.toml |
+| `crates/prism-cli/src/appstore.rs` (`AscKey`, `altool_upload`, `check_ipa`, the Info.plist, privacy, profile and icon checks) | `d8dad48` | `crates/cli/src/publish/appstore.rs` | port (Rust) | the Mac App Store package and Developer ID checks, and notarytool (`build macos --notarize` is ours); a test that needs a Mac's own apps; names |
+| `crates/prism-cli/src/publish.rs` (`android`, `app_store`, `service_account`) | `d8dad48` | `crates/cli/src/publish/mod.rs` | pattern | Prism's `Project` and `Options` (ours is `Config` and hand-parsed flags); `--public` before a production track; the Mac and notarization |
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.10.x*

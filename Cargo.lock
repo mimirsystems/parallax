@@ -1067,16 +1067,20 @@ name = "cargo-parallax"
 version = "0.9.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "cargo-packager",
  "icns",
  "libc",
  "parallax-inlay-code-generator",
  "resvg 0.46.0",
+ "ring",
  "rpassword",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
+ "ureq 3.6.0",
 ]
 
 [[package]]
