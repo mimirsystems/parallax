@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/content_type.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use parallax::gpui::Window;
 
 /// Semantic content type for an [`Input`](super::Input).

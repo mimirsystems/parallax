@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/overlay.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -464,4 +466,3 @@ pub(super) fn replace_panel<M: OverlayMode>(
     let (_, host) = registry.hosts.get(&state.entity_id())?;
     Some(host.search.clone())
 }
-

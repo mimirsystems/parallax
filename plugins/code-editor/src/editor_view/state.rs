@@ -1,6 +1,9 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/state.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use crate::root::WindowState;
-use parallax::gpui::{App, Bounds, Entity, FocusHandle, Focusable as _, Pixels, SharedString, Window};
-use gpui_base::OtpState;
+use parallax::gpui::{
+    App, Bounds, Entity, FocusHandle, Focusable as _, Pixels, SharedString, Window,
+};
 use ropey::Rope;
 use std::rc::Rc;
 
@@ -8,7 +11,7 @@ use super::{EditorState, InputState, TextareaState};
 
 /// Any input-like state, regardless of which input element renders it.
 ///
-/// [`InputState`], [`TextareaState`], [`EditorState`] and [`OtpState`] are
+/// [`InputState`], [`TextareaState`], [`EditorState`] are
 /// separate types, so an API that refers to “whatever input is here” takes this
 /// enum instead of one of them. [`crate::WindowExt::focused_input`] returns it.
 ///
@@ -22,14 +25,11 @@ pub enum AnyInputState {
     Textarea(Entity<TextareaState>),
     /// A source-code [`crate::input::Editor`] state.
     Editor(Entity<EditorState>),
-    /// A one-time-code [`crate::input::OtpInput`] state.
-    Otp(Entity<OtpState>),
 }
 
 /// The three states the [`crate::input::Input`] element can render.
 ///
-/// [`AnyInputState`] also covers `OtpState`, which is a different engine with
-/// none of these methods, so the element takes this narrower enum instead.
+/// [`AnyInputState`] is the wider enum.
 ///
 /// Everything here forwards to a method the shared engine offers for every
 /// mode, which is why the element does not need to be generic over the mode to
@@ -147,7 +147,11 @@ impl TextInputState {
         dispatch!(self, |state| state
             .update(cx, |state, _| state.set_accessibility(accessibility)))
     }
-    pub(crate) fn set_editor_paddings(&self, paddings: parallax::gpui::Edges<parallax::gpui::Pixels>, cx: &mut App) {
+    pub(crate) fn set_editor_paddings(
+        &self,
+        paddings: parallax::gpui::Edges<parallax::gpui::Pixels>,
+        cx: &mut App,
+    ) {
         dispatch!(self, |state| state
             .update(cx, |state, _| state.set_editor_paddings(paddings)))
     }
@@ -165,7 +169,7 @@ impl TextInputState {
         &self,
         handler: std::rc::Rc<
             dyn Fn(
-                crate::input::NativeMenu,
+                crate::native_menu::NativeMenu,
                 crate::input::InputContextMenuCapabilities,
                 parallax::gpui::Point<parallax::gpui::Pixels>,
                 &mut Window,
@@ -179,7 +183,7 @@ impl TextInputState {
     }
 
     /// The selection a long press made, laid out for its handles and menu.
-    pub(crate) fn touch_selection(&self, cx: &App) -> Option<gpui_base::TouchSelectionSnapshot> {
+    pub(crate) fn touch_selection(&self, cx: &App) -> Option<crate::TouchSelectionSnapshot> {
         dispatch!(self, |state| state.read(cx).touch_selection())
     }
 
@@ -201,7 +205,7 @@ impl TextInputState {
 
     pub(crate) fn begin_edge_drag(
         &self,
-        edge: gpui_base::SelectionEdge,
+        edge: crate::SelectionEdge,
         finger: parallax::gpui::Point<parallax::gpui::Pixels>,
         cx: &mut App,
     ) {
@@ -209,7 +213,11 @@ impl TextInputState {
             .update(cx, |state, cx| state.begin_edge_drag(edge, finger, cx)))
     }
 
-    pub(crate) fn update_edge_drag(&self, finger: parallax::gpui::Point<parallax::gpui::Pixels>, cx: &mut App) {
+    pub(crate) fn update_edge_drag(
+        &self,
+        finger: parallax::gpui::Point<parallax::gpui::Pixels>,
+        cx: &mut App,
+    ) {
         dispatch!(self, |state| state
             .update(cx, |state, cx| state.update_edge_drag(finger, cx)))
     }
@@ -297,7 +305,6 @@ impl AnyInputState {
             Self::Input(state) => Some(state.read(cx).input_bounds()),
             Self::Textarea(state) => Some(state.read(cx).input_bounds()),
             Self::Editor(state) => Some(state.read(cx).input_bounds()),
-            Self::Otp(_) => None,
         }
     }
 
@@ -312,7 +319,6 @@ impl AnyInputState {
             Self::Editor(state) => {
                 state.update(cx, |state, cx| state.set_selection_focus(focus, cx))
             }
-            Self::Otp(_) => {}
         }
     }
 
@@ -340,14 +346,6 @@ impl AnyInputState {
         }
     }
 
-    /// Returns the [`OtpState`], if this is an `OtpInput` state.
-    pub fn as_otp(&self) -> Option<&Entity<OtpState>> {
-        match self {
-            Self::Otp(state) => Some(state),
-            _ => None,
-        }
-    }
-
     /// Returns the value of the input.
     ///
     /// A masked input returns its masked value, the same as what is rendered.
@@ -356,7 +354,6 @@ impl AnyInputState {
             Self::Input(state) => state.read(cx).value(),
             Self::Textarea(state) => state.read(cx).value(),
             Self::Editor(state) => state.read(cx).value(),
-            Self::Otp(state) => state.read(cx).value().clone(),
         }
     }
 
@@ -366,7 +363,6 @@ impl AnyInputState {
             Self::Input(state) => state.focus_handle(cx),
             Self::Textarea(state) => state.focus_handle(cx),
             Self::Editor(state) => state.focus_handle(cx),
-            Self::Otp(state) => state.focus_handle(cx),
         }
     }
 }
@@ -389,12 +385,6 @@ impl From<Entity<EditorState>> for AnyInputState {
     }
 }
 
-impl From<Entity<OtpState>> for AnyInputState {
-    fn from(state: Entity<OtpState>) -> Self {
-        Self::Otp(state)
-    }
-}
-
 /// Registers `state` as the window's focused input while it holds focus, and
 /// unregisters it once focus moves elsewhere.
 pub(super) fn sync_focused_input_registry(
@@ -412,12 +402,12 @@ pub(super) fn sync_focused_input_registry(
     if unchanged {
         return;
     }
-    WindowState::try_update(window, cx, |root, _, cx| {
+    WindowState::try_update(window, cx, |root, window, _| {
         if focused {
             root.focused_input = Some(state.clone());
         } else if root.focused_input.as_ref() == Some(&state) {
             root.focused_input = None;
         }
-        cx.notify();
+        window.refresh();
     });
 }

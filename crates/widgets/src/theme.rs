@@ -130,7 +130,7 @@ impl Theme {
             lists: ListTokens::neutral(behaviour.target),
             feedback: FeedbackTokens::neutral(appearance, &colors),
             charts: crate::theme_charts::ChartTokens::derive(&colors, &MotionTokens::neutral()),
-            code: crate::theme_code::CodeTokens::derive(&colors),
+            code: crate::theme_code::CodeTokens::derive(&colors, &size),
             dock: crate::theme_dock::DockTokens::derive(&colors),
             table: crate::theme_table::TableTokens::derive(&colors, &size),
             color_picker: ColorPickerTokens::NEUTRAL,

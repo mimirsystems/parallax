@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/popovers/diagnostic_popover.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use std::rc::Rc;
 
 use parallax::gpui::{
@@ -5,11 +7,9 @@ use parallax::gpui::{
 };
 
 use crate::{
+    editor_view::popovers::{Popover, render_markdown},
     highlighter::DiagnosticEntry,
-    input::{
-        EditorState,
-        popovers::{Popover, render_markdown},
-    },
+    input::EditorState,
 };
 
 pub struct DiagnosticPopover {

@@ -1,4 +1,6 @@
-mod clear_button;
+// Ported from longbridge/gpui-kit crates/component/src/input/mod.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
+pub(crate) mod clear_button;
 mod content_type;
 mod gutter_style;
 mod input;
@@ -9,8 +11,7 @@ pub use crate::input::{
 };
 pub use token::InputToken;
 pub mod language_config;
-mod list_popup;
-mod overlay;
+pub(crate) mod overlay;
 pub(crate) mod popovers;
 mod search;
 mod syntax_context;
@@ -51,14 +52,14 @@ pub use gutter_style::GutterStyle;
 mod editor;
 mod state;
 mod textarea;
-pub use editor::Editor;
 pub use crate::input::{
     AutoClosingPair, BracketPair, IndentationRules, LanguageProvider, SyntaxContext,
     SyntaxContextProvider, set_language_config, set_language_provider,
 };
+pub use crate::{NumberStep, StepAction};
+pub use editor::Editor;
 pub use input::*;
 pub use lsp_types::Position;
-pub use crate::{NumberStep, StepAction};
 pub use search::{ReplaceAll, ReplaceNext};
 pub use state::AnyInputState;
 pub use textarea::Textarea;

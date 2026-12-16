@@ -1,24 +1,25 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/popovers/code_action_menu.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use std::rc::Rc;
 
+use crate::TestSupportExt as _;
+pub(crate) use crate::input::CodeActionItem;
 use parallax::gpui::{
     Action, AnyElement, App, AppContext, Context, DismissEvent, Empty, Entity, EventEmitter,
     Half as _, InteractiveElement as _, IntoElement, ParentElement, Pixels, Render, RenderOnce,
     Styled, StyledText, Subscription, WeakEntity, Window, deferred, div, prelude::FluentBuilder,
     px, relative,
 };
-use gpui_base::TestSupportExt as _;
-pub(crate) use crate::input::CodeActionItem;
 
 const MAX_MENU_WIDTH: Pixels = px(320.);
 const MAX_MENU_HEIGHT: Pixels = px(480.);
 
 use crate::beyond_window::{ExtendBeyondWindow as _, beyond_window_area};
 use crate::{
-    ActiveTheme, IndexPath, Selectable, actions, h_flex,
-    input::{
-        self, EditorState,
-        popovers::{CaretAnchoredPopup, editor_popover},
-    },
+    ActiveTheme, IndexPath, Selectable, actions,
+    editor_view::popovers::{CaretAnchoredPopup, editor_popover},
+    h_flex,
+    input::{self, EditorState},
     list::{List, ListDelegate, ListEvent, ListState},
 };
 
@@ -85,11 +86,11 @@ impl RenderOnce for MenuItem {
             .p_1()
             .text_xs()
             .line_height(relative(1.))
-            .rounded(cx.theme().radius.half())
-            .hover(|this| this.bg(cx.theme().accent.opacity(0.8)))
+            .rounded(cx.theme().radius.md / 2.)
+            .hover(|this| this.bg(cx.theme().colors.accent.opacity(0.8)))
             .when(self.selected, |this| {
-                this.bg(cx.theme().tokens.accent)
-                    .text_color(cx.theme().accent_foreground)
+                this.bg(cx.theme().colors.accent)
+                    .text_color(cx.theme().colors.accent_foreground)
             })
             .child(
                 div().child(StyledText::new(item.action.title.clone()).with_highlights(highlights)),
@@ -330,7 +331,7 @@ impl Render for CodeActionMenu {
                     .into_any_element()
             },
         ))
-        .with_priority(gpui_base::POPUP_PRIORITY)
+        .with_priority(crate::POPUP_PRIORITY)
         .extend_beyond_window(cx)
         .into_any_element()
     }

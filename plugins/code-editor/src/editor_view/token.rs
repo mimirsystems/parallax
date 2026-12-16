@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/token.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
 use super::InlineTokenContext;
 use crate::{ActiveTheme as _, Disableable, Icon, Selectable, StyledExt as _};
 use parallax::gpui::{
@@ -79,25 +81,25 @@ impl RenderOnce for InputToken {
             .gap_1()
             .px_1()
             .h(window.line_height())
-            .rounded(cx.theme().radius)
+            .rounded(cx.theme().radius.md)
             .border_1()
             .map(|this| {
                 // The selection color is translucent as a fill; its opaque form
                 // is the matching border.
                 if self.selected {
-                    this.bg(cx.theme().selection)
-                        .border_color(cx.theme().selection.alpha(1.))
+                    this.bg(cx.theme().colors.selection)
+                        .border_color(cx.theme().colors.selection.alpha(1.))
                 } else {
-                    this.bg(cx.theme().muted).border_color(cx.theme().border)
+                    this.bg(cx.theme().colors.muted)
+                        .border_color(cx.theme().colors.border)
                 }
             })
-            .text_color(cx.theme().foreground)
+            .text_color(cx.theme().colors.foreground)
             .when(self.disabled, |this| this.opacity(0.5))
             .when_some(self.icon, |this, icon| {
-                this.child(icon.size_3().flex_shrink_0())
+                this.child(div().flex_shrink_0().child(icon.size_3()))
             })
             .child(div().min_w_0().text_ellipsis().child(self.label))
             .refine_style(&self.style)
     }
 }
-

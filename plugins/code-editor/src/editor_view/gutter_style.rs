@@ -1,8 +1,10 @@
+// Ported from longbridge/gpui-kit crates/component/src/input/gutter_style.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: `gpui::` is `parallax::gpui::`, theme reads through `ui_glue` and `kit_glue` (docs/code-editor.md); tests stay beside the code, unbuilt.
+use crate::input::EditorLineNumberRenderer;
 use parallax::gpui::{
     AbsoluteLength, App, Font, Hsla, Pixels, ShapedLine, SharedString, TextRun, TextStyle, Window,
     px,
 };
-use crate::input::EditorLineNumberRenderer;
 
 use crate::ActiveTheme as _;
 
@@ -75,10 +77,10 @@ impl EditorLineNumberRenderer for GutterStyle {
     ) -> ShapedLine {
         let color = if is_active {
             self.active_line_number_color
-                .unwrap_or(cx.theme().foreground)
+                .unwrap_or(cx.theme().colors.foreground)
         } else {
             self.line_number_color
-                .unwrap_or(cx.theme().muted_foreground)
+                .unwrap_or(cx.theme().colors.muted_foreground)
         };
         // Base aligns shaped advances, so padding would distort the label width.
         let label: SharedString = number.to_string().into();
@@ -205,4 +207,3 @@ impl GutterStyle {
         style
     }
 }
-
