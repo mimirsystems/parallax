@@ -54,6 +54,10 @@ no yes).
   its endpoint is the token. Pushes start the app with no window ([run-without-a-window.md](run-without-a-window.md)).
 - A tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`: `page` is the message's `link`
   data key, else its id; `payload` its data as a JSON object (`FirebaseTapReader`, [app-opened.md](app-opened.md)).
+- Sending: [parallax-push-sender](../plugins/push-sender/) is the server side, a library with no GPUI in it (APNs token JWT over HTTP/2, FCM v1, Web
+  Push with VAPID, WNS, UnifiedPush). One `Push` (title, subtitle, body, link, data, silent, badge) becomes each service's body with the
+  keys this crate reads, so a tap opens `link` everywhere. A `Subscription` is the JSON the app got from `PushSubscription`. A
+  `Gone` answer means delete the subscription. Keys come from the caller and are never logged or shown in `Debug`.
 - Not here: Windows (WNS) and the web (Web Push) answer `NotAvailable`; Ledgers:
   [tauri-notifications](../third_party/tauri-notifications/PORTED.md), [prism](../third_party/prism/PORTED.md).
 

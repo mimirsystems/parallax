@@ -1,0 +1,43 @@
+[package]
+name = "parallax-push-sender"
+description = "Send push notifications from your server to Parallax apps: APNs, FCM v1, Web Push (VAPID), WNS and UnifiedPush, one payload shape. Not a UI crate."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Prism's prism-push (MIT, LICENSE-PRISM; ledger third_party/prism). Prism offers it under MIT or Apache-2.0; Parallax uses it under MIT.
+license = "MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "push", "apns", "fcm", "webpush"]
+categories = ["web-programming"]
+
+[lib]
+name = "parallax_push_sender"
+
+[lints]
+workspace = true
+
+[features]
+default = ["send"]
+# The async `Sender` (reqwest over HTTP/2 + rustls) and FCM's RS256 assertion (ring). Without it: payloads, JWTs (ES256),
+# Web Push encryption and decryption, in pure Rust.
+send = ["dep:reqwest", "dep:ring", "dep:rustls", "dep:tokio"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+# RustCrypto 0.14 family: crypto-bigint 0.7.6 or later underneath (RUSTSEC-2026-0387, timing leaks in 0.5).
+p256 = { version = "0.14", default-features = false, features = ["ecdh", "ecdsa", "pkcs8", "pem", "std"] }
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
+hmac = "0.13"
+sha2 = "0.11"
+getrandom = "0.4"
+ring = { version = "0.17", optional = true }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std"] }
+reqwest = { version = "0.13", optional = true, default-features = false, features = ["http2", "rustls-no-provider", "json", "form"] }
+tokio = { version = "1", optional = true, features = ["net"] }
+
+[dev-dependencies]
+ring = "0.17"
+tokio = { version = "1", features = ["rt"] }

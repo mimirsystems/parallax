@@ -9,6 +9,10 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-push-sender`: a library for your own server (an Axum handler, a worker), not a UI crate: sends one push to
+  APNs, FCM v1, Web Push (VAPID), WNS and UnifiedPush from one `Push` (title, subtitle, body, link, data), in the shape
+  `parallax-push-notifications` reads on the device. Ported from Prism's `prism-push`
+  ([README](plugins/push-sender/README.md)).
 - `parallax-live-activities`: `running()` lists the live activities and their ids after a relaunch (iOS), so the app can
   update or end them.
 - Right to left on every target: the app's language sets the widgets' `LayoutDirection` and a navigator's `TextDirection`
