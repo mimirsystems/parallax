@@ -272,63 +272,7 @@ pub(crate) mod global_state {
     }
 }
 
-/// GPUI Kit's `Scrollbar` builder over the theme's scrollbar.
-pub struct Scrollbar {
-    make: Box<dyn FnOnce(ElementId) -> parallax::widgets::Scrollbar>,
-    id: ElementId,
-}
-
-impl Scrollbar {
-    pub fn vertical(handle: &(impl ScrollbarHandle + Clone)) -> Self {
-        let handle = handle.clone();
-        Scrollbar {
-            make: Box::new(move |id| parallax::widgets::Scrollbar::new(id, &handle)),
-            id: "rich-text-scrollbar".into(),
-        }
-    }
-
-    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
-        self.id = id.into();
-        self
-    }
-
-    /// Ours reads the viewport from the handle's last layout already.
-    pub fn viewport_from_layout(self) -> Self {
-        self
-    }
-}
-
-impl IntoElement for Scrollbar {
-    type Element = <parallax::widgets::Scrollbar as IntoElement>::Element;
-
-    fn into_element(self) -> Self::Element {
-        (self.make)(self.id).into_element()
-    }
-}
-
-/// GPUI Kit's `ScrollBounce`, the overscroll bounce around a list: the fork bounces every scroll area (patch 0017), so
-/// ours leaves the list as it is.
-pub struct ScrollBounce;
-
-impl ScrollBounce {
-    #[allow(
-        clippy::new_ret_no_self,
-        reason = "GPUI Kit's `ScrollBounce::new` wraps the rows"
-    )]
-    pub fn new<E>(_: impl Into<ElementId>, _: &impl ScrollbarHandle, rows: E) -> E {
-        rows
-    }
-}
-
-/// GPUI Kit's `ScrollableMask`, which keeps a wheel from leaking to an ancestor scroller: the fork's own wheel claiming
-/// (patch 0017) stands in, so it draws nothing.
-pub struct ScrollableMask;
-
-impl ScrollableMask {
-    pub fn new(_: Axis, _: &ScrollHandle) -> Div {
-        div()
-    }
-}
+pub use parallax_kit_base::scroll::{ScrollBounce, ScrollableMask, Scrollbar};
 
 pub(crate) mod scrollable_mask {
     use super::*;
@@ -365,7 +309,7 @@ pub struct Typography {
     pub mono_md: parallax::widgets::TypeStyle,
 }
 
-pub(crate) fn typography(cx: &App) -> Typography {
+pub fn typography(cx: &App) -> Typography {
     use std::sync::OnceLock;
     static MONO: OnceLock<parallax::gpui::SharedString> = OnceLock::new();
     let text = &cx.theme().text;
@@ -421,3 +365,13 @@ pub trait LogicalStyledExt: parallax::gpui::Styled + Sized {
 }
 
 impl<T: parallax::gpui::Styled> LogicalStyledExt for T {}
+
+/// GPUI Kit's `ElementExt::keep_text_selection`: pressing the element keeps the window's text selection, for a control
+/// that acts on it.
+pub trait KeepTextSelectionExt: parallax::gpui::ParentElement + Sized {
+    fn keep_text_selection(self, id: impl Into<ElementId>) -> Self {
+        self.child(crate::text_selection::keep_text_selection(id.into()))
+    }
+}
+
+impl<T: parallax::gpui::ParentElement> KeepTextSelectionExt for T {}

@@ -28,6 +28,7 @@ pub mod auto_scroll;
 pub mod dock;
 mod kit_glue;
 pub mod resizable;
+pub mod scroll;
 pub mod selection;
 pub mod table;
 pub mod text_boundary;

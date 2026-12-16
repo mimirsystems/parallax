@@ -41,8 +41,11 @@ mod kit_glue;
 pub mod text;
 mod text_selection;
 
+pub use kit_glue::input as actions;
 pub(crate) use kit_glue::*;
-pub(crate) use text_selection::*;
+/// The actions the text view binds (copy, select all), which the diff viewer binds too.
+pub use kit_glue::{KeepTextSelectionExt, Typography, typography};
+pub use text_selection::*;
 
 pub use component::*;
 

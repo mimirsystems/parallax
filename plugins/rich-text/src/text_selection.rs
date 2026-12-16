@@ -3731,7 +3731,7 @@ impl TextSelection {
 /// element identity retains the window-local selection entity across frames.
 pub struct TextSelectionLayer;
 
-pub(crate) fn keep_text_selection(id: ElementId) -> impl IntoElement {
+pub fn keep_text_selection(id: ElementId) -> impl IntoElement {
     KeepTextSelection { id }
 }
 

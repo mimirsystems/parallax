@@ -9,6 +9,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-diff-viewer`: GPUI Kit's diff viewer (unified or split patch view, virtualized, highlighted, with folding, selection, annotations and merge-conflict resolution); the widgets' text table gains its 36 strings in every language. See [docs/diff-viewer.md](docs/diff-viewer.md).
 - `parallax-rich-text`: GPUI Kit's text view (Markdown and HTML as selectable, streaming text with tables, code blocks, task lists, images, frontmatter and window-wide selection); the code editor's hover draws its Markdown with it. `parallax-kit-base` gains the text boundary, touch selection, auto-scroll and selection files the editor shared. See [docs/rich-text.md](docs/rich-text.md).
 - `parallax-syntax-highlighting`: the code editor's highlighter and rope helpers, moved into a crate of their own so rich text and the diff viewer share them; the editor's grammar features forward to it. See [docs/syntax-highlighting.md](docs/syntax-highlighting.md).
 - `parallax-code-editor`: the right-click menu is the in-app `ContextMenu`, rebuilt each frame around the input.
