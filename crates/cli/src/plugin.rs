@@ -72,6 +72,9 @@ pub struct AndroidDeclared {
     /// With `compose`, `group:artifact` takes the Compose BOM's version.
     #[serde(default)]
     dependencies: Vec<String>,
+    /// The `AppWidgetProvider` class cargo parallax subclasses once per `[[widgets]]` kind of the app's parallax.toml
+    /// (home_screen_widgets.rs).
+    app_widget_provider: Option<String>,
 }
 
 /// `[package.metadata.parallax.apple]`, `.ios` and `.macos`.
@@ -127,6 +130,19 @@ pub struct ExtensionDeclared {
     /// Its own entitlements (an App Group it shares with the app).
     #[serde(default)]
     entitlements: BTreeMap<String, PlistValue>,
+    /// A widget extension's `@main` WidgetBundle, written by cargo parallax (home_screen_widgets.rs).
+    widget_bundle: Option<WidgetBundle>,
+}
+
+/// `widget_bundle = { widgets = [...], app_widget = "..." }`: the bundle lists `widgets` (Swift expressions), then one
+/// generated `Widget` per `[[widgets]]` kind of the app's parallax.toml, whose body is
+/// `app_widget(kind:title:description:families:).body`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct WidgetBundle {
+    #[serde(default)]
+    pub widgets: Vec<String>,
+    pub app_widget: Option<String>,
 }
 
 /// One iPhone extension, resolved: what `ios_extensions` writes into the Xcode project.
@@ -141,6 +157,7 @@ pub struct Extension {
     pub attributes: BTreeMap<String, PlistValue>,
     pub info_plist: BTreeMap<String, PlistValue>,
     pub entitlements: BTreeMap<String, PlistValue>,
+    pub widget_bundle: Option<WidgetBundle>,
 }
 
 /// An Info.plist value, from its TOML form. Integer before Real, so whole numbers stay integers.
@@ -280,6 +297,7 @@ impl Plugin {
             attributes: declared.attributes.clone(),
             info_plist: declared.info_plist.clone(),
             entitlements: declared.entitlements.clone(),
+            widget_bundle: declared.widget_bundle.clone(),
         })
     }
 
@@ -312,6 +330,8 @@ pub struct Android {
     pub proguard: Vec<PathBuf>,
     /// Maven coordinates, sorted, each once.
     pub dependencies: BTreeSet<String>,
+    /// The first plugin's `app_widget_provider`.
+    pub app_widget_provider: Option<String>,
 }
 
 pub fn android(plugins: &[Plugin]) -> Result<Android, CliError> {
@@ -370,6 +390,9 @@ pub fn android(plugins: &[Plugin]) -> Result<Android, CliError> {
                 xml_comment(&format!("{}: {}", plugin.name, file.to_string_lossy())),
                 text.trim_end()
             );
+        }
+        if merged.app_widget_provider.is_none() {
+            merged.app_widget_provider = part.app_widget_provider.clone();
         }
         if let Some(rules) = &part.proguard {
             merged

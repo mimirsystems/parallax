@@ -16,6 +16,8 @@ import android.content.Context;
 import android.os.Build;
 import android.util.DisplayMetrics;
 
+import io.github.xuckless.parallax.ossurfaces.Surface;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;

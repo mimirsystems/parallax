@@ -1,5 +1,0 @@
-        <!-- parallax-live-activities: a surface button's press (android/java/.../liveactivities/SurfacePress.java),
-             placed inside the app's <application> by cargo-parallax. -->
-        <receiver
-            android:name="io.github.xuckless.parallax.liveactivities.SurfacePress"
-            android:exported="false" />

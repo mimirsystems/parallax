@@ -51,6 +51,11 @@ final class ParallaxSurfaceView extends SurfaceView implements SurfaceHolder.Cal
   // the app's locales as nativeSurfaceCreated sends them. The first Activity's surface then opens a window.
   static native void nativeStartWithoutWindow(String languageTags);
 
+  // The app's Application (never an Activity), from ParallaxActivity.onCreate and
+  // ParallaxStartWithoutWindow: Rust holds it for the process's life, so plugins reach Java with no
+  // Activity shown.
+  static native void nativeApplicationContext(Context application);
+
   // A link that opened the app: an Activity's ACTION_VIEW intent, at its create or a new intent.
   static native void nativeOpenUrl(String url);
 

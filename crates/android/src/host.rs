@@ -45,7 +45,7 @@ const VIEW_CLASS: &str = "io/github/xuckless/parallax/ParallaxSurfaceView";
 
 /// Java's native methods → Rust functions. To add one: declare it `static native` in `ParallaxSurfaceView.java`
 /// and add a row here with its JNI signature.
-fn natives() -> [NativeMethod; 36] {
+fn natives() -> [NativeMethod; 37] {
     let row = |name: &str, sig: &str, fn_ptr: *mut c_void| NativeMethod {
         name: name.into(),
         sig: sig.into(),
@@ -88,6 +88,11 @@ fn natives() -> [NativeMethod; 36] {
             "nativeStartWithoutWindow",
             "(Ljava/lang/String;)V",
             start_without_window as *mut c_void,
+        ),
+        row(
+            "nativeApplicationContext",
+            "(Landroid/content/Context;)V",
+            application_context as *mut c_void,
         ),
         row(
             "nativeOpenUrl",
@@ -743,6 +748,21 @@ extern "system" fn start_without_window(mut env: JNIEnv, _class: JClass, tags: J
     with_host(|host| host.start_without_window(&locales));
 }
 
+/// `ParallaxActivity.onCreate` and `ParallaxStartWithoutWindow`: the app's `Application`, kept as a global ref for
+/// the process's life ([`Shell::application`]). The first one stays: a process has one `Application`.
+extern "system" fn application_context(env: JNIEnv, _class: JClass, application: JObject) {
+    // Sound to keep for the process's life: a global ref stays valid until released, and the `Application` it holds
+    // is never destroyed while the process runs, so it never points at a dead Context, nor leaks one (unlike an
+    // Activity's).
+    let global = match env.new_global_ref(&application) {
+        Ok(global) => global,
+        Err(error) => return log::error!("parallax: cannot hold the Application: {error}"),
+    };
+    with_host(|host| {
+        let _ = host.shell.application.set(global);
+    });
+}
+
 /// `ParallaxActivity`: its intent is a link (`ACTION_VIEW` with data), at its create or a new intent. GPUI's
 /// `on_open_urls` hears it, or the shell holds it until GPUI starts ([`Shell::open_urls`]).
 extern "system" fn open_url(mut env: JNIEnv, _class: JClass, url: JString) {
@@ -1180,6 +1200,10 @@ pub(crate) struct Shell {
     pub(crate) requests: Requests,
     /// Where links that opened the app go ([`Shell::open_urls`]).
     links: RefCell<Links>,
+    /// The app's `Application` (`getApplicationContext`, never an Activity), for the process's life: set by the first
+    /// Activity's create or by `ParallaxStartWithoutWindow`, so [`crate::with_application`] reaches Java with no
+    /// Activity (docs/run-without-a-window.md).
+    pub(crate) application: OnceCell<GlobalRef>,
 }
 
 /// Where links that opened the app go: held until GPUI listens (`Platform::on_open_urls`), since an Activity's create
@@ -1204,6 +1228,7 @@ impl Shell {
             layout_direction_rtl: Cell::new(None),
             requests: Requests::default(),
             links: RefCell::new(Links::Held(Vec::new())),
+            application: OnceCell::new(),
         }
     }
 

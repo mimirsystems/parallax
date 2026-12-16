@@ -28,6 +28,11 @@ with the app's `launch` only. When an Activity shows later, its first surface fi
 `open_window` (`request_window`). Started already: nothing happens. Its shape follows expo's `TaskService`; nothing
 of it is copied.
 
+Both it and every Activity's create hand Rust the app's `Application` (`nativeApplicationContext`), which the shell
+holds as a global ref for the process's life: never an Activity, which would leak. With no Activity shown,
+`parallax::android::with_application` uses it, so a plugin's calls (a Live Activity, a widget's button) work in an app
+started without a window.
+
 ## iOS
 
 GPUI ran its launch only when a scene connected, and iOS connects none in a background start. Patch

@@ -45,7 +45,7 @@ nothing. Paths are relative to the crate's `Cargo.toml` and must exist.
 | `android.compose` | `true` turns on Jetpack Compose for the app: the compiler plugin, the Compose BOM and `androidx.compose.ui:ui` (`COMPOSE` in [android.rs](../crates/cli/src/android.rs)). The plugin's `dependencies` may then leave out a version the BOM has (`androidx.compose.material3:material3`). No plugin asks: nothing is added |
 | `android.resources` | A `res/` directory merged into the app's. `R` has the app's package, so look ids up by name (`getResources().getIdentifier`); prefix the names, two plugins' resources share one space |
 | `android.permissions` | `<uses-permission>` lines by their full names (`android.permission.CAMERA`), merged and sorted, each once |
-| `android.application` | A file of XML placed inside `<application>` as written (providers, services, receivers, `<meta-data>`) |
+| `android.application` | A file of XML placed inside `<application>` as written (providers, services, receivers, `<meta-data>`). `android.app_widget_provider`: a class cargo parallax subclasses per `[[widgets]]` kind ([home_screen_widgets.rs](../crates/cli/src/home_screen_widgets.rs)) |
 | `android.proguard` | Keep rules added to release builds' R8 files: keep every class Rust calls over JNI |
 | `android.dependencies` | Maven coordinates (`group:artifact:version`, from `google()` or `mavenCentral()`), merged and sorted, each an `implementation` line in the Gradle project |
 | `apple.sources` | A directory of `.swift`, `.m` and `.mm` files, subdirectories included, built for iOS and macOS ([plugins-apple.md](plugins-apple.md)) |

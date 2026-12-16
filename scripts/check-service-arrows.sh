@@ -9,18 +9,20 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Every service crate (the 27 of 0.10.0) and the services it may depend on. To allow an arrow, add the name to its row.
+# Every service crate (the 27 of 0.10.0, and parallax-os-surfaces, which two of them share) and the services it may
+# depend on. To allow an arrow, add the name to its row.
 allowed='{
   "parallax-permissions": [],
   "parallax-notifications": ["parallax-permissions"],
   "parallax-push-notifications": ["parallax-notifications", "parallax-permissions"],
-  "parallax-live-activities": ["parallax-notifications", "parallax-permissions"],
+  "parallax-os-surfaces": [],
+  "parallax-live-activities": ["parallax-os-surfaces", "parallax-notifications", "parallax-permissions"],
   "parallax-background-tasks": [],
   "parallax-long-running-tasks": [],
   "parallax-location": ["parallax-permissions"],
   "parallax-background-location": ["parallax-location", "parallax-permissions"],
   "parallax-app-icon": [],
-  "parallax-home-screen-widgets": [],
+  "parallax-home-screen-widgets": ["parallax-os-surfaces"],
   "parallax-receive-shared-content": [],
   "parallax-voice-assistant-actions": [],
   "parallax-system-search": [],
@@ -69,6 +71,10 @@ if [[ ${1:-} == --test ]]; then
         "push on notifications|parallax-push-notifications|parallax-notifications|"
         "notifications on permissions|parallax-notifications|parallax-permissions|"
         "live activities on notifications|parallax-live-activities|parallax-notifications|"
+        "live activities on os surfaces|parallax-live-activities|parallax-os-surfaces|"
+        "widgets on os surfaces|parallax-home-screen-widgets|parallax-os-surfaces|"
+        "widgets on live activities|parallax-home-screen-widgets|parallax-live-activities|parallax-home-screen-widgets -> parallax-live-activities (normal)"
+        "live activities on widgets|parallax-live-activities|parallax-home-screen-widgets|parallax-live-activities -> parallax-home-screen-widgets (normal)"
         "background location on location|parallax-background-location|parallax-location|"
         "location on permissions|parallax-location|parallax-permissions|"
         "notifications on push|parallax-notifications|parallax-push-notifications|parallax-notifications -> parallax-push-notifications (normal)"

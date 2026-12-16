@@ -5,7 +5,7 @@
 // gradients and drawn shapes (charts) as bitmaps, text transforms (our surfaces have none of them), PrismHost's
 // dark mode (the Context's night mode); an SF Symbol has no Android glyph and shows its `gl` text, else a dot; added:
 // images from the app's assets (`im`).
-package io.github.xuckless.parallax.liveactivities;
+package io.github.xuckless.parallax.ossurfaces;
 
 import android.app.PendingIntent;
 import android.content.Context;
@@ -34,14 +34,14 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Draws a surface (the compact JSON of parallax-live-activities' src/surface.rs, Prism's `SNode` keys) as
+ * Draws a surface (the compact JSON of parallax-os-surfaces' src/surface.rs, Prism's `SNode` keys) as
  * RemoteViews, for ongoing notifications and home-screen widgets. Mirrors ParallaxRenderer.swift (iOS).
  *
  * RemoteViews only inflate layout resources: `parallax_surface_<kind>_<size>.xml` for each kind (col, row, text,
  * chrono, progress, image, space) and size (wrap, fill, growh, growv, both), each rooted at `@id/parallax_surface_node`.
  * Images count against a memory budget (see {@link #widgetBudget} and {@link #NOTIFICATION_BUDGET}).
  */
-final class Surface {
+public final class Surface {
     private final Context c;
     private final String pkg;
     private final float density;
@@ -51,7 +51,7 @@ final class Surface {
     /** Bytes of bitmaps this surface may still create. */
     private long budget;
     /** `@id/parallax_surface_node`: the root of every generated layout. */
-    final int node;
+    public final int node;
 
     /**
      * Ongoing notifications: NotificationManagerService warns about custom
@@ -60,9 +60,9 @@ final class Surface {
      * `config_notificationStripRemoteViewSizeBytes`); stay under the warning,
      * for the collapsed and expanded views together.
      */
-    static final long NOTIFICATION_BUDGET = 2_000_000L;
+    public static final long NOTIFICATION_BUDGET = 2_000_000L;
 
-    Surface(Context c) {
+    public Surface(Context c) {
         this.c = c;
         this.pkg = c.getPackageName();
         this.density = c.getResources().getDisplayMetrics().density;
@@ -78,18 +78,18 @@ final class Surface {
      * is required to fill the screen 1.5 times, ie. (screen width x screen
      * height x 4 x 1.5) bytes" (an error from Android 17).
      */
-    static long widgetBudget(Context c) {
+    public static long widgetBudget(Context c) {
         DisplayMetrics m = c.getResources().getDisplayMetrics();
         return (long) m.widthPixels * m.heightPixels * 4 * 3 / 2;
     }
 
-    Surface budget(long bytes) {
+    public Surface budget(long bytes) {
         budget = bytes;
         return this;
     }
 
     /** The root fills what the host gives it (a widget cell, a notification), `w` × `h` dp. */
-    RemoteViews render(JSONObject n, float w, float h) {
+    public RemoteViews render(JSONObject n, float w, float h) {
         return build(n, "both", w, h);
     }
 
@@ -103,7 +103,7 @@ final class Surface {
     }
 
     /** `"#RRGGBB[AA]"`. */
-    static Integer hex(String s) {
+    public static Integer hex(String s) {
         s = s.replace("#", "");
         if (s.length() == 6) s += "FF";
         if (s.length() != 8) return null;
@@ -438,7 +438,7 @@ final class Surface {
     }
 
     /** Opens the app on `link` (a whole URL), through its launcher Activity, which hands it to on_app_opened. */
-    static PendingIntent open(Context c, String link) {
+    public static PendingIntent open(Context c, String link) {
         Intent launch = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
         Intent i = (launch == null ? new Intent() : launch)
                 .setAction(Intent.ACTION_VIEW)

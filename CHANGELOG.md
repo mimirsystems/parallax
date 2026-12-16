@@ -9,6 +9,22 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-home-screen-widgets`: home-screen widgets on iPhone and Android, declared as `[[widgets]]` in
+  `parallax.toml` and drawn from Rust surfaces: `register_widget` gives a kind its render function, `reload` writes
+  its drawings now and ahead (Prism's timeline). Buttons run an `AppAction` without opening the app; a tap opens it as
+  `AppOpened { by: Widget, page: <kind> }` ([README](plugins/home-screen-widgets/README.md)).
+- `cargo parallax`: `[[widgets]]` in parallax.toml; a widget extension's `widget_bundle` (its generated `@main`
+  WidgetBundle) and a plugin's `android.app_widget_provider` (one provider subclass, XML and receiver per kind);
+  `PARALLAX_APP_ID` in Generated.xcconfig ([ios-extensions.md](docs/ios-extensions.md), [cli.md](docs/cli.md)).
+- `parallax-widget:<kind>` links reach `on_app_opened` as `AppOpened { by: Widget, page: <kind> }`
+  ([app-opened.md](docs/app-opened.md)).
+- `parallax-os-surfaces`: the surface tree, its SwiftUI renderer extension (`ParallaxSurfaces`), its RemoteViews
+  renderer and its buttons move out of `parallax-live-activities` into a crate of their own, shared with
+  home-screen widgets and asking for nothing. `parallax-live-activities` re-exports the parts; apps change nothing
+  ([README](plugins/os-surfaces/README.md)).
+- Android: `parallax::android::with_application` works with no Activity shown: the shell holds the app's
+  `Application` from the first Activity's create or `ParallaxStartWithoutWindow`, so a Live Activity's calls and
+  button presses work in an app started without a window ([run-without-a-window.md](docs/run-without-a-window.md)).
 - `parallax-live-activities`: `image(path)`, a file of the app's `app.assets` in a surface, read by the iPhone
   extension from the app's bundle and on Android from the APK ([README](plugins/live-activities/README.md)).
 - `parallax-live-activities` on Android: an activity is an ongoing notification drawing its lock-screen surface

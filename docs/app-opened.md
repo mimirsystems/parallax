@@ -24,13 +24,14 @@ let new_note = AppAction::new(NewNote).title("New note").icon("plus");
 | `deliver_app_opened(cx, opened)` | for crates that hear the OS open the app, on the main thread |
 | `AppAction { action, title, icon }` | a GPUI action with what the OS shows beside it. Crates give the OS `action.name()` as its id and dispatch `action` when it is picked |
 
-A link that starts with `parallax-notification:` or `parallax-icon-action:` is not a link: it is how Android's notifications and
-icon actions open the Activity (an `ACTION_VIEW` intent is all it hears), and becomes an `AppOpened` with `by:
-Notification` or `IconAction` and the rest as `page` (`OPENED_BY_PREFIX`); an icon action's page is the action's name, which runs.
+A link that starts with `parallax-notification:`, `parallax-icon-action:` or `parallax-widget:` is not a link: it is
+how Android's notifications and icon actions, and a home-screen widget's tap, open the app (an `ACTION_VIEW` intent is
+all an Activity hears), and becomes an `AppOpened` with `by: Notification`, `IconAction` or `Widget` and the rest as
+`page` (`OPENED_BY_PREFIX`); an icon action's page is the action's name, which runs, a widget's is its kind.
 
 The handler and the held events are an app-scoped GPUI `Global`, made by the first event or handler.
 
-A Live Activity's or widget's button ([parallax-live-activities](../plugins/live-activities/README.md)) arrives as
+A Live Activity's or widget's button ([parallax-os-surfaces](../plugins/os-surfaces/README.md)) arrives as
 `by: Widget` with `page` its action's name, and the action is then dispatched, with or without a window.
 
 ## Links

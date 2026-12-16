@@ -1,14 +1,16 @@
 // Ported from 0xtlt/prismsdk crates/prism-apple-build/apple/Bridge/PrismBridge.swift (its Live Activities part) and
 // Bridge/PrismPush.swift (its Live Activity push tokens part) @ d8dad48. Copyright (c) 2026 Prism contributors. MIT OR
 // Apache-2.0, see third_party/prism/LICENSE-MIT. Ledger: third_party/prism/PORTED.md. Parallax changes: names; one
-// `parallax_live_activities_init` installs the action runner, observes activities and watches push-to-start tokens;
+// `parallax_live_activities_init` observes activities and watches push-to-start tokens;
 // dropped: tvOS and visionOS stubs (the crate's Rust answers `NotAvailable` there), notifications, widgets, background
 // tasks and the rest of the bridge.
 //
-// The app's side of Live Activities: what the crate's Rust (src/ios.rs) calls, and what calls it back.
+// The app's side of Live Activities: what the crate's Rust (src/ios.rs) calls, and what calls it back. The
+// attributes and the buttons are parallax-os-surfaces'.
 #if os(iOS)
 import ActivityKit
 import Foundation
+import parallax_os_surfaces
 
 /// Implemented in Rust: the id an activity the app did not start in this run joins the app's activities with
 /// (`requested`, or a new one when 0).
@@ -18,10 +20,6 @@ func parallaxRustActivityAdopt(_ requested: UInt64) -> UInt64
 /// Implemented in Rust: an activity's push token (`key` its id), or a push-to-start token (`key` null), in hex.
 @_silgen_name("parallax_live_activities_push_token")
 func parallaxRustActivityPushToken(_ key: UnsafePointer<CChar>?, _ kind: UnsafePointer<CChar>, _ hex: UnsafePointer<CChar>)
-
-/// Implemented in Rust: a surface button was pressed (its `AppAction`'s name).
-@_silgen_name("parallax_live_activities_action")
-func parallaxRustSurfaceAction(_ kind: UnsafePointer<CChar>, _ action: UnsafePointer<CChar>, _ payload: UnsafePointer<CChar>)
 
 /// The app's activities by id. Main thread.
 private var parallaxActivities: [String: Activity<ParallaxActivityAttributes>] = [:]
@@ -48,20 +46,12 @@ private func parallaxAdopt(_ activity: Activity<ParallaxActivityAttributes>) {
 
 private var parallaxStarted = false
 
-/// From launch: the button runner, the running activities, then each one that starts outside the app (iOS wakes the
+/// From launch: the running activities, then each one that starts outside the app (iOS wakes the
 /// app in the background when a push starts one, so the token gets to the server), and push-to-start tokens.
 @_cdecl("parallax_live_activities_init")
 public func parallaxLiveActivitiesInit() {
     guard !parallaxStarted else { return }
     parallaxStarted = true
-    parallaxSurfaceActionRunner = { kind, action, payload in
-        kind.withCString { k in action.withCString { a in payload.withCString { p in parallaxRustSurfaceAction(k, a, p) } } }
-    }
-    // On the next turn: `init` is called from the app's Rust, which is inside GPUI's update now.
-    DispatchQueue.main.async {
-        for (kind, action, payload) in parallaxPendingSurfaceActions { parallaxSurfaceActionRunner?(kind, action, payload) }
-        parallaxPendingSurfaceActions.removeAll()
-    }
     Task { @MainActor in
         for activity in Activity<ParallaxActivityAttributes>.activities { parallaxAdopt(activity) }
         for await activity in Activity<ParallaxActivityAttributes>.activityUpdates { parallaxAdopt(activity) }

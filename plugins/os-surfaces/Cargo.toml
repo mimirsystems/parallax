@@ -1,0 +1,47 @@
+[package]
+name = "parallax-os-surfaces"
+description = "What Parallax's Live Activities and home-screen widgets share: surfaces described in Rust, drawn by the OS outside the app."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Parallax's own code is Apache-2.0 (LICENSE); its Swift, Java and JSON keys are ported from Prism (MIT,
+# LICENSE-PRISM). Credits in NOTICE.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "widgets", "live-activities", "remoteviews"]
+categories = ["gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+log = "0.4"
+# The surfaces' compact JSON (src/surface.rs).
+serde_json = "1"
+
+# Android: the RemoteViews renderer (android/java), its layouts (android/res), the buttons' receiver
+# (android/application.xml).
+[package.metadata.parallax.android]
+java = "android/java"
+resources = "android/res"
+application = "android/application.xml"
+proguard = "android/proguard-rules.pro"
+
+[package.metadata.parallax.ios]
+# The app's side: the buttons' runner; shared/ (the Live Activity's attributes, the buttons' App Intent) is the
+# extension's too.
+sources = "apple/app"
+# The buttons' App Intent (shared/ParallaxSurfaceAction.swift): its metadata in the app's bundle lets iOS run it in the
+# app with the app closed.
+app_intents = true
+
+# The renderer extension: draws every surface the app describes (docs/ios-extensions.md).
+[package.metadata.parallax.ios.extensions.ParallaxSurfaces]
+kind = "widget"
+sources = ["apple/extension", "apple/app/shared"]
+# cargo parallax writes its `@main` bundle: the Live Activity, then one home-screen widget per [[widgets]] kind of the
+# app's parallax.toml (apple/extension/ParallaxHomeScreenWidgets.swift draws them).
+widget_bundle = { widgets = ["ParallaxLiveActivity()"], app_widget = "ParallaxHomeScreenWidget" }

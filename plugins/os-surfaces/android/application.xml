@@ -1,0 +1,5 @@
+        <!-- parallax-os-surfaces: a surface button's press (android/java/.../ossurfaces/SurfacePress.java),
+             placed inside the app's <application> by cargo-parallax. -->
+        <receiver
+            android:name="io.github.xuckless.parallax.ossurfaces.SurfacePress"
+            android:exported="false" />

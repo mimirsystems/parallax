@@ -421,31 +421,18 @@ pub fn gpui_view_position_in_activity_content(
 }
 
 /// Runs `f` with the main thread's JNI env and the app's own `Context` (`getApplicationContext`), for what outlives
-/// every Activity: its class loader, a player, a service. Call it on the main thread, where GPUI runs. With no Activity
-/// (the app was started without a window, docs/run-without-a-window.md) the context is `ActivityThread.currentApplication()`.
+/// every Activity: its class loader, a player, a service. Call it on the main thread, where GPUI runs. With no
+/// Activity (an app started without a window), the `Application` the shell holds (docs/run-without-a-window.md).
 ///
 /// # Errors
-/// [`Error::Jni`] when Java fails, or the process has no application yet.
+/// [`Error::NoActivityForWindow`] before any Activity or `ParallaxStartWithoutWindow` ran, [`Error::Jni`] when Java
+/// fails.
 pub fn with_application<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> R) -> Result<R, Error> {
-    let Some(newest) = crate::host::shell()?.newest_window() else {
-        return with_env(|env| {
-            let application = env
-                .call_static_method(
-                    "android/app/ActivityThread",
-                    "currentApplication",
-                    "()Landroid/app/Application;",
-                    &[],
-                )?
-                .l()?;
-            if application.is_null() {
-                return Err(jni::errors::Error::NullPtr(
-                    "ActivityThread.currentApplication",
-                ));
-            }
-            let result = f(env, &application);
-            env.delete_local_ref(application)?;
-            Ok(result)
-        });
+    let shell = crate::host::shell()?;
+    let Some(newest) = shell.newest_window() else {
+        let application = shell.application.get().ok_or(Error::NoActivityForWindow)?;
+        let mut env = shell.vm.get_env()?;
+        return Ok(f(&mut env, application.as_obj()));
     };
     with_activity_of(&newest, |env, activity| {
         let application = env
