@@ -29,6 +29,9 @@ serde_json = "1"
 java = "android/java"
 proguard = "android/proguard-rules.pro"
 app_widget_provider = "io.github.xuckless.parallax.homescreenwidgets.HomeScreenWidget"
+# One TileService subclass per [[controls]] entry; its icon, when the control names none.
+tile_service = "io.github.xuckless.parallax.homescreenwidgets.ControlTile"
+resources = "android/res"
 
 # iOS: the app writes the widgets' drawings into the App Group it shares with parallax-os-surfaces' extension
 # (cargo parallax gives the extension the same group when parallax.toml has [[widgets]]).

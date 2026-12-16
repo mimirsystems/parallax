@@ -265,7 +265,12 @@ pub fn command(
     let plugins = plugin::plugins(&cargo_app.metadata, &cargo_app.package)?;
     let mut native = plugin::apple(&plugins, &plugin::IOS, &plugin::plist_keys(INFO_PLIST))?;
     // The widget bundle and App Group: fails before the long build when [[widgets]] has nothing to draw it.
-    let widget_files = home_screen_widgets::ios(&config.widgets, &mut native.extensions, &project)?;
+    let widget_files = home_screen_widgets::ios(
+        &config.widgets,
+        &config.controls,
+        &mut native.extensions,
+        &project,
+    )?;
     let clang_target = format!(
         "{clang_arch}-apple-ios{}{}",
         config.ios.min_ios, row.clang_suffix

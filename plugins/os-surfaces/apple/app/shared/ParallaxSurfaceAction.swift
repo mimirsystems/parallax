@@ -46,4 +46,33 @@ struct ParallaxSurfaceActionIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+/// A control's button that brings the app to the front too (`opens_app = true`): the same press, an intent iOS runs in
+/// the app after opening it.
+struct ParallaxOpenAppActionIntent: AppIntent {
+    static var title: LocalizedStringResource = "Open and run action"
+    static var isDiscoverable: Bool = false
+    static var openAppWhenRun: Bool = true
+
+    @Parameter(title: "Control") var kind: String
+    @Parameter(title: "Action") var action: String
+    @Parameter(title: "Payload") var payload: String
+
+    init() {}
+
+    init(kind: String, action: String, payload: String) {
+        self.kind = kind
+        self.action = action
+        self.payload = payload
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        switch parallaxSurfaceActionRunner {
+        case .some(let run): run(kind, action, payload)
+        case .none: parallaxPendingSurfaceActions.append((kind, action, payload))
+        }
+        return .result()
+    }
+}
 #endif

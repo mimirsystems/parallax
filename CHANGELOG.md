@@ -16,6 +16,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `cargo parallax`: `[[widgets]]` in parallax.toml; a widget extension's `widget_bundle` (its generated `@main`
   WidgetBundle) and a plugin's `android.app_widget_provider` (one provider subclass, XML and receiver per kind);
   `PARALLAX_APP_ID` in Generated.xcconfig ([ios-extensions.md](docs/ios-extensions.md), [cli.md](docs/cli.md)).
+- `parallax-home-screen-widgets`: `[[controls]]` in parallax.toml, a Control Center button on iOS 18 and a
+  quick-settings tile on Android, each running an `AppAction` in the app (`opens_app` also brings it to the front) and
+  reaching `on_app_opened` as `AppOpened { by: Widget }` ([README](plugins/home-screen-widgets/README.md)).
 - `parallax-widget:<kind>` links reach `on_app_opened` as `AppOpened { by: Widget, page: <kind> }`
   ([app-opened.md](docs/app-opened.md)).
 - `parallax-os-surfaces`: the surface tree, its SwiftUI renderer extension (`ParallaxSurfaces`), its RemoteViews

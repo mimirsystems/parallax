@@ -10,7 +10,9 @@ use serde::Deserialize;
 
 use crate::android::{ABIS, Abi};
 use crate::error::CliError;
-use crate::home_screen_widgets::{HomeScreenWidget, HomeScreenWidgetToml};
+use crate::home_screen_widgets::{
+    Control, ControlToml, HomeScreenWidget, HomeScreenWidgetToml,
+};
 use crate::macos::{ARCHS, Arch};
 use crate::version;
 
@@ -117,6 +119,9 @@ struct ConfigToml {
     /// `[[widgets]]`: the app's home-screen widget kinds (home_screen_widgets.rs).
     #[serde(default)]
     widgets: Vec<HomeScreenWidgetToml>,
+    /// `[[controls]]`: Control Center buttons and quick-settings tiles (home_screen_widgets.rs).
+    #[serde(default)]
+    controls: Vec<ControlToml>,
 }
 
 #[derive(Deserialize)]
@@ -239,6 +244,8 @@ pub struct Config {
     pub shot: Shot,
     /// `[[widgets]]`; none → no home-screen widgets.
     pub widgets: Vec<HomeScreenWidget>,
+    /// `[[controls]]`; none → no Control Center buttons or quick-settings tiles.
+    pub controls: Vec<Control>,
 }
 
 /// An sRGB colour, from `#rgb` or `#rrggbb`.
@@ -591,6 +598,11 @@ impl Config {
             .into_iter()
             .map(HomeScreenWidgetToml::check)
             .collect::<Result<Vec<_>, _>>()?;
+        let controls = raw
+            .controls
+            .into_iter()
+            .map(ControlToml::check)
+            .collect::<Result<Vec<_>, _>>()?;
 
         Ok(Config {
             name: raw.app.name,
@@ -620,6 +632,7 @@ impl Config {
             },
             shot,
             widgets,
+            controls,
         })
     }
 
@@ -751,6 +764,7 @@ mod tests {
                 scale: SHOT_DEFAULTS.scale,
             },
             widgets: Vec::new(),
+            controls: Vec::new(),
         }
     }
 

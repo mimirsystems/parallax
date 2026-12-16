@@ -39,6 +39,12 @@ public final class SurfacePress extends BroadcastReceiver {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /** Runs `action` in the app as a button's press does; for a control's tile (parallax-home-screen-widgets). */
+    public static void send(Context c, String kind, String action, String payload) {
+        c.sendBroadcast(new Intent(c, SurfacePress.class)
+                .putExtra("kind", kind).putExtra("action", action).putExtra("payload", payload));
+    }
+
     @Override
     public void onReceive(Context c, Intent i) {
         // On the main thread: the app's launch runs now when it was not running.

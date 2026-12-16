@@ -44,4 +44,4 @@ kind = "widget"
 sources = ["apple/extension", "apple/app/shared"]
 # cargo parallax writes its `@main` bundle: one home-screen widget per [[widgets]] kind of the app's parallax.toml
 # (apple/extension/ParallaxHomeScreenWidgets.swift draws them). parallax-live-activities adds the Live Activity.
-widget_bundle = { widgets = [], app_widget = "ParallaxHomeScreenWidget" }
+widget_bundle = { widgets = [], app_widget = "ParallaxHomeScreenWidget", app_control = "ParallaxControl" }

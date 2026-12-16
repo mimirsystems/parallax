@@ -533,6 +533,13 @@ fn package(app_dir: &Path, config: &Config, args: &Args, sdk: &Sdk) -> Result<Pa
         &config.id,
     )?;
     app.native.application += &widget_receivers;
+    let (control_files, control_services) = home_screen_widgets::android_controls(
+        &config.controls,
+        app.native.tile_service.as_deref(),
+        &config.id,
+    )?;
+    app.native.application += &control_services;
+    let widget_files: Vec<_> = widget_files.into_iter().chain(control_files).collect();
     let (directory, own_files) = match args.package {
         Package::Apk | Package::Aab => ("android", &[][..]),
         Package::NativeIslands => {

@@ -1,7 +1,8 @@
-//! Home-screen widgets: the app's `[[widgets]]` kinds of parallax.toml, written at build time into what each OS reads
+//! Home-screen widgets and controls: the app's `[[widgets]]` kinds of parallax.toml, written at build time into what each OS reads
 //! (plugins/home-screen-widgets/README.md). On iPhone, the `@main` WidgetBundle of the extension whose `widget_bundle` asks for
 //! it, and the App Group the app shares with it; on Android, one `AppWidgetProvider` subclass per kind, its
-//! `appwidget-provider` XML and its manifest receiver.
+//! `appwidget-provider` XML and its manifest receiver. `[[controls]]` are one Control Center button (iOS 18) and one quick-settings tile (Android)
+//! each, running an `AppAction` in the app.
 //!
 //! The Android side follows Prism's android-run.sh (0xtlt/prismsdk crates/prism-cli/platform/scripts/android-run.sh @
 //! d8dad48, its widget loop; Copyright (c) 2026 Prism contributors, MIT OR Apache-2.0, third_party/prism/): the sizes
@@ -116,6 +117,65 @@ impl HomeScreenWidgetToml {
     }
 }
 
+/// One `[[controls]]` table as written.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlToml {
+    id: String,
+    title: String,
+    /// The `AppAction`'s name, as `cx.build_action` knows it.
+    action: String,
+    /// An SF Symbol (iPhone).
+    symbol: Option<String>,
+    /// A drawable of the app's resources (Android); default one the plugin ships.
+    android_icon: Option<String>,
+    opens_app: Option<bool>,
+}
+
+/// One control, checked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Control {
+    /// Letters, digits, `_` and `-`.
+    pub id: String,
+    pub title: String,
+    pub action: String,
+    pub symbol: String,
+    pub android_icon: String,
+    /// The press also brings the app to the front (default: no, the action runs in the app without a window).
+    pub opens_app: bool,
+}
+
+impl ControlToml {
+    pub fn check(self) -> Result<Control, CliError> {
+        let id_ok = !self.id.is_empty()
+            && self
+                .id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        let reason = match (id_ok, self.action.is_empty()) {
+            (false, _) => "id: letters, digits, `_` and `-` only",
+            (_, true) => "action: the AppAction's name",
+            _ => "",
+        };
+        if !reason.is_empty() {
+            return Err(CliError::BadControl {
+                id: self.id,
+                reason: reason.into(),
+            });
+        }
+        Ok(Control {
+            id: self.id,
+            title: self.title,
+            action: self.action,
+            symbol: self.symbol.unwrap_or_else(|| "circle.fill".into()),
+            android_icon: self
+                .android_icon
+                .unwrap_or_else(|| "parallax_control_tile".into()),
+            opens_app: self.opens_app.unwrap_or(false),
+        })
+    }
+}
+
 /// A Swift string literal.
 fn swift_string(text: &str) -> String {
     format!("{:?}", text)
@@ -125,6 +185,7 @@ fn swift_string(text: &str) -> String {
 /// app with widgets the App Group in the extension that draws them. Returns the files to write, relative to `project`.
 pub fn ios(
     widgets: &[HomeScreenWidget],
+    controls: &[Control],
     extensions: &mut [Extension],
     project: &Path,
 ) -> Result<Vec<(String, String)>, CliError> {
@@ -136,6 +197,15 @@ pub fn ios(
     });
     if !widgets.is_empty() && !drawn {
         return Err(CliError::WidgetsWithoutRenderer);
+    }
+    let controlled = extensions.iter().any(|extension| {
+        extension
+            .widget_bundle
+            .as_ref()
+            .is_some_and(|bundle| bundle.app_control.is_some())
+    });
+    if !controls.is_empty() && !controlled {
+        return Err(CliError::ControlsWithoutRenderer);
     }
     let mut files = Vec::new();
     for extension in extensions.iter_mut() {
@@ -162,7 +232,7 @@ pub fn ios(
                 );
                 lines.push(format!("{app_widget}{number}()"));
             }
-            if !widgets.is_empty() {
+            if !widgets.is_empty() || !controls.is_empty() {
                 let group = PlistValue::String(APP_GROUP.into());
                 extension.entitlements.insert(
                     "com.apple.security.application-groups".into(),
@@ -171,6 +241,24 @@ pub fn ios(
                 extension
                     .info_plist
                     .insert("ParallaxAppGroup".into(), group);
+            }
+        }
+        // A `ControlWidget` per control (iOS 18), listed under an availability check. `app_control` is the type for a
+        // button that runs its action in the app; `<app_control>Opening` brings the app to the front too.
+        if let Some(app_control) = &bundle.app_control {
+            for (number, control) in controls.iter().enumerate() {
+                let opening = if control.opens_app { "Opening" } else { "" };
+                kinds += &format!(
+                    "\n/// [[controls]] {}\n@available(iOS 18.0, *)\nstruct {app_control}Widget{number}: ControlWidget {{\n    var body: some ControlWidgetConfiguration {{\n        {app_control}{opening}(kind: {}, title: {}, symbol: {}, action: {}).body\n    }}\n}}\n",
+                    control.id,
+                    swift_string(&control.id),
+                    swift_string(&control.title),
+                    swift_string(&control.symbol),
+                    swift_string(&control.action)
+                );
+                lines.push(format!(
+                    "if #available(iOS 18.0, *) {{\n            {app_control}Widget{number}()\n        }}"
+                ));
             }
         }
         if lines.is_empty() {
@@ -281,5 +369,41 @@ pub fn android(
     Ok((
         files,
         format!("        <!-- parallax.toml: [[widgets]] -->\n{receivers}"),
+    ))
+}
+
+/// The Android side of `[[controls]]`: (files under the Gradle project, the manifest services), one `TileService`
+/// subclass per control. `tile`: the plugins' `tile_service`; controls without one fail.
+pub fn android_controls(
+    controls: &[Control],
+    tile: Option<&str>,
+    app_id: &str,
+) -> Result<(Vec<(String, String)>, String), CliError> {
+    if controls.is_empty() {
+        return Ok((Vec::new(), String::new()));
+    }
+    let tile = tile.ok_or(CliError::ControlsWithoutRenderer)?;
+    let package = format!("{app_id}.widgets");
+    let package_dir = package.replace('.', "/");
+    let mut files = Vec::new();
+    let mut services = String::new();
+    for control in controls {
+        let name = control.id.replace('-', "_");
+        files.push((
+            format!("{JAVA_DIR}/{package_dir}/Control_{name}.java"),
+            format!(
+                "// Generated by cargo-parallax from parallax.toml's [[controls]]. Rewritten every run.\npackage {package};\n\n/** The {} control's quick-settings tile. */\npublic final class Control_{name} extends {tile} {{\n    @Override protected String id() {{ return {:?}; }}\n    @Override protected String action() {{ return {:?}; }}\n    @Override protected boolean opensApp() {{ return {}; }}\n}}\n",
+                control.id, control.id, control.action, control.opens_app
+            ),
+        ));
+        services += &format!(
+            "        <service android:name=\"{package}.Control_{name}\" android:exported=\"true\" android:label=\"{}\" android:icon=\"@drawable/{}\" android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\">\n            <intent-filter><action android:name=\"android.service.quicksettings.action.QS_TILE\" /></intent-filter>\n        </service>\n",
+            xml_escape(&control.title),
+            control.android_icon
+        );
+    }
+    Ok((
+        files,
+        format!("        <!-- parallax.toml: [[controls]] -->\n{services}"),
     ))
 }

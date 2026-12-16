@@ -44,6 +44,10 @@ widgets::reload(cx, "orders", &WidgetTimeline::default())?;
 - iPhone: the drawings go into the App Group `group.<app id>`, which the app and the extension share; the crate
   declares it, and the App ID needs the App Groups capability. Android draws the `System*` families, picked by the size
   the person gave the widget; the lock screen's families are iPhone only.
+- Controls: `[[controls]]` (`id`, `title`, `action` the `AppAction`'s name, `symbol` an SF Symbol, `android_icon` a
+  drawable, `opens_app`) are a Control Center button on iOS 18 and a quick-settings tile on Android. A press runs the
+  action in the app, without a window unless `opens_app`, and reaches `on_app_opened` as
+  `AppOpened { by: Widget, page: <the action's name> }`. Neither is a toggle.
 - Elsewhere `reload` answers `Error::NotAvailable`.
 
 Credits: the timeline, the widget view (in parallax-os-surfaces' extension), the Android provider (android/java) and

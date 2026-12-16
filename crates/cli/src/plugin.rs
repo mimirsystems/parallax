@@ -75,6 +75,8 @@ pub struct AndroidDeclared {
     /// The `AppWidgetProvider` class cargo parallax subclasses once per `[[widgets]]` kind of the app's parallax.toml
     /// (home_screen_widgets.rs).
     app_widget_provider: Option<String>,
+    /// The `TileService` class cargo parallax subclasses once per `[[controls]]` of the app's parallax.toml.
+    tile_service: Option<String>,
 }
 
 /// `[package.metadata.parallax.apple]`, `.ios` and `.macos`.
@@ -147,6 +149,9 @@ pub struct WidgetBundle {
     #[serde(default)]
     pub widgets: Vec<String>,
     pub app_widget: Option<String>,
+    /// The Swift type that is one `ControlWidget`'s body, per `[[controls]]` (`<name>Opening` for one that opens the
+    /// app).
+    pub app_control: Option<String>,
 }
 
 /// One iPhone extension, resolved: what `ios_extensions` writes into the Xcode project.
@@ -336,6 +341,8 @@ pub struct Android {
     pub dependencies: BTreeSet<String>,
     /// The first plugin's `app_widget_provider`.
     pub app_widget_provider: Option<String>,
+    /// The first plugin's `tile_service`.
+    pub tile_service: Option<String>,
 }
 
 pub fn android(plugins: &[Plugin]) -> Result<Android, CliError> {
@@ -397,6 +404,9 @@ pub fn android(plugins: &[Plugin]) -> Result<Android, CliError> {
         }
         if merged.app_widget_provider.is_none() {
             merged.app_widget_provider = part.app_widget_provider.clone();
+        }
+        if merged.tile_service.is_none() {
+            merged.tile_service = part.tile_service.clone();
         }
         if let Some(rules) = &part.proguard {
             merged

@@ -194,6 +194,12 @@ pub enum CliError {
         "parallax.toml declares [[widgets]] but nothing draws them: add parallax-home-screen-widgets to the app's dependencies"
     )]
     WidgetsWithoutRenderer,
+    #[error("parallax.toml [[controls]] `{id}`: {reason}")]
+    BadControl { id: String, reason: String },
+    #[error(
+        "parallax.toml declares [[controls]] but nothing draws them: add parallax-home-screen-widgets to the app's dependencies"
+    )]
+    ControlsWithoutRenderer,
     #[error("iPhone extension {0} has a widget_bundle with no widget in it")]
     EmptyWidgetBundle(String),
     #[error("iPhone extension {name} is declared by both {first} and {second}; one must rename it")]
