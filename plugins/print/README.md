@@ -21,7 +21,9 @@ something else, render it to a PDF first.
 | Permissions, entitlements | none (macOS sandboxed apps need the Printing entitlement, `com.apple.security.print`) |
 | Libraries | `PDFKit` on the Mac; UIKit's printing on iPhone; Android's `PrintManager` |
 | Native code | Apple: `Print.swift`, Android: `Print.java` (both ported from expo-print), compiled by `cargo parallax` |
-| Other targets | `Error::NotAvailable` (Windows and Linux) |
+| Linux | the desktop's print portal (`PreparePrint`, `Print`) through ashpd, no GTK |
+| Windows | `PrintDlgExW`, and the pages as bitmaps from `Windows.Data.Pdf`: all pages, the dialog's page range is not read |
+| Other targets | `Error::NotAvailable` (the web) |
 
 ## Compatibility
 

@@ -1,12 +1,19 @@
-//! Print a PDF with the OS's print dialog: UIKit's on iPhone, PDFKit's on the Mac, Android's print service. Windows and
-//! Linux answer [`Error::NotAvailable`]. Per target: README.md.
+//! Print a PDF with the OS's print dialog: UIKit's on iPhone, PDFKit's on the Mac, Android's print service, Windows's
+//! common dialog and Linux's portal. The web answers [`Error::NotAvailable`]. Per target: README.md.
 
 mod error;
 
 #[cfg_attr(target_vendor = "apple", path = "apple.rs")]
 #[cfg_attr(target_os = "android", path = "android.rs")]
+#[cfg_attr(target_os = "linux", path = "linux.rs")]
+#[cfg_attr(windows, path = "windows.rs")]
 #[cfg_attr(
-    not(any(target_vendor = "apple", target_os = "android")),
+    not(any(
+        target_vendor = "apple",
+        target_os = "android",
+        target_os = "linux",
+        windows
+    )),
     path = "unsupported.rs"
 )]
 mod backend;

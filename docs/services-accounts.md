@@ -65,8 +65,11 @@ controller). Follows expo-screen-orientation, expo-screen-capture and expo-keep-
 
 [parallax-print](../plugins/print/): `print_pdf(path, job_name)` shows the OS's print dialog for a PDF file: UIKit's on
 iPhone, PDFKit's on the Mac, Android's print service. Ported from expo-print ([ledger](../third_party/expo/PORTED.md)),
-without its HTML rendering: render to a PDF first. Windows and Linux answer `NotAvailable` (no PDF renderer to feed their
-print dialogs yet).
+without its HTML rendering: render to a PDF first. Linux hands the file to the desktop's print portal through ashpd
+([linux.rs](../plugins/print/src/linux.rs): `PreparePrint`, then `Print`; no GTK). Windows shows the common print dialog
+(`PrintDlgExW`) and draws each page of the PDF as the bitmap `Windows.Data.Pdf` renders onto the printer
+([windows.rs](../plugins/print/src/windows.rs)); it prints every page, once (the dialog's page range is not read), and
+the path must be one the app may open. The web answers `NotAvailable`.
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*

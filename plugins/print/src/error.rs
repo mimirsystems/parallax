@@ -2,7 +2,7 @@
 #[derive(Clone, Debug, thiserror::Error, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
-    /// No print dialog on this target (Windows and Linux are not here yet).
+    /// No print dialog on this target (the web).
     #[error("printing is not available on this target")]
     NotAvailable,
     /// The person closed the print dialog.

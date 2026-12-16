@@ -6617,9 +6617,13 @@ dependencies = [
 name = "parallax-print"
 version = "0.9.0"
 dependencies = [
+ "ashpd 0.13.13",
+ "futures",
  "futures-channel",
  "parallax",
+ "raw-window-handle",
  "thiserror 2.0.21",
+ "windows",
 ]
 
 [[package]]
