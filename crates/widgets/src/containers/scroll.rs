@@ -307,7 +307,10 @@ impl ScrollModel {
         let over = (self.axis.pos.x - self.axis.hi)
             .max(self.axis.lo - self.axis.pos.x)
             .max(0.);
-        let len = (full - over).max(m.thumb_w);
+        // The minimum thumb wins over the track only until the track itself: a track
+        // shorter than `thumb_w` (a collapsed pane, a window mid-resize) must not make
+        // the clamp below inverted, which panics.
+        let len = (full - over).max(m.thumb_w).min(track_h.max(0.));
         let travel = track_h - full;
         let at = if m.range() > 0. {
             (self.offset() / m.range()).clamp(0., 1.)
@@ -688,6 +691,20 @@ mod tests {
             .find(|part| part.name == "thumb")
             .expect("thumb");
         assert_eq!(thumb.bounds.size.height, (logical * 2.).round());
+    }
+
+    /// A track shorter than the minimum thumb clamps the thumb into the track, not a panic.
+    #[test]
+    fn a_short_track_never_panics() {
+        let m = ScrollMetrics::derive(Base::DEFAULT, 1., 1_000.);
+        let model = ScrollModel::new(m, 0.);
+        for track_h in [0., 1., m.thumb_w / 2.] {
+            let (top, len) = model.thumb(track_h);
+            assert!(
+                len <= track_h.max(0.) && top >= 0. && top + len <= track_h.max(0.),
+                "{track_h}"
+            );
+        }
     }
 
     /// A tap that catches a fling does not put the old speed back on release.
