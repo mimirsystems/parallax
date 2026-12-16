@@ -137,7 +137,10 @@ fn bundle(
 
     let archs = &config.macos.archs;
     let plugins = plugin::plugins(&cargo_app.metadata, &cargo_app.package)?;
-    let native = plugin::apple(&plugins, &plugin::MACOS, &plugin::plist_keys(INFO_PLIST))?;
+    let mut native = plugin::apple(&plugins, &plugin::MACOS, &plugin::plist_keys(INFO_PLIST))?;
+    for (key, value) in crate::file_types::plist(&config.file_types, &config.id) {
+        native.set_info_plist(key, value);
+    }
     let mut built = Vec::new();
     // One cargo build per arch: each links its own arch's plugin objects.
     for arch in archs {

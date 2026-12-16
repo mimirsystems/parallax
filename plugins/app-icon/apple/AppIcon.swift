@@ -2,13 +2,12 @@
 // (`setShortcutItems`, `clearShortcutItems`, the shortcut item made from a message, the shortcut that launched the app and the one
 // chosen while it runs) @ d97b6c3. Copyright 2013 The Flutter Authors. BSD-3-Clause, see third_party/flutter/LICENSE. Dropped: the
 // Flutter plugin, registrar and Pigeon API, `ShortcutItemProviding`. Changed: GPUI owns the app and scene delegates, so the shortcut
-// callbacks are added to their classes at run time (the scene delegate's `willConnectToSession` is exchanged to see the launching
-// shortcut), as parallax-push-notifications does for APNs; the Mac's Dock badge and progress are here too; one C entry point.
+// callbacks come through the hooks it registers for (patch 0224), as in parallax-push-notifications; the Mac's Dock badge and progress are here too; one C entry point.
 
 import Foundation
-import ObjectiveC.runtime
 #if canImport(UIKit)
 import UIKit
+import UserNotifications
 #else
 import AppKit
 #endif
@@ -34,47 +33,28 @@ private func send(_ id: String) {
 #if canImport(UIKit)
 private var hooked = false
 
-/// The callbacks, hosted here and added to GPUI's delegate classes.
-private final class Forwarder: NSObject {
-  @objc func ta_application(_ application: AnyObject, _ item: UIApplicationShortcutItem, _ completion: @escaping (Bool) -> Void) {
-    send(item.type)
-    completion(true)
-  }
+/// GPUI's backend registers these callbacks (patch 0224); `kind` numbers `AppDelegateHook`.
+@_silgen_name("gpui_apple_set_app_delegate_hook")
+private func setAppDelegateHook(
+  _ kind: UInt32, _ function: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void)
 
-  @objc func ta_windowScene(_ scene: AnyObject, _ item: UIApplicationShortcutItem, _ completion: @escaping (Bool) -> Void) {
-    send(item.type)
-    completion(true)
-  }
-
-  /// Swapped in over `scene:willConnectToSession:options:`: the shortcut that launched the app, then the original.
-  @objc func ta_scene(_ scene: UIScene, _ session: UISceneSession, _ options: UIScene.ConnectionOptions) {
-    if let item = options.shortcutItem { send(item.type) }
-    self.ta_scene(scene, session, options)
-  }
+private func shortcut(_ item: UnsafeMutableRawPointer?) {
+  guard let item, let item = Unmanaged<AnyObject>.fromOpaque(item).takeUnretainedValue() as? UIApplicationShortcutItem else { return }
+  send(item.type)
 }
 
-private func add(_ cls: AnyClass, _ name: String, _ ours: Selector) {
-  guard let method = class_getInstanceMethod(Forwarder.self, ours), class_getInstanceMethod(cls, NSSelectorFromString(name)) == nil else { return }
-  class_addMethod(cls, NSSelectorFromString(name), method_getImplementation(method), method_getTypeEncoding(method))
+/// A shortcut chosen while the app runs: the app's delegate or the scene's.
+private func chosen(_ item: UnsafeMutableRawPointer?, _ completion: UnsafeMutableRawPointer?) {
+  shortcut(item)
+  if let completion { unsafeBitCast(completion, to: (@convention(block) (Bool) -> Void).self)(true) }
 }
 
 private func hook() {
-  guard !hooked, let delegate = UIApplication.shared.delegate else { return }
+  guard !hooked else { return }
   hooked = true
-  add(type(of: delegate), "application:performActionForShortcutItem:completionHandler:", #selector(Forwarder.ta_application(_:_:_:)))
-  // The scene delegate's class is named in Info.plist.
-  guard let manifest = Bundle.main.object(forInfoDictionaryKey: "UIApplicationSceneManifest") as? [String: Any],
-    let configurations = (manifest["UISceneConfigurations"] as? [String: Any])?["UIWindowSceneSessionRoleApplication"] as? [[String: Any]],
-    let name = configurations.compactMap({ $0["UISceneDelegateClassName"] as? String }).first,
-    let cls = NSClassFromString(name)
-  else { return }
-  add(cls, "windowScene:performActionForShortcutItem:completionHandler:", #selector(Forwarder.ta_windowScene(_:_:_:)))
-  let connect = NSSelectorFromString("scene:willConnectToSession:options:")
-  if let original = class_getInstanceMethod(cls, connect), let ours = class_getInstanceMethod(Forwarder.self, #selector(Forwarder.ta_scene(_:_:_:))) {
-    // Add ours under its own name to the class, then exchange: `ta_scene` inside it calls the original.
-    class_addMethod(cls, #selector(Forwarder.ta_scene(_:_:_:)), method_getImplementation(ours), method_getTypeEncoding(ours))
-    if let added = class_getInstanceMethod(cls, #selector(Forwarder.ta_scene(_:_:_:))) { method_exchangeImplementations(original, added) }
-  }
+  setAppDelegateHook(3, chosen)
+  // The shortcut that launched the app.
+  setAppDelegateHook(4) { item, _ in shortcut(item) }
 }
 
 private func setActions(_ json: String) {
@@ -132,7 +112,7 @@ public func parallaxAppIconCall(
       let count = Int(argument) ?? 0
       #if canImport(UIKit)
       // The icon shows the number only where the person allowed badges to notifications.
-      UIApplication.shared.applicationIconBadgeNumber = count
+      UNUserNotificationCenter.current().setBadgeCount(count)
       #else
       NSApp.dockTile.badgeLabel = count == 0 ? nil : String(count)
       #endif

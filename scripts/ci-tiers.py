@@ -36,7 +36,7 @@ PLUGINS = {
     "services": [
         "plugins/tray-icon", "plugins/desktop-app-lifecycle", "plugins/desktop-app-updater",
         "plugins/global-keyboard-shortcuts", "plugins/media-keys", "plugins/app-storage",
-        "plugins/device-and-network-info", "plugins/web-sign-in", "plugins/device-account-sign-in", "plugins/in-app-purchases", "plugins/print", "plugins/screen-control", "plugins/biometric-unlock", "plugins/store-review", "plugins/permissions",
+        "plugins/device-and-network-info", "plugins/web-sign-in", "plugins/device-account-sign-in", "plugins/in-app-purchases", "plugins/print", "plugins/screen-control", "plugins/biometric-unlock", "plugins/store-review", "plugins/permissions", "plugins/receive-shared-content", "plugins/voice-assistant-actions", "plugins/system-search",
     ],
 }
 

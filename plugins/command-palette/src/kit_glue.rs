@@ -11,6 +11,7 @@ use parallax::widgets::ScrollbarHandle;
 pub use parallax::widgets::ActiveTheme;
 pub use parallax::widgets::text_field::TextField as InputState;
 pub use parallax::widgets::text_field::TextFieldEvent as InputEvent;
+pub use parallax_kit_base::scroll::ScrollBounce;
 pub use parallax_kit_base::virtual_list::{VirtualListScrollHandle, v_virtual_list};
 pub use parallax_kit_base::{StyledExt as KitStyledExt, TestSupportExt};
 
@@ -44,32 +45,6 @@ pub trait StyledExt: Styled + Sized {
         } else {
             self.flex().flex_row()
         }
-    }
-}
-
-/// GPUI Kit's `ScrollBounce`, the overscroll bounce around a list: ours is the fork's (patch 0017), so it leaves the list as it is.
-pub struct ScrollBounce;
-
-impl ScrollBounce {
-    pub fn new<E>(_: &'static str, _: &impl ScrollbarHandle, rows: E) -> KeptRows<E> {
-        KeptRows(rows)
-    }
-}
-
-/// The rows [`ScrollBounce`] was handed, unchanged.
-pub struct KeptRows<E>(E);
-
-impl<E> KeptRows<E> {
-    pub fn enabled(self, _: bool) -> Self {
-        self
-    }
-}
-
-impl<E: IntoElement> IntoElement for KeptRows<E> {
-    type Element = E::Element;
-
-    fn into_element(self) -> Self::Element {
-        self.0.into_element()
     }
 }
 

@@ -52,6 +52,22 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - Android: `parallax::android::with_application` works with no Activity shown: the shell holds the app's
   `Application` from the first Activity's create or `ParallaxStartWithoutWindow`, so a Live Activity's calls and
   button presses work in an app started without a window ([run-without-a-window.md](docs/run-without-a-window.md)).
+- `cargo parallax`: `[[app.file_types]]` in `parallax.toml` registers the files the app opens (iPhone and Mac document types, Android intent filters); an opened file arrives as `AppOpened { by: File }`
+  ([cli-file-types.md](docs/cli-file-types.md)).
+- `parallax-system-search`: put what the app has in Spotlight (iPhone, Mac); a tapped result arrives as `AppOpened { by: SystemSearch }`. `OpenedBy::SystemSearch` and `OpenedBy::File`. Patch 0225: GPUI's Apple delegates hand non-web `NSUserActivity`s to a registered function.
+- `parallax-voice-assistant-actions`: the app's actions as App Shortcuts for Siri and Shortcuts on iPhone; a spoken action arrives as `AppOpened { by: VoiceAssistant }`
+  ([services-opened.md](docs/services-opened.md)).
+- `parallax-receive-shared-content`: your app in the share sheet, on iPhone (a share extension) and Android (`SEND` intents); what is shared arrives as `AppOpened { by: SharedContent }`
+  ([services-opened.md](docs/services-opened.md)). `parallax::set_payload_reader`; `PARALLAX_APP_ID` in the iOS project's `Generated.xcconfig`.
+- `parallax-notifications` on Android: scheduled notifications are scheduled again after a restart. `parallax-push-notifications`: a tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`.
+- Android plugins can read the intents that open the app: an `IntentReader` named in the plugin's `application.xml` ([app-opened.md](docs/app-opened.md)).
+- `cargo parallax`: `[android.firebase]` (project id, app id, api key, sender id) in `parallax.toml`; `parallax-push-notifications` starts Firebase from it, so an app needs no code, and uses `firebase-messaging` 26.0.3
+  ([cli-android.md](docs/cli-android.md)).
+- Patch 0224: GPUI's Apple delegates call functions registered for a push token, a push and a home screen shortcut; `parallax-push-notifications` and `parallax-app-icon` no longer swizzle them.
+- `parallax-diff-viewer`: GPUI Kit's diff viewer (unified or split patch view, virtualized, highlighted, with folding, selection, annotations and merge-conflict resolution); the widgets' text table gains its 36 strings in every language. See [docs/diff-viewer.md](docs/diff-viewer.md).
+- `parallax-rich-text`: GPUI Kit's text view (Markdown and HTML as selectable, streaming text with tables, code blocks, task lists, images, frontmatter and window-wide selection); the code editor's hover draws its Markdown with it. `parallax-kit-base` gains the text boundary, touch selection, auto-scroll and selection files the editor shared. See [docs/rich-text.md](docs/rich-text.md).
+- `parallax-syntax-highlighting`: the code editor's highlighter and rope helpers, moved into a crate of their own so rich text and the diff viewer share them; the editor's grammar features forward to it. See [docs/syntax-highlighting.md](docs/syntax-highlighting.md).
+- `parallax-code-editor`: the right-click menu is the in-app `ContextMenu`, rebuilt each frame around the input.
 - `parallax-live-activities`: `image(path)`, a file of the app's `app.assets` in a surface, read by the iPhone
   extension from the app's bundle and on Android from the APK ([README](plugins/live-activities/README.md)).
 - `parallax-live-activities` on Android: an activity is an ongoing notification drawing its lock-screen surface
@@ -161,6 +177,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 - `cargo parallax run web` and `build web`: the wasm-bindgen check is `doctor`'s row (the same fix text, all unmet tools
   listed); `CliError::WasmBindgen` is `ToolsMissing`.
+- `parallax-widgets`: `Theme::diff` (`DiffTokens`) and `Theme::rich_text` (`RichTextTokens`) hold the diff viewer's row,
+  gutter and scroll numbers, the stream fade's timings and the description list's sizes.
 - `parallax-inlay`: the measured-size cache keys on `Language::generation` (a number `Language` bumps on every change)
   instead of a copy of the language tag, so a cache lookup no longer allocates; `parallax-widgets` adds
   `Language::generation`.

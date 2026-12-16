@@ -156,16 +156,19 @@ fn debs(dir: &Path) -> Vec<PathBuf> {
     found.into_iter().map(|(_, path)| path).collect()
 }
 
-/// `--file`, else the newest `.deb` `package linux` left in `release_dir`.
+/// `--file`, else the newest `.deb` `package linux` left in `release_dir` or its `packages` folder.
 pub(crate) fn deb(file: Option<&Path>, release_dir: &Path) -> Result<PathBuf, String> {
     match file {
         Some(file) => Ok(file.to_path_buf()),
-        None => debs(release_dir).into_iter().next().ok_or_else(|| {
-            format!(
-                "no .deb in {}: run cargo parallax package linux --format deb, or pass --file",
-                release_dir.display()
-            )
-        }),
+        None => [release_dir.join("packages"), release_dir.to_path_buf()]
+            .iter()
+            .find_map(|dir| debs(dir).into_iter().next())
+            .ok_or_else(|| {
+                format!(
+                    "no .deb in {}: run cargo parallax package linux --format deb, or pass --file",
+                    release_dir.display()
+                )
+            }),
     }
 }
 

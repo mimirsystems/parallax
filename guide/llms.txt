@@ -51,6 +51,13 @@
 - [Colour picker](https://xuckless.github.io/parallax/docs/widgets-color.html)
 - [Icons](https://xuckless.github.io/parallax/docs/icons.html): the Lucide set built in as `parallax::icons`, override by SVG path
 
+## Part of the phone and the PC
+
+- [Your app, part of the phone and the PC](https://xuckless.github.io/parallax/docs/phone-and-pc.html): `AppAction`, running without a window, and a crate each for notifications, push, widgets, search, purchases, the tray and more
+- [Live Activities and widgets](https://xuckless.github.io/parallax/docs/os-surfaces.html): lock screen, Dynamic Island, home-screen widgets and controls, drawn from Rust
+- [Ready-made parts](https://xuckless.github.io/parallax/docs/ready-made-parts.html): data table, charts, command palette, docks, code editor, rich text, diff viewer, tree
+- [Start, translate, publish](https://xuckless.github.io/parallax/docs/start-translate-publish.html): `new`, `doctor`, languages, `package`, `publish`
+
 ## Everyone, for years
 
 - [Accessibility](https://xuckless.github.io/parallax/docs/accessibility.html)

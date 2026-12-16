@@ -10,6 +10,7 @@ use parallax::widgets::{ContextMenu, ControlSize, MenuBuilder as _, MenuItem, Sc
 
 pub use parallax::widgets::{ActiveTheme, ScrollbarMode};
 pub use parallax_kit_base::StyledExt as KitStyledExt;
+pub use parallax_kit_base::scroll::{ScrollBounce, ScrollableMask};
 pub use parallax_kit_base::virtual_list::VirtualListScrollHandle;
 
 /// A size for elements (GPUI Kit's `Size`): the row height and the cell padding of a table size are the rows of
@@ -232,42 +233,6 @@ impl KitScrollbar {
 
 impl IntoElement for KitScrollbar {
     type Element = <parallax::widgets::Scrollbar as IntoElement>::Element;
-
-    fn into_element(self) -> Self::Element {
-        self.0.into_element()
-    }
-}
-
-/// GPUI Kit's `ScrollableMask`, which keeps a wheel from leaking to an ancestor scroller. Not ported with
-/// `ScrollBounce` (docs/data-table.md): it draws nothing.
-pub struct ScrollableMask;
-
-impl ScrollableMask {
-    pub fn new(_: Axis, _: &impl ScrollbarHandle) -> Div {
-        div()
-    }
-}
-
-/// GPUI Kit's `ScrollBounce`, the overscroll bounce around a list: ours leaves the list as it is.
-pub struct ScrollBounce;
-
-impl ScrollBounce {
-    pub fn new<E>(_: &'static str, _: &impl ScrollbarHandle, rows: E) -> KeptRows<E> {
-        KeptRows(rows)
-    }
-}
-
-/// The rows [`ScrollBounce`] was handed, unchanged.
-pub struct KeptRows<E>(E);
-
-impl<E> KeptRows<E> {
-    pub fn enabled(self, _: bool) -> Self {
-        self
-    }
-}
-
-impl<E: IntoElement> IntoElement for KeptRows<E> {
-    type Element = E::Element;
 
     fn into_element(self) -> Self::Element {
         self.0.into_element()

@@ -19,7 +19,7 @@ let new_note = AppAction::new(NewNote).title("New note").icon("plus");
 | Item | What |
 |---|---|
 | `AppOpened { by, page, payload }` | `by`: an `OpenedBy`; `page`: the page to show, in the app's words (a link's is the whole link); `payload`: what came with it, as the delivering crate documents. `#[non_exhaustive]`: crates build it with `AppOpened::new(by).page(..).payload(..)` |
-| `OpenedBy` | `Link`, `Notification`, `IconAction`, `SharedContent`, `Tray`, `VoiceAssistant`, `Widget`; `#[non_exhaustive]` |
+| `OpenedBy` | `Link`, `Notification`, `IconAction`, `SharedContent`, `Tray`, `VoiceAssistant`, `Widget`, `SystemSearch`, `File`; `#[non_exhaustive]` |
 | `on_app_opened(cx, handler)` | the app's one handler, set in `launch`; a second call replaces it. Events that came first are held and handed to it then |
 | `deliver_app_opened(cx, opened)` | for crates that hear the OS open the app, on the main thread |
 | `AppAction { action, title, icon }` | a GPUI action with what the OS shows beside it. Crates give the OS `action.name()` as its id and dispatch `action` when it is picked |
@@ -28,6 +28,16 @@ A link that starts with `parallax-notification:`, `parallax-icon-action:` or `pa
 how Android's notifications and icon actions, and a home-screen widget's tap, open the app (an `ACTION_VIEW` intent is
 all an Activity hears), and becomes an `AppOpened` with `by: Notification`, `IconAction` or `Widget` and the rest as
 `page` (`OPENED_BY_PREFIX`); an icon action's page is the action's name, which runs, a widget's is its kind.
+
+An Android plugin that reads other intents (a share, a tap on a notification Firebase drew, a file opened) names an `IntentReader` in its
+`application.xml` as `<meta-data android:name="parallax.intent_reader.<anything>" android:value="the.Class" />`.
+[ParallaxActivity](../crates/android/java/io/github/xuckless/parallax/ParallaxActivity.java) asks each one of every intent that is not
+an `ACTION_VIEW` link and delivers the first answer: `AppOpenedLink.of(by, page, payload)`, a `parallax-opened:` link that `links_opened`
+turns into the `AppOpened` (`by` is `notification`, `icon_action`, `shared_content`, `tray`, `voice_assistant`, `widget`, `system_search` or `file`). A plugin that needs
+an intent filter the Activity does not have declares an `<activity-alias>` with `android:targetActivity` in its `application.xml`.
+
+On Apple an extension or a system surface that cannot hand the app its data opens it with `<the app's id>://parallax-opened/<by>`; the facade makes that an
+`AppOpened` with the same `by` names, and its `payload` is what the crate's `set_payload_reader` function reads (a share's items, left in an App Group).
 
 The handler and the held events are an app-scoped GPUI `Global`, made by the first event or handler.
 

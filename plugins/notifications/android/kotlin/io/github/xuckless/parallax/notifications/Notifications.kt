@@ -3,10 +3,11 @@
 // `setExactIfPossible`, `cancel`, `areNotificationsEnabled`, `TimedNotificationPublisher`) and ChannelManager.kt
 // (`createChannel`). Copyright (c) 2025 Vladimir Pankratov. MIT, see third_party/tauri-notifications/LICENSE. Dropped:
 // Tauri's plugin, `Invoke`, `Logger`, Jackson and its `NotificationSchedule` kinds (`Interval`, repeating `At`), the
-// stored notifications and their restore after a restart, attachments, groups, big text and inbox styles, sounds, icon
+// stored notifications' database (a scheduled one's JSON is kept in SharedPreferences instead), attachments, groups, big text and inbox styles, sounds, icon
 // colours, the dismiss receiver, the action groups. Changed: platform classes instead of AndroidX; a tap is a link
 // (`parallax-notification:<id>`, app_opened.rs) and a button a broadcast, so a button runs with no window; answers go to
-// Rust's pointer, as text.
+// Rust's pointer, as text. Restoring after a restart is `LocalNotificationRestoreReceiver` (a past `at` fires 15 seconds
+// after the boot, as it does).
 
 package io.github.xuckless.parallax.notifications
 
@@ -133,6 +134,30 @@ internal object Notifications {
         val every = if (json.isNull("every")) null else json.getLong("every")
         if (at == null && every == null) return manager(context).notify(idOf(id), built)
         schedule(context, id, built, at, every)
+        scheduled(context).edit().putString(id, json.toString()).apply()
+    }
+
+    private fun scheduled(context: Context) = context.getSharedPreferences("parallax_scheduled_notifications", Context.MODE_PRIVATE)
+
+    /** A one-time notification posted: it needs no restore. */
+    internal fun posted(context: Context, id: String) {
+        val kept = scheduled(context).getString(id, null) ?: return
+        if (JSONObject(kept).isNull("every")) scheduled(context).edit().remove(id).apply()
+    }
+
+    /** LocalNotificationRestoreReceiver: after a restart the alarms are gone, so every kept notification is scheduled again. */
+    internal fun restore(context: Context) {
+        val now = System.currentTimeMillis()
+        for (kept in scheduled(context).all.values) {
+            val json = JSONObject(kept as? String ?: continue)
+            // Missed while the device was off: shown shortly after it starts.
+            if (!json.isNull("at") && json.getLong("at") < now) json.put("at", now + 15_000)
+            try {
+                show(context, json)
+            } catch (e: Exception) {
+                // Notifications no longer allowed: nothing to restore.
+            }
+        }
     }
 
     /** triggerScheduledNotification: an alarm that has the notification posted, once or on and on. */
@@ -150,6 +175,7 @@ internal object Notifications {
     private fun cancel(context: Context, id: String) {
         manager(context).cancel(idOf(id))
         val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        scheduled(context).edit().remove(id).apply()
         val intent = Intent(context, PublisherReceiver::class.java)
         PendingIntent.getBroadcast(context, idOf(id), intent, PendingIntent.FLAG_NO_CREATE or immutable())?.let(alarms::cancel)
     }
@@ -170,6 +196,16 @@ class PublisherReceiver : BroadcastReceiver() {
         val id = intent.getStringExtra(Notifications.ID) ?: return
         notification?.`when` = System.currentTimeMillis()
         if (notification != null) (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id.hashCode(), notification)
+        Notifications.posted(context, id)
+    }
+}
+
+/** The device started again: scheduled notifications are scheduled again. */
+class LocalNotificationRestoreReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // Storage is locked until the person unlocks the device after a restart.
+        if (Build.VERSION.SDK_INT >= 24 && context.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != true) return
+        Notifications.restore(context)
     }
 }
 

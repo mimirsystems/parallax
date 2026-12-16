@@ -7,7 +7,7 @@ cargo-parallax first: [getting-started.md](getting-started.md), steps 1 and 2. T
 cargo parallax new myapp && cd myapp && cargo parallax run
 ```
 
-writes the five files below from [templates/app/](../crates/cli/templates/app/) ([new.rs](../crates/cli/src/new.rs));
+`new <name>` makes an app and `new --plugin <name>` makes a plugin. The app command writes the five files below from [templates/app/](../crates/cli/templates/app/) ([new.rs](../crates/cli/src/new.rs));
 the name takes lower-case letters, digits, `-` and `_`, and the app id is `com.example.<name>`: change it before you
 publish. A plugin is `new --plugin <name>` ([plugins.md](plugins.md)). The files, for reading or writing by hand
 (checked with 0.9.0 on Linux, 2026-12-12: host build and `cargo check --target wasm32-unknown-unknown`):

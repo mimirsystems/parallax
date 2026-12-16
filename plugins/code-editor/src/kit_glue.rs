@@ -14,7 +14,11 @@ pub use parallax::widgets::{
     A11yDisabledExt, ActiveTheme, ScrollbarAxis, ScrollbarHandle, StateStyle, Theme,
 };
 pub use parallax::widgets::{ColorTokens, LayoutDirection, RoleOverride};
+pub use parallax_kit_base::scroll::{ScrollBounce, ScrollableMask};
 pub use parallax_kit_base::{StyledExt, TestSupportExt};
+#[cfg(not(grammars))]
+pub use parallax_syntax_highlighting::Tree;
+pub(crate) use parallax_syntax_highlighting::{DEFAULT_THEME_COLORS, ThemeMode, highlight_theme};
 /// GPUI Kit's test-support wrapper, which ours does not have: the element itself.
 pub type ObservedElement<E> = E;
 
@@ -236,23 +240,6 @@ impl GlobalState {
     pub fn suppress_text_selection(_: &mut App) {}
 }
 
-/// GPUI Kit's `ScrollBounce`: the editor's own stretch past its ends is off, as the fork bounces every scroll area (patch 0017).
-pub struct ScrollBounce;
-
-impl ScrollBounce {
-    #[allow(
-        clippy::new_ret_no_self,
-        reason = "GPUI Kit's `ScrollBounce::new` wraps the rows"
-    )]
-    pub fn new<E>(_: &'static str, _: &impl ScrollbarHandle, rows: E) -> KeptRows<E> {
-        KeptRows(rows)
-    }
-
-    pub fn enabled_by_default() -> bool {
-        false
-    }
-}
-
 /// GPUI Kit's `Overscroll`, inert: with the bounce off it never leaves its edge.
 #[derive(Default)]
 pub(crate) struct Overscroll;
@@ -366,130 +353,5 @@ pub(crate) mod scroll_bounce {
         pub(crate) fn holds(&self, _: &ScrollEvent, _: Instant) -> bool {
             false
         }
-    }
-}
-
-/// Whether a highlight theme is for a light or a dark window (GPUI Kit's `ThemeMode`).
-#[derive(
-    Debug,
-    Default,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    schemars::JsonSchema,
-    serde::Serialize,
-    serde::Deserialize,
-)]
-#[serde(rename_all = "lowercase")]
-pub enum ThemeMode {
-    #[default]
-    Light,
-    Dark,
-}
-
-/// The highlight theme of the running theme: its syntax styles and editor colours as GPUI Kit's theme types hold them. The
-/// styles go through the schema's own serde, so the theme types stay as GPUI Kit wrote them.
-fn highlight_theme_of(
-    name: &str,
-    mode: ThemeMode,
-    colors: &ColorTokens,
-    code: &parallax::widgets::CodeTokens,
-) -> crate::highlighter::HighlightTheme {
-    let syntax = serde_json::Value::Object(
-        code.syntax
-            .iter()
-            .map(|(name, style)| {
-                let mut row = serde_json::Map::new();
-                row.insert("color".into(), serde_json::json!(style.color));
-                if style.italic {
-                    row.insert("font_style".into(), "italic".into());
-                }
-                if style.bold {
-                    row.insert("font_weight".into(), 700.into());
-                }
-                (name.to_string(), serde_json::Value::Object(row))
-            })
-            .collect(),
-    );
-    crate::highlighter::HighlightTheme {
-        name: name.into(),
-        appearance: mode,
-        style: crate::highlighter::HighlightThemeStyle {
-            editor_background: Some(colors.background),
-            editor_foreground: Some(colors.foreground),
-            editor_active_line: Some(code.active_line),
-            editor_line_number: Some(code.line_number),
-            editor_active_line_number: Some(code.active_line_number),
-            editor_invisible: Some(code.invisible),
-            editor_gutter_background: Some(code.gutter_background),
-            syntax: serde_json::from_value(syntax).unwrap_or_default(),
-            ..Default::default()
-        },
-    }
-}
-
-/// The running theme's highlight theme (GPUI Kit's `cx.theme().highlight_theme`).
-pub(crate) fn highlight_theme(cx: &App) -> std::sync::Arc<crate::highlighter::HighlightTheme> {
-    let theme = cx.theme();
-    let mode = match theme.appearance {
-        parallax::widgets::Appearance::Light => ThemeMode::Light,
-        parallax::widgets::Appearance::Dark => ThemeMode::Dark,
-    };
-    std::sync::Arc::new(highlight_theme_of(
-        "Theme",
-        mode,
-        &theme.colors,
-        &theme.code,
-    ))
-}
-
-/// GPUI Kit's `DEFAULT_THEME_COLORS`: the highlight theme of each mode, from `Theme::code` of the neutral palettes. The first
-/// of each pair is GPUI Kit's theme colour record, which has no counterpart here.
-pub static DEFAULT_THEME_COLORS: std::sync::LazyLock<
-    std::collections::HashMap<ThemeMode, ((), std::sync::Arc<crate::highlighter::HighlightTheme>)>,
-> = std::sync::LazyLock::new(|| {
-    [
-        (
-            ThemeMode::Light,
-            "Default Light",
-            ColorTokens::NEUTRAL_LIGHT,
-        ),
-        (ThemeMode::Dark, "Default Dark", ColorTokens::NEUTRAL_DARK),
-    ]
-    .into_iter()
-    .map(|(mode, name, colors)| {
-        let size = parallax::widgets::SizeTokens::neutral(parallax::gpui::px(44.));
-        let code = parallax::widgets::CodeTokens::derive(&colors, &size);
-        (
-            mode,
-            (
-                (),
-                std::sync::Arc::new(highlight_theme_of(name, mode, &colors, &code)),
-            ),
-        )
-    })
-    .collect()
-});
-
-/// The syntax tree a grammar builds, which a build without grammars has none of (GPUI Kit's `input::Tree` stand-in).
-#[cfg(not(grammars))]
-pub struct Tree;
-
-/// The rows [`ScrollBounce`] was handed, unchanged.
-pub struct KeptRows<E>(E);
-
-impl<E> KeptRows<E> {
-    pub fn enabled(self, _: bool) -> Self {
-        self
-    }
-}
-
-impl<E: IntoElement> IntoElement for KeptRows<E> {
-    type Element = E::Element;
-
-    fn into_element(self) -> Self::Element {
-        self.0.into_element()
     }
 }

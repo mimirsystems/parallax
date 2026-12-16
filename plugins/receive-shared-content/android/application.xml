@@ -1,0 +1,15 @@
+<!-- Your app in the share sheet. An alias, since a plugin cannot add an intent filter to the Activity itself: the intent arrives at
+     ParallaxActivity, whose intent readers (ShareIntentReader) turn it into AppOpened (docs/app-opened.md). -->
+<activity-alias android:name="io.github.xuckless.parallax.share.ShareTarget" android:targetActivity="io.github.xuckless.parallax.ParallaxActivity" android:exported="true">
+    <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="*/*" />
+    </intent-filter>
+    <intent-filter>
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="*/*" />
+    </intent-filter>
+</activity-alias>
+<meta-data android:name="parallax.intent_reader.shared_content" android:value="io.github.xuckless.parallax.share.ShareIntentReader" />

@@ -2,13 +2,12 @@
 // and NotificationPlugin.swift (`registerForPushNotifications`, `handlePushTokenReceived`) @ c542e20, Copyright (c) 2025 Vladimir
 // Pankratov (MIT, third_party/tauri-notifications/LICENSE), and from Prism's crates/prism-apple-build/apple/Bridge/PrismPush.swift
 // (`prismPushJSON`, `prismHex`, the macOS callbacks) @ d8dad48, Copyright (c) 2026 Prism contributors (MIT, third_party/prism/LICENSE).
-// Dropped: the Tauri plugin and events, exchanging an existing method (a delegate that has one keeps it), the token timeout timer, Prism's Rust delegate hooks, Live Activity tokens (the
-// live-activities crate's), watchOS and tvOS. Changed: the app's delegate is GPUI's (no hook of ours), so the three APNs
-// callbacks are added to its class at run time; the iPhone and the Mac share the code (AppKit's delegate has the same names);
+// Dropped: the Tauri plugin and events, the run-time method swizzling (patch 0224 gives GPUI's delegates hooks), the token timeout timer, Prism's Rust delegate hooks, Live Activity tokens (the
+// live-activities crate's), watchOS and tvOS. Changed: the app's delegate is GPUI's, which calls the three APNs
+// callbacks through registered hooks; the iPhone and the Mac share the code (AppKit's delegate has the same names);
 // one C entry point with a callback.
 
 import Foundation
-import ObjectiveC.runtime
 #if canImport(UIKit)
 import UIKit
 typealias PushApplication = UIApplication
@@ -27,7 +26,7 @@ public typealias ParallaxPushEvent = @convention(c) (UnsafePointer<CChar>?, Unsa
 private var eventSink: ParallaxPushEvent?
 private var lastToken: String?
 private var waiting: [(String?, String?) -> Void] = []
-private var swizzled = false
+private var hooked = false  // the hooks are set
 
 private func sendNow(_ name: String, _ json: [String: Any]) {
   guard let eventSink,
@@ -68,62 +67,53 @@ private func payload(_ info: [AnyHashable: Any]) -> [String: Any] {
   return out
 }
 
-/// The three APNs callbacks, hosted here and added to (or swapped into) the app delegate's class.
-private final class PushForwarder: NSObject {
-  @objc func ta_didRegister(_ application: AnyObject, _ deviceToken: Data) {
-    let token = hex(deviceToken)
-    lastToken = token
-    DispatchQueue.main.async {
-      let done = waiting
-      waiting = []
-      done.forEach { $0(nil, tokenJSON(token)) }
-      sendNow("token", ["service": "apns", "token": token])
-    }
-  }
+/// GPUI's backend registers these callbacks (patch 0224); `kind` numbers `AppDelegateHook`.
+@_silgen_name("gpui_apple_set_app_delegate_hook")
+private func setAppDelegateHook(
+  _ kind: UInt32, _ function: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void)
 
-  @objc func ta_didFail(_ application: AnyObject, _ error: Error) {
-    DispatchQueue.main.async {
-      let done = waiting
-      waiting = []
-      done.forEach { $0("failed", error.localizedDescription) }
-      sendNow("failed", ["words": error.localizedDescription])
-    }
-  }
-
-  #if canImport(UIKit)
-  @objc func ta_didReceive(_ application: AnyObject, _ userInfo: [AnyHashable: Any], _ completion: @escaping (UIBackgroundFetchResult) -> Void) {
-    send("message", payload(userInfo))
-    // Work longer than a moment is `parallax-background-tasks`'.
-    completion(.newData)
-  }
-  #else
-  @objc func ta_didReceive(_ application: AnyObject, _ userInfo: [String: Any]) {
-    send("message", payload(userInfo))
-  }
-  #endif
+private func object(_ pointer: UnsafeMutableRawPointer?) -> AnyObject? {
+  pointer.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }
 }
 
-/// AppDelegateSwizzler.swizzle: add ours where the delegate has no such method (GPUI's has none; an app's own delegate that does is
-/// left alone, as it hears the callback itself).
-private func swizzle(_ cls: AnyClass, _ original: String, _ replacement: Selector) {
-  guard let ours = class_getInstanceMethod(PushForwarder.self, replacement) else { return }
-  let selector = NSSelectorFromString(original)
-  if class_getInstanceMethod(cls, selector) == nil {
-    class_addMethod(cls, selector, method_getImplementation(ours), method_getTypeEncoding(ours))
+private func didRegister(_ token: UnsafeMutableRawPointer?, _: UnsafeMutableRawPointer?) {
+  guard let data = object(token) as? Data else { return }
+  let token = hex(data)
+  lastToken = token
+  DispatchQueue.main.async {
+    let done = waiting
+    waiting = []
+    done.forEach { $0(nil, tokenJSON(token)) }
+    sendNow("token", ["service": "apns", "token": token])
   }
+}
+
+private func didFail(_ error: UnsafeMutableRawPointer?, _: UnsafeMutableRawPointer?) {
+  let words = (object(error) as? Error)?.localizedDescription ?? "registration failed"
+  DispatchQueue.main.async {
+    let done = waiting
+    waiting = []
+    done.forEach { $0("failed", words) }
+    sendNow("failed", ["words": words])
+  }
+}
+
+private func didReceive(_ info: UnsafeMutableRawPointer?, _ completion: UnsafeMutableRawPointer?) {
+  if let info = object(info) as? [AnyHashable: Any] { send("message", payload(info)) }
+  #if canImport(UIKit)
+  // Work longer than a moment is `parallax-background-tasks`'.
+  if let completion {
+    unsafeBitCast(completion, to: (@convention(block) (UInt) -> Void).self)(UIBackgroundFetchResult.newData.rawValue)
+  }
+  #endif
 }
 
 private func hookDelegate() {
-  guard !swizzled, let delegate = PushApplication.shared.delegate else { return }
-  swizzled = true
-  let cls: AnyClass = type(of: delegate)
-  swizzle(cls, "application:didRegisterForRemoteNotificationsWithDeviceToken:", #selector(PushForwarder.ta_didRegister(_:_:)))
-  swizzle(cls, "application:didFailToRegisterForRemoteNotificationsWithError:", #selector(PushForwarder.ta_didFail(_:_:)))
-  #if canImport(UIKit)
-  swizzle(cls, "application:didReceiveRemoteNotification:fetchCompletionHandler:", #selector(PushForwarder.ta_didReceive(_:_:_:)))
-  #else
-  swizzle(cls, "application:didReceiveRemoteNotification:", #selector(PushForwarder.ta_didReceive(_:_:)))
-  #endif
+  guard !hooked else { return }
+  hooked = true
+  setAppDelegateHook(0, didRegister)
+  setAppDelegateHook(1, didFail)
+  setAppDelegateHook(2, didReceive)
 }
 
 /// `register` (answers the first token as JSON) and `unregister`; `done` is called once, on the main thread.

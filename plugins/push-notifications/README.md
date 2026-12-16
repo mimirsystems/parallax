@@ -24,10 +24,10 @@ does not send.
 |---|---|
 | Permissions, entitlements | Android: `POST_NOTIFICATIONS`, `INTERNET`; iPhone: the `aps-environment` entitlement and `UIBackgroundModes: remote-notification` (written for you); the Mac: set the push entitlement yourself |
 | Libraries | Android: `firebase-messaging`; Apple: none |
-| Setup | Apple: the Push Notifications capability and an APNs key; Android: a Firebase project, whose four ids you pass as `Firebase`, or a UnifiedPush distributor installed on the phone |
-| Native code | Apple: `Push.swift`; Android: `Push.kt` and `UnifiedPush.java`, compiled by `cargo parallax` |
+| Setup | Apple: the Push Notifications capability and an APNs key; Android: a Firebase project, whose four ids go in `[android.firebase]` of `parallax.toml` (or you pass them as `Firebase`), or a UnifiedPush distributor installed on the phone |
+| Native code | Apple: `Push.swift`; Android: `Push.kt`, `FirebaseTapReader.kt` and `UnifiedPush.java`, compiled by `cargo parallax` |
 | Other targets | `Error::NotAvailable`: Windows (WNS) and the web (Web Push) are not here yet |
-| Not here yet | taps on a push Firebase showed itself while the app was closed; `firebase` from `parallax.toml` (the app passes it in code) |
+| Not here yet | Windows (WNS) and the web (Web Push) |
 
 ## Compatibility
 

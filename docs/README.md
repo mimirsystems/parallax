@@ -44,6 +44,9 @@ For app developers, start here:
 | [command-palette.md](command-palette.md) | `parallax-command-palette`: the command palette on `TextField` and the kit base list |
 | [data-table.md](data-table.md) | `parallax-data-table`: the virtualized data table, `Theme::table`, row menus |
 | [code-editor.md](code-editor.md) | `parallax-code-editor`: the code editor's engine (rope buffer, wrapping, folding, selections, undo, search, completions), highlighting, `Theme::code`, what is left out |
+| [syntax-highlighting.md](syntax-highlighting.md) | `parallax-syntax-highlighting`: tree-sitter grammars by feature, syntect, the rope helpers; shared by the editor, rich text and the diff viewer |
+| [rich-text.md](rich-text.md) | `parallax-rich-text`: Markdown and HTML drawn as selectable, streaming text; what is left out |
+| [diff-viewer.md](diff-viewer.md) | `parallax-diff-viewer`: a read-only, virtualized patch view with highlighting, folding, selection and conflict resolution |
 | [dock-panels.md](dock-panels.md) | `parallax-dock-panels`: dockable panels, tab groups and side and bottom docks, `Theme::dock` |
 | [kit-base.md](kit-base.md) | `parallax-kit-base`: GPUI Kit's variable-size virtual list and unstyled table parts |
 | [charts.md](charts.md) | `parallax-charts`: line, area, bar, pie, radar, candlestick and sankey charts, `Theme::charts`, the `kit_glue` module |
@@ -103,6 +106,8 @@ For app developers, start here:
 | [services-every-app.md](services-every-app.md) | The 0.10 crates every app can add: app storage (settings, folders, secrets), device and network info |
 | [services-accounts.md](services-accounts.md) | The 0.10 crates about the person: web sign-in, device account sign-in, purchases, biometric unlock, store review, screen control, print |
 | [services-phone.md](services-phone.md) | The 0.10 crates that reach people: permissions, notifications, push |
+| [cli-file-types.md](cli-file-types.md) | `[[app.file_types]]`: the files the app opens, per target, arriving as `AppOpened { by: File }`; dragging files out |
+| [services-opened.md](services-opened.md) | The 0.10 crates that let the OS open the app with something: shared content, voice assistant actions, system search, the app's file types |
 | [services-background.md](services-background.md) | The 0.10 crates that work while the app is closed: background tasks, long-running tasks, location, background location, app icon |
 | [api-stability.md](api-stability.md) | From 0.4.0: Tier A (Parallax's API) and Tier B (GPUI), semver per line, what counts as breaking, deprecation over two lines, `release/0.N` branches |
 | [compatibility.md](compatibility.md) | Each line's fork version, upstream commit, Rust toolchain and minimum iOS and Android |

@@ -19,9 +19,9 @@ use parallax::gpui::{HighlightStyle, SharedString, Task};
 use ropey::{LineType, Rope};
 use tree_sitter::{InputEdit, ParseOptions, Point};
 
-use super::{
-    LanguageRegistry, SyntaxHighlighter,
-    highlighter::{INJECTION_PARSE_TIMEOUT, collect_changed_ranges, parse_input_bytes},
+use parallax_syntax_highlighting::{
+    INJECTION_PARSE_TIMEOUT, LanguageRegistry, SyntaxHighlighter, collect_changed_ranges,
+    parse_input_bytes, to_tree_sitter_edit,
 };
 
 pub(crate) fn input_highlighter_factory() -> InputHighlighterFactory {
@@ -196,17 +196,6 @@ impl TreeSitterInputHighlighter {
     }
 }
 
-impl SyntaxHighlighter {
-    pub(crate) fn update_input(
-        &mut self,
-        edit: Option<BaseInputEdit>,
-        text: &Rope,
-        timeout: Option<Duration>,
-    ) -> bool {
-        self.update(edit.map(to_tree_sitter_edit), text, timeout)
-    }
-}
-
 impl InputHighlighter for TreeSitterInputHighlighter {
     fn language(&self) -> SharedString {
         self.inner.borrow().language().clone()
@@ -288,17 +277,6 @@ impl InputHighlighter for TreeSitterInputHighlighter {
             .tree()
             .map(|tree| extract_fold_ranges_in_rows(tree, text, start_row..=end_row))
             .unwrap_or_default()
-    }
-}
-
-fn to_tree_sitter_edit(edit: BaseInputEdit) -> InputEdit {
-    InputEdit {
-        start_byte: edit.start_byte,
-        old_end_byte: edit.old_end_byte,
-        new_end_byte: edit.new_end_byte,
-        start_position: Point::new(edit.start_position.row, edit.start_position.column),
-        old_end_position: Point::new(edit.old_end_position.row, edit.old_end_position.column),
-        new_end_position: Point::new(edit.new_end_position.row, edit.new_end_position.column),
     }
 }
 

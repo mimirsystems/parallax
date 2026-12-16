@@ -1,0 +1,11 @@
+# cargo parallax reads this on every target (docs/cli.md).
+[app]
+name = "Services"
+id = "io.github.xuckless.parallax.servicesdemo"
+
+# One home-screen widget kind; its render function is registered in src/lib.rs.
+[[widgets]]
+id = "demo"
+title = "Services demo"
+description = "A counter and a button, drawn from Rust"
+ios_families = ["systemSmall", "systemMedium"]

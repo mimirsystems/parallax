@@ -573,16 +573,33 @@ pub mod scroll {
     }
 }
 
-/// GPUI Kit's `NativeMenu`, which the engine's context-menu hook hands over as the model in `crate::input`. Drawing it is
-/// the OS menu's, `parallax-system`'s, which an editor does not depend on: `show` draws nothing until the app has a way to
-/// give it (docs/known-gaps.md).
+/// GPUI Kit's `NativeMenu`, which the engine's context-menu hook hands over as the model in `crate::input`. We draw it
+/// with `parallax-widgets`' in-app [`ContextMenu`](parallax::widgets::ContextMenu) around the editor (docs/code-editor.md),
+/// so `into_items` turns the model into its rows and `show` has nothing left to do.
 pub mod native_menu {
     use super::*;
     use parallax::gpui::Point;
+    use parallax::widgets::MenuItem;
 
     pub use crate::input::{NativeMenu, NativeMenuItem};
 
     impl NativeMenu {
+        /// The in-app menu's rows for this model.
+        pub fn into_items(self) -> Vec<MenuItem> {
+            self.items
+                .into_iter()
+                .map(|item| match item {
+                    NativeMenuItem::Separator => MenuItem::separator(),
+                    NativeMenuItem::Action {
+                        label,
+                        disabled,
+                        action,
+                    } => MenuItem::new(label).disabled(disabled).action(action),
+                })
+                .collect()
+        }
+
+        /// The editor's `ContextMenu` opens itself on the right click, so the engine's hook draws nothing.
         pub fn show(self, _: Point<Pixels>, _: &mut Window, _: &mut App) {}
     }
 }
@@ -632,33 +649,9 @@ pub mod root {
     }
 }
 
-/// GPUI Kit's `text::TextView`, for a hover's Markdown: the text as written until `parallax-rich-text` draws it.
+/// GPUI Kit's `text::TextView`, for a hover's Markdown: `parallax-rich-text`'s.
 pub mod text {
-    use super::*;
-
-    #[derive(Default)]
-    pub struct TextViewStyle;
-
-    #[derive(IntoElement)]
-    pub struct TextView {
-        id: ElementId,
-        text: SharedString,
-    }
-
-    impl TextView {
-        pub fn markdown(id: impl Into<ElementId>, markdown: impl Into<SharedString>) -> Self {
-            TextView {
-                id: id.into(),
-                text: markdown.into(),
-            }
-        }
-    }
-
-    impl RenderOnce for TextView {
-        fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-            div().id(self.id).child(self.text)
-        }
-    }
+    pub use parallax_rich_text::{TextView, TextViewStyle};
 }
 
 /// GPUI Kit's `LogicalStyledExt::pe`: padding at the end of the line, which is the left in a right-to-left layout.

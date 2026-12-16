@@ -891,6 +891,25 @@ fn project_vars(
             },
         ),
         ("id", config.id.clone()),
+        (
+            "firebase",
+            config.android.firebase.as_ref().map_or(String::new(), |f| {
+                [
+                    ("project_id", &f.project_id),
+                    ("app_id", &f.app_id),
+                    ("api_key", &f.api_key),
+                    ("sender_id", &f.sender_id),
+                ]
+                .map(|(key, value)| {
+                    format!(
+                        "        <meta-data android:name=\"parallax.firebase.{key}\" android:value=\"{}\" />\n",
+                        xml_escape(value)
+                    )
+                })
+                .concat()
+            }),
+        ),
+        ("file_filters", crate::file_types::android_filters(&config.file_types)),
         ("lib", app.lib.clone()),
         ("project", app.package.clone()),
         ("min_sdk", config.android.min_sdk.to_string()),

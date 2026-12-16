@@ -21,6 +21,9 @@ iOS, the web, macOS, Windows and Linux.
 | "Inlay, island, system... which?" | [Which way round?](which-way-round.md) |
 | "Alerts, share sheets, file pickers" | [System UI](system.md) |
 | "Sign in without a password" | [Passkeys](passkeys.md) |
+| "Notifications, widgets, the tray, Siri, a push" | [Part of the phone and the PC](phone-and-pc.md), [Live Activities and widgets](os-surfaces.md) |
+| "A table, a chart, a code editor" | [Ready-made parts](ready-made-parts.md) |
+| "Make it, translate it, ship it" | [Start, translate, publish](start-translate-publish.md) |
 | "Will it work for everyone, everywhere?" | [Platforms](platforms.md), [Accessibility](accessibility.md) |
 | "What am I depending on?" | [The facade](facade.md), [API stability](stability.md), [Internals](internals.md) |
 
@@ -54,5 +57,5 @@ to `skill/`. See [llms.txt](llms.txt).
 Next: [Install and first app](install.md).
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

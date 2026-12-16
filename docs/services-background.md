@@ -68,8 +68,7 @@ action runs when picked, with the app started if it was closed, as an `OpenedBy:
 `set_badge(count, cx)`; `set_progress(Some(fraction) | None, window, cx)`; `listen(cx)` at launch for the iPhone's taps.
 
 - iPhone: `UIApplicationShortcutItem`s ([AppIcon.swift](../plugins/app-icon/apple/AppIcon.swift), ported from Flutter's quick_actions). GPUI owns
-  the delegates, so the shortcut callbacks are added to their classes at run time and the scene delegate's `willConnectToSession` is
-  exchanged to see the launching shortcut. The badge shows only where the person allowed badges to `parallax-notifications`.
+  the delegates, which call the shortcut hooks of patch [0224](../patches/0224-apple-app-delegate-hooks.patch), the launching shortcut included. The badge shows only where the person allowed badges to `parallax-notifications`.
 - Android: dynamic shortcuts of the framework's `ShortcutManager`; each opens the Activity with a `parallax-icon-action:<name>` link,
   which the facade turns into the `AppOpened` and runs ([app-opened.md](app-opened.md)).
 - Mac: GPUI's Dock menu, the Dock badge and a progress bar on the Dock icon. Windows: GPUI's jump list and the taskbar button's
