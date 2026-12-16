@@ -421,14 +421,32 @@ pub fn gpui_view_position_in_activity_content(
 }
 
 /// Runs `f` with the main thread's JNI env and the app's own `Context` (`getApplicationContext`), for what outlives
-/// every Activity: its class loader, a player, a service. Call it on the main thread, where GPUI runs.
+/// every Activity: its class loader, a player, a service. Call it on the main thread, where GPUI runs. With no Activity
+/// (the app was started without a window, docs/run-without-a-window.md) the context is `ActivityThread.currentApplication()`.
 ///
 /// # Errors
-/// [`Error::NoActivityForWindow`] while the app has no Activity, [`Error::Jni`] when Java fails.
+/// [`Error::Jni`] when Java fails, or the process has no application yet.
 pub fn with_application<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> R) -> Result<R, Error> {
-    let newest = crate::host::shell()?
-        .newest_window()
-        .ok_or(Error::NoActivityForWindow)?;
+    let Some(newest) = crate::host::shell()?.newest_window() else {
+        return with_env(|env| {
+            let application = env
+                .call_static_method(
+                    "android/app/ActivityThread",
+                    "currentApplication",
+                    "()Landroid/app/Application;",
+                    &[],
+                )?
+                .l()?;
+            if application.is_null() {
+                return Err(jni::errors::Error::NullPtr(
+                    "ActivityThread.currentApplication",
+                ));
+            }
+            let result = f(env, &application);
+            env.delete_local_ref(application)?;
+            Ok(result)
+        });
+    };
     with_activity_of(&newest, |env, activity| {
         let application = env
             .call_method(
