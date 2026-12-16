@@ -414,7 +414,7 @@ mod tests {
     #[test]
     fn refuses_what_apple_would() {
         for (toml, says) in [
-            ("[privacy]\ntracking = yes\n", "true or false"),
+            ("[privacy]\ntracking = \"yes\"\n", "true or false"),
             ("[privacy]\ntracking = true\n", "tracking_domains"),
             (
                 "[privacy]\ntracking = true\ntracking_domains = [\"a.com\"]\n",
