@@ -1,0 +1,4 @@
+# cargo parallax reads this on every target (keys: Parallax's docs/cli-toml.md).
+[app]
+name = "{{class}}"            # launcher, home-screen and window name
+id = "com.example.{{bundle}}"   # Android application id and Apple bundle id

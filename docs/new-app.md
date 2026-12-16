@@ -1,13 +1,16 @@
 # Your first app
 
-A new Parallax app crate from nothing, with crates.io's `parallax` (no clone of this repo). `cargo parallax new`
-makes plugins only ([plugins.md](plugins.md)); an app is the five files below. Set up Rust and cargo-parallax first:
-[getting-started.md](getting-started.md), steps 1 and 2. Checked with 0.9.0 on Linux (2026-12-12): host
-build and `cargo check --target wasm32-unknown-unknown`.
+A new Parallax app crate from nothing, with crates.io's `parallax` (no clone of this repo). Set up Rust and
+cargo-parallax first: [getting-started.md](getting-started.md), steps 1 and 2. Then:
 
 ```sh
-cargo new --lib myapp && cd myapp
+cargo parallax new myapp && cd myapp && cargo parallax run
 ```
+
+writes the five files below from [templates/app/](../crates/cli/templates/app/) ([new.rs](../crates/cli/src/new.rs));
+the name takes lower-case letters, digits, `-` and `_`, and the app id is `com.example.<name>`: change it before you
+publish. A plugin is `new --plugin <name>` ([plugins.md](plugins.md)). The files, for reading or writing by hand
+(checked with 0.9.0 on Linux, 2026-12-12: host build and `cargo check --target wasm32-unknown-unknown`):
 
 ## rust-toolchain.toml
 
@@ -73,5 +76,5 @@ Next: a widget ([widgets.md](widgets.md), one page per widget), motion ([motion.
 text fields, gestures and a screen-reader screen: [examples/hello](../examples/hello/src/lib.rs).
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

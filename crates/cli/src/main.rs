@@ -142,6 +142,7 @@ const USAGE_NOTES: [&str; 8] = [
     "  cargo parallax package windows|linux|macos [--format nsis|wix|msix|deb|appimage|pacman|dmg]…   (the installers, docs/cli.md)",
     "  cargo parallax run|build [--release]   (no target: this machine's desktop)",
     "  cargo parallax run <target> … -- <app args>   (the app's own arguments)",
+    "  cargo parallax new <name>            (an app crate in ./<name>, docs/new-app.md)",
     "  cargo parallax new --plugin <name>   (a plugin crate in ./<name>, docs/plugins.md)",
     "  cargo parallax inlays [--check]   (a plugin's inlay kinds, generated from inlays/*.toml, docs/cli-inlays.md)",
     "  cargo parallax shot [--release] [--out <file.png>] [--wait <ms>] [--crop x,y,w,h] [--size <w>x<h>] [--scale <n>] [--weston <dir>] [-- <app args>]   (Linux, docs/cli-shot.md)",
@@ -172,8 +173,9 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     // `new` makes a crate, so it runs before there is a parallax.toml to read.
-    if let Some(name) = new::parse(&args) {
-        new::plugin(&std::env::current_dir()?, name?)?;
+    if let Some(made) = new::parse(&args) {
+        let (kind, name) = made?;
+        new::create(&std::env::current_dir()?, kind, name)?;
         return Ok(());
     }
     let app_dir = std::env::current_dir()?;

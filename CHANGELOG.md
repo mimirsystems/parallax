@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `cargo parallax new <name>`: an app crate (Cargo.toml, parallax.toml, rust-toolchain.toml, `src/lib.rs`, `src/main.rs`) from
+  templates, on the facade alone ([new-app.md](docs/new-app.md)); `new --plugin` is unchanged.
 - `parallax-home-screen-widgets`: home-screen widgets on iPhone and Android, declared as `[[widgets]]` in
   `parallax.toml` and drawn from Rust surfaces: `register_widget` gives a kind its render function, `reload` writes
   its drawings now and ahead (Prism's timeline). Buttons run an `AppAction` without opening the app; a tap opens it as

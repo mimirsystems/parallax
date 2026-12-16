@@ -1,3 +1,4 @@
+//! `cargo parallax new <name>`: an app crate from templates/app/ (the five files of docs/new-app.md).
 //! `cargo parallax new --plugin <name>`: a plugin crate in `./<name>` from templates/plugin/: a lib on the
 //! `parallax` facade only, Java and Swift declared in `[package.metadata.parallax]` (plugin.rs), an example app, a
 //! README with the compatibility row, licence files and a CI workflow for its own repository. docs/plugins.md.
@@ -174,28 +175,63 @@ const FILES: [(&str, &str); 18] = [
     ),
 ];
 
-/// `new --plugin <name>` (cargo passes a leading `parallax`); `None` when the arguments are no `new` command.
-pub fn parse(args: &[String]) -> Option<Result<&str, CliError>> {
+/// The app's files, as [`FILES`] are the plugin's: rust-toolchain.toml and .gitignore are the plugin template's.
+const APP_FILES: [(&str, &str); 6] = [
+    (
+        "Cargo.toml",
+        include_str!("../templates/app/Cargo.toml.tmpl"),
+    ),
+    (
+        "parallax.toml",
+        include_str!("../templates/app/parallax.toml"),
+    ),
+    (
+        "rust-toolchain.toml",
+        include_str!("../templates/plugin/rust-toolchain.toml"),
+    ),
+    (".gitignore", include_str!("../templates/plugin/gitignore")),
+    ("src/lib.rs", include_str!("../templates/app/src/lib.rs")),
+    ("src/main.rs", include_str!("../templates/app/src/main.rs")),
+];
+
+/// What `new` makes: a row of [`KINDS`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    App,
+    Plugin,
+}
+
+/// Per kind: the flag that picks it, its files, and whether `parallax*` names are refused (they are the project's own
+/// crates: a plugin's name is public, an app's is the owner's).
+const KINDS: [(Kind, Option<&str>, &[(&str, &str)], bool); 2] = [
+    (Kind::App, None, &APP_FILES, false),
+    (Kind::Plugin, Some("--plugin"), &FILES, true),
+];
+
+/// `new [--plugin] <name>` (cargo passes a leading `parallax`); `None` when the arguments are no `new` command.
+pub fn parse(args: &[String]) -> Option<Result<(Kind, &str), CliError>> {
     let args = match args.first().map(String::as_str) {
         Some("parallax") => &args[1..],
         _ => args,
     };
     match args {
-        [new, rest @ ..] if new == "new" => Some(match rest {
-            [flag, name] if flag == "--plugin" => Ok(name.as_str()),
-            _ => Err(CliError::Usage(
-                "new takes --plugin <name>; an app is five files, written out in \
-                 https://github.com/xuckless/parallax/blob/main/docs/new-app.md"
-                    .into(),
-            )),
-        }),
+        [new, rest @ ..] if new == "new" => Some(
+            KINDS
+                .iter()
+                .find_map(|(kind, flag, _, _)| match (flag, rest) {
+                    (Some(flag), [given, name]) if given == flag => Some((*kind, name.as_str())),
+                    (None, [name]) if !name.starts_with('-') => Some((*kind, name.as_str())),
+                    _ => None,
+                })
+                .ok_or_else(|| CliError::Usage("new takes <name>, or --plugin <name>".into())),
+        ),
         _ => None,
     }
 }
 
 /// `{{key}}` values from the plugin's name, which must be a crate name that does not take Parallax's own prefix
 /// (docs/plugins.md: neutral names).
-fn vars(name: &str) -> Result<Vec<(&'static str, String)>, CliError> {
+fn vars(name: &str, refuse_own_prefix: bool) -> Result<Vec<(&'static str, String)>, CliError> {
     let refuse = |reason| {
         Err(CliError::PluginName {
             name: name.to_string(),
@@ -210,7 +246,7 @@ fn vars(name: &str) -> Result<Vec<(&'static str, String)>, CliError> {
     {
         return refuse("use lower-case letters, digits, - and _, starting with a letter");
     }
-    if name.starts_with("parallax") {
+    if refuse_own_prefix && name.starts_with("parallax") {
         return refuse("parallax-* names are the project's own crates; pick a neutral name");
     }
     let crate_name = name.replace('-', "_");
@@ -238,18 +274,22 @@ fn vars(name: &str) -> Result<Vec<(&'static str, String)>, CliError> {
     ])
 }
 
-/// The plugin's files: (path, text).
-fn files(name: &str) -> Result<Vec<(String, String)>, CliError> {
-    let vars = vars(name)?;
-    Ok(FILES
+/// The crate's files of `kind`: (path, text).
+fn files(kind: Kind, name: &str) -> Result<Vec<(String, String)>, CliError> {
+    let (_, _, table, refuse_own_prefix) = KINDS
+        .iter()
+        .find(|row| row.0 == kind)
+        .ok_or_else(|| CliError::Usage("no such kind".into()))?;
+    let vars = vars(name, *refuse_own_prefix)?;
+    Ok(table
         .iter()
         .map(|(path, text)| (render(path, &vars), render(text, &vars)))
         .collect())
 }
 
-/// Writes the plugin into `dir/<name>`, which must not exist yet.
-pub fn plugin(dir: &Path, name: &str) -> Result<(), CliError> {
-    let files = files(name)?;
+/// Writes the app or plugin into `dir/<name>`, which must not exist yet.
+pub fn create(dir: &Path, kind: Kind, name: &str) -> Result<(), CliError> {
+    let files = files(kind, name)?;
     let root = dir.join(name);
     if root.exists() {
         return Err(CliError::DirExists(root));
@@ -257,8 +297,12 @@ pub fn plugin(dir: &Path, name: &str) -> Result<(), CliError> {
     for (path, text) in &files {
         write(&root.join(path), text.as_bytes())?;
     }
+    let next = match kind {
+        Kind::App => format!("cd {name} && cargo parallax run"),
+        Kind::Plugin => format!("cd {name}/example && cargo parallax run"),
+    };
     println!(
-        "cargo parallax: plugin {name} in {}. Next: cd {name}/example && cargo parallax run",
+        "cargo parallax: {kind:?} {name} in {}. Next: {next}",
         root.display()
     );
     Ok(())
@@ -272,16 +316,25 @@ mod tests {
     #[test]
     fn parse_table() {
         // (row name, argv after the binary, expected: None (not `new`), Ok(name) or the error variant)
-        type Case<'a> = (&'a str, &'a [&'a str], Option<Result<&'a str, &'a str>>);
-        let cases: [Case; 6] = [
+        type Case<'a> = (
+            &'a str,
+            &'a [&'a str],
+            Option<Result<(Kind, &'a str), &'a str>>,
+        );
+        let cases: [Case; 7] = [
             (
                 "as cargo subcommand",
                 &["parallax", "new", "--plugin", "maps"],
-                Some(Ok("maps")),
+                Some(Ok((Kind::Plugin, "maps"))),
             ),
-            ("as binary", &["new", "--plugin", "maps"], Some(Ok("maps"))),
+            (
+                "as binary",
+                &["new", "--plugin", "maps"],
+                Some(Ok((Kind::Plugin, "maps"))),
+            ),
             ("no name", &["new", "--plugin"], Some(Err("Usage"))),
-            ("an app", &["new", "hello"], Some(Err("Usage"))),
+            ("an app", &["new", "hello"], Some(Ok((Kind::App, "hello")))),
+            ("a stray flag", &["new", "--x"], Some(Err("Usage"))),
             ("another command", &["run", "android"], None),
             ("nothing", &[], None),
         ];
@@ -325,7 +378,7 @@ mod tests {
             ),
         ];
         for (row, name, want) in cases {
-            let got = vars(name)
+            let got = vars(name, true)
                 .map(|vars| {
                     ["crate", "class", "java_dir", "bundle"].map(|key| {
                         vars.iter()
@@ -343,7 +396,7 @@ mod tests {
     /// Every file is filled, the manifest's native code parses as plugin metadata, and the toolchain is the workspace's.
     #[test]
     fn plugin_files_are_filled() {
-        let files = files("native-ui").expect("a good name");
+        let files = files(Kind::Plugin, "native-ui").expect("a good name");
         for (path, text) in &files {
             assert!(!path.contains("{{"), "{path}");
             // GitHub's `${{ … }}` expressions are the workflow's own.
@@ -407,7 +460,7 @@ mod tests {
             (".github/workflows/ci.yml", "the workspace's CI builds it"),
         ];
         let pilot = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugin-hello");
-        for (path, text) in files("plugin-hello").expect("a good name") {
+        for (path, text) in files(Kind::Plugin, "plugin-hello").expect("a good name") {
             if DIFFERENT.iter().any(|(p, _)| *p == path) {
                 continue;
             }
@@ -418,6 +471,30 @@ mod tests {
                 "examples/plugin-hello/{path} differs from the template (or is missing)"
             );
         }
+    }
+
+    /// The app's files are filled, and its manifest is TOML on the facade alone.
+    #[test]
+    fn app_files_are_filled() {
+        let files = files(Kind::App, "my-app").expect("a good name");
+        for (path, text) in &files {
+            assert!(!path.contains("{{") && !text.contains("{{"), "{path}");
+        }
+        let text = |path: &str| {
+            files
+                .iter()
+                .find(|(p, _)| p == path)
+                .map(|(_, t)| t.as_str())
+                .unwrap_or_default()
+        };
+        let manifest: toml::Table = toml::from_str(text("Cargo.toml")).expect("Cargo.toml is TOML");
+        assert!(
+            manifest["dependencies"]
+                .as_table()
+                .is_some_and(|t| t.contains_key("parallax"))
+        );
+        assert!(text("src/main.rs").contains("my_app::launch"));
+        assert!(text("parallax.toml").contains("id = \"com.example.myapp\""));
     }
 
     /// `cargo package` drops every directory under templates/ that holds a `Cargo.toml` (a nested package), so the
