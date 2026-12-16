@@ -385,13 +385,20 @@ impl Engine {
             .spawn(cx, async move |cx| {
                 for _ in 0..views_made_ahead {
                     cx.background_executor().timer(WARM_EVERY).await;
-                    let made = cx.update(|window, cx| this.make(spec, window, cx));
-                    // The window closed, or the OS refused (the inlay that needs one says why).
-                    let Ok(Ok(view)) = made else {
-                        // Transient (window closing race, busy GPU): forget the marker
-                        // entry so a later call may warm again.
-                        this.pools.borrow_mut().remove(&key);
-                        return;
+                    let view = match cx.update(|window, cx| this.make(spec, window, cx)) {
+                        Ok(Ok(view)) => view,
+                        // The OS refused (the inlay that needs one says why): the marker stays, so a kind the OS
+                        // always refuses is not tried again every layout.
+                        Ok(Err(_)) => return,
+                        // The window was gone for a moment: an empty pool forgets its marker so a later call may
+                        // warm again; a pool already holding views keeps them, and they are the warmth.
+                        Err(_) => {
+                            let mut pools = this.pools.borrow_mut();
+                            if pools.get(&key).is_some_and(Vec::is_empty) {
+                                pools.remove(&key);
+                            }
+                            return;
+                        }
                     };
                     match this.pools.borrow_mut().get_mut(&key) {
                         Some(pool) => pool.push(view),
