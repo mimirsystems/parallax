@@ -992,10 +992,21 @@ impl RenderOnce for Input {
             .render(window, cx);
         match menu_items.is_empty() {
             true => frame.into_any_element(),
-            false => ContextMenu::new(menu_id)
-                .child(frame)
-                .items(menu_items)
-                .into_any_element(),
+            false => {
+                // The menu's wrapper sits between the input and its parent, so it takes the input's own layout: the
+                // size and flex a caller gave, and the full size the frame fills, as before the wrapper.
+                let mut menu = ContextMenu::new(menu_id);
+                let wrapper = menu.style();
+                let full = || Some(parallax::gpui::relative(1.).into());
+                wrapper.size.width = self.style.size.width.or_else(full);
+                wrapper.size.height = self.style.size.height.or_else(full);
+                wrapper.min_size = self.style.min_size.clone();
+                wrapper.max_size = self.style.max_size.clone();
+                wrapper.flex_grow = self.style.flex_grow;
+                wrapper.flex_shrink = self.style.flex_shrink;
+                wrapper.flex_basis = self.style.flex_basis;
+                menu.child(frame).items(menu_items).into_any_element()
+            }
         }
     }
 }
