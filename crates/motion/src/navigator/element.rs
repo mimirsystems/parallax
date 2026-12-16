@@ -442,6 +442,9 @@ impl Navigator {
 
 impl Render for Navigator {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.text_direction_own {
+            self.text_direction = TextDirection::global(cx);
+        }
         self.tick(window, cx);
         let pages = self.build_pages(window, cx);
         let built = pages.len();

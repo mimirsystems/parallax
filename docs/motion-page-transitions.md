@@ -57,7 +57,7 @@ moves by the transition of the route above (Flutter's `delegatedTransition`), so
 
 Snapshotting, theme colours (`SURFACE` is Material 3's baseline surface), predictive back's vertical shift (GPUI's
 `BackGestureEvent` has no current finger position) and rounded clip, fullscreen dialogs, `OpenUpwards`,
-`PredictiveBackFullscreen`. GPUI has no layout direction: apps call `Navigator::set_text_direction(Rtl)`.
+`PredictiveBackFullscreen`. GPUI has no layout direction: a navigator follows `TextDirection::global` (parallax-widgets sets it from the language, docs/i18n.md), or an app calls `Navigator::set_text_direction(Rtl)` for one navigator.
 
 ## Tests
 
@@ -69,5 +69,5 @@ blocking, no frames after each transition, reduce motion, right-to-left edge dra
 [examples-motion.md](examples-motion.md).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

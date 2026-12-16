@@ -209,8 +209,8 @@ fn translated(translation: Point<Pixels>, opacity: f32) -> PageFrame {
     }
 }
 
-/// Flutter's `TextDirection`. GPUI has no layout direction, so a navigator gets it from the app
-/// (`Navigator::set_text_direction`).
+/// Flutter's `TextDirection`. GPUI has no layout direction: a navigator takes the app's ([`TextDirection::set_global`],
+/// which parallax-widgets' `LayoutDirection` sets from the OS's language), or its own (`Navigator::set_text_direction`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextDirection {
     /// Left to right.
@@ -220,7 +220,21 @@ pub enum TextDirection {
     Rtl,
 }
 
+impl gpui::Global for TextDirection {}
+
 impl TextDirection {
+    /// The app's direction, left to right until something sets it.
+    pub fn global(cx: &gpui::App) -> Self {
+        cx.try_global::<TextDirection>()
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Sets the app's direction, which every navigator without its own follows. Redraws are the caller's.
+    pub fn set_global(self, cx: &mut gpui::App) {
+        cx.set_global(self);
+    }
+
     /// `x` mirrored for this direction (`SlideTransition` with `textDirection`, Cupertino's `_convertToLogical`).
     pub(crate) fn mirror(self, x: f32) -> f32 {
         match self {

@@ -11,7 +11,8 @@
 //! `all-languages`), which carries the widgets' text ([`Text`]) and the number, date and unit data of the language.
 //! English is built in. A language the app did not list shows in English.
 //!
-//! Right to left on the five targets other than Android is not here: [`crate::LayoutDirection`] is set by the platform.
+//! Right to left follows the language on every target: [`crate::LayoutDirection`] is the language's, and the navigators'
+//! too, until the app or the platform (Android's own report) sets it.
 
 mod format;
 mod text;
@@ -83,6 +84,7 @@ impl Language {
         change(&mut language);
         language.generation = language.generation.wrapping_add(1);
         rust_i18n::set_locale(language.tag());
+        crate::LayoutDirection::follow_language(language.tag(), cx);
         cx.set_global(language);
         cx.refresh_windows();
     }

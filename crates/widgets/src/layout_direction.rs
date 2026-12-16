@@ -19,14 +19,24 @@ pub enum LayoutDirection {
     Rtl,
 }
 
+impl From<LayoutDirection> for parallax_motion::transitions::TextDirection {
+    fn from(direction: LayoutDirection) -> Self {
+        match direction {
+            LayoutDirection::Ltr => Self::Ltr,
+            LayoutDirection::Rtl => Self::Rtl,
+        }
+    }
+}
+
 /// A value with a horizontal sense: its mirror image swaps left and right (or start and end). Implement it beside
 /// the type, as a `match` with one arm per value.
 pub(crate) trait Mirror {
     fn mirrored(self) -> Self;
 }
 
+/// The direction, and whether the app or the platform set it (`pinned`): then the language no longer decides it.
 #[derive(Clone, Copy)]
-struct GlobalLayoutDirection(LayoutDirection);
+struct GlobalLayoutDirection(LayoutDirection, bool);
 
 impl Global for GlobalLayoutDirection {}
 
@@ -48,12 +58,30 @@ impl LayoutDirection {
             .unwrap_or_default()
     }
 
-    /// Sets the direction for the whole application and redraws its windows.
+    /// Sets the direction for the whole application and redraws its windows. From now on the app's language no
+    /// longer decides it: Android's OS report and an app that sets its own go through here.
     pub fn set_global(self, cx: &mut App) {
-        if cx.try_global::<GlobalLayoutDirection>().map(|d| d.0) == Some(self) {
+        self.apply(cx, true);
+    }
+
+    /// The app's language decides the direction (`Language` calls this when it changes), unless something set it
+    /// ([`LayoutDirection::set_global`]). Navigators follow it too.
+    pub(crate) fn follow_language(tag: &str, cx: &mut App) {
+        if cx
+            .try_global::<GlobalLayoutDirection>()
+            .is_some_and(|d| d.1)
+        {
             return;
         }
-        cx.set_global(GlobalLayoutDirection(self));
+        Self::from_locale(tag).apply(cx, false);
+    }
+
+    fn apply(self, cx: &mut App, pinned: bool) {
+        if cx.try_global::<GlobalLayoutDirection>().map(|d| (d.0, d.1)) == Some((self, pinned)) {
+            return;
+        }
+        cx.set_global(GlobalLayoutDirection(self, pinned));
+        parallax_motion::transitions::TextDirection::from(self).set_global(cx);
         cx.refresh_windows();
     }
 

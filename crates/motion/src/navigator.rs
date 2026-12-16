@@ -197,6 +197,8 @@ pub struct Navigator {
     focus: FocusHandle,
     edge_swipe: EdgeSwipe,
     text_direction: TextDirection,
+    /// Whether `text_direction` is the navigator's own ([`Navigator::set_text_direction`]); else the app's, read at each draw.
+    text_direction_own: bool,
     frames: element::Frames,
     drag: element::EdgeDrag,
     /// The finger `drag` is of (none for a test's).
@@ -226,7 +228,8 @@ impl Navigator {
             history,
             focus: cx.focus_handle(),
             edge_swipe: defaults.edge_swipe,
-            text_direction: TextDirection::Ltr,
+            text_direction: TextDirection::global(cx),
+            text_direction_own: false,
             frames: element::Frames::default(),
             drag: element::EdgeDrag::default(),
             drag_touch: None,
@@ -273,8 +276,10 @@ impl Navigator {
     }
 
     /// The layout direction: right to left mirrors Cupertino's slides and moves its edge drag to the right edge.
-    /// GPUI has no layout direction of its own, so the app sets it (Flutter reads `Directionality`).
+    /// Without this the navigator follows the app's ([`TextDirection::global`], Flutter's `Directionality`); this
+    /// gives it its own.
     pub fn set_text_direction(&mut self, text_direction: TextDirection, cx: &mut Context<Self>) {
+        self.text_direction_own = true;
         self.text_direction = text_direction;
         cx.notify();
     }

@@ -9,6 +9,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- Right to left on every target: the app's language sets the widgets' `LayoutDirection` and a navigator's `TextDirection`
+  (`TextDirection::global`), until the app or the platform sets one; Android's OS report still wins there
+  ([i18n.md](docs/i18n.md)).
 - `cargo parallax publish app-store --public` submits the uploaded build for App Review (App Store Connect's API: waits
   for processing, makes or reuses the App Store version, attaches the build); `publish flathub --url` writes the Flathub
   manifest for the `.deb` of `package linux`; a `store/` folder of texts and screenshots is written to the App Store
