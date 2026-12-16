@@ -41,6 +41,9 @@ For app developers, start here:
 | [widgets.md](widgets.md) | `parallax-widgets` overview: its modules and the shared one-rule modules, start-up (`init`, `Theme::set`, `Root`), how a widget reads the theme, how to add a widget |
 | [widget-harness.md](widget-harness.md) | The dev widget harness: blueprint canvas, rulers, loupe, part bounds, the motion timeline and alignment report, owner notes |
 | [icons.md](icons.md) | Icons: the whole Lucide set as path data, its generator and how to update Lucide, IconStyle, overriding and adding icons, morph pairs |
+| [data-table.md](data-table.md) | `parallax-data-table`: the virtualized data table, `Theme::table`, row menus |
+| [kit-base.md](kit-base.md) | `parallax-kit-base`: GPUI Kit's variable-size virtual list and unstyled table parts |
+| [charts.md](charts.md) | `parallax-charts`: line, area, bar, pie, radar, candlestick and sankey charts, `Theme::charts`, the `kit_glue` module |
 | [tree.md](tree.md) | The tree view: `TreeState`, `UnstyledTree`, the themed `Tree` on `ListRow`, `Scrollbar` and `ContextMenu`, what is left out of GPUI Kit's |
 | [test-kit.md](test-kit.md) | `parallax::test` (feature `test-support`): render a view headless and click, type, scroll, drag and query it; ported from GPUI Kit |
 | [i18n.md](i18n.md) | Languages: the app's language as one global following the OS, `rust-i18n` for the app's text, the widgets' own text per language, numbers, dates and units ported from Native Shell, the `language-xx` features |

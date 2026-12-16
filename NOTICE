@@ -283,6 +283,14 @@ dialog, sheet, calendar, date picker, time field and their helpers; the text fie
 (crates/component @ 57db94a; avatars, list rows and the form's labelled fields, form/form.rs and form/field.rs), licensed under the Apache License 2.0 (LICENSE-GPUI-KIT in parallax-widgets,
 third_party/gpui-kit/LICENSE, third_party/gpui-kit/PORTED.md). Copyright 2024 - 2026 Longbridge.
 
+parallax-data-table and parallax-kit-base port GPUI Kit's table and virtual list (https://github.com/longbridge/gpui-kit @ e226cb2:
+crates/component/src/table, crates/base/src/{table,virtual_list}.rs), licensed under the Apache License 2.0 (LICENSE-GPUI-KIT in each,
+third_party/gpui-kit/LICENSE, third_party/gpui-kit/PORTED.md). Copyright 2024 - 2026 Longbridge.
+
+parallax-charts ports GPUI Kit's plot primitives and charts (https://github.com/longbridge/gpui-kit @ e226cb2: crates/base/src/plot,
+crates/component/src/plot and chart), licensed under the Apache License 2.0 (LICENSE-GPUI-KIT in parallax-charts,
+third_party/gpui-kit/LICENSE, third_party/gpui-kit/PORTED.md). Copyright 2024 - 2026 Longbridge.
+
 parallax-widgets includes code ported from Native Shell (https://github.com/longbridge/nsh @ e7587d9: the number, date,
 plural, relative time and list formatting and the language data files, in crates/widgets/src/i18n), licensed under the
 Apache License 2.0 (LICENSE-NSH in parallax-widgets, third_party/nsh/LICENSE, third_party/nsh/PORTED.md). Copyright

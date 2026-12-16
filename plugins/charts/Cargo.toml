@@ -1,0 +1,21 @@
+[package]
+name = "parallax-charts"
+description = "Charts for a Parallax app: line, area, bar, pie, radar, candlestick and sankey, read from the theme."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); ports GPUI Kit's plot primitives and charts (Apache-2.0, LICENSE-GPUI-KIT). Ledger: third_party/gpui-kit/PORTED.md.
+license = "Apache-2.0"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "charts", "plot"]
+categories = ["gui", "visualization"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+num-traits = "0.2"
+itertools = "0.14"

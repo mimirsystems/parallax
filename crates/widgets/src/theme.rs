@@ -80,6 +80,10 @@ pub struct Theme {
     pub lists: ListTokens,
     /// Toasts, progress, spinner, skeleton and badge (docs/widgets-feedback.md).
     pub feedback: FeedbackTokens,
+    /// Chart colours and motion (parallax-charts).
+    pub charts: crate::theme_charts::ChartTokens,
+    /// Data table colours (parallax-data-table).
+    pub table: crate::theme_table::TableTokens,
     /// The colour picker's sizes (docs/widgets-color-picker.md).
     pub color_picker: ColorPickerTokens,
     /// Parts a look adds to the everyday widgets; every default is today's look.
@@ -120,6 +124,8 @@ impl Theme {
             material: MaterialTokens::frosted(&colors),
             lists: ListTokens::neutral(behaviour.target),
             feedback: FeedbackTokens::neutral(appearance, &colors),
+            charts: crate::theme_charts::ChartTokens::derive(&colors, &MotionTokens::neutral()),
+            table: crate::theme_table::TableTokens::derive(&colors),
             color_picker: ColorPickerTokens::NEUTRAL,
             parts: PartTokens::default(),
             styles: ThemeStyles::default(),

@@ -9,6 +9,16 @@
 pub enum Text {
     /// "Alpha".
     Alpha,
+    /// "Open", a candle's opening price.
+    Open,
+    /// "High", a candle's highest price.
+    High,
+    /// "Low", a candle's lowest price.
+    Low,
+    /// "Sort by {column}": a sortable column header's label; `{column}` is the column's name.
+    SortBy,
+    /// "Sort by {column}, priority {priority}": the same on a column in a multi-column sort.
+    SortPriority,
     /// "Back".
     Back,
     /// "Card".
@@ -62,8 +72,13 @@ pub enum Text {
 }
 
 impl Text {
-    const ALL: [Text; 26] = [
+    const ALL: [Text; 31] = [
         Text::Alpha,
+        Text::Open,
+        Text::High,
+        Text::Low,
+        Text::SortBy,
+        Text::SortPriority,
         Text::Back,
         Text::Card,
         Text::Carousel,
@@ -95,6 +110,11 @@ impl Text {
     pub const fn english(self) -> &'static str {
         match self {
             Text::Alpha => "Alpha",
+            Text::Open => "Open",
+            Text::High => "High",
+            Text::Low => "Low",
+            Text::SortBy => "Sort by {column}",
+            Text::SortPriority => "Sort by {column}, priority {priority}",
             Text::Back => "Back",
             Text::Card => "Card",
             Text::Carousel => "Carousel",
@@ -135,12 +155,17 @@ impl Text {
 }
 
 /// One table per language, in the order of [`Text::ALL`].
-const TABLES: &[(&str, [&str; 26])] = &[
+const TABLES: &[(&str, [&str; 31])] = &[
     #[cfg(feature = "language-de")]
     (
         "de",
         [
             "Alpha",
+            "Eröffnung",
+            "Hoch",
+            "Tief",
+            "Nach {column} sortieren",
+            "Nach {column} sortieren, Priorität {priority}",
             "Zurück",
             "Karte",
             "Karussell",
@@ -173,6 +198,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "es",
         [
             "Alfa",
+            "Apertura",
+            "Máximo",
+            "Mínimo",
+            "Ordenar por {column}",
+            "Ordenar por {column}, prioridad {priority}",
             "Atrás",
             "Tarjeta",
             "Carrusel",
@@ -205,6 +235,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "fa",
         [
             "آلفا",
+            "بازگشایی",
+            "بالاترین",
+            "پایین‌ترین",
+            "مرتب‌سازی بر اساس {column}",
+            "مرتب‌سازی بر اساس {column}، اولویت {priority}",
             "بازگشت",
             "کارت",
             "چرخ‌وفلک",
@@ -237,6 +272,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "fr",
         [
             "Alpha",
+            "Ouverture",
+            "Haut",
+            "Bas",
+            "Trier par {column}",
+            "Trier par {column}, priorité {priority}",
             "Retour",
             "Carte",
             "Carrousel",
@@ -269,6 +309,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "hi",
         [
             "अल्फ़ा",
+            "खुला",
+            "उच्च",
+            "निम्न",
+            "{column} के अनुसार क्रमबद्ध करें",
+            "{column} के अनुसार क्रमबद्ध करें, प्राथमिकता {priority}",
             "वापस",
             "कार्ड",
             "कैरोसेल",
@@ -301,6 +346,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "id",
         [
             "Alfa",
+            "Buka",
+            "Tertinggi",
+            "Terendah",
+            "Urutkan menurut {column}",
+            "Urutkan menurut {column}, prioritas {priority}",
             "Kembali",
             "Kartu",
             "Korsel",
@@ -333,6 +383,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "it",
         [
             "Alfa",
+            "Apertura",
+            "Massimo",
+            "Minimo",
+            "Ordina per {column}",
+            "Ordina per {column}, priorità {priority}",
             "Indietro",
             "Scheda",
             "Carosello",
@@ -365,6 +420,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "ja",
         [
             "アルファ",
+            "始値",
+            "高値",
+            "安値",
+            "{column} で並べ替え",
+            "{column} で並べ替え、優先度 {priority}",
             "戻る",
             "カード",
             "カルーセル",
@@ -397,6 +457,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "ko",
         [
             "알파",
+            "시가",
+            "고가",
+            "저가",
+            "{column} 기준 정렬",
+            "{column} 기준 정렬, 우선순위 {priority}",
             "뒤로",
             "카드",
             "캐러셀",
@@ -429,6 +494,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "nl",
         [
             "Alfa",
+            "Open",
+            "Hoog",
+            "Laag",
+            "Sorteren op {column}",
+            "Sorteren op {column}, prioriteit {priority}",
             "Terug",
             "Kaart",
             "Carrousel",
@@ -461,6 +531,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "pl",
         [
             "Alfa",
+            "Otwarcie",
+            "Maksimum",
+            "Minimum",
+            "Sortuj według {column}",
+            "Sortuj według {column}, priorytet {priority}",
             "Wstecz",
             "Karta",
             "Karuzela",
@@ -493,6 +568,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "pt",
         [
             "Alfa",
+            "Abertura",
+            "Máxima",
+            "Mínima",
+            "Ordenar por {column}",
+            "Ordenar por {column}, prioridade {priority}",
             "Voltar",
             "Cartão",
             "Carrossel",
@@ -525,6 +605,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "ru",
         [
             "Альфа",
+            "Открытие",
+            "Максимум",
+            "Минимум",
+            "Сортировать по: {column}",
+            "Сортировать по: {column}, приоритет {priority}",
             "Назад",
             "Карточка",
             "Карусель",
@@ -557,6 +642,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "sv",
         [
             "Alfa",
+            "Öppning",
+            "Högsta",
+            "Lägsta",
+            "Sortera efter {column}",
+            "Sortera efter {column}, prioritet {priority}",
             "Tillbaka",
             "Kort",
             "Karusell",
@@ -589,6 +679,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "th",
         [
             "แอลฟา",
+            "เปิด",
+            "สูงสุด",
+            "ต่ำสุด",
+            "เรียงตาม {column}",
+            "เรียงตาม {column} ลำดับความสำคัญ {priority}",
             "กลับ",
             "การ์ด",
             "สไลด์แนวนอน",
@@ -621,6 +716,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "tr",
         [
             "Alfa",
+            "Açılış",
+            "Yüksek",
+            "Düşük",
+            "{column} sütununa göre sırala",
+            "{column} sütununa göre sırala, öncelik {priority}",
             "Geri",
             "Kart",
             "Döngü",
@@ -653,6 +753,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "vi",
         [
             "Alpha",
+            "Mở cửa",
+            "Cao nhất",
+            "Thấp nhất",
+            "Sắp xếp theo {column}",
+            "Sắp xếp theo {column}, ưu tiên {priority}",
             "Quay lại",
             "Thẻ",
             "Băng chuyền",
@@ -685,6 +790,11 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "zh",
         [
             "透明度",
+            "开盘",
+            "最高",
+            "最低",
+            "按 {column} 排序",
+            "按 {column} 排序，优先级 {priority}",
             "返回",
             "卡片",
             "轮播",

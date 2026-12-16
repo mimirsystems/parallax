@@ -59,6 +59,13 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax_widgets::tree`: a virtualized tree view (`TreeState`, `TreeItem`, the themed `Tree`), ported from GPUI Kit.
   See [docs/tree.md](docs/tree.md).
 
+- `parallax-charts`: line, area, bar, pie, radar, candlestick and sankey charts (ported from GPUI Kit), and `Theme::charts`
+  for their colours and motion. See [docs/charts.md](docs/charts.md).
+
+- `parallax-kit-base`: GPUI Kit's variable-size `VirtualList` and unstyled table parts, for the data table. See [docs/kit-base.md](docs/kit-base.md).
+
+- `parallax-data-table`: a virtualized data table (ported from GPUI Kit) and `Theme::table`; two new `Text` strings for its sort button. See [docs/data-table.md](docs/data-table.md).
+
 ### Changed
 
 - `cargo parallax`: plugins' Info.plist arrays join instead of failing the build (`UIBackgroundModes` from several
