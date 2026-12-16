@@ -24,6 +24,7 @@ use crate::{IconName, Size};
 use crate::{LayoutDirection, LogicalPadding as _, LogicalStyledExt as _};
 use crate::{RoleOverride, Selectable, StyledExt, h_flex};
 use crate::{Sizable, StyleSized};
+use parallax::widgets::{ContextMenu, MenuBuilder as _};
 
 use super::state::{TextInputState, sync_focused_input_registry};
 use super::{GutterStyle, InputContentType, InputState, sync_native_content_type};
@@ -736,22 +737,20 @@ impl RenderOnce for Input {
         state.set_disabled(self.disabled, cx);
         state.set_readonly(self.readonly, cx);
         state.set_text_align(text_align, cx);
-        let custom = self.context_menu_builder.clone();
-        let misspelling = state.context_menu_misspelling();
-        state.on_context_menu(
-            Rc::new(move |_, capabilities, position, window, cx| {
-                let menu = match custom.as_ref() {
-                    Some(custom) => custom(NativeMenu::new(), window, cx),
-                    None => {
-                        let misspelling = misspelling(cx);
-                        let menu = spelling_context_menu(NativeMenu::new(), misspelling.as_ref());
-                        default_context_menu(menu, capabilities)
-                    }
-                };
-                menu.show(position, window, cx);
-            }),
-            cx,
-        );
+        // The in-app `ContextMenu` around the frame opens on the right click; the engine's hook only moves the cursor.
+        state.on_context_menu(Rc::new(|_, _, _, _, _| {}), cx);
+        let menu_items = match (
+            presentation.is_disabled(),
+            self.context_menu_builder.as_ref(),
+        ) {
+            (true, _) => Vec::new(),
+            (false, Some(custom)) => custom(NativeMenu::new(), window, cx).into_items(),
+            (false, None) => {
+                let misspelling = state.context_menu_misspelling()(cx);
+                let menu = spelling_context_menu(NativeMenu::new(), misspelling.as_ref());
+                default_context_menu(menu, state.context_menu_capabilities(cx)).into_items()
+            }
+        };
         // The engine ignores `Paste` on a read-only or disabled input; the hook
         // must not see a paste the input itself would refuse.
         let paste_handler = self
@@ -847,7 +846,8 @@ impl RenderOnce for Input {
         let id = self
             .id
             .unwrap_or_else(|| ("input", state.entity_id()).into());
-        BaseInput::new(id)
+        let menu_id = ("input-context-menu", state.entity_id());
+        let frame = BaseInput::new(id)
             // The editor owns text semantics. Delegating `semantic_owner` keeps
             // this frame presentational while scoping addon controls, custom
             // IDs and focus styling without registering the editor's
@@ -989,6 +989,13 @@ impl RenderOnce for Input {
                     }
                 })
             })
-            .render(window, cx)
+            .render(window, cx);
+        match menu_items.is_empty() {
+            true => frame.into_any_element(),
+            false => ContextMenu::new(menu_id)
+                .child(frame)
+                .items(menu_items)
+                .into_any_element(),
+        }
     }
 }

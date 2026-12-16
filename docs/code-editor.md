@@ -11,7 +11,7 @@ overview-ruler decorations, and touch selection with handles.
 - `src/input/` is GPUI Kit's base input; `src/support/` the four base files it stands on (text boundaries, touch selection,
   auto scroll, select actions); `src/kit_glue.rs` the rest of its base crate mapped to ours: our `Scrollbar`, `StateStyle`,
   `RoleOverride`, `LayoutDirection` and the colour roles.
-- Highlighting (`src/highlighter/`): off by default. `tree-sitter` plus one feature per language (`tree-sitter-rust`, ...;
+- Highlighting is [`parallax-syntax-highlighting`](syntax-highlighting.md) (`src/highlighter/` keeps the editor's adapters over it): off by default. `tree-sitter` plus one feature per language (`tree-sitter-rust`, ...;
   `tree-sitter-languages` for all) builds the grammars, each a C library; `syntect` is the portable, regex-based one. With
   neither, and always on wasm32 (where `build.rs` leaves the grammars out), text is drawn plain. The syntax colours are
   `Theme::code`, derived from the colour roles; diagnostics read `Theme::feedback`'s status colours. Call `init(cx)` at start-up and
@@ -21,9 +21,10 @@ overview-ruler decorations, and touch selection with handles.
   overlay (`src/touch_overlay/`). It stands on GPUI Kit's `List` (`src/list/`) and menu row (`src/menu/`); `src/ui_glue.rs` maps
   the rest of the names those files call (sizes, icons, button, label, spinner, popup surface) onto ours. Input heights and
   paddings are `Theme::code` rows, derived from the control sizes. The list popup (`Input::list`) and the number and
-  one-time-code inputs are left out; our [`TextField`](widgets.md) is the field. The hover's Markdown shows as written until
-  `parallax-rich-text` draws it (it depends on this crate's highlighting, so the editor cannot depend on it). The right-click
-  menu's `show` draws nothing: the OS menu is `parallax-system`'s, which an editor does not depend on ([known gaps](known-gaps.md)).
+  one-time-code inputs are left out; our [`TextField`](widgets.md) is the field. The hover's Markdown is drawn by
+  [`parallax-rich-text`](rich-text.md) (both stand on `parallax-syntax-highlighting`, so there is no cycle). The right-click
+  menu is our in-app [`ContextMenu`](widgets.md) around the input (`NativeMenu::into_items` maps the model to its rows; the
+  items are rebuilt each frame, so they follow the cursor the click moves).
 - Left out: the editor's own overscroll bounce and its wheel claiming among nested scrollers (the fork bounces every scroll area,
   patch 0017), the scrollbar placement (the theme's scrollbar sits right and bottom), the cursor blink policy of the theme.
 - Tests: GPUI Kit's are in `third_party/gpui-kit/tests/code-editor/`, unbuilt and not run.

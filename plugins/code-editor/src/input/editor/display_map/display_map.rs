@@ -19,9 +19,9 @@ use super::text_wrapper::{FontSpan, LineItem, WrapDisplayPoint};
 use super::wrap_map::WrapMap;
 use super::{BufferPoint, DisplayPoint};
 use crate::input::Point as TreeSitterPoint;
+use crate::input::RopeExt as _;
 use crate::input::Spacer;
 use crate::input::display_map::WrapPoint;
-use crate::input::rope_ext::RopeExt as _;
 
 /// DisplayMap is the main interface for Editor/Input coordinate mapping.
 ///

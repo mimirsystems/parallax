@@ -8,18 +8,7 @@ use ropey::Rope;
 use super::{EditorState, FoldRange, InputEdit};
 use crate::Theme;
 
-/// Resolves semantic highlight names into renderable GPUI styles.
-///
-/// Base deliberately knows nothing about a concrete syntax theme. UI crates and
-/// applications can provide any resolver, independently of their parser.
-pub trait HighlightStyleResolver: Send + Sync {
-    fn style(&self, name: &str) -> Option<HighlightStyle>;
-
-    /// Whether this resolver says nothing, so [`InputEditorStyle::resolved`] fills in the theme's syntax styles.
-    fn is_unset(&self) -> bool {
-        false
-    }
-}
+pub use parallax_syntax_highlighting::HighlightStyleResolver;
 
 #[derive(Default)]
 struct NoHighlightStyles;

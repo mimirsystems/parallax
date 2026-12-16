@@ -70,8 +70,6 @@ mod mode;
 mod movement;
 #[path = "base/native.rs"]
 mod native;
-#[path = "base/rope_ext.rs"]
-mod rope_ext;
 mod scrollbar_presentation;
 #[path = "editor/search.rs"]
 mod search;
@@ -141,7 +139,10 @@ pub use mask_pattern::MaskPattern;
 #[doc(hidden)]
 pub use native::set_text_content_type;
 pub use native::{NativeMenu, NativeMenuItem};
-pub use rope_ext::{InputEdit, Point, RopeExt, RopeLines};
+pub use parallax_syntax_highlighting::{InputEdit, Point, RopeExt, RopeLines};
+pub(crate) use parallax_syntax_highlighting::{
+    next_grapheme_boundary, next_word_end, previous_grapheme_boundary, previous_word_start,
+};
 pub use ropey::Rope;
 pub use search::{SearchMatcher, SearchSession};
 pub use spacers::{Spacer, SpacerProvider};

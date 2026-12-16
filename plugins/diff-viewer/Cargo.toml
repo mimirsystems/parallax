@@ -1,0 +1,35 @@
+[package]
+name = "parallax-diff-viewer"
+description = "A diff viewer for a Parallax app: a read-only, virtualized unified or split patch view with syntax highlighting, folding, selection, annotations and merge-conflict resolution."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); ports GPUI Kit's diff viewer (Apache-2.0, LICENSE-GPUI-KIT). Ledger: third_party/gpui-kit/PORTED.md.
+license = "Apache-2.0"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "diff", "patch"]
+categories = ["gui", "text-processing"]
+
+[lints]
+workspace = true
+
+[features]
+# Syntax highlighting of the diff's code: the grammar features are `parallax-syntax-highlighting`'s (docs/syntax-highlighting.md).
+tree-sitter = ["parallax-syntax-highlighting/tree-sitter"]
+syntect = ["parallax-syntax-highlighting/syntect"]
+# GPUI Kit's own test driver is not ours (`parallax::test`), so this only keeps the cfg lines of the ported files valid.
+test-support = []
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+parallax-kit-base = { path = "../kit-base", version = "0.9.0" }
+parallax-rich-text = { path = "../rich-text", version = "0.9.0" }
+parallax-syntax-highlighting = { path = "../syntax-highlighting", version = "0.9.0" }
+ropey = { version = "=2.0.0-beta.1", features = ["metric_chars", "metric_lines_lf", "metric_utf16"] }
+similar = { version = "2.7", features = ["unicode"] }
+smallvec = "1"
+unicode-bidi = "0.3.18"
+unicode-segmentation = "1"
+unicode-width = "0.2"

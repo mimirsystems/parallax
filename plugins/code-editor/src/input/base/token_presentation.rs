@@ -1,7 +1,8 @@
 // Ported from longbridge/gpui-kit crates/base/src/input/base/token_presentation.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
 // third_party/gpui-kit/LICENSE. Changed: names, theme and scrolling read through `kit_glue` (docs/code-editor.md); tests left out.
 //! Presentation callbacks and measured geometry. None of this enters document history.
-use super::{InlineToken, InlineTokenSpan, InputBaseState, InputModeKind, rope_ext::RopeExt as _};
+use super::{InlineToken, InlineTokenSpan, InputBaseState, InputModeKind};
+use crate::input::RopeExt as _;
 use parallax::gpui::{AnyElement, App, Bounds, ClickEvent, Font, IntoElement, Pixels, Window};
 use std::{collections::HashMap, ops::Range, rc::Rc};
 
