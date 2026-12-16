@@ -1,5 +1,5 @@
 //! Windows: the print dialog is `PrintDlgExW` (the common dialog), and the pages go to the printer's device context as the
-//! bitmaps `Windows.Data.Pdf` renders. Everything runs on its own thread, which the dialog's loop owns while it is open.
+//! bitmaps `Windows.Data.Pdf` renders. The dialog opens on the window's own thread; the pages print on a thread of their own.
 
 use std::mem::size_of;
 
@@ -17,8 +17,8 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::Storage::Xps::{DOCINFOW, EndDoc, EndPage, StartDocW, StartPage};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::UI::Controls::Dialogs::{
-    PD_NOPAGENUMS, PD_NOSELECTION, PD_RESULT_PRINT, PD_RETURNDC, PD_USEDEVMODECOPIESANDCOLLATE,
-    PRINTDLGEXW, PrintDlgExW, START_PAGE_GENERAL,
+    PD_NOCURRENTPAGE, PD_NOSELECTION, PD_PAGENUMS, PD_RESULT_PRINT, PD_RETURNDC,
+    PD_USEDEVMODECOPIESANDCOLLATE, PRINTDLGEXW, PRINTPAGERANGE, PrintDlgExW, START_PAGE_GENERAL,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -98,23 +98,72 @@ fn draw(printer: HDC, bmp: &[u8]) -> Result<(), Error> {
     }
 }
 
-/// Shows the dialog over `owner` and answers the printer's device context, or `None` when the person cancelled.
-fn choose(owner: HWND) -> Result<Option<HDC>, Error> {
+/// The most page ranges the dialog may hand back ("1-3, 5, 8-9" is three).
+const MAX_RANGES: usize = 16;
+/// The dialog's page box takes pages up to this one; the pages the PDF lacks are dropped after.
+const MAX_PAGE: u32 = 65535;
+
+/// What the person chose: the printer's device context, and the 1-based page ranges (empty means all pages).
+struct Choice {
+    printer: HDC,
+    ranges: Vec<(u32, u32)>,
+}
+
+/// Shows the dialog over `owner` and answers the choice, or `None` when the person cancelled. Runs on the thread that
+/// owns `owner`: a modal dialog's owner is disabled while it is open, and `PrintDlgEx`'s `hwndOwner` must be a live
+/// window (https://learn.microsoft.com/windows/win32/api/commdlg/ns-commdlg-printdlgexw), so the window's thread runs the
+/// dialog's loop. There is no selection or current page in a PDF, so those are not offered.
+fn choose(owner: HWND) -> Result<Option<Choice>, Error> {
+    let mut ranges = [PRINTPAGERANGE::default(); MAX_RANGES];
     let mut dialog = PRINTDLGEXW {
         lStructSize: size_of::<PRINTDLGEXW>() as u32,
         hwndOwner: owner,
-        Flags: PD_RETURNDC | PD_NOPAGENUMS | PD_NOSELECTION | PD_USEDEVMODECOPIESANDCOLLATE,
+        Flags: PD_RETURNDC | PD_NOSELECTION | PD_NOCURRENTPAGE | PD_USEDEVMODECOPIESANDCOLLATE,
+        nPageRanges: 0,
+        nMaxPageRanges: MAX_RANGES as u32,
+        lpPageRanges: ranges.as_mut_ptr(),
+        nMinPage: 1,
+        nMaxPage: MAX_PAGE,
         nStartPage: START_PAGE_GENERAL,
         ..Default::default()
     };
-    // SAFETY: `dialog` is a whole PRINTDLGEXW that lives through the call, and the owner is the app's live window.
+    // SAFETY: `dialog` is a whole PRINTDLGEXW that lives through the call, `ranges` is the `nMaxPageRanges` entries
+    // `lpPageRanges` points at, and the owner is the app's live window on this thread.
     unsafe { PrintDlgExW(&mut dialog) }.map_err(failed)?;
     // Each dialog result but Print is the person's no (Apply is not offered).
-    Ok((dialog.dwResultAction == PD_RESULT_PRINT).then_some(dialog.hDC))
+    if dialog.dwResultAction != PD_RESULT_PRINT {
+        return Ok(None);
+    }
+    // "All" leaves PD_PAGENUMS off; "Pages" sets it, with `nPageRanges` ranges filled in.
+    let chosen = if dialog.Flags.0 & PD_PAGENUMS.0 != 0 {
+        &ranges[..(dialog.nPageRanges as usize).min(MAX_RANGES)]
+    } else {
+        &[]
+    };
+    Ok(Some(Choice {
+        printer: dialog.hDC,
+        ranges: chosen
+            .iter()
+            .map(|range| (range.nFromPage, range.nToPage))
+            .collect(),
+    }))
 }
 
-fn print(path: &str, job_name: &str, owner: HWND) -> Result<(), Error> {
-    // The dialog is a COM user that wants a single-threaded apartment.
+/// The 0-based indexes of the pages to print, in the order chosen, out of `count`.
+fn pages(ranges: &[(u32, u32)], count: u32) -> Vec<u32> {
+    if ranges.is_empty() {
+        return (0..count).collect();
+    }
+    ranges
+        .iter()
+        .flat_map(|&(from, to)| from.max(1)..=to.min(count))
+        .map(|page| page - 1)
+        .collect()
+}
+
+fn print(path: &str, job_name: &str, choice: Choice) -> Result<(), Error> {
+    let Choice { printer, ranges } = choice;
+    // The WinRT calls below want COM on this thread.
     // SAFETY: the thread is this call's own, initialised once and ended with it.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
         .ok()
@@ -125,9 +174,6 @@ fn print(path: &str, job_name: &str, owner: HWND) -> Result<(), Error> {
     let document = PdfDocument::LoadFromFileAsync(&file)
         .and_then(|operation| operation.join())
         .map_err(|error| Error::BadFile(error.message()))?;
-    let Some(printer) = choose(owner)? else {
-        return Err(Error::CancelledByPerson);
-    };
     // SAFETY: the context is the dialog's, which this call owns and deletes once; `name` outlives `StartDocW`.
     unsafe {
         let name = HSTRING::from(job_name);
@@ -144,7 +190,7 @@ fn print(path: &str, job_name: &str, owner: HWND) -> Result<(), Error> {
             if StartDocW(printer, &job) <= 0 {
                 return Err(Error::Failed("the printer would not start the job".into()));
             }
-            for index in 0..document.PageCount().map_err(failed)? {
+            for index in pages(&ranges, document.PageCount().map_err(failed)?) {
                 let bitmap = page_bitmap(&document, index, width, height).map_err(failed)?;
                 if StartPage(printer) <= 0 {
                     return Err(Error::Failed("the printer would not start a page".into()));
@@ -184,10 +230,18 @@ pub(crate) fn call(
         .split_once('\n')
         .unwrap_or_default();
     let (path, job_name) = (path.to_owned(), job_name.to_owned());
-    // A raw handle is a number: the thread gets it as one.
-    let owner = handle.hwnd.get();
+    // The dialog opens here, on the window's thread; only the printing leaves it.
+    let Some(choice) = choose(HWND(handle.hwnd.get() as *mut _))? else {
+        return Err(Error::CancelledByPerson);
+    };
+    // A device context is a number the worker thread owns from here, and deletes.
+    let (printer, ranges) = (choice.printer.0 as usize, choice.ranges);
     std::thread::spawn(move || {
-        send.send(print(&path, &job_name, HWND(owner as *mut _)).map(|()| "done".to_owned()))
+        let choice = Choice {
+            printer: HDC(printer as *mut _),
+            ranges,
+        };
+        send.send(print(&path, &job_name, choice).map(|()| "done".to_owned()))
             .ok();
     });
     Ok(Open)

@@ -1,5 +1,5 @@
 // Ported from 0xtlt/prismsdk crates/prism-cli/src/msix.rs @ d8dad48. Copyright (c) 2026 Prism contributors. MIT OR
-// Apache-2.0, see third_party/prism/LICENSE-MIT. Ledger: third_party/prism/PORTED.md. Parallax changes: the manifest has no toast, push or Windows App SDK parts; no locale catalogs, publisher defaults or class ids; deflate returns its error.
+// Apache-2.0, see third_party/prism/LICENSE-MIT. Ledger: third_party/prism/PORTED.md. Parallax changes: the manifest has no toast part, and the push part (the COM server, the Windows App Runtime dependency) is written only when `push_app_id` is set; no locale catalogs, publisher defaults or class ids; deflate returns its error.
 //! MSIX packages in plain Rust, for `cargo parallax package windows --format msix`: the
 //! package's `AppxManifest.xml`, and the package itself, laid out as
 //! `makeappx pack` lays it out, so it is made the same on Windows, macOS
@@ -486,7 +486,18 @@ pub struct Manifest {
     pub languages: Vec<String>,
     /// `DeviceCapability` names (`location`, `webcam`, `microphone`).
     pub device_capabilities: Vec<String>,
+    /// WNS: the app's Microsoft Entra application (client) id, the COM class a push starts the closed app with. Also adds
+    /// the Windows App Runtime as a package dependency, which `PushNotificationManager` lives in.
+    pub push_app_id: Option<String>,
 }
+
+/// The Windows App Runtime framework package of the Windows App SDK 2.7.0 the push projection is made from, what an MSIX
+/// depends on instead of carrying the runtime (`PackageDependency`), its oldest accepted version and its publisher.
+const FRAMEWORK: (&str, &str, &str) = (
+    "Microsoft.WindowsAppRuntime.2",
+    "2.7.0.0",
+    "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+);
 
 /// The logos the manifest names: (package path, size in pixels).
 pub const LOGOS: [(&str, u32); 3] = [
@@ -514,6 +525,31 @@ impl Manifest {
         }
         let exe = e(&self.executable);
         let display = e(&self.display_name);
+        let (dependency, applications) = match &self.push_app_id {
+            None => (String::new(), String::new()),
+            Some(id) => {
+                let (name, version, publisher) = FRAMEWORK;
+                (
+                    format!(
+                        "\n    <PackageDependency Name=\"{name}\" MinVersion=\"{version}\" Publisher=\"{}\" />",
+                        e(publisher)
+                    ),
+                    format!(
+                        r#"
+      <Extensions>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="{exe}" DisplayName="{display}" Arguments="----WindowsAppRuntimePushServer:">
+              <com:Class Id="{}" DisplayName="Windows App SDK Push" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>"#,
+                        e(id)
+                    ),
+                )
+            }
+        };
         let mut capabilities = String::from(r#"    <rescap:Capability Name="runFullTrust" />"#);
         for c in &self.device_capabilities {
             let _ = write!(capabilities, "\n    <DeviceCapability Name=\"{}\" />", e(c));
@@ -524,8 +560,9 @@ impl Manifest {
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap rescap">
+  IgnorableNamespaces="uap com rescap">
   <Identity Name="{name}" Publisher="{publisher}" Version="{version}" ProcessorArchitecture="{arch}" />
   <Properties>
     <DisplayName>{display}</DisplayName>
@@ -533,13 +570,13 @@ impl Manifest {
     <Logo>{store}</Logo>
   </Properties>
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="{MIN_WINDOWS}" MaxVersionTested="{MAX_TESTED}" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="{MIN_WINDOWS}" MaxVersionTested="{MAX_TESTED}" />{dependency}
   </Dependencies>
   <Resources>
 {resources}  </Resources>
   <Applications>
     <Application Id="App" Executable="{exe}" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="{display}" Description="{description}" BackgroundColor="transparent" Square150x150Logo="{square}" Square44x44Logo="{small}" />
+      <uap:VisualElements DisplayName="{display}" Description="{description}" BackgroundColor="transparent" Square150x150Logo="{square}" Square44x44Logo="{small}" />{applications}
     </Application>
   </Applications>
   <Capabilities>

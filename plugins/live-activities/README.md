@@ -29,7 +29,7 @@ let id = live::start("delivery", &content, false)?;
   and from iOS 17.2 a push-to-start token too, so the app's server can start, update and end activities.
 - `running()` lists the live activities with their ids and kinds, so an app that was killed and relaunched can update or
   end the ones it started (and the ones a push started): iOS reads `Activity<…>.activities` and adopts each one the
-  app does not hold. Call it after `init`, on the main thread. Android and the rest answer `Error::NotAvailable`.
+  app does not hold. Android reads `NotificationManager.getActiveNotifications()` for the plugin's ongoing notifications, whose id and kind are kept in their extras, and `init` starts new ids past the highest found. Call it after `init`, on the main thread. The rest answer `Error::NotAvailable`.
 - The crate declares `NSSupportsLiveActivities`; the renderer, an iPhone extension (`ParallaxSurfaces`,
   [ios-extensions.md](../../docs/ios-extensions.md)), comes with parallax-os-surfaces.
 - Android: an activity is an ongoing notification drawing `lock_screen` (parallax-os-surfaces' RemoteViews renderer;

@@ -212,8 +212,8 @@ pub struct RunningActivity {
 }
 
 /// The live activities, with the ids to update and end them: the ones this run started, and the ones an earlier run
-/// or a push started, which a relaunch would otherwise lose the handle of. iOS only (`Error::NotAvailable` elsewhere);
-/// needs [`init`] first, and the main thread.
+/// or a push started, which a relaunch would otherwise lose the handle of. iOS and Android (`Error::NotAvailable` elsewhere); needs
+/// [`init`] first, and the main thread. On Android [`init`] also starts new ids past the highest one found.
 pub fn running() -> Result<Vec<RunningActivity>, Error> {
     platform::running()
 }

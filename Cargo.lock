@@ -6810,6 +6810,9 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "windows",
+ "windows-collections",
+ "windows-core",
+ "windows-future",
 ]
 
 [[package]]

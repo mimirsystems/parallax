@@ -18,7 +18,7 @@ icon.
 - The Mac is its own row because cargo-packager would make a second `.app` and drop the plugins' Info.plist and the
   signature `build macos` already writes.
 - `[windows]` in parallax.toml: `identity_name` (default: the app id), `publisher`, `publisher_display_name` (default: the
-  app name) and `store_product_id`. None is secret.
+  app name) `store_product_id`, and for WNS push `wns_app_id` and `wns_remote_id` (both or neither: the Entra app registration's application id, the COM class that starts a closed app, and its object id, which goes into the package as `parallax-wns-remote-id.txt`; the manifest then also depends on the Windows App Runtime). None is secret.
 - `msix` needs `[windows] publisher` (and `store_product_id` to publish) from Partner Center › Product identity, and
   `app.icon` for the logos. It is unsigned, as the Store signs what it publishes; signing Windows packages from any OS
   (Prism's `winsign.rs`, 1,000 lines and a PowerShell script) is not ported: use `signtool` or `osslsigncode`.

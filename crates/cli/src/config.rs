@@ -245,6 +245,8 @@ struct WindowsToml {
     publisher: Option<String>,
     publisher_display_name: Option<String>,
     store_product_id: Option<String>,
+    wns_app_id: Option<String>,
+    wns_remote_id: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -398,6 +400,11 @@ pub struct Windows {
     pub publisher_display_name: Option<String>,
     /// The app's Store ID (`9NBLGGH4R315`).
     pub store_product_id: Option<String>,
+    /// The Microsoft Entra app registration's application (client) id: the COM class WNS starts the closed app with
+    /// (`parallax-push-notifications`). Set with `wns_remote_id`, or neither.
+    pub wns_app_id: Option<String>,
+    /// The same registration's object id, which the app asks the channel for; written into the package.
+    pub wns_remote_id: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -710,6 +717,8 @@ impl Config {
                 publisher: raw.windows.publisher,
                 publisher_display_name: raw.windows.publisher_display_name,
                 store_product_id: raw.windows.store_product_id,
+                wns_app_id: raw.windows.wns_app_id,
+                wns_remote_id: raw.windows.wns_remote_id,
             },
             privacy,
             shot,

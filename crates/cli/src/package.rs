@@ -211,6 +211,9 @@ fn msix_package(
         .clone()
         .ok_or_else(|| msix("[windows] publisher: the Store's Package/Identity/Publisher (Partner Center › Product identity)".into()))?;
     publish::msix::check_publisher(&publisher).map_err(msix)?;
+    if windows.wns_app_id.is_some() != windows.wns_remote_id.is_some() {
+        return Err(msix("[windows] wns_app_id and wns_remote_id go together (the Entra app registration's application id and object id), or a push could not start the closed app".into()));
+    }
     let icon = config
         .icon
         .as_ref()
@@ -236,6 +239,7 @@ fn msix_package(
             .clone()
             .unwrap_or_else(|| config.name.clone()),
         executable: format!("{bin}.exe"),
+        push_app_id: windows.wns_app_id.clone(),
         ..Default::default()
     };
     let mut files = vec![(format!("{bin}.exe"), release.join(format!("{bin}.exe")))];
@@ -246,6 +250,8 @@ fn msix_package(
         .iter()
         .map(|(path, px)| (path.to_string(), *px))
         .collect();
+    // The app reads this at run time to ask WNS for its channel (`parallax-push-notifications`).
+    let remote_id = windows.wns_remote_id.clone().map(String::into_bytes);
     let logos = icon::AppIcon::read(app_dir, icon)?.app_icon_set(&sizes)?;
     let out = release
         .join("packages")
@@ -269,6 +275,9 @@ fn msix_package(
     }
     for (path, png) in logos {
         pack.add(&path, &png).map_err(io)?;
+    }
+    if let Some(id) = remote_id {
+        pack.add("parallax-wns-remote-id.txt", &id).map_err(io)?;
     }
     pack.finish(&manifest.xml())
         .and_then(|mut file| std::io::Write::flush(&mut file))

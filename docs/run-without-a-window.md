@@ -33,6 +33,12 @@ holds as a global ref for the process's life: never an Activity, which would lea
 `parallax::android::with_application` uses it, so a plugin's calls (a Live Activity, a widget's button) work in an app
 started without a window.
 
+## Windows
+
+A WNS push for a closed MSIX app starts it with the manifest's push COM server. `parallax_push_notifications::started_by_push()`
+is true then: skip `open_window`. `listen` hands the app the push that started it and completes Windows' deferral once the
+handler returned, and the process quits if no window is open. Not run on a PC yet.
+
 ## iOS
 
 GPUI ran its launch only when a scene connected, and iOS connects none in a background start. Patch
