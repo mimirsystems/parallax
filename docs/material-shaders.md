@@ -40,7 +40,7 @@ so part × state styling carries it and its params animate like any style value.
 ## Registration
 
 `App::register_material_shader(wgsl) -> Result<ShaderId, ShaderError>` checks everything once, never per frame. The
-source (first, so error lines are its own), the prelude and the stage are parsed and validated by naga 30 (wgpu 30's),
+source (first, so error lines are its own), the prelude and the stage are parsed and validated by naga 31 (wgpu 31's),
 then translated for the platform's renderer. The id hashes the source; registering it again returns the same id.
 
 | `ShaderError` | When | Rows (`material_shader::tests::registration_checks_the_shader`) |

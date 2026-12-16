@@ -1095,7 +1095,7 @@ impl Renderer for Mark3d {
             multiview_mask: None,
             cache: None,
         });
-        self.srgb = format.is_srgb();
+        self.srgb = format.has_srgb_suffix();
         self.gpu = Some(MarkGpu {
             queue: queue.clone(),
             device: device.clone(),

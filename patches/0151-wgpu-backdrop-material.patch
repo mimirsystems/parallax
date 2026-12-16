@@ -1331,7 +1331,7 @@ new file mode 100644
 index 0000000..c66c2d9
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
-@@ -0,0 +1,1199 @@
+@@ -0,0 +1,1201 @@
 +//! Backdrop materials on wgpu: the capture, the blur pyramid and the material pass.
 +//!
 +//! Ported from the owner's glass shader (private) @ 8bba8d9 (`engine.ts`: `pyramid` and `pass`; the shader is
@@ -2273,6 +2273,7 @@ index 0000000..c66c2d9
 +                | wgpu::TextureUsages::COPY_DST
 +                | wgpu::TextureUsages::TEXTURE_BINDING,
 +            view_formats: &[],
++            texture_binding_view_dimension: None,
 +        });
 +        let pyramid = self.pyramid(device, texture, None);
 +        match self.pyramids.get_mut(index) {
@@ -2357,6 +2358,7 @@ index 0000000..c66c2d9
 +                | wgpu::TextureUsages::COPY_SRC
 +                | wgpu::TextureUsages::TEXTURE_BINDING,
 +            view_formats: &[],
++            texture_binding_view_dimension: None,
 +        });
 +        self.indirect = Some(self.indirect_frame(device, texture));
 +    }

@@ -10,7 +10,8 @@ This page is the how-to.
   `a/gpui_platform_ios/src/ios.rs`. That is what [`apply-patches.sh`](../scripts/apply-patches.sh) feeds to
   `git apply --directory=build/gpui-patched`.
 - **Name:** `NNNN-short-concern.patch`, four digits from `0001`, applied in sorted order. Never renumber a filed patch.
-  `0000-*` patches hold a dependency on the line Parallax ships (`0000-wgpu-30`), so they apply first.
+  `0000-*` patches hold a dependency on the line Parallax ships, so they apply first (none now: 0.10.0 dropped
+  `0000-wgpu-30` and is on GPUI's wgpu 31).
 - **Header:** the free text above the first `diff --git` line (`git apply` ignores it). Contents per AGENTS.md patch rule 5.
 
 ## Making one from a change in `build/gpui-patched/`

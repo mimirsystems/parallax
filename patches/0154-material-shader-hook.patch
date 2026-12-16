@@ -3,7 +3,7 @@ Material shaders: an app's own WGSL drawn as an element's backdrop (`Backdrop::C
 What: `App::register_material_shader(wgsl) -> Result<ShaderId, ShaderError>` joins the app's source with a
 versioned WGSL prelude (`material_prelude.wgsl`, version 1: `MaterialInput`, `backdrop(pos, blur)`,
 `sd_rounded_rect`) and a stage (`material_stage.wgsl`: one rounded rectangle per draw, clipped, anti-aliased, at its
-opacity), parses and validates the module with naga 30 (the version wgpu 30 uses), and translates it for the
+opacity), parses and validates the module with naga 31 (the version wgpu 31 uses), and translates it for the
 platform's renderer: MSL 2.0 on Apple targets, HLSL shader model 5.0 on Windows. Errors are typed: a prelude version
 mismatch, a parse error (with the line in the app's own source), a missing `fn material`, a module that doesn't
 validate or binds its own resources, a failed translation. `CustomMaterial` (shader, eight vec4 parameters, reach,
@@ -40,7 +40,7 @@ index 58f4af0..9df82af 100644
  version = "1.0.19"
  
 +[dependencies.naga]
-+version = "30.0.1"
++version = "31.0.1"
 +features = ["wgsl-in"]
 +
  [dependencies.num_cpus]
@@ -51,7 +51,7 @@ index 58f4af0..9df82af 100644
  version = "0.39"
  
 +[dev-dependencies.naga]
-+version = "30.0.1"
++version = "31.0.1"
 +features = [
 +    "wgsl-in",
 +    "msl-out",
@@ -66,11 +66,11 @@ index 58f4af0..9df82af 100644
  version = "1.0.3"
  
 +[target.'cfg(target_os = "windows")'.dependencies.naga]
-+version = "30.0.1"
++version = "31.0.1"
 +features = ["hlsl-out"]
 +
 +[target.'cfg(target_vendor = "apple")'.dependencies.naga]
-+version = "30.0.1"
++version = "31.0.1"
 +features = ["msl-out"]
 +
  [target.'cfg(target_family = "wasm")'.dependencies.getrandom]

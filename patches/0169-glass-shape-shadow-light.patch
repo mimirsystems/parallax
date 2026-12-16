@@ -673,7 +673,7 @@ index 3688df5..0de8672 100644
      fn uniform_buffer(device: &wgpu::Device, stride: u64, slots: u32) -> wgpu::Buffer {
          device.create_buffer(&wgpu::BufferDescriptor {
              label: Some("backdrop_uniforms"),
-@@ -795,3 +844,49 @@ mod tests {
+@@ -795,3 +844,50 @@ mod tests {
          assert_eq!(std::mem::size_of::<CaptureParams>(), 32);
      }
  }
@@ -700,6 +700,7 @@ index 3688df5..0de8672 100644
 +        format: wgpu::TextureFormat::Rgba32Float,
 +        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
 +        view_formats: &[],
++        texture_binding_view_dimension: None,
 +    });
 +    if texels.len() as u64 == u64::from(size.width) * u64::from(size.height) {
 +        shared.queue.write_texture(

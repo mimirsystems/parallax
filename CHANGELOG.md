@@ -30,6 +30,10 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `list` and `uniform_list` overscroll as `div` scroll containers do (a bounce on iOS and macOS, a stretch on Android),
   and only one of several nested scroll views moves with a pan ([overscroll-lists.md](docs/overscroll-lists.md)).
 
+- wgpu is 31 (was 30; patch `0000-wgpu-30` is gone). `parallax::android::gpu_backends()`'s `wgpu::Backends` and
+  `parallax_3d::wgpu` are wgpu 31's: an app that names wgpu types adds `texture_binding_view_dimension: None` to its
+  `TextureDescriptor`s, and `Queue::submit` and `TextureFormat::is_srgb` (now `has_srgb_suffix`) follow wgpu 31.
+
 ### Deprecated
 
 - `ScrollPhysics::carried_momentum`: nothing reads it since flings in a row speed up on their own. It goes no earlier

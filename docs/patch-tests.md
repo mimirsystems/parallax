@@ -27,7 +27,7 @@ plus the test-only changes the crates need because they can't run their own test
 | Shipped crate lacks | The scratch copy gets |
 |---|---|
 | `assets/fonts/…` that `svg_renderer.rs` and gpui_renderer_wgpu's `cosmic_text_system.rs` tests `include_bytes!` from GPUI's repo | the first three `.ttf` files under `/usr/share/fonts`, as stand-ins (Ubuntu: `fonts-dejavu-core`) |
-| the dev-dependencies the backends' tests use (the sync drops them) | the `dev_deps` table's rows: `naga` 30 with `wgsl-in` for parallax-gpui-wgpu's shader tests (wgpu 30's, [patch 0000-wgpu-30](../patches/0000-wgpu-30.patch)), `async-io` for parallax-gpui-linux's logind test; the script fails if a crate ships dev-dependencies of its own |
+| the dev-dependencies the backends' tests use (the sync drops them) | the `dev_deps` table's rows: `naga` 31 with `wgsl-in` for parallax-gpui-wgpu's shader tests (wgpu 31's), `async-io` for parallax-gpui-linux's logind test; the script fails if a crate ships dev-dependencies of its own |
 | `gpui/test_fonts/` at the path gpui_renderer_wgpu's `cosmic_text_system.rs` tests include it from (`../../gpui/`) | a `crates/gpui` link to `parallax-gpui` |
 | the backdrop golden set gpui_renderer_wgpu's golden rows read from `../../goldens/` ([material-goldens.md](material-goldens.md)) | a `goldens` link to the repository's `goldens/`, so a new row's image lands there |
 

@@ -2464,7 +2464,7 @@ index f3dc861..608a5ad 100644
 +default-features = false
 +
  [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.wgpu]
- version = "30.0.1"
+ version = "31.0.1"
  features = [
 @@ -153,9 +161,22 @@ default-features = true
  [target.'cfg(target_family = "wasm")'.dependencies.js-sys]
@@ -2489,7 +2489,7 @@ index f3dc861..608a5ad 100644
 +]
  
  [target.'cfg(target_family = "wasm")'.dependencies.wgpu]
- version = "30.0.1"
+ version = "31.0.1"
 diff --git a/gpui_renderer_wgpu/src/shaders_live_image.wgsl b/gpui_renderer_wgpu/src/shaders_live_image.wgsl
 new file mode 100644
 index 0000000..d557c63
@@ -2637,16 +2637,14 @@ diff --git a/gpui_renderer_wgpu/src/wgpu_context.rs b/gpui_renderer_wgpu/src/wgp
 index 3dfae8d..a2075a6 100644
 --- a/gpui_renderer_wgpu/src/wgpu_context.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_context.rs
-@@ -435,6 +435,13 @@ impl WgpuContext {
+@@ -435,6 +435,11 @@ impl WgpuContext {
          let mut required_features = wgpu::Features::empty();
          // Frames are timed on the GPU for the frame-time governor where the adapter can (patch 0156).
          required_features |= adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
-+        // Dmabufs as live images, and the planes of a P010 one (patch 0214).
++        // The planes of a P010 dmabuf live image (patch 0214). wgpu turns the dmabuf extensions on itself.
 +        #[cfg(target_os = "linux")]
 +        {
-+            required_features |= adapter.features()
-+                & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF
-+                    | wgpu::Features::TEXTURE_FORMAT_16BIT_NORM);
++            required_features |= adapter.features() & wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
 +        }
          // Lets benchmarks measure frames on the GPU when the adapter supports it.
          #[cfg(feature = "bench-support")]
@@ -2818,7 +2816,7 @@ new file mode 100644
 index 0000000..b353df2
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image.rs
-@@ -0,0 +1,673 @@
+@@ -0,0 +1,674 @@
 +//! Live images on wgpu (patch 0214): one texture per picture, written when the picture has a new frame, drawn among the
 +//! frame's batches and into the captures of glass over native views. See Parallax's docs/live-images.md.
 +//!
@@ -3490,6 +3488,7 @@ index 0000000..b353df2
 +        format,
 +        usage,
 +        view_formats: &[],
++        texture_binding_view_dimension: None,
 +    }
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs
@@ -3497,13 +3496,13 @@ new file mode 100644
 index 0000000..74e1b24
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs
-@@ -0,0 +1,393 @@
+@@ -0,0 +1,403 @@
 +//! Dmabufs as live image textures (patch 0214): each plane is a texture of its own, as Chromium and GStreamer import
 +//! NV12 (an R8 and a GR88 image). `import_plane` is adapted from wgpu-hal 30.0.2, `src/vulkan/device.rs` (Copyright (c)
 +//! The gfx-rs developers, MIT OR Apache-2.0, used under Apache-2.0; third_party/wgpu/PORTED.md).
 +
 +use super::{Colors, Resources, Shared, Taken};
-+use ash::{khr::external_memory_fd, vk};
++use ash::{ext, khr::external_memory_fd, vk};
 +use gpui::{LiveImageDmabuf, LiveImageDmabufPlane, LiveImageFrame, LiveImageYuvColors};
 +use std::{
 +    fs::File,
@@ -3632,8 +3631,7 @@ index 0000000..74e1b24
 +    name: &dyn Fn() -> String,
 +) -> Result<wgpu::Texture, Refused> {
 +    let device = shared.device;
-+    let needed = wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | format.0.required_features();
-+    if !device.features().contains(needed) {
++    if !device.features().contains(format.0.required_features()) {
 +        return Err(Refused::NoImport);
 +    }
 +    let (width, height) = (dmabuf.size.width.0 as u32, dmabuf.size.height.0 as u32);
@@ -3643,6 +3641,15 @@ index 0000000..74e1b24
 +    };
 +    // SAFETY: the device is not destroyed through the guard.
 +    let hal = unsafe { device.as_hal::<wgpu::hal::api::Vulkan>() }.ok_or(Refused::NoImport)?;
++    let extensions = hal.enabled_device_extensions();
++    let wanted = [
++        external_memory_fd::NAME,
++        ext::external_memory_dma_buf::NAME,
++        ext::image_drm_format_modifier::NAME,
++    ];
++    if !wanted.iter().all(|name| extensions.contains(name)) {
++        return Err(Refused::NoImport);
++    }
 +    let failed = |error: String| Refused::Import {
 +        format: name(),
 +        modifier: dmabuf.modifier,
@@ -3670,6 +3677,7 @@ index 0000000..74e1b24
 +                format: descriptor.format,
 +                usage: wgpu::wgt::TextureUses::RESOURCE,
 +                memory_flags: wgpu::hal::MemoryFlags::empty(),
++                texture_binding_view_dimension: None,
 +                view_formats: Vec::new(),
 +            },
 +            None,
@@ -3684,6 +3692,7 @@ index 0000000..74e1b24
 +            texture,
 +            &descriptor,
 +            wgpu::wgt::TextureUses::RESOURCE,
++            true,
 +        )
 +    })
 +}
@@ -3740,7 +3749,7 @@ index 0000000..74e1b24
 +///
 +/// # Safety
 +///
-+/// The device has `VULKAN_EXTERNAL_MEMORY_DMA_BUF`, and `file` is a dmabuf with a plane of this size, format, modifier
++/// The device has the dmabuf extensions, and `file` is a dmabuf with a plane of this size, format, modifier
 +/// and layout. The caller owns the image and its memory.
 +unsafe fn import_plane(
 +    hal: &wgpu::hal::vulkan::Device,

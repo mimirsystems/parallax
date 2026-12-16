@@ -21,7 +21,7 @@ parallax = { path = "../../crates/parallax", version = "0.9.0" }
 thiserror.workspace = true
 log = "0.4"
 # The wgpu GPUI's own renderer builds (gpui_wgpu), so an app has one wgpu; re-exported as `parallax_3d::wgpu`.
-wgpu = "30.0.1"
+wgpu = "31.0.1"
 # The built-in cube's maths and vertex bytes, as wgpu's examples use them.
 glam = "0.33"
 bytemuck = { version = "1.16", features = ["derive"] }
@@ -47,7 +47,7 @@ ndk-sys = "0.6"
 
 # The web (src/host/web.rs): a <canvas> in the view's slot. WebGL2 where the browser has no WebGPU.
 [target.'cfg(target_family = "wasm")'.dependencies]
-wgpu = { version = "30.0.1", features = ["webgl"] }
+wgpu = { version = "31.0.1", features = ["webgl"] }
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = ["CssStyleDeclaration", "Document", "Element", "HtmlCanvasElement", "HtmlElement", "Window"] }
 

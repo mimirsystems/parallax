@@ -6,7 +6,6 @@ accessibility (0047–0095): [patch-list-native-a11y.md](patch-list-native-a11y.
 
 | Patch | Concern |
 |---|---|
-| [0000-wgpu-30](../patches/0000-wgpu-30.patch) | keep wgpu 30 (Parallax 0.7's; official GPUI is on 31): wgpu reaches apps, so 31 waits for the next breaking line |
 | [0002](../patches/0002-cosmic-text-system-with-font-system.patch) | `CosmicTextSystem::new_with_font_system` |
 | [0003](../patches/0003-pointer-source.patch) | `TouchEvent::device`, `Window::pointer_source()` ([core-patches.md](core-patches.md)) |
 | [0004](../patches/0004-touch-opt-out.patch) | `on_touch` opts an element out of touch → mouse, `Window::leave_touch_to_gestures`; taps click as `ClickEvent::Touch` ([core-patches.md](core-patches.md)) |

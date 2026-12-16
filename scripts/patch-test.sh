@@ -52,7 +52,7 @@ ln -s ../../goldens "$out/goldens"
 # needs another.
 dev_deps=(
     'parallax-gpui|static_assertions = "1.1"'                                # executor.rs's Send and Sync checks
-    'parallax-gpui-wgpu|naga = { version = "30", features = ["wgsl-in"] }'   # shader tests (wgpu 30's Naga, 0000-wgpu-30)
+    'parallax-gpui-wgpu|naga = { version = "31", features = ["wgsl-in"] }'   # shader tests (wgpu 31's Naga)
     'parallax-gpui-linux|async-io = "2.6"'                                   # power.rs's logind test
 )
 for row in "${dev_deps[@]}"; do

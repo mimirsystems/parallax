@@ -171,20 +171,6 @@ index 2be7a32..dc325cd 100644
      max_texture_size: u32,
      is_bgr: bool,
      failed_frame_count: u32,
-@@ -290,12 +312,7 @@ impl SurfaceFormats {
-         let non_srgb = preferred
-             .into_iter()
-             .find(|format| available.contains(format))
--            .or_else(|| {
--                available
--                    .iter()
--                    .copied()
--                    .find(|format| !format.is_srgb())
--            });
-+            .or_else(|| available.iter().copied().find(|format| !format.is_srgb()));
-         if let Some(format) = non_srgb {
-             return Some(Self {
-                 texture: format,
 @@ -566,6 +583,8 @@ impl WgpuRenderer {
              atlas,
              transparent_alpha_mode,

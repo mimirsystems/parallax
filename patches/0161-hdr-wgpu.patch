@@ -726,7 +726,7 @@ new file mode 100644
 index 0000000..a19e40d
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/hdr_output.rs
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,378 @@
 +//! High dynamic range output (patch 0161): the surface a window with [`gpui::DynamicRange::High`] gets, the headroom
 +//! it reports, and the final pass that decodes a frame for a linear surface. See Parallax's docs/hdr.md.
 +//!
@@ -873,6 +873,7 @@ index 0000000..a19e40d
 +                        | wgpu::TextureUsages::TEXTURE_BINDING
 +                        | wgpu::TextureUsages::COPY_SRC,
 +                    view_formats: &[],
++                    texture_binding_view_dimension: None,
 +                });
 +                let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
 +                let group = device.create_bind_group(&wgpu::BindGroupDescriptor {

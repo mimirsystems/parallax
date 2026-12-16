@@ -5910,9 +5910,10 @@ index 44e1407..3688df5 100644
          let texture = device.create_texture(&wgpu::TextureDescriptor {
              label: Some("backdrop_pyramid"),
              size: wgpu::Extent3d {
-@@ -1024,64 +681,15 @@ impl Resources {
+@@ -1024,65 +681,16 @@ impl Resources {
                  | wgpu::TextureUsages::TEXTURE_BINDING,
              view_formats: &[],
+             texture_binding_view_dimension: None,
          });
 -        let pyramid = self.pyramid(device, texture, None);
 -        match self.pyramids.get_mut(index) {
