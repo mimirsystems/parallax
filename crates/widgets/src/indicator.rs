@@ -49,8 +49,12 @@ impl Indicator {
         let Some(target) = target else {
             return match self {
                 Indicator::Unplaced => {
-                    // The row has no layout yet: draw again once it has one.
-                    window.on_next_frame(|window, _| window.refresh());
+                    // No layout yet (no child has bounds): draw again once it has one. A
+                    // laid-out row missing this child means a stale selection, not an
+                    // unlaid row: stay unplaced instead of refreshing forever.
+                    if row.bounds_for_item(0).is_none() {
+                        window.on_next_frame(|window, _| window.refresh());
+                    }
                     None
                 }
                 Indicator::Placed { motion, .. } => Some(stretched(motion, strength, window, cx)),

@@ -290,16 +290,18 @@ impl RenderOnce for Tabs {
                 revealed: None,
             },
         );
+        // A selection past the last item (the list shrank under it) selects nothing.
+        let selected = self.selected.filter(|ix| *ix < self.items.len());
         let (row, indicator) = state.update(cx, |state, cx| {
-            if state.revealed != self.selected {
-                state.revealed = self.selected;
-                if let Some(selected) = self.selected {
+            if state.revealed != selected {
+                state.revealed = selected;
+                if let Some(selected) = selected {
                     state.row.scroll_to_item(selected);
                 }
             }
             let indicator = state.indicator.follow(
                 &state.row,
-                self.selected,
+                selected,
                 motion.indicator,
                 reduce_motion,
                 glass_stretch,

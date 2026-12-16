@@ -380,9 +380,12 @@ impl RenderOnce for SegmentedControl {
                 Drag::Idle | Drag::TouchOffered => self.selected,
             };
             // The thumb is the track's first child, so segment `ix` is child `ix + 1`.
+            // A selection past the last segment (the list shrank under it) shows no thumb.
             let thumb = state.thumb.follow(
                 &state.track,
-                shown.map(|ix| ix + 1),
+                shown
+                    .filter(|ix| *ix < self.segments.len())
+                    .map(|ix| ix + 1),
                 motion.thumb,
                 reduce_motion,
                 glass.stretch,
