@@ -34,6 +34,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- `cargo parallax`: plugins' Info.plist arrays join instead of failing the build (`UIBackgroundModes` from several
+  crates), each item once; and a plugin can name keys the app must set (`requires_info_plist`, a reason text the OS
+  shows), so a missing one fails the build by name ([plugins.md](docs/plugins.md)).
 - `cargo parallax`: `android.target_sdk` defaults to 36 (was 35), the level Google Play asks of new apps and updates.
   An app that sets 35 keeps it.
 - GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its
