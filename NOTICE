@@ -597,3 +597,6 @@ robius-authentication authors (Klim Tsoutsman, Kevin Boos, Project Robius Mainta
 
 parallax-screen-control's Android and Apple code follows Expo's packages/expo-screen-capture, expo-keep-awake and expo-screen-orientation @ e9e324c, licensed under
 the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+
+parallax-print's native code ports Expo's packages/expo-print (ios/ExpoPrintWithPrinter.swift, android/.../PrintDocumentAdapter.kt, FileUtils.kt) @ e9e324c, licensed under
+the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).

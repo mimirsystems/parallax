@@ -27,6 +27,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-store-review`: the store's rating prompt on iPhone, Mac and Android ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-biometric-unlock`: face, finger or the device's code on iPhone, Mac, Android and Windows ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-screen-control`: lock rotation, hide from screenshots and keep the screen on ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-print`: the OS print dialog for a PDF on iPhone, Mac and Android ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; through souvlaki, which
   `parallax-inlay-video` uses on Windows ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and

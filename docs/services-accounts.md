@@ -60,6 +60,13 @@ answers `NotAvailable` where the OS has no such call (iPhone cannot lock or hide
 controller). Follows expo-screen-orientation, expo-screen-capture and expo-keep-awake
 ([ledger](../third_party/expo/PORTED.md)).
 
+## Print
+
+[parallax-print](../plugins/print/): `print_pdf(path, job_name)` shows the OS's print dialog for a PDF file: UIKit's on
+iPhone, PDFKit's on the Mac, Android's print service. Ported from expo-print ([ledger](../third_party/expo/PORTED.md)),
+without its HTML rendering: render to a PDF first. Windows and Linux answer `NotAvailable` (no PDF renderer to feed their
+print dialogs yet).
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
