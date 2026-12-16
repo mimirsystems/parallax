@@ -27,6 +27,16 @@ Mac, ported from expo-apple-authentication (needs the Sign in with Apple entitle
 Google ID option, ported from Flutter's google_sign_in (needs the server's web client id). Other targets answer
 `NotAvailable`: use web sign-in. Ledgers: [expo](../third_party/expo/PORTED.md), [flutter](../third_party/flutter/PORTED.md).
 
+## In-app purchases
+
+[parallax-in-app-purchases](../plugins/in-app-purchases/): `products`, `purchase` (ends in one of `Purchased`, `Pending`,
+`Cancelled`, on every store), `owned`, `restore` and `watch` (called now and on every change: another device, a refund, an
+approved Ask to Buy). StoreKit 2 on iPhone and Mac, ported from Prism's `PrismPurchases.swift`; Google Play Billing on
+Android, ported from tauri-plugin-iap's `IapPlugin.kt` (one client, purchases acknowledged as they arrive). Subscription
+offers, upgrades, consumables and Windows (tauri-plugin-iap's `windows.rs`, the Microsoft Store) are not here yet; those
+targets answer `NotAvailable`. Ledgers: [prism](../third_party/prism/PORTED.md),
+[tauri-plugin-iap](../third_party/tauri-plugin-iap/PORTED.md).
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -22,6 +22,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   browser with a one-shot loopback) and OAuth's code exchange with PKCE ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-device-account-sign-in`: Apple's sign-in sheet on iPhone and Mac and Google's on Android
   ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-in-app-purchases`: products, buy, what is owned and its changes, on StoreKit 2 and Google Play Billing
+  ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; through souvlaki, which
   `parallax-inlay-video` uses on Windows ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and
