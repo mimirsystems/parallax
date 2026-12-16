@@ -28,8 +28,8 @@ entitlements = { "com.apple.security.application-groups" = ["group.$(PRODUCT_BUN
   `SKIP_INSTALL`, the app's `min_ios`, and Debug.xcconfig or Release.xcconfig underneath, so the app's team signs it.
 - The extension is Swift only: it links no Rust. It reads what the app writes into a shared App Group.
 
-Parallax's own first extension is [parallax-live-activities](../plugins/live-activities/README.md)' renderer, which
-draws surfaces described in Rust.
+Parallax's own first extension is [parallax-os-surfaces](../plugins/os-surfaces/README.md)' renderer, which draws
+the surfaces of Live Activities and home-screen widgets, described in Rust.
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.10.x*

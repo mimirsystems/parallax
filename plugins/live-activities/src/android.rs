@@ -1,12 +1,10 @@
 //! Android: ongoing notifications drawn from the lock-screen surface, or Live Updates with a progress track
-//! (android/java/.../liveactivities/LiveUpdates.java). Buttons broadcast to SurfacePress.java, which starts the app
-//! without a window and hands the press here.
+//! (android/java/.../liveactivities/LiveUpdates.java), drawn by parallax-os-surfaces' renderer, which also hears the
+//! buttons.
 
-use std::ffi::c_void;
-
+use parallax::android::jni::JNIEnv;
 use parallax::android::jni::errors;
-use parallax::android::jni::objects::{JClass, JObject, JString, JValue};
-use parallax::android::jni::{JNIEnv, NativeMethod};
+use parallax::android::jni::objects::{JClass, JObject, JValue};
 use parallax::android::jni_helpers::framed;
 use parallax::gpui::App;
 
@@ -14,7 +12,6 @@ use crate::bridge::take_id;
 use crate::{ActivityContent, ActivityId, Error, PushToken};
 
 const LIVE_UPDATES: &str = "io.github.xuckless.parallax.liveactivities.LiveUpdates";
-const SURFACE_PRESS: &str = "io.github.xuckless.parallax.liveactivities.SurfacePress";
 
 /// `LiveUpdates.show`'s results, as LiveUpdates.java numbers them.
 const RESULTS: [Result<(), Error>; 3] = [Ok(()), Err(Error::TurnedOff), Err(Error::NotAvailable)];
@@ -44,26 +41,14 @@ fn class<'local>(
     Ok(JClass::from(class))
 }
 
-/// Runs `f` with the app's `Context` and LiveUpdates, SurfacePress's native bound first and the presses that waited
-/// for it heard (after `f`, so a press dispatched now finds the call done).
+/// Runs `f` with the app's `Context` and LiveUpdates.
 fn with_live_updates<T>(
     f: impl FnOnce(&mut JNIEnv, &JObject, &JClass) -> errors::Result<T>,
 ) -> Result<T, Error> {
     parallax::android::with_application(|env, context| {
         framed(env, |env| {
-            let press = class(env, context, SURFACE_PRESS)?;
-            env.register_native_methods(
-                &press,
-                &[NativeMethod {
-                    name: "nativePressed".into(),
-                    sig: "(Ljava/lang/String;Ljava/lang/String;)V".into(),
-                    fn_ptr: pressed as *mut c_void,
-                }],
-            )?;
             let live = class(env, context, LIVE_UPDATES)?;
-            let result = f(env, context, &live)?;
-            env.call_static_method(&press, "heard", "()V", &[])?;
-            Ok(result)
+            f(env, context, &live)
         })
     })
     .map_err(|error| Error::Os(error.to_string()))?
@@ -71,12 +56,7 @@ fn with_live_updates<T>(
 }
 
 pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static) {
-    if crate::bridge::start(cx, on_push_token) {
-        // Binds the press native and hears the presses that waited for it.
-        if let Err(error) = with_live_updates(|_, _, _| Ok(())) {
-            log::info!("Live Activities: buttons are heard from the first call ({error})");
-        }
-    }
+    crate::bridge::start(cx, on_push_token);
 }
 
 pub fn available() -> bool {
@@ -158,16 +138,4 @@ pub fn end(
         false => ENDED,
     };
     show(id, json, last, state)
-}
-
-/// SurfacePress's `nativePressed`: a button was pressed (`crate::bridge::press`).
-extern "system" fn pressed(mut env: JNIEnv, _class: JClass, action: JString, payload: JString) {
-    let mut text = |text: &JString| -> String {
-        match text.is_null() {
-            true => String::new(),
-            false => env.get_string(text).map(String::from).unwrap_or_default(),
-        }
-    };
-    let (action, payload) = (text(&action), text(&payload));
-    crate::bridge::press(action, payload);
 }

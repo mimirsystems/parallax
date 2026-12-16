@@ -10,8 +10,8 @@
 import AppIntents
 import Foundation
 
-/// Set by the app's side (ParallaxLiveActivities.swift): hands an action to Rust. Nil in the extension, and in the app
-/// until its Rust side calls `init`.
+/// Set by the app's side (ParallaxSurfaceButtons.swift): hands an action to Rust. Nil in the extension, and in the app
+/// until its Rust side listens for buttons.
 var parallaxSurfaceActionRunner: ((String, String, String) -> Void)?
 
 /// Presses that came before the runner was set (iOS may run the intent before the app's launch reaches `init`); the

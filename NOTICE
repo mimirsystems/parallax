@@ -592,10 +592,10 @@ settings of apple-targets (https://github.com/EvanBacon/expo-apple-targets @ 8aa
 target.ts, configuration-list.ts), licensed under the MIT License (third_party/apple-targets/), Copyright (c) 2025 Evan
 Bacon.
 
-parallax-live-activities includes code ported from Prism (https://github.com/0xtlt/prismsdk @ d8dad48: its Swift
-renderer, Live Activity widget, activity attributes, widget action intent and the Live Activities part of its bridge,
-and prism-core's surface JSON keys), licensed under the MIT License (LICENSE-PRISM, third_party/prism/), Copyright (c)
-2026 Prism contributors. cargo-parallax's Swift conditions follow Prism's prism-apple-build.
+parallax-os-surfaces and parallax-live-activities include code ported from Prism (https://github.com/0xtlt/prismsdk @
+d8dad48: its Swift and Android renderers, Live Activity widget, activity attributes, widget action intent and its
+receiver, the Live Activities part of its bridge, and prism-core's surface JSON keys), licensed under the MIT License
+(LICENSE-PRISM, third_party/prism/), Copyright (c) 2026 Prism contributors. cargo-parallax's Swift conditions follow Prism's prism-apple-build.
 
 parallax-web-sign-in's Apple session (apple/WebAuthSession.swift) ports Expo's packages/expo-web-browser/ios/WebAuthSession.swift
 and its Android Custom Tab follows CustomTabsActivitiesHelper.kt, both @ e9e324c, licensed under the MIT License

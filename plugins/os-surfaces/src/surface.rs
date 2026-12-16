@@ -1,6 +1,7 @@
 //! A surface: a small tree of our own parts (box, row, column, text, symbol, timer, progress, image, button) that the OS draws
-//! outside the app, on the lock screen and in the Dynamic Island. It is described here, in Rust, and serialised as
-//! compact JSON; the renderer extension (apple/extension/ParallaxRenderer.swift) draws it with SwiftUI.
+//! outside the app: on the lock screen, in the Dynamic Island, on the home screen. It is described here, in Rust, and
+//! serialised as compact JSON; the renderer extension (apple/extension/ParallaxRenderer.swift) draws it with SwiftUI,
+//! android/java/.../Surface.java with RemoteViews.
 //!
 //! The JSON keys are Prism's `SNode` ones (0xtlt/prismsdk crates/prism-core/src/surfaces.rs @ d8dad48,
 //! `SNode::write_json`; Copyright (c) 2026 Prism contributors, MIT OR Apache-2.0, third_party/prism/), so the ported
@@ -86,13 +87,14 @@ fn hex(c: Rgba) -> String {
 
 impl SurfaceColour {
     /// The light one, `#RRGGBBAA` (a Live Update's track has one colour).
-    pub(crate) fn light_hex(self) -> String {
+    pub fn light_hex(self) -> String {
         match self {
             SurfaceColour::Same(c) | SurfaceColour::LightDark(c, _) => hex(c),
         }
     }
 
-    pub(crate) fn to_json(self) -> Value {
+    /// Its JSON: `#RRGGBBAA`, or `[light, dark]`.
+    pub fn to_json(self) -> Value {
         match self {
             SurfaceColour::Same(c) => json!(hex(c)),
             SurfaceColour::LightDark(light, dark) => json!([hex(light), hex(dark)]),
@@ -265,8 +267,8 @@ impl Surface {
         self
     }
 
-    /// Its JSON, with `kind` (the activity's) in its buttons.
-    pub(crate) fn to_json(&self, kind: &str) -> Value {
+    /// Its JSON, with `kind` (the activity's or the widget's) in its buttons.
+    pub fn to_json(&self, kind: &str) -> Value {
         let mut node = Map::new();
         let (k, content) = match &self.part {
             Part::Column => ("v", None),

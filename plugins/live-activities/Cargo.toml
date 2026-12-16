@@ -19,30 +19,21 @@ workspace = true
 [dependencies]
 # The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
 parallax = { path = "../../crates/parallax", version = "0.9.0" }
+# The surfaces, their renderers and their buttons, shared with parallax-home-screen-widgets.
+parallax-os-surfaces = { path = "../os-surfaces", version = "0.9.0" }
 thiserror.workspace = true
 log = "0.4"
 # The surfaces' compact JSON (src/surface.rs).
 serde_json = "1"
 
-# Android: ongoing notifications and Live Updates (android/java), the surface layouts (android/res), the buttons'
-# receiver (android/application.xml).
+# Android: ongoing notifications and Live Updates (android/java), drawn by parallax-os-surfaces' renderer.
 [package.metadata.parallax.android]
 java = "android/java"
-resources = "android/res"
-application = "android/application.xml"
 proguard = "android/proguard-rules.pro"
 permissions = ["android.permission.POST_NOTIFICATIONS", "android.permission.POST_PROMOTED_NOTIFICATIONS"]
 
 [package.metadata.parallax.ios]
-# The app's side: ActivityKit calls and push tokens; shared/ (the attributes, the buttons' App Intent) is the
-# extension's too.
+# The app's side: ActivityKit calls and push tokens. The attributes, the renderer extension and the buttons' App
+# Intent are parallax-os-surfaces'.
 sources = "apple/app"
 info_plist = { NSSupportsLiveActivities = true }
-# The buttons' App Intent (shared/ParallaxSurfaceAction.swift): its metadata in the app's bundle lets iOS run it in the
-# app with the app closed.
-app_intents = true
-
-# The renderer extension: draws every surface the app describes (docs/ios-extensions.md).
-[package.metadata.parallax.ios.extensions.ParallaxSurfaces]
-kind = "widget"
-sources = ["apple/extension", "apple/app/shared"]

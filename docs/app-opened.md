@@ -26,7 +26,7 @@ let new_note = AppAction::new(NewNote).title("New note").icon("plus");
 
 The handler and the held events are an app-scoped GPUI `Global`, made by the first event or handler.
 
-A Live Activity's or widget's button ([parallax-live-activities](../plugins/live-activities/README.md)) arrives as
+A Live Activity's or widget's button ([parallax-os-surfaces](../plugins/os-surfaces/README.md)) arrives as
 `by: Widget` with `page` its action's name, and the action is then dispatched, with or without a window.
 
 ## Links

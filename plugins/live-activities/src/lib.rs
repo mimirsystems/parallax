@@ -1,12 +1,10 @@
 //! Live Activities: what the app is doing right now, on the iPhone's lock screen and in its Dynamic Island, drawn by
-//! the OS while the app is closed. The app describes each region as a [`Surface`] in Rust; this crate's renderer
-//! extension (apple/extension, declared in Cargo.toml) draws them with SwiftUI. Started, updated and ended from the
-//! app, or by the app's server through push tokens (docs in README.md).
+//! the OS while the app is closed. The app describes each region as a [`Surface`] in Rust; parallax-os-surfaces'
+//! renderer extension draws them with SwiftUI. Started, updated and ended from the app, or by the app's server through
+//! push tokens (docs in README.md).
 //!
 //! The ActivityKit side is ported from Prism (0xtlt/prismsdk @ d8dad48, third_party/prism/): `ActivityContent`'s
 //! regions and keys from crates/prism-core/src/surfaces.rs, the Swift in apple/.
-
-pub mod surface;
 
 #[cfg(any(target_os = "ios", target_os = "android"))]
 mod bridge;
@@ -22,10 +20,9 @@ mod platform;
 use std::time::SystemTime;
 
 use parallax::gpui::App;
-use parallax::{AppOpened, OpenedBy};
 use serde_json::{Map, Value, json};
 
-pub use surface::{
+pub use parallax_os_surfaces::{
     Align, Length, Surface, SurfaceColour, column, image, progress, row, symbol, text, timer,
 };
 
@@ -181,8 +178,10 @@ pub enum Error {
 }
 
 /// At launch: picks up activities started by a push or an earlier run, runs surface buttons' actions (presses that
-/// came before wait for it), and hands push tokens to `on_push_token` (iOS only).
+/// came before wait for it, `parallax_os_surfaces::listen_for_buttons`), and hands push tokens to `on_push_token`
+/// (iOS only).
 pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static) {
+    parallax_os_surfaces::listen_for_buttons(cx);
     platform::init(cx, on_push_token);
 }
 
@@ -218,23 +217,6 @@ pub fn end(
 ) -> Result<(), Error> {
     let json = last.map(|content| fit(kind, content)).transpose()?;
     platform::end(id, json.as_deref(), last, immediately)
-}
-
-/// A surface button named `action` was pressed, the app running with or without a window: the press comes in the one
-/// way in (`AppOpened { by: Widget, page: <action name> }`, `payload` when not empty), and the action, built by name,
-/// is dispatched.
-#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
-pub(crate) fn button_pressed(action: &str, payload: String, cx: &mut App) {
-    let opened = AppOpened::new(OpenedBy::Widget).page(action);
-    let opened = match payload.is_empty() {
-        true => opened,
-        false => opened.payload(payload),
-    };
-    parallax::deliver_app_opened(cx, opened);
-    match cx.build_action(action, None) {
-        Ok(built) => cx.dispatch_action(built.as_ref()),
-        Err(error) => log::warn!("surface button: no action {action}: {error}"),
-    }
 }
 
 /// `content`'s JSON, when it fits ActivityKit's limit.

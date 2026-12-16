@@ -3,7 +3,7 @@
 // third_party/prism/LICENSE-MIT. Ledger: third_party/prism/PORTED.md. Parallax changes: names; the app is started
 // with ParallaxStartWithoutWindow and the press goes to Rust's one way in; dropped: the async job and its finishing
 // (dispatching an action is synchronous).
-package io.github.xuckless.parallax.liveactivities;
+package io.github.xuckless.parallax.ossurfaces;
 
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
