@@ -161,6 +161,14 @@ impl Sender {
                 let access = self.fcm_access_token(account).await?;
                 let req = account.request(&sub.token, push, &access);
                 let (status, _, body) = self.execute(req).await?;
+                if status == 401 {
+                    // The cached token was rejected early: drop it and retry once with a fresh one.
+                    *locked(&self.fcm_token) = None;
+                    let access = self.fcm_access_token(account).await?;
+                    let req = account.request(&sub.token, push, &access);
+                    let (status, _, body) = self.execute(req).await?;
+                    return check(status, &body, crate::fcm::error);
+                }
                 check(status, &body, crate::fcm::error)
             }
             Service::Wns => {

@@ -165,6 +165,10 @@ pub(crate) fn show_now(notification: &Notification, cx: &mut App) {
 /// Shows `notification` (or schedules it). It does not ask the person: [`ask_permission`] first, where the app is about to
 /// need it; without it the answer is [`Error::NotAllowed`] on iPhone and Android.
 pub fn show(notification: Notification, cx: &mut App) -> Task<Result<(), Error>> {
+    // A zero repeat would spin the in-app timer (Windows/Linux) forever.
+    if matches!(notification.when, When::Every(interval) if interval.is_zero()) {
+        return Task::ready(Err(Error::Failed("interval is zero".into())));
+    }
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     if notification.when == When::Now {
         show_now(&notification, cx);
