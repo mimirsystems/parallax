@@ -26,7 +26,7 @@ let new_note = AppAction::new(NewNote).title("New note").icon("plus");
 
 A link that starts with `parallax-notification:` or `parallax-icon-action:` is not a link: it is how Android's notifications and
 icon actions open the Activity (an `ACTION_VIEW` intent is all it hears), and becomes an `AppOpened` with `by:
-Notification` or `IconAction` and the rest as `page` (`OPENED_BY_PREFIX`).
+Notification` or `IconAction` and the rest as `page` (`OPENED_BY_PREFIX`); an icon action's page is the action's name, which runs.
 
 The handler and the held events are an app-scoped GPUI `Global`, made by the first event or handler.
 
