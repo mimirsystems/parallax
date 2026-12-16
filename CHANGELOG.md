@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-permissions`: the one answer to "may the app" (`PermissionAnswer`) every service crate gives, and `open_settings`
+  ([services-phone.md](docs/services-phone.md)).
 - `parallax-live-activities`: Live Activities on the lock screen and in the Dynamic Island, described in Rust as
   small trees of our own parts and drawn by a shipped SwiftUI renderer extension ported from Prism; start, update and
   end, push tokens, and buttons that run an `AppAction` without opening the app ([README](plugins/live-activities/README.md)).

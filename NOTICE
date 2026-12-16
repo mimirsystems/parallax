@@ -620,3 +620,6 @@ the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-p
 
 parallax-print's native code ports Expo's packages/expo-print (ios/ExpoPrintWithPrinter.swift, android/.../PrintDocumentAdapter.kt, FileUtils.kt) @ e9e324c, licensed under
 the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+
+parallax-permissions' Android and Apple code ports Baseflow's flutter-permission-handler (permission_handler_android's AppSettingsManager.java and PermissionUtils.java, permission_handler_apple's
+PermissionManager.m) @ a19f4bf, licensed under the MIT License (LICENSE-PERMISSION-HANDLER, third_party/permission-handler/PORTED.md), Copyright (c) 2020 Baseflow.
