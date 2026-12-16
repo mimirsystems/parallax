@@ -28,6 +28,8 @@ use crate::{Error, OtherLaunch};
 const SINGLE_INSTANCE_DATA: usize = 1543;
 /// How long a second copy waits for the first to take its arguments.
 const FORWARD_TIMEOUT_MS: u32 = 10_000;
+/// The most a launch forwards (a working directory and arguments): anything bigger is not one of ours.
+const MAX_ARGUMENTS_BYTES: usize = 1 << 20;
 /// A first copy publishes the mutex before its window exists: how often (and how far apart) a second copy looks.
 const FIND_TRIES: u32 = 40;
 const FIND_EVERY: std::time::Duration = std::time::Duration::from_millis(25);
@@ -147,13 +149,20 @@ unsafe extern "system" fn window_proc(
     unsafe {
         match msg {
             WM_CREATE => {
+                if lparam == 0 {
+                    return -1;
+                }
                 let create = &*(lparam as *const CREATESTRUCTW);
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as isize);
                 0
             }
             WM_COPYDATA => {
+                // Any process can find this window by name and send: nothing in `lparam` is trusted.
+                if lparam == 0 {
+                    return 1;
+                }
                 let cds = &*(lparam as *const COPYDATASTRUCT);
-                if cds.dwData != SINGLE_INSTANCE_DATA {
+                if cds.dwData != SINGLE_INSTANCE_DATA || cds.cbData as usize > MAX_ARGUMENTS_BYTES {
                     return 1;
                 }
                 let bytes = match cds.lpData.is_null() {
