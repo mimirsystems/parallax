@@ -198,6 +198,11 @@ pub(crate) fn write(
             "Flathub downloads the package over HTTPS: the URL must start with https://".into(),
         );
     }
+    // The URL is written raw into the manifest YAML: whitespace or a newline would
+    // inject keys of its own.
+    if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("Flathub download URL contains whitespace or control characters".into());
+    }
     let arch = deb_arch(deb)
         .ok_or_else(|| format!("{}: not <name>_<version>_<amd64|arm64>.deb", deb.display()))?;
     let sha256 = sha256_of(deb)?;

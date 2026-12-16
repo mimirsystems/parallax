@@ -126,6 +126,15 @@ impl<T: Transport> Store<'_, T> {
     }
 }
 
+/// Whether `id` may stand in an API path: letters, digits, `-` (tenant domains also `.`).
+/// A `/` in a configured product id or tenant would restructure the path the bearer token calls.
+fn path_id(id: &str, dot: bool) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || (dot && c == b'.'))
+}
+
 /// An Azure AD access token for the Store API.
 pub(crate) fn token(
     transport: &mut impl Transport,
@@ -133,6 +142,9 @@ pub(crate) fn token(
     client: &str,
     secret: &str,
 ) -> anyhow::Result<String> {
+    if !path_id(tenant, true) {
+        bail!("invalid Microsoft tenant id");
+    }
     let form = form_urlencoded::Serializer::new(String::new())
         .append_pair("grant_type", "client_credentials")
         .append_pair("client_id", client)
@@ -176,6 +188,9 @@ pub(crate) fn submit<T: Transport>(
     store: &mut Store<'_, T>,
     s: &Submit<'_>,
 ) -> anyhow::Result<String> {
+    if !path_id(s.app, false) {
+        bail!("invalid Microsoft Store product id");
+    }
     let app = store.call("GET", format!("{API}/{}", s.app), None)?;
     if let Some(pending) = app["pendingApplicationSubmission"]["id"].as_str() {
         bail!(
