@@ -644,7 +644,7 @@ parallax-notifications' Windows scheduled toasts port Choochmeque/tauri-plugin-n
 (LICENSE-TAURI-NOTIFICATIONS, third_party/tauri-notifications/PORTED.md), Copyright (c) 2025 Vladimir Pankratov.
 
 parallax-push-notifications' Apple and Firebase parts port Choochmeque/tauri-plugin-notifications' ios/Sources/AppDelegateSwizzler.swift, NotificationPlugin.swift, android/.../NotificationPlugin.kt and TauriFirebaseMessagingService.kt @ c542e20, licensed under the MIT License
-(LICENSE-TAURI-NOTIFICATIONS, third_party/tauri-notifications/PORTED.md), Copyright (c) 2025 Vladimir Pankratov; its UnifiedPush side and payload shape port Prism's PrismPush.java and PrismPush.swift @ d8dad48 (MIT, LICENSE-PRISM,
+(LICENSE-TAURI-NOTIFICATIONS, third_party/tauri-notifications/PORTED.md), Copyright (c) 2025 Vladimir Pankratov; its UnifiedPush side and payload shape port Prism's PrismPush.java and PrismPush.swift, its web side Prism's crates/prism-web/src/sw.js and client.js, and its Windows side follows crates/prism-windows/src/push.rs, @ d8dad48 (MIT, LICENSE-PRISM,
 third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors.
 
 parallax-background-tasks' iPhone scheduler follows Expo's packages/expo-background-task/ios/BackgroundTaskScheduler.swift @ e9e324c, licensed under the MIT License (LICENSE-EXPO,

@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-push-notifications`: WNS on Windows (`PushService::Wns`) and Web Push on the web (`register_web_push`, `PushService::WebPush`,
+  the `WEB_PUSH_WORKER` service worker).
 - `parallax-in-app-purchases`: the Microsoft Store on Windows (`StoreContext`: products, buy, what is owned, licence changes).
 - `parallax-notifications`: `Notification::at` on Windows is a scheduled toast the OS keeps (shown with the app closed), and
   `at` on Linux and `every` on Windows and Linux wait in the app while it runs.

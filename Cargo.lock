@@ -6626,13 +6626,19 @@ dependencies = [
 name = "parallax-push-notifications"
 version = "0.9.0"
 dependencies = [
+ "base64 0.22.1",
  "futures-channel",
  "futures-util",
+ "js-sys",
  "parallax",
  "parallax-notifications",
  "parallax-permissions",
  "serde_json",
  "thiserror 2.0.21",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "windows",
 ]
 
 [[package]]

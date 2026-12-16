@@ -26,8 +26,10 @@ does not send.
 | Libraries | Android: `firebase-messaging`; Apple: none |
 | Setup | Apple: the Push Notifications capability and an APNs key; Android: a Firebase project, whose four ids go in `[android.firebase]` of `parallax.toml` (or you pass them as `Firebase`), or a UnifiedPush distributor installed on the phone |
 | Native code | Apple: `Push.swift`; Android: `Push.kt`, `FirebaseTapReader.kt` and `UnifiedPush.java`, compiled by `cargo parallax` |
-| Other targets | `Error::NotAvailable`: Windows (WNS) and the web (Web Push) are not here yet |
-| Not here yet | Windows (WNS) and the web (Web Push) |
+| Windows | WNS: the system's channel (`src/windows.rs`); the app must be packaged for the Store. Messages arrive while the app runs; a push for a closed app is not delivered. A channel lasts 30 days: `register` at each launch |
+| The web | Web Push with a VAPID key: serve `WEB_PUSH_WORKER` (`web/push-worker.js`, ported from Prism) from the app's origin and call `register_web_push(vapid_public_key, worker_url, cx)` from a click; the token is the browser's subscription as JSON |
+| Other targets | `Error::NotAvailable`: Linux |
+| Not here yet | a push that starts a closed app on Windows, the web's tap as an `AppOpened` |
 
 ## Compatibility
 

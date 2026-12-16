@@ -57,7 +57,9 @@ no yes).
   its endpoint is the token. Pushes start the app with no window ([run-without-a-window.md](run-without-a-window.md)).
 - A tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`: `page` is the message's `link`
   data key, else its id; `payload` its data as a JSON object (`FirebaseTapReader`, [app-opened.md](app-opened.md)).
-- Not here: Windows (WNS) and the web (Web Push) answer `NotAvailable`; Ledgers:
+- Windows: WNS, through the system's `PushNotificationChannelManager` ([windows.rs](../plugins/push-notifications/src/windows.rs)); the channel's URI is the token (`PushService::Wns`) and a raw notification is a `Message`, read from Prism's payload shape. The app must be packaged for the Store; a push for a closed app is not delivered (Prism's Windows App SDK server that starts it is not ported).
+- The web: Web Push. `register_web_push(vapid_public_key, worker_url, cx)`, from a click, starts the service worker the app serves (`WEB_PUSH_WORKER`, ported from Prism's `sw.js`) and subscribes; the token (`PushService::WebPush`) is the subscription as JSON. The worker shows a push as a notification while no page is visible and tells open pages, which `listen` hears.
+- Linux answers `NotAvailable`; Ledgers:
   [tauri-notifications](../third_party/tauri-notifications/PORTED.md), [prism](../third_party/prism/PORTED.md).
 
 ---
