@@ -45,6 +45,9 @@ pub trait Curve2D {
         //
         // This algorithm concentrates samples in areas of high curvature.
         debug_assert!(end > start);
+        // A tolerance of 0, negative or NaN never satisfies the stop below and the
+        // recursion would run until the stack gives out: floor it (NaN.max is the floor).
+        let tolerance = tolerance.max(1e-12);
         // We want to pick a random seed that will keep the result stable if
         // evaluated again, so we use the first non-generated control point.
         let mut rand = DartRandom::new(self.sampling_seed());
@@ -129,7 +132,8 @@ fn sample<C: Curve2D + ?Sized>(
     let pr = p.value - r.value;
     let qr = q.value - r.value;
     let z = pr.x * qr.y - qr.x * pr.y;
-    if !force_subdivide && (z * z) < tolerance {
+    // At float resolution the subdivision point stops moving: stop there whatever the area.
+    if !force_subdivide && ((z * z) < tolerance || q.t - p.t < 1e-15) {
         samples.push(q);
     } else {
         sample(curve, rand, samples, tolerance, p, r, false);
