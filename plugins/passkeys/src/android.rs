@@ -93,11 +93,21 @@ fn open(
     env.register_native_methods(&class, &natives)?;
     let vm = env.get_java_vm()?;
     let options_json = env.new_string(options_json)?;
-    // Kotlin's from here: it gives the pointer back to `native_answer` exactly once. Were the class to fail to load, the
-    // few bytes would leak.
-    let reply = Box::into_raw(Box::new(send)) as jlong;
-    let request = env.new_object(&class, "(J)V", &[JValue::Long(reply)])?;
-    let request = env.new_global_ref(request)?;
+    // Kotlin's from here: `PasskeyRequest.answer` gives the pointer back to `native_answer` once and zeroes it. Once the
+    // request is `open`, a failed call below drops it, and its `cancel` answers if nothing has yet.
+    let reply = Box::into_raw(Box::new(send));
+    let request = env
+        .new_object(&class, "(J)V", &[JValue::Long(reply as jlong)])
+        .and_then(|request| env.new_global_ref(request));
+    let request = match request {
+        Ok(request) => request,
+        Err(error) => {
+            // SAFETY: `reply` is the box made just above, and Kotlin cannot give it back: the constructor only stores
+            // it, no method that answers has run, and without a global ref nothing else can call one.
+            drop(unsafe { Box::from_raw(reply) });
+            return Err(error);
+        }
+    };
     let open = OpenSheet { vm, request };
     env.call_method(
         &open.request,

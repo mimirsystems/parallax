@@ -14,6 +14,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   `parallax-notifications`, `parallax-permissions`, `parallax-print`, `parallax-push-notifications`,
   `parallax-screen-control` and `parallax-store-review` no longer leak a call's answer when the class or its arguments
   fail to load (the call already failed; the answer's few bytes stayed behind).
+- `parallax-passkeys` (Android): a request whose Kotlin object fails to be made no longer leaks its answer.
 
 ## [0.10.0] - 2026-12-16
 
