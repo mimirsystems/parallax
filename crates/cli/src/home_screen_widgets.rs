@@ -152,9 +152,18 @@ impl ControlToml {
                 .id
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-        let reason = match (id_ok, self.action.is_empty()) {
-            (false, _) => "id: letters, digits, `_` and `-` only",
-            (_, true) => "action: the AppAction's name",
+        // A drawable resource name is emitted into the manifest verbatim: lowercase
+        // letters, digits and `_`, starting with a letter (never a quote or space).
+        let icon_ok = self.android_icon.as_ref().is_none_or(|icon| {
+            icon.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+                && icon
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        });
+        let reason = match (id_ok, self.action.is_empty(), icon_ok) {
+            (false, _, _) => "id: letters, digits, `_` and `-` only",
+            (_, true, _) => "action: the AppAction's name",
+            (_, _, false) => "android_icon: a drawable name (lowercase letters, digits, `_`)",
             _ => "",
         };
         if !reason.is_empty() {
@@ -399,7 +408,7 @@ pub fn android_controls(
         services += &format!(
             "        <service android:name=\"{package}.Control_{name}\" android:exported=\"true\" android:label=\"{}\" android:icon=\"@drawable/{}\" android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\">\n            <intent-filter><action android:name=\"android.service.quicksettings.action.QS_TILE\" /></intent-filter>\n        </service>\n",
             xml_escape(&control.title),
-            control.android_icon
+            xml_escape(&control.android_icon)
         );
     }
     Ok((
