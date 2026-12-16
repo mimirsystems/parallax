@@ -323,7 +323,9 @@ impl ScrollModel {
         } else {
             at * travel
         };
-        (top.clamp(0., track_h - len), len)
+        // `max` floors a negative track and turns a NaN one into 0: `clamp` panics on
+        // an inverted or NaN bound.
+        (top.clamp(0., (track_h - len).max(0.)), len)
     }
 
     /// The thumb's target opacity, 0 or 1, from the scrollbar setting. Setting → rule; add a row to extend.
