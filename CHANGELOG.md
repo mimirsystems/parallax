@@ -208,6 +208,8 @@ Ready-made parts (charts, tables, a code editor, a diff viewer, rich text, docki
 
 ### Fixed
 
+- Android's tab bar shows every tab: Material's Expressive `ShortNavigationBar` laid out only the first item in a GPUI
+  row; the bar is Material 3's `NavigationBar` now.
 - A dialog's and a sheet's close button shows the icon set's "x" at the button's icon size: the font's "×" glyph sat
   small and below the title's line.
 - Right-to-left text wraps at its words in a flex item: the min-content width segmented glyphs in paint order, which runs

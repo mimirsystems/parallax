@@ -5,8 +5,8 @@ import android.util.Size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +31,11 @@ class TabBarInlay(context: Context) : TabBarInlayBase(context) {
                     ItemIcon(current, label = current.title)
                 }
             } else {
-                ShortNavigationBar(windowInsets = insets) {
+                // Material 3's NavigationBar: the Expressive ShortNavigationBar (compose-bom 2026.06.01) laid out only
+                // the first of six items in a GPUI row.
+                NavigationBar(windowInsets = insets) {
                     for (item in props.items) {
-                        ShortNavigationBarItem(
+                        NavigationBarItem(
                             selected = item.id == shown,
                             onClick = { tap(item) },
                             icon = { ItemIcon(item, label = null) },
