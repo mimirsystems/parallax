@@ -25,7 +25,7 @@ as `payload`), also when the app was closed.
 | Libraries | `UserNotifications`; none on Android |
 | Native code | Apple: `Notifications.swift`, Android: `Notifications.kt` (ported from tauri-plugin-notifications), compiled by `cargo parallax` |
 | Other targets | Windows, Linux and the Mac show through GPUI's own notifications; the web answers `Error::NotAvailable` |
-| Not here yet | scheduling on Windows and Linux, scheduled ones restored after an Android restart, sounds, attachments, groups |
+| Not here yet | scheduling on Windows and Linux, sounds, attachments, groups |
 
 ## Compatibility
 

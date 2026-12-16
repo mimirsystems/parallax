@@ -28,6 +28,13 @@ A link that starts with `parallax-notification:` or `parallax-icon-action:` is n
 icon actions open the Activity (an `ACTION_VIEW` intent is all it hears), and becomes an `AppOpened` with `by:
 Notification` or `IconAction` and the rest as `page` (`OPENED_BY_PREFIX`); an icon action's page is the action's name, which runs.
 
+An Android plugin that reads other intents (a share, a tap on a notification Firebase drew, a file opened) names an `IntentReader` in its
+`application.xml` as `<meta-data android:name="parallax.intent_reader.<anything>" android:value="the.Class" />`.
+[ParallaxActivity](../crates/android/java/io/github/xuckless/parallax/ParallaxActivity.java) asks each one of every intent that is not
+an `ACTION_VIEW` link and delivers the first answer: `AppOpenedLink.of(by, page, payload)`, a `parallax-opened:` link that `links_opened`
+turns into the `AppOpened` (`by` is `notification`, `icon_action`, `shared_content`, `tray`, `voice_assistant` or `widget`). A plugin that needs
+an intent filter the Activity does not have declares an `<activity-alias>` with `android:targetActivity` in its `application.xml`.
+
 The handler and the held events are an app-scoped GPUI `Global`, made by the first event or handler.
 
 A Live Activity's or widget's button ([parallax-live-activities](../plugins/live-activities/README.md)) arrives as

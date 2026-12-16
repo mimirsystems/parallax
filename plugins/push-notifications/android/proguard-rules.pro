@@ -2,3 +2,5 @@
 -keep class io.github.xuckless.parallax.push.Push { *; }
 -keep class io.github.xuckless.parallax.push.PushService
 -keep class io.github.xuckless.parallax.push.UnifiedPush$Receiver
+# Made by name from the manifest (parallax.intent_reader.*).
+-keep class io.github.xuckless.parallax.push.FirebaseTapReader { <init>(); }

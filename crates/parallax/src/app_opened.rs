@@ -120,12 +120,45 @@ const OPENED_BY_PREFIX: [(&str, OpenedBy, bool); 2] = [
     ("parallax-icon-action:", OpenedBy::IconAction, true),
 ];
 
+/// The link an Android plugin's intent reader gives for an `AppOpened` it read from an intent
+/// (`parallax-opened:<by>\n<page>\n<payload>`), and the `by` names it may use.
+const OPENED_PREFIX: &str = "parallax-opened:";
+const OPENED_BY_NAME: [(&str, OpenedBy); 6] = [
+    ("notification", OpenedBy::Notification),
+    ("icon_action", OpenedBy::IconAction),
+    ("shared_content", OpenedBy::SharedContent),
+    ("tray", OpenedBy::Tray),
+    ("voice_assistant", OpenedBy::VoiceAssistant),
+    ("widget", OpenedBy::Widget),
+];
+
+/// What `link` says, if it is an `OPENED_PREFIX` one with a `by` we know.
+fn parse_opened_link(link: &str) -> Option<AppOpened> {
+    let mut lines = link.strip_prefix(OPENED_PREFIX)?.splitn(3, '\n');
+    let by = lines.next()?;
+    let (_, by) = OPENED_BY_NAME.iter().find(|(name, _)| *name == by)?;
+    let mut opened = AppOpened::new(*by);
+    opened.page = lines
+        .next()
+        .filter(|page| !page.is_empty())
+        .map(str::to_owned);
+    opened.payload = lines
+        .next()
+        .filter(|payload| !payload.is_empty())
+        .map(str::to_owned);
+    Some(opened)
+}
+
 /// Links that opened the app, from the platform (`Platform::on_open_urls`), each as an [`OpenedBy::Link`], or as the
 /// [`OPENED_BY_PREFIX`] row it starts with. What [`crate::run`] and [`crate::android_main!`] hand GPUI; public only for
 /// the macro.
 #[doc(hidden)]
 pub fn links_opened(cx: &mut App, links: Vec<String>) {
     for link in links {
+        if let Some(opened) = parse_opened_link(&link) {
+            deliver_app_opened(cx, opened);
+            continue;
+        }
         let row = OPENED_BY_PREFIX.iter().find_map(|(prefix, by, runs)| {
             link.strip_prefix(prefix).map(|page| (*by, page, *runs))
         });

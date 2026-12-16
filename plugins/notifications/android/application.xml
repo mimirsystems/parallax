@@ -1,2 +1,8 @@
 <receiver android:name="io.github.xuckless.parallax.notifications.PublisherReceiver" android:exported="false" />
 <receiver android:name="io.github.xuckless.parallax.notifications.ActionReceiver" android:exported="false" />
+<receiver android:name="io.github.xuckless.parallax.notifications.LocalNotificationRestoreReceiver" android:exported="false">
+    <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+    </intent-filter>
+</receiver>

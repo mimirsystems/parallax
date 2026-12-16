@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-notifications` on Android: scheduled notifications are scheduled again after a restart. `parallax-push-notifications`: a tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`.
+- Android plugins can read the intents that open the app: an `IntentReader` named in the plugin's `application.xml` ([app-opened.md](docs/app-opened.md)).
 - `cargo parallax`: `[android.firebase]` (project id, app id, api key, sender id) in `parallax.toml`; `parallax-push-notifications` starts Firebase from it, so an app needs no code, and uses `firebase-messaging` 26.0.3
   ([cli-android.md](docs/cli-android.md)).
 - Patch 0224: GPUI's Apple delegates call functions registered for a push token, a push and a home screen shortcut; `parallax-push-notifications` and `parallax-app-icon` no longer swizzle them.

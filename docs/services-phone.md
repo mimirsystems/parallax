@@ -34,7 +34,7 @@ dispatches its action (found by `cx.build_action(name)`).
   categories for buttons, a text-input action for a reply, the badge. Follows GPUI's `system_notifications.rs` and tauri-plugin-notifications.
 - Android: Notification.Builder, channels, an alarm for `at` and `every`, buttons as broadcasts (they run with no window,
   [run-without-a-window.md](run-without-a-window.md)). A tap opens the Activity with a `parallax-notification:<id>` link
-  ([app-opened.md](app-opened.md)). Scheduled notifications are not restored after a restart. No badge number (`NotAvailable`).
+  ([app-opened.md](app-opened.md)). Scheduled ones are kept in SharedPreferences and scheduled again after a restart (`LocalNotificationRestoreReceiver`, as in the Tauri plugin; one missed while the device was off shows 15 seconds after it starts). No badge number (`NotAvailable`).
 - The web answers `NotAvailable`. Ledger: [tauri-notifications](../third_party/tauri-notifications/PORTED.md).
 
 ## Push notifications
@@ -52,6 +52,8 @@ no yes).
   ([cli-android.md](cli-android.md)) puts them in the manifest, or the app gives them to `Firebase::new`, which keeps them on the device. Either way a message can start the
   app before Rust ran; no Google Gradle plugin. Without them UnifiedPush (ported from Prism) is used when a distributor app is installed;
   its endpoint is the token. Pushes start the app with no window ([run-without-a-window.md](run-without-a-window.md)).
+- A tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`: `page` is the message's `link`
+  data key, else its id; `payload` its data as a JSON object (`FirebaseTapReader`, [app-opened.md](app-opened.md)).
 - Not here: Windows (WNS) and the web (Web Push) answer `NotAvailable`; Ledgers:
   [tauri-notifications](../third_party/tauri-notifications/PORTED.md), [prism](../third_party/prism/PORTED.md).
 

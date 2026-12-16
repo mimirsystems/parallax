@@ -139,7 +139,7 @@ public class ParallaxActivity extends Activity
     // A recreated Activity, or one reopened from Recents, brings the link it was first opened with: heard already.
     if (savedInstanceState == null
         && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
-      sendLink(getIntent());
+      sendLink(this, getIntent());
     }
   }
 
@@ -148,16 +148,52 @@ public class ParallaxActivity extends Activity
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     setIntent(intent);
-    sendLink(intent);
+    sendLink(this, intent);
   }
 
-  /** An ACTION_VIEW intent's link to Rust, where GPUI's on_open_urls hears it (docs/app-opened.md). */
-  private static void sendLink(Intent intent) {
-    if (intent != null
-        && Intent.ACTION_VIEW.equals(intent.getAction())
-        && intent.getDataString() != null) {
+  /**
+   * An ACTION_VIEW intent's link to Rust, where GPUI's on_open_urls hears it, or what a plugin's {@link IntentReader} makes of
+   * the intent (docs/app-opened.md).
+   */
+  private static void sendLink(Context context, Intent intent) {
+    if (intent == null) return;
+    if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getDataString() != null) {
       ParallaxSurfaceView.nativeOpenUrl(intent.getDataString());
+      return;
     }
+    for (IntentReader reader : intentReaders(context)) {
+      String link = reader.read(context, intent);
+      if (link != null) {
+        ParallaxSurfaceView.nativeOpenUrl(link);
+        return;
+      }
+    }
+  }
+
+  private static final String INTENT_READER = "parallax.intent_reader.";
+
+  /** The readers the manifest's meta-data names, made once per call (an intent is rare). */
+  private static java.util.List<IntentReader> intentReaders(Context context) {
+    java.util.List<IntentReader> readers = new java.util.ArrayList<>();
+    try {
+      android.os.Bundle data =
+          context
+              .getPackageManager()
+              .getApplicationInfo(context.getPackageName(), android.content.pm.PackageManager.GET_META_DATA)
+              .metaData;
+      if (data == null) return readers;
+      for (String key : data.keySet()) {
+        if (!key.startsWith(INTENT_READER)) continue;
+        try {
+          readers.add((IntentReader) Class.forName(data.getString(key)).getDeclaredConstructor().newInstance());
+        } catch (ReflectiveOperationException | ClassCastException e) {
+          android.util.Log.w("Parallax", "intent reader " + key + " is unusable: " + e);
+        }
+      }
+    } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+      // Our own package is always there.
+    }
+    return readers;
   }
 
   @Override
