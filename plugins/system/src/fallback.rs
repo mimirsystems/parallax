@@ -171,6 +171,13 @@ fn prompt(
     });
     // The bridge takes focus first, so the dialog's focus returns to it and GPUI's then to the app's.
     let renderable = handle.with_view(bridge.clone(), window, cx);
+    // The answer when no button was chosen (the dialog failed to open, or closed with none): the cancel button's
+    // index as on every OS's alert, else the last button's (GPUI's prompts list the dismissing one last). GPUI's
+    // prompt has no "no answer", and an unanswered bridge hangs `window.prompt` for good.
+    let unanswered = actions
+        .iter()
+        .position(PromptButton::is_cancel)
+        .unwrap_or(actions.len().saturating_sub(1));
     let buttons = actions
         .iter()
         .map(|action| match action {
@@ -185,14 +192,18 @@ fn prompt(
         Some(SharedString::from(message.to_string())),
         detail.map(|detail| SharedString::from(detail.to_string())),
         buttons,
-        move |chosen, _, cx| {
-            if let Some(index) = chosen {
+        {
+            let bridge = bridge.clone();
+            move |chosen, _, cx| {
+                let index = chosen.unwrap_or(unanswered);
                 bridge.update(cx, |_, cx| cx.emit(PromptResponse(index)));
             }
         },
     );
     if let Err(error) = opened {
         log::error!("system: the prompt's dialog did not open: {error}");
+        // Emitted after this update, once GPUI holds the prompt, so its subscription can take it down.
+        bridge.update(cx, |_, cx| cx.emit(PromptResponse(unanswered)));
     }
     renderable
 }

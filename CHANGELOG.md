@@ -20,6 +20,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-system`: `pick_date` refuses a `minute_interval` outside `MINUTE_INTERVALS` (1 to 30, dividing 60) and
   `pick_images` a `limit` of `Some(0)` with `Error::Invalid`, where each platform read them its own way.
 - `parallax-system` on Windows frees the menu and its submenus when building a popup or menu bar fails midway.
+- `parallax-system`'s fallback alert answers `window.prompt` when its dialog fails to open or closes with no button
+  (the cancel button's index, else the last's), where the prompt waited forever.
 
 ## [0.10.0] - 2026-12-16
 
