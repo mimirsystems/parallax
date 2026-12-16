@@ -244,6 +244,7 @@ impl DiffFile {
                     if opening.is_some() {
                         return Err(DiffParseError::new(ix + 1, "nested conflict marker"));
                     }
+                    let misplaced = base.is_some() || separator.is_some() || closing.is_some();
                     match (*part, base, separator, closing) {
                         (ConflictPart::Current, Some(label), _, _) => {
                             conflict.current.end = next;
@@ -277,7 +278,17 @@ impl DiffFile {
                             }
                             continue;
                         }
-                        _ => {}
+                        _ => {
+                            // A marker that does not fit the open part (a premature
+                            // `>>>>>>>`, a separator in the incoming part) is a broken
+                            // conflict, not content to absorb silently.
+                            if misplaced {
+                                return Err(DiffParseError::new(
+                                    ix + 1,
+                                    "misplaced conflict marker",
+                                ));
+                            }
+                        }
                     }
                 }
             }
