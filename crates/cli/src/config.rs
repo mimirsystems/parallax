@@ -158,6 +158,18 @@ struct AndroidToml {
     abis: Option<Vec<String>>,
     version_code: Option<u32>,
     release: Option<ReleaseToml>,
+    firebase: Option<Firebase>,
+}
+
+/// `[android.firebase]`: the four ids of `google-services.json`, which `parallax-push-notifications` starts Firebase
+/// with. All four, or none.
+#[derive(Deserialize, Debug, PartialEq, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Firebase {
+    pub project_id: String,
+    pub app_id: String,
+    pub api_key: String,
+    pub sender_id: String,
 }
 
 /// `[android.release]`: the upload key. Passwords never go here (docs/cli-android-release.md).
@@ -281,6 +293,8 @@ pub struct Android {
     pub version_code: Option<u32>,
     /// The key release builds are signed with; `None` until `[android.release]` is set.
     pub release: Option<ReleaseKey>,
+    /// `[android.firebase]`, written into the manifest as meta-data for `parallax-push-notifications`.
+    pub firebase: Option<Firebase>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -593,6 +607,7 @@ impl Config {
                 abis,
                 version_code,
                 release,
+                firebase: raw.android.firebase,
             },
             ios: Ios { min_ios, team },
             web,
@@ -725,6 +740,7 @@ mod tests {
                 abis: abis.to_vec(),
                 version_code: None,
                 release: None,
+                firebase: None,
             },
             ios: Ios {
                 min_ios: "17.0".into(),

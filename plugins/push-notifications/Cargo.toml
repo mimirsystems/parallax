@@ -33,7 +33,7 @@ java = "android/java"
 application = "android/application.xml"
 proguard = "android/proguard-rules.pro"
 permissions = ["android.permission.POST_NOTIFICATIONS", "android.permission.INTERNET"]
-dependencies = ["com.google.firebase:firebase-messaging:25.0.1"]
+dependencies = ["com.google.firebase:firebase-messaging:26.0.3"]
 
 [package.metadata.parallax.apple]
 sources = "apple"

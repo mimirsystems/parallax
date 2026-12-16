@@ -48,11 +48,11 @@ no yes).
 - iPhone and Mac: APNs. GPUI's app delegate calls the three callbacks through hooks the backend registers for
   (patch [0224](../patches/0224-apple-app-delegate-hooks.patch)), where tauri-plugin-notifications swizzles. The iPhone gets `UIBackgroundModes: remote-notification` and the `aps-environment` entitlement from
   the crate; the Mac's entitlement is the app's.
-- Android: Firebase, started in code from the four ids of `google-services.json` (`Firebase::new`), kept on the device so a message can start the
+- Android: Firebase (`firebase-messaging` 26.0.3), started from the four ids of `google-services.json`: `[android.firebase]` in `parallax.toml`
+  ([cli-android.md](cli-android.md)) puts them in the manifest, or the app gives them to `Firebase::new`, which keeps them on the device. Either way a message can start the
   app before Rust ran; no Google Gradle plugin. Without them UnifiedPush (ported from Prism) is used when a distributor app is installed;
   its endpoint is the token. Pushes start the app with no window ([run-without-a-window.md](run-without-a-window.md)).
-- Not here: Windows (WNS) and the web (Web Push) answer `NotAvailable`; taps on a notification Firebase drew itself while the app was
-  closed; Firebase's ids from `parallax.toml` (needs `cargo parallax` to hand them over). Ledgers:
+- Not here: Windows (WNS) and the web (Web Push) answer `NotAvailable`; Ledgers:
   [tauri-notifications](../third_party/tauri-notifications/PORTED.md), [prism](../third_party/prism/PORTED.md).
 
 ---
