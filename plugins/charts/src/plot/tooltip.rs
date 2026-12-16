@@ -453,20 +453,6 @@ fn has_swatches(rows: &[TooltipRow]) -> bool {
     rows.iter().any(|row| row.color.is_some())
 }
 
-#[cfg(test)]
-impl Tooltip {
-    pub(crate) fn title_for_test(&self) -> Option<&SharedString> {
-        self.title.as_ref()
-    }
-
-    pub(crate) fn rows_for_test(&self) -> Vec<(SharedString, Option<Hsla>)> {
-        self.rows
-            .iter()
-            .map(|row| (row.value.clone(), row.value_color))
-            .collect()
-    }
-}
-
 impl RenderOnce for Tooltip {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         // Rendered within the plot's element scope, so this is the fade the
