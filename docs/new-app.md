@@ -53,7 +53,7 @@ name = "My App"            # launcher, home-screen and window name
 id = "com.example.myapp"   # Android application id and Apple bundle id
 ```
 
-Optional keys per target: [cli.md](cli.md#parallaxtoml).
+Optional keys per target: [cli.md](cli-toml.md).
 
 ## The code
 

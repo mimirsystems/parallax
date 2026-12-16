@@ -40,7 +40,7 @@ generated Gradle project lands in `target/parallax/android/<package>/` and opens
 
 `[android]`: `min_sdk` (28), `target_sdk` (36), `abis` (`["arm64-v8a", "x86_64"]`; one ABI builds faster),
 `version_code` (`app.version`'s build number after `+`, else 1); `app.version` (default: the crate's version) gives the
-`versionName`, its part before `+`. Table: [cli.md](cli.md#parallaxtoml).
+`versionName`, its part before `+`. Table: [cli.md](cli-toml.md).
 
 ## Release builds for Google Play
 

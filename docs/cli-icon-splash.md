@@ -1,7 +1,7 @@
 # App icon and splash screen
 
 `[app.icon]` and `[app.splash]` port .NET MAUI's single-project resources (`MauiIcon`, `MauiSplashScreen`): one set
-of SVGs and colours in [parallax.toml](cli.md#parallaxtoml), drawn for every target by cargo-parallax with `resvg`
+of SVGs and colours in [parallax.toml](cli-toml.md), drawn for every target by cargo-parallax with `resvg`
 ([icon.rs](../crates/cli/src/icon.rs), [splash.rs](../crates/cli/src/splash.rs)). Keys keep MAUI's attribute
 names in TOML case. Sources and what was left out: [third_party/maui/PORTED.md](../third_party/maui/PORTED.md).
 

@@ -226,7 +226,9 @@ How the code works:
 | [widgets-checks-targets.md](widgets-checks-targets.md) | `scripts/widgets-checks.sh` per target: commands, `--browser`/`--device`/`--port` flags, what each target compares and skips, logs, CI rows |
 | [releasing.md](releasing.md) | Cutting a release: patch or line, version bump, CHANGELOG and migration guide, fork crates first, crate publish order, tag and branch, the fresh-install check |
 | [ci-local.md](ci-local.md) | Running CI's checks locally: the commands, the Android NDK setup, desktop touch runs |
-| [cli.md](cli.md) | cargo-parallax: every command, the source layout (one `Target` enum and `COMMANDS` table; shared cargo, template, icon and version modules), the `[app]` keys, links to each target's doc |
+| [cli.md](cli.md) | cargo-parallax: every command, links to each target's doc |
+| [cli-source.md](cli-source.md) | cargo-parallax's source: one `Verb` enum and `COMMANDS` table, shared cargo, template, icon and version modules |
+| [cli-toml.md](cli-toml.md) | `parallax.toml`: the `[app]` keys, `[[widgets]]`, `[[controls]]`, assets, links to each target's table |
 | [cli-android.md](cli-android.md) | `run android` / `build android`: the `[android]` keys, what run android does step by step, the generated Gradle project, SDK/NDK/JDK requirements |
 | [cli-android-release.md](cli-android-release.md) | `build android --release`: the upload key in `[android.release]`, passwords from env or a prompt (never a file), the keytool check, App Bundle vs APK, R8 and the JNI keep rules, error rows, checking a bundle with bundletool |
 | [cli-android-release-errors.md](cli-android-release-errors.md) | The errors an Android release build reports and the fix each one names |
