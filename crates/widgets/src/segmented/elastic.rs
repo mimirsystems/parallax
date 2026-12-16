@@ -371,12 +371,14 @@ impl Motion for SegmentedModel {
 
     fn key(&self, key: &str) -> Option<SegmentedInput> {
         // Key → step through the segments, wrapping (WAI-ARIA radio group); Home and End jump.
-        let step = |by: isize| (self.value as isize + by).rem_euclid(self.n as isize) as usize;
+        // `n` is a pub field: 0 must not divide (radio's model guards the same way).
+        let step =
+            |by: isize| (self.value as isize + by).rem_euclid(self.n.max(1) as isize) as usize;
         match key {
             "right" | "down" => Some(SegmentedInput::Set(step(1))),
             "left" | "up" => Some(SegmentedInput::Set(step(-1))),
             "home" => Some(SegmentedInput::Set(0)),
-            "end" => Some(SegmentedInput::Set(self.n - 1)),
+            "end" => Some(SegmentedInput::Set(self.n.saturating_sub(1))),
             _ => None,
         }
     }

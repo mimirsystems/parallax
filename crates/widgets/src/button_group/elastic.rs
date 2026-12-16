@@ -410,12 +410,14 @@ impl Motion for GroupModel {
 
     fn key(&self, key: &str) -> Option<GroupInput> {
         // Key → move the focus ring (wrapping, WAI-ARIA toolbar) or act on the focused button.
-        let step = |by: isize| (self.cursor as isize + by).rem_euclid(self.n as isize) as usize;
+        // `n` is a pub field: 0 must not divide (radio's model guards the same way).
+        let step =
+            |by: isize| (self.cursor as isize + by).rem_euclid(self.n.max(1) as isize) as usize;
         match key {
             "right" | "down" => Some(GroupInput::Focus(step(1))),
             "left" | "up" => Some(GroupInput::Focus(step(-1))),
             "home" => Some(GroupInput::Focus(0)),
-            "end" => Some(GroupInput::Focus(self.n - 1)),
+            "end" => Some(GroupInput::Focus(self.n.saturating_sub(1))),
             "space" | "enter" => Some(GroupInput::Activate(self.cursor)),
             _ => None,
         }
