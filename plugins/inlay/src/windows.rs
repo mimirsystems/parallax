@@ -265,13 +265,15 @@ pub fn direct3d_device() -> Result<ID3D11Device> {
 }
 
 /// Media Foundation, started for this thread in a multithreaded apartment of its own, until dropped.
-pub struct MediaFoundation(PhantomData<*const ()>);
+/// `PhantomData<Rc<()>>` pins it to this thread (`*const ()` is `Send`, so it would not):
+/// moving it would run `MFShutdown`/`CoUninitialize` on the wrong thread.
+pub struct MediaFoundation(PhantomData<std::rc::Rc<()>>);
 
 impl MediaFoundation {
     /// # Errors
     /// COM's or Media Foundation's refusal (Windows N without its media pack).
     pub fn start() -> Result<Self> {
-        // SAFETY: plain starts, undone by `Drop` on this same thread, which `PhantomData` keeps it on.
+        // SAFETY: plain starts, undone by `Drop` on this same thread, which the `!Send` marker keeps it on.
         unsafe {
             CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
             MFStartup(MF_VERSION, MFSTARTUP_FULL).inspect_err(|_| CoUninitialize())?;
