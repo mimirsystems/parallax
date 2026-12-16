@@ -218,8 +218,9 @@ Ready-made parts (charts, tables, a code editor, a diff viewer, rich text, docki
   registered (it was answered as handled and dropped); only other activity types go to the hook, as on iOS.
 - A huge HDR, EXR, PNG, AVIF or gain map JPEG that claims a vast size now fails to load with an error instead of
   exhausting memory: its declared size is checked against GPUI's decoded-size limit (at 16 bytes per pixel) before any pixel is allocated.
-- Windows: a window nearly as tall as the screen no longer opens with its title bar above the top; a new window moves
-  down until its bar is on the screen's work area, and positions that already fit stay as asked.
+- Windows: a new window stays on the screen's work area. One nearly as tall as the screen no longer opens with its
+  title bar above the top, and one larger than the work area is shrunk to fit (not below its min size) instead of
+  hanging below the taskbar; positions that already fit stay as asked (patch 0226).
 - `parallax-live-activities` on Android finds its Live Updates after a relaunch: `running()` reads the active notifications
   (the id and kind are kept in their extras) and new ids start past the highest one found, not at 1.
 - `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
