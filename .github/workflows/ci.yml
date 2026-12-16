@@ -155,7 +155,8 @@ jobs:
           - target: wasm
             os: ubuntu-latest
             checks: |
-              cargo check --workspace --target wasm32-unknown-unknown
+              # The host-only tools (the CLI, the push sender) never run in a browser.
+              cargo check --workspace --exclude cargo-parallax --exclude parallax-push-sender --target wasm32-unknown-unknown
             package_target: wasm32-unknown-unknown
     steps:
       - uses: actions/checkout@v7.0.1
