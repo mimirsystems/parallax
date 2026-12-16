@@ -1,6 +1,6 @@
 ---
 name: parallax
-description: Build, theme, animate and ship apps with Parallax, a Rust UI framework (GPUI is its engine) that runs one app on Android, iOS, the web, macOS, Windows and Linux. Use when a task mentions Parallax, `parallax` or `cargo parallax`, a Rust or GPUI app on mobile or the web, making or restyling a custom widget, animation, WGSL shaders, glass, HDR, themes or OS looks, putting an OS view (map, video, web page, camera, SwiftUI or Kotlin view) inside a GPUI app (inlays), putting a Parallax view inside a SwiftUI, UIKit, Compose or Android app (native islands) or a website (web islands), or native OS dialogs and pickers. Teaches how to make a widget and an inlay step by step, then covers the rules, the CLI and where to look things up.
+description: Build, theme, animate and ship apps with Parallax, a Rust UI framework (GPUI is its engine) that runs one app on Android, iOS, the web, macOS, Windows and Linux. Use when a task mentions Parallax, `parallax` or `cargo parallax`, a Rust or GPUI app on mobile or the web, making or restyling a custom widget, animation, WGSL shaders, glass, HDR, themes or OS looks, putting an OS view (map, video, web page, camera, SwiftUI or Kotlin view) inside a GPUI app (inlays), putting a Parallax view inside a SwiftUI, UIKit, Compose or Android app (native islands) or a website (web islands), or native OS dialogs and pickers, or making the app part of the phone and the PC (notifications, push, widgets, Live Activities, the tray, `on_app_opened`) and shipping it (`cargo parallax new`, `doctor`, `package`, `publish`). Teaches how to make a widget and an inlay step by step, then covers the rules, the CLI and where to look things up.
 ---
 
 # Parallax
@@ -74,6 +74,9 @@ on; with a long label; and it draws no frames at rest.
 | put Parallax in a website | [native/web-islands](native/web-islands.md) | [guide](../../guide/islands.md) |
 | ask the OS for an alert, menu, picker, share sheet | | [system UI](../../guide/system.md) |
 | sign people in without a password | | [passkeys](../../guide/passkeys.md) |
+| notify, push, widgets, Live Activities, tray, share sheet, Siri, purchases; run with no window | [app/services](app/services.md) | [guide](../../guide/phone-and-pc.md), [surfaces](../../guide/os-surfaces.md) |
+| use a table, chart, palette, dock, code editor, diff or rich text | [app/services](app/services.md) | [ready-made parts](../../guide/ready-made-parts.md) |
+| start, translate, package, publish | [app/services](app/services.md) | [start to store](../../guide/start-translate-publish.md) |
 | know a crate, an exact name, an example | [reference/crates](reference/crates.md), [reference/find](reference/find.md) | [API stability](../../guide/stability.md) |
 | move an app from 0.8 | | [old and new names](../../docs/migrations/0.9.md) |
 | follow the brand | | [brand](../../guide/brand.md) |
@@ -83,5 +86,5 @@ file is under `https://github.com/xuckless/parallax/blob/main/`. Changing Parall
 [AGENTS.md](../../AGENTS.md) instead.
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
