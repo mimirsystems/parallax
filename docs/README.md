@@ -115,6 +115,7 @@ For app developers, start here:
 | [migrations/0.4.md](migrations/0.4.md) | Moving an app or plugin from 0.3 to 0.4: one `parallax` dependency, `#[non_exhaustive]` types, renames, the GPUI sync's breaks |
 | [migrations/0.6.md](migrations/0.6.md) | Moving an app or plugin from 0.4 to 0.6: font sizes into the type ramp `theme.text`, the theme sheet, the material renderer's GPUI changes |
 | [migrations/0.8.md](migrations/0.8.md) | Moving an app or plugin from 0.7 to 0.8: `transform` on `Style`/`StyleRefinement`, `transformation` on scene primitives, `Window::paint_transform` deprecated |
+| [migrations/0.10.md](migrations/0.10.md) | Moving an app or plugin from 0.9 to 0.10: wgpu 31, GPUI `dbda355`, Android API 36 by default, `CliError::ToolsMissing`, the `android_main!` hooks |
 | [migrations/0.9.md](migrations/0.9.md) | Moving an app or plugin from 0.8 to 0.9: `parallax-native-ui` is `parallax-system`, `parallax-presets` is `parallax-looks` (old crates are shims for one line) |
 | [migrations/0.7.md](migrations/0.7.md) | Moving an app or plugin from 0.6 to 0.7: async `open_window`, AccessKit 0.25, elastic widgets filling their column, `ScrollModel`'s new fields |
 | [credits.md](credits.md) | What Parallax ports from Flutter, Flutter's website, Chromium, React Native, winit, page-lifecycle and GPUI Kit, what it reads as references, bundled files, the ledgers and NOTICE |
