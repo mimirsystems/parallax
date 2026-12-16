@@ -313,7 +313,13 @@ impl Decimal {
         let (int, frac) = self.split(1, min_fraction);
         let zero_fraction = frac.bytes().all(|b| b == b'0');
         Operands {
-            i: int.parse().unwrap_or(u64::MAX),
+            // Past u64 the operand saturates — but to the last 19 digits, not MAX:
+            // the % 10 / % 100 rules read those, and MAX misclassifies them all.
+            i: int.parse().unwrap_or_else(|_| {
+                int[int.len().saturating_sub(19)..]
+                    .parse()
+                    .unwrap_or(u64::MAX)
+            }),
             v: if strip_if_integer && zero_fraction {
                 0
             } else {
