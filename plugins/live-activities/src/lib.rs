@@ -26,7 +26,7 @@ use parallax::{AppOpened, OpenedBy};
 use serde_json::{Map, Value, json};
 
 pub use surface::{
-    Align, Length, Surface, SurfaceColour, column, progress, row, symbol, text, timer,
+    Align, Length, Surface, SurfaceColour, column, image, progress, row, symbol, text, timer,
 };
 
 /// ActivityKit's limit on an activity's attributes and content state together.

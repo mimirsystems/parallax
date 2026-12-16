@@ -21,7 +21,8 @@ let content = ActivityContent {
 let id = live::start("delivery", &content, false)?;
 ```
 
-- Parts: `column`, `row`, `text`, `symbol` (an SF Symbol), `timer` (a countdown the OS ticks), `progress`; any of them
+- Parts: `column`, `row`, `text`, `symbol` (an SF Symbol), `timer` (a countdown the OS ticks), `progress`, `image`
+  (a file of the app's `app.assets`, read by the extension from the app's bundle, on Android from the APK); any of them
   is a button with `.button(AppAction)`, which runs in the app without opening it, and opens on a URL with
   `.link(url)`. A press reaches `on_app_opened` as `AppOpened { by: Widget, page: <the action's name> }`, then the
   action is dispatched. A closed app starts without a window for it ([run-without-a-window.md](../../docs/run-without-a-window.md));
