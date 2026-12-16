@@ -455,6 +455,13 @@ impl Model {
                             FieldKey::Type(ty) => (model.named(source, &key, ty)?, None),
                             FieldKey::Prop(prop) => model.prop(source, &key, prop)?,
                         };
+                        // Records are written by value on every side; an object handle has no
+                        // writer or default there (its row's are empty), so it cannot be one.
+                        if holds_object(&ty) {
+                            return Err(
+                                source.error(&key, "a record field cannot be a native object")
+                            );
+                        }
                         Ok(Field {
                             name: field.clone(),
                             doc: source.doc(&["records", name, field]),
@@ -749,13 +756,20 @@ impl Model {
             Some(DefaultKey::Variant(_)) => prop.r#enum.is_some(),
             Some(DefaultKey::Empty(_)) => prop.array.is_some(),
         };
-        let mut given = given.into_iter().flatten();
-        match (given.next(), given.next()) {
-            (Some(one), None) if fits => one,
-            _ => Err(source.error(
+        // An invalid entry is the error, even beside a valid one: flattening the
+        // `Option<Result<_>>`s would silently drop it (and mask a lone bad value
+        // behind the generic message below).
+        let mut given = given
+            .into_iter()
+            .flatten()
+            .collect::<Result<Vec<_>, Error>>()?;
+        if given.len() == 1 && fits {
+            Ok(given.remove(0))
+        } else {
+            Err(source.error(
                 key,
                 "it is one type and its default, e.g. { bool = false }, { option = \"color\" } or { enum = \"Size\", default = \"regular\" }",
-            )),
+            ))
         }
     }
 
@@ -781,6 +795,15 @@ impl Model {
             }
         }
         Ok(())
+    }
+}
+
+/// Whether `ty` carries a native-object handle anywhere inside it.
+fn holds_object(ty: &Type) -> bool {
+    match ty {
+        Type::Object(_) => true,
+        Type::Option(inner) | Type::Array(inner) => holds_object(inner),
+        _ => false,
     }
 }
 
