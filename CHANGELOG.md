@@ -222,6 +222,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- `parallax-print` on Windows prints the pages the dialog chose (all, or the page ranges typed) and opens the dialog on the
+  window's own thread, not a worker.
+
 - `cargo parallax run ios --simulator` signs the app and every extension ad hoc with their entitlements, so App Group
   widgets draw on the simulator ([cli-ios.md](docs/cli-ios.md)).
 - `parallax-home-screen-widgets`: an Android quick-settings tile with `opens_app` delivers its press once, through
