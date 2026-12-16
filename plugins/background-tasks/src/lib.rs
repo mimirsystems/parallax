@@ -146,10 +146,8 @@ pub fn on_run(
             }
             // The OS's time is up: the work stops, and the OS is told so. A run that already
             // finished took itself off the map and told the OS already: nothing to say twice.
-            "expired" => {
-                if running.borrow_mut().remove(&id).is_some() {
-                    bridge::call("finished", Some(format!("{id}\nfalse")), None, cx).detach();
-                }
+            "expired" if running.borrow_mut().remove(&id).is_some() => {
+                bridge::call("finished", Some(format!("{id}\nfalse")), None, cx).detach();
             }
             _ => {}
         }

@@ -82,7 +82,7 @@ pub fn location_from_json(json: &str) -> Result<Location, Error> {
     }
     let time = number("time").and_then(|millis| {
         // No native clock reports past 9999-12-31; beyond that the value is malformed.
-        if millis >= 0.0 && millis <= 253_402_300_799_999.0 {
+        if (0.0..=253_402_300_799_999.0).contains(&millis) {
             UNIX_EPOCH.checked_add(Duration::from_millis(millis as u64))
         } else {
             None
@@ -208,10 +208,9 @@ mod tests {
             let parsed = location_from_json(json);
             match latitude {
                 Some(want) => {
-                    let location = parsed.unwrap_or_else(|e| panic!("{json}: {e}"));
-                    assert_eq!(location.latitude, *want, "{json}");
+                    assert_eq!(parsed.as_ref().map(|l| l.latitude), Ok(*want), "{json}");
                     let time = millis.map(|ms| UNIX_EPOCH + Duration::from_millis(ms));
-                    assert_eq!(location.time, time, "{json}");
+                    assert_eq!(parsed.map(|l| l.time), Ok(time), "{json}");
                 }
                 None => assert_eq!(parsed, Err(Error::NoFix), "{json}"),
             }

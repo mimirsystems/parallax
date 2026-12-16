@@ -23,12 +23,17 @@ enum Raw {
     Menu(MenuEvent),
 }
 
-static EVENTS: LazyLock<(
-    UnboundedSender<(u64, Raw)>,
-    AsyncMutex<UnboundedReceiver<(u64, Raw)>>,
-)> = LazyLock::new(|| {
-    let (sender, receiver) = unbounded();
-    (sender, AsyncMutex::new(receiver))
+struct Events {
+    send: UnboundedSender<(u64, Raw)>,
+    receive: AsyncMutex<UnboundedReceiver<(u64, Raw)>>,
+}
+
+static EVENTS: LazyLock<Events> = LazyLock::new(|| {
+    let (send, receive) = unbounded();
+    Events {
+        send,
+        receive: AsyncMutex::new(receive),
+    }
 });
 /// The generation of the tray now shown: every event is stamped with it when the OS reports it,
 /// and bumped when its tray drops or a new one shows, so events queued for a dead tray are
@@ -169,13 +174,13 @@ impl Tray {
         HANDLERS.call_once(|| {
             TrayIconEvent::set_event_handler(Some(|tray| {
                 EVENTS
-                    .0
+                    .send
                     .unbounded_send((GENERATION.load(Ordering::Relaxed), Raw::Tray(tray)))
                     .ok();
             }));
             MenuEvent::set_event_handler(Some(std::sync::Arc::new(|menu| {
                 EVENTS
-                    .0
+                    .send
                     .unbounded_send((GENERATION.load(Ordering::Relaxed), Raw::Menu(menu)))
                     .ok();
             })));
@@ -195,7 +200,7 @@ impl Tray {
         let generation = GENERATION.fetch_add(1, Ordering::Relaxed);
         let pump_actions = actions.clone();
         let pump = cx.spawn(async move |cx| {
-            let mut receiver = EVENTS.1.lock().await;
+            let mut receiver = EVENTS.receive.lock().await;
             while let Some((sent, raw)) = receiver.next().await {
                 if sent != generation {
                     continue;

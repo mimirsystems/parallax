@@ -33,6 +33,9 @@ use parallax::gpui::{App, Task};
 
 type Callback = Box<dyn FnMut(&mut App)>;
 
+/// One shortcut's callback with the flag its `GlobalShortcut` clears on drop.
+type Entry = (Rc<Cell<bool>>, Callback);
+
 /// The ids of shortcuts that were pressed, from whichever thread the OS or the portal reports on; read on the main
 /// thread by the one pump.
 struct Events {
@@ -51,7 +54,7 @@ thread_local! {
     /// Main thread only: what each shortcut does, with the flag its `GlobalShortcut`
     /// clears on drop. The pump takes the callback out to run it; a shortcut dropped
     /// inside its own callback must not be put back afterwards.
-    static CALLBACKS: RefCell<HashMap<String, (Rc<Cell<bool>>, Callback)>> = RefCell::new(HashMap::new());
+    static CALLBACKS: RefCell<HashMap<String, Entry>> = RefCell::new(HashMap::new());
     /// The pump, for the rest of the run once the first shortcut is made.
     // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
     #[allow(clippy::missing_const_for_thread_local)]

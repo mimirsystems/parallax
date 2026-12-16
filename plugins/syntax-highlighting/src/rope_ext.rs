@@ -776,7 +776,8 @@ mod tests {
     fn empty_and_reversed_line_ranges_are_empty() {
         let rope = Rope::from_str("one\ntwo\nthree");
         assert_eq!(rope.slice_lines(1..1).to_string(), "");
-        assert_eq!(rope.slice_lines(2..1).to_string(), "");
+        // Hand-built reversed range (not the `2..1` literal clippy rightly flags).
+        assert_eq!(rope.slice_lines(Range { start: 2, end: 1 }).to_string(), "");
         assert_eq!(rope.slice_lines(0..2).to_string(), "one\ntwo");
     }
 
