@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, Once, PoisonError};
 
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
@@ -22,11 +23,17 @@ enum Raw {
     Menu(MenuEvent),
 }
 
-static EVENTS: LazyLock<(UnboundedSender<Raw>, AsyncMutex<UnboundedReceiver<Raw>>)> =
-    LazyLock::new(|| {
-        let (sender, receiver) = unbounded();
-        (sender, AsyncMutex::new(receiver))
-    });
+static EVENTS: LazyLock<(
+    UnboundedSender<(u64, Raw)>,
+    AsyncMutex<UnboundedReceiver<(u64, Raw)>>,
+)> = LazyLock::new(|| {
+    let (sender, receiver) = unbounded();
+    (sender, AsyncMutex::new(receiver))
+});
+/// The generation of the tray now shown: every event is stamped with it when the OS reports it,
+/// and bumped when its tray drops or a new one shows, so events queued for a dead tray are
+/// dropped by the next tray's pump instead of being delivered to its handler.
+static GENERATION: AtomicU64 = AtomicU64::new(1);
 static HANDLERS: Once = Once::new();
 /// Whether a [`Tray`] exists.
 static SHOWN: Mutex<bool> = Mutex::new(false);
@@ -41,6 +48,7 @@ pub struct Tray {
 impl Drop for Tray {
     fn drop(&mut self) {
         *SHOWN.lock().unwrap_or_else(PoisonError::into_inner) = false;
+        GENERATION.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -160,10 +168,16 @@ impl Tray {
         }
         HANDLERS.call_once(|| {
             TrayIconEvent::set_event_handler(Some(|tray| {
-                EVENTS.0.unbounded_send(Raw::Tray(tray)).ok();
+                EVENTS
+                    .0
+                    .unbounded_send((GENERATION.load(Ordering::Relaxed), Raw::Tray(tray)))
+                    .ok();
             }));
             MenuEvent::set_event_handler(Some(std::sync::Arc::new(|menu| {
-                EVENTS.0.unbounded_send(Raw::Menu(menu)).ok();
+                EVENTS
+                    .0
+                    .unbounded_send((GENERATION.load(Ordering::Relaxed), Raw::Menu(menu)))
+                    .ok();
             })));
         });
         let actions = Actions::default();
@@ -178,10 +192,14 @@ impl Tray {
         }
         let icon = builder.build().map_err(failed)?;
         *SHOWN.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        let generation = GENERATION.fetch_add(1, Ordering::Relaxed);
         let pump_actions = actions.clone();
         let pump = cx.spawn(async move |cx| {
             let mut receiver = EVENTS.1.lock().await;
-            while let Some(raw) = receiver.next().await {
+            while let Some((sent, raw)) = receiver.next().await {
+                if sent != generation {
+                    continue;
+                }
                 let Some(event) = event(raw) else { continue };
                 cx.update(|cx| match &event {
                     // An action's row goes the one way in, and runs.
@@ -217,10 +235,11 @@ impl Tray {
         self.icon.set_tooltip(tooltip).map_err(failed)
     }
 
-    /// Changes the menu. If the OS refuses a row the menu is left as it was (never deleted).
-    pub fn set_menu(&self, items: &[TrayMenuItem]) {
-        if let Ok(menu) = menu(items, &self.actions) {
-            self.icon.set_menu(Some(Box::new(menu) as _));
-        }
+    /// Changes the menu. If the OS refuses a row the menu is left as it was (never deleted),
+    /// and the refusal is the error returned (the live menu's actions stay as they were).
+    pub fn set_menu(&self, items: &[TrayMenuItem]) -> Result<(), Error> {
+        let menu = menu(items, &self.actions)?;
+        self.icon.set_menu(Some(Box::new(menu) as _));
+        Ok(())
     }
 }

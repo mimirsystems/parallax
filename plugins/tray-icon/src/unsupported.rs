@@ -27,5 +27,7 @@ impl Tray {
     }
 
     /// Changes the menu.
-    pub fn set_menu(&self, _menu: &[crate::TrayMenuItem]) {}
+    pub fn set_menu(&self, _menu: &[crate::TrayMenuItem]) -> Result<(), Error> {
+        Err(Error::NotAvailable)
+    }
 }
