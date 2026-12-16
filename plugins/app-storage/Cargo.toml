@@ -1,0 +1,32 @@
+[package]
+name = "parallax-app-storage"
+description = "Settings, the right folders and secrets for a Parallax app, as files and the OS's keychain."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the settings files and Android's secrets port Prism (MIT, LICENSE-PRISM). Ledger:
+# third_party/prism/PORTED.md.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "settings", "keychain", "storage"]
+categories = ["gui", "filesystem"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+thiserror.workspace = true
+
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+dirs = "6"
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-sys = { version = "0.3", features = ["Storage", "Window"] }
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+java = "android/java"
+proguard = "android/proguard-rules.pro"

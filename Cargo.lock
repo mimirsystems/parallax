@@ -4983,6 +4983,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-app-storage"
+version = "0.9.0"
+dependencies = [
+ "dirs 6.0.0",
+ "parallax",
+ "thiserror 2.0.21",
+ "web-sys",
+]
+
+[[package]]
 name = "parallax-desktop-app-lifecycle"
 version = "0.9.0"
 dependencies = [

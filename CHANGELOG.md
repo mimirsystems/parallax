@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-app-storage`: settings as files, the app's folders and secrets in the OS's keychain (the Android Keystore on
+  Android), on every target but browsers' secrets; ports Prism's file store and Keystore code ([services-every-app.md](docs/services-every-app.md)).
 - `parallax-desktop-app-updater`: check, download, verify and install an update on Mac, Windows and Linux, through
   cargo-packager-updater ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-desktop-app-lifecycle`: one running copy, start at login, windows where you left them and link schemes on

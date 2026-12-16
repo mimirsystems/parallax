@@ -88,6 +88,7 @@ For app developers, start here:
 | [plugins-pilot.md](plugins-pilot.md) | The sample plugin's check on each target and its results |
 | [passkeys.md](passkeys.md) | Passkeys: the three calls, what the app's domain must serve (apple-app-site-association, assetlinks.json), the entitlement, each target's limits |
 | [services-desktop.md](services-desktop.md) | The 0.10 desktop crates: tray icon, app lifecycle, updater, global shortcuts, media keys; what each depends on and adds to an app |
+| [services-every-app.md](services-every-app.md) | The 0.10 crates every app can add: app storage (settings, folders, secrets), device and network info |
 | [api-stability.md](api-stability.md) | From 0.4.0: Tier A (Parallax's API) and Tier B (GPUI), semver per line, what counts as breaking, deprecation over two lines, `release/0.N` branches |
 | [compatibility.md](compatibility.md) | Each line's fork version, upstream commit, Rust toolchain and minimum iOS and Android |
 | [migration-template.md](migration-template.md) | The template every breaking line's `docs/migrations/0.N.md` starts from |

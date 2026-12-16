@@ -552,3 +552,8 @@ parallax-desktop-app-lifecycle's single-instance and link-scheme code ports Taur
 windows.rs, plugins/deep-link/src/lib.rs and template.desktop), licensed under the Apache License 2.0 or the MIT License,
 used under the Apache License 2.0 (LICENSE-TAURI in parallax-desktop-app-lifecycle, third_party/tauri/PORTED.md).
 Copyright 2019-2023 Tauri Programme within The Commons Conservancy.
+
+parallax-app-storage's settings files and Android secrets port Prism (https://github.com/0xtlt/prismsdk @ d8dad48:
+crates/prism-core/src/storage.rs and crates/prism-cli/platform/android/java/dev/prism/PrismSecurity.java), licensed
+under the MIT License or the Apache License 2.0, used under the MIT License (LICENSE-PRISM in parallax-app-storage,
+third_party/prism/PORTED.md). Copyright (c) 2026 Prism contributors.
