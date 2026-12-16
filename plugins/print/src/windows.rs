@@ -11,8 +11,8 @@ use windows::Storage::StorageFile;
 use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{
-    BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteDC, GetDeviceCaps, HDC, HORZRES, SRCCOPY,
-    StretchDIBits, VERTRES,
+    AbortPrinter, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteDC, GetDeviceCaps, HDC,
+    HORZRES, SRCCOPY, StretchDIBits, VERTRES,
 };
 use windows::Win32::Storage::Xps::{DOCINFOW, EndDoc, EndPage, StartDocW, StartPage};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -77,8 +77,9 @@ fn draw(printer: HDC, bmp: &[u8]) -> Result<(), Error> {
     // GDI trusts this header and the pixel extent: the renderer's word is checked against the buffer,
     // or a malformed BMP becomes a native over-read inside StretchDIBits.
     let insane = || Error::Failed("the page's bitmap header does not fit its pixels".into());
-    let height = header.biHeight.unsigned_abs();
-    let row_bytes = (header.biWidth as u64 * header.biBitCount as u64).div_ceil(32) * 4;
+    // Shape first: `row_bytes` multiplies the width, and a negative width sign-extends
+    // to ~2^64 — computing it before this check overflows (panic in debug) instead of
+    // returning the error the guard exists to give.
     if header.biSize < size_of::<BITMAPINFOHEADER>() as u32
         || header.biPlanes != 1
         || header.biCompression != 0
@@ -86,9 +87,14 @@ fn draw(printer: HDC, bmp: &[u8]) -> Result<(), Error> {
         || header.biWidth <= 0
         || header.biHeight == 0
         || offset < 14 + header.biSize as usize
-        || row_bytes
-            .checked_mul(height as u64)
-            .is_none_or(|need| need > pixels.len() as u64)
+    {
+        return Err(insane());
+    }
+    let height = header.biHeight.unsigned_abs();
+    let row_bytes = (header.biWidth as u64 * header.biBitCount as u64).div_ceil(32) * 4;
+    if row_bytes
+        .checked_mul(height as u64)
+        .is_none_or(|need| need > pixels.len() as u64)
     {
         return Err(insane());
     }
@@ -181,6 +187,16 @@ fn pages(ranges: &[(u32, u32)], count: u32) -> Vec<u32> {
 
 fn print(path: &str, job_name: &str, choice: Choice) -> Result<(), Error> {
     let Choice { printer, ranges } = choice;
+    let result = print_job(path, job_name, printer, &ranges);
+    // SAFETY: the context is the dialog's, which this call owns and deletes once here,
+    // on every path (a failed load used to leak it).
+    unsafe {
+        let _ = DeleteDC(printer);
+    }
+    result
+}
+
+fn print_job(path: &str, job_name: &str, printer: HDC, ranges: &[(u32, u32)]) -> Result<(), Error> {
     // The WinRT calls below want COM on this thread.
     // SAFETY: the thread is this call's own, initialised once and ended with it.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }
@@ -204,11 +220,13 @@ fn print(path: &str, job_name: &str, choice: Choice) -> Result<(), Error> {
             GetDeviceCaps(Some(printer), HORZRES) as u32,
             GetDeviceCaps(Some(printer), VERTRES) as u32,
         );
+        let mut started = false;
         let result = (|| {
             if StartDocW(printer, &job) <= 0 {
                 return Err(Error::Failed("the printer would not start the job".into()));
             }
-            for index in pages(&ranges, document.PageCount().map_err(failed)?) {
+            started = true;
+            for index in pages(ranges, document.PageCount().map_err(failed)?) {
                 let bitmap = page_bitmap(&document, index, width, height).map_err(failed)?;
                 if StartPage(printer) <= 0 {
                     return Err(Error::Failed("the printer would not start a page".into()));
@@ -223,7 +241,10 @@ fn print(path: &str, job_name: &str, choice: Choice) -> Result<(), Error> {
             }
             Ok(())
         })();
-        let _ = DeleteDC(printer);
+        // A job that started but did not end is the spooler's to abort, not to dangle.
+        if result.is_err() && started {
+            let _ = AbortPrinter(printer);
+        }
         result
     }
 }
@@ -242,12 +263,7 @@ pub(crate) fn call(
     else {
         return Err(Error::Failed("the app's window is gone".into()));
     };
-    // The path first, then the job name, a line each.
-    let (path, job_name) = argument
-        .unwrap_or_default()
-        .split_once('\n')
-        .unwrap_or_default();
-    let (path, job_name) = (path.to_owned(), job_name.to_owned());
+    let (path, job_name) = crate::print_args(argument);
     // The dialog opens here, on the window's thread; only the printing leaves it.
     let Some(choice) = choose(HWND(handle.hwnd.get() as *mut _))? else {
         return Err(Error::CancelledByPerson);

@@ -58,12 +58,7 @@ pub(crate) fn call(
     if name != "print_pdf" {
         return Err(Error::NotAvailable);
     }
-    // The path first, then the job name, a line each.
-    let (path, job_name) = argument
-        .unwrap_or_default()
-        .split_once('\n')
-        .unwrap_or_default();
-    let (path, job_name) = (path.to_owned(), job_name.to_owned());
+    let (path, job_name) = crate::print_args(argument);
     std::thread::spawn(move || {
         send.send(futures::executor::block_on(print(&path, &job_name)).map(|()| "done".to_owned()))
             .ok();

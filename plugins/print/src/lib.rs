@@ -28,6 +28,20 @@ pub use error::Error;
 /// A native call's answer: the text it gave.
 pub(crate) type Answer = oneshot::Sender<Result<String, Error>>;
 
+/// `print_pdf`'s argument back apart: the path's byte length, the path, then the job name.
+pub(crate) fn print_args(argument: Option<&str>) -> (String, String) {
+    let Some((len, rest)) = argument.unwrap_or_default().split_once('\n') else {
+        return (String::new(), String::new());
+    };
+    let Ok(len) = len.parse::<usize>() else {
+        return (String::new(), String::new());
+    };
+    match rest.get(..len) {
+        Some(path) => (path.to_owned(), rest[len..].to_owned()),
+        None => (String::new(), String::new()),
+    }
+}
+
 /// Shows the OS's print dialog for the PDF at `path`, named `job_name` in the print queue. Ends when the document went to
 /// the printer ([`Ok`]), or the person closed the dialog ([`Error::CancelledByPerson`]).
 pub fn print_pdf(
@@ -40,10 +54,10 @@ pub fn print_pdf(
         return Task::ready(Err(Error::BadFile("the path is not UTF-8".into())));
     };
     let (send, answer) = oneshot::channel();
-    // The path first, then the job name, a line each.
+    // The path's byte length first, then the path, then the job name: either may hold a newline.
     let open = match backend::call(
         "print_pdf",
-        Some(&format!("{path}\n{job_name}")),
+        Some(&format!("{}\n{path}{job_name}", path.len())),
         send,
         window,
     ) {
