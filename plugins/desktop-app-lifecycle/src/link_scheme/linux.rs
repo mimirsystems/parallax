@@ -55,7 +55,11 @@ pub(crate) fn register(_app_id: &str, app_name: &str, scheme: &str) -> Result<()
     let target_file = target.join(&file_name);
     let mime_type = format!("x-scheme-handler/{scheme}");
 
-    if let Ok(mut desktop_file) = load_desktop_ini(&target_file) {
+    // A file without a [Desktop Entry] section is no handler either: fall through and rewrite it.
+    let mut existing = load_desktop_ini(&target_file)
+        .ok()
+        .filter(|desktop_file| desktop_file.section(Some("Desktop Entry")).is_some());
+    if let Some(desktop_file) = existing.as_mut() {
         if let Some(section) = desktop_file.section_mut(Some("Desktop Entry")) {
             // A new scheme joins the list; a moved executable replaces `Exec`.
             let mut change = add_list_entry(section, "MimeType", &mime_type);

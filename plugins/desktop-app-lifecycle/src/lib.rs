@@ -14,7 +14,7 @@ use futures_channel::mpsc::unbounded;
 use futures_util::StreamExt;
 use parallax::gpui::{App, Task};
 
-use error::check_name;
+use error::{check_name, check_scheme};
 
 /// Another launch of the app: what the OS started it with, handed to the copy that was already running.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +84,16 @@ pub fn register_link_scheme(
     scheme: &str,
     cx: &App,
 ) -> Task<Result<(), Error>> {
-    let names = check_name("the app id", app_id).and_then(|()| check_name("the scheme", scheme));
+    // The app name lands in a desktop file: a control character (above all a newline) would inject lines.
+    let names = check_name("the app id", app_id)
+        .and_then(|()| check_scheme(scheme))
+        .and_then(|()| match app_name.chars().any(char::is_control) {
+            true => Err(Error::BadName {
+                what: "the app name",
+                value: app_name.to_owned(),
+            }),
+            false => Ok(()),
+        });
     let (app_id, app_name, scheme) = (app_id.to_owned(), app_name.to_owned(), scheme.to_owned());
     match names {
         Ok(()) => cx
@@ -97,7 +106,7 @@ pub fn register_link_scheme(
 /// Undoes [`register_link_scheme`]. A scheme an installer registered for the whole machine needs admin rights to go.
 pub fn unregister_link_scheme(scheme: &str, cx: &App) -> Task<Result<(), Error>> {
     let scheme = scheme.to_owned();
-    match check_name("the scheme", &scheme) {
+    match check_scheme(&scheme) {
         Ok(()) => cx
             .background_executor()
             .spawn(async move { link_scheme::unregister(&scheme) }),
@@ -108,7 +117,7 @@ pub fn unregister_link_scheme(scheme: &str, cx: &App) -> Task<Result<(), Error>>
 /// Whether this program is the handler for `scheme`.
 pub fn link_scheme_is_registered(scheme: &str, cx: &App) -> Task<Result<bool, Error>> {
     let scheme = scheme.to_owned();
-    match check_name("the scheme", &scheme) {
+    match check_scheme(&scheme) {
         Ok(()) => cx
             .background_executor()
             .spawn(async move { link_scheme::is_registered(&scheme) }),

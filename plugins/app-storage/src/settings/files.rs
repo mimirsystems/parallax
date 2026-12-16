@@ -79,12 +79,21 @@ impl Files {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         let temp = PathBuf::from(temp);
-        std::fs::write(&temp, value)
-            .and_then(|()| std::fs::rename(&temp, &path))
-            .map_err(|error| {
-                std::fs::remove_file(&temp).ok();
-                Error::failed(error)
-            })
+        // Synced before and after the rename, so a power loss cannot lose the new value or resurrect the old.
+        use std::io::Write;
+        let written = (|| {
+            let mut file = std::fs::File::create(&temp)?;
+            file.write_all(value.as_bytes())?;
+            file.sync_all()?;
+            std::fs::rename(&temp, &path)?;
+            #[cfg(unix)]
+            std::fs::File::open(&self.dir)?.sync_all()?;
+            Ok::<(), std::io::Error>(())
+        })();
+        written.map_err(|error| {
+            std::fs::remove_file(&temp).ok();
+            Error::failed(error)
+        })
     }
 
     pub(crate) fn remove(&self, key: &str) -> Result<(), Error> {

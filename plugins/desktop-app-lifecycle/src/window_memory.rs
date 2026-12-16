@@ -42,6 +42,16 @@ fn parse(line: &str) -> Option<(&str, WindowBounds)> {
     let (name, kind) = (fields.next()?, fields.next()?);
     let mut number = || fields.next()?.parse::<f32>().ok();
     let (x, y, width, height) = (number()?, number()?, number()?, number()?);
+    // A hand-edited file must not hand `inf`/`NaN`/negative sizes to GPUI.
+    if !x.is_finite()
+        || !y.is_finite()
+        || !width.is_finite()
+        || !height.is_finite()
+        || width <= 0.
+        || height <= 0.
+    {
+        return None;
+    }
     let (_, make) = KINDS.iter().find(|(word, _)| *word == kind)?;
     Some((
         name,
@@ -95,7 +105,21 @@ fn write(app_id: &str, window_name: &str, bounds: &WindowBounds) -> Result<(), E
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(Error::failed)?;
     }
-    std::fs::write(path, lines.join("\n") + "\n").map_err(Error::failed)
+    // Temp file + rename in the same directory: a crash mid-write keeps the old file whole.
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let mut temp = path.clone().into_os_string();
+    temp.push(format!(
+        ".{}-{}.tmp~",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    let temp = PathBuf::from(temp);
+    std::fs::write(&temp, lines.join("\n") + "\n")
+        .and_then(|()| std::fs::rename(&temp, &path))
+        .map_err(|error| {
+            std::fs::remove_file(&temp).ok();
+            Error::failed(error)
+        })
 }
 
 /// Keeps the file up to date while `window` moves and resizes, for as long as the returned [`Subscription`] lives

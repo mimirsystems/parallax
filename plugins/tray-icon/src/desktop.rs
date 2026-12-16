@@ -58,7 +58,8 @@ type Actions = Rc<RefCell<HashMap<String, AppAction>>>;
 
 fn menu(items: &[TrayMenuItem], actions: &Actions) -> Result<Menu, Error> {
     let menu = Menu::new();
-    actions.borrow_mut().clear();
+    // Built aside and swapped in only on success: a failed append must not delete the live menu's actions.
+    let mut built = HashMap::new();
     for row in items {
         match row {
             TrayMenuItem::Item { id, title, enabled } => {
@@ -67,13 +68,14 @@ fn menu(items: &[TrayMenuItem], actions: &Actions) -> Result<Menu, Error> {
             TrayMenuItem::Action(action) => {
                 let id = action.action.name().to_owned();
                 let row = MenuItem::with_id(id.as_str(), action.title.as_str(), true, None);
-                actions.borrow_mut().insert(id, action.clone());
+                built.insert(id, action.clone());
                 menu.append(&row)
             }
             TrayMenuItem::Separator => menu.append(&PredefinedMenuItem::separator()),
         }
         .map_err(failed)?;
     }
+    *actions.borrow_mut() = built;
     Ok(menu)
 }
 
@@ -215,12 +217,10 @@ impl Tray {
         self.icon.set_tooltip(tooltip).map_err(failed)
     }
 
-    /// Changes the menu. Rows the OS refuses are left out.
+    /// Changes the menu. If the OS refuses a row the menu is left as it was (never deleted).
     pub fn set_menu(&self, items: &[TrayMenuItem]) {
-        self.icon.set_menu(
-            menu(items, &self.actions)
-                .ok()
-                .map(|menu| Box::new(menu) as _),
-        );
+        if let Ok(menu) = menu(items, &self.actions) {
+            self.icon.set_menu(Some(Box::new(menu) as _));
+        }
     }
 }

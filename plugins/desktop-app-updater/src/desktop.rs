@@ -38,6 +38,16 @@ fn check(config: UpdaterConfig) -> Result<Option<AvailableUpdate>, Error> {
         .map(|endpoint| Url::parse(endpoint))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| Error::BadConfig(error.to_string()))?;
+    // The manifest travels unsigned (only the payload is signed): plain http would let the network
+    // hide or invent updates. Local http is allowed only in debug builds.
+    let plain = endpoints.iter().any(|endpoint| match endpoint.scheme() {
+        "https" => false,
+        "http" => !cfg!(debug_assertions),
+        _ => true,
+    });
+    if plain {
+        return Err(Error::BadConfig("update endpoints must be https".into()));
+    }
     let settings = Config {
         endpoints,
         pubkey: config.public_key,

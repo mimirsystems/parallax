@@ -28,9 +28,12 @@ impl Error {
     }
 }
 
-/// An app id (`com.example.notes`), an app name or a scheme: not empty, none of `/ \ NUL` or whitespace.
+/// An app id (`com.example.notes`), an app name or a scheme: not empty, not `.`/`..` (those name a
+/// directory itself), none of `/ \ NUL` or whitespace.
 pub(crate) fn check_name(what: &'static str, value: &str) -> Result<(), Error> {
     let bad = value.is_empty()
+        || value == "."
+        || value == ".."
         || value
             .chars()
             .any(|c| c.is_whitespace() || matches!(c, '/' | '\\' | '\0'));
@@ -40,5 +43,20 @@ pub(crate) fn check_name(what: &'static str, value: &str) -> Result<(), Error> {
             value: value.to_owned(),
         }),
         false => Ok(()),
+    }
+}
+
+/// A link scheme (`notes`, `com.example.notes`): a letter, then letters, digits, `+`, `-` or `.` —
+/// the characters that are safe in a registry key, a MIME type and a desktop file alike.
+pub(crate) fn check_scheme(scheme: &str) -> Result<(), Error> {
+    let mut chars = scheme.chars();
+    let good = matches!(chars.next(), Some(c) if c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
+    match good && !scheme.is_empty() {
+        true => Ok(()),
+        false => Err(Error::BadName {
+            what: "the scheme",
+            value: scheme.to_owned(),
+        }),
     }
 }
