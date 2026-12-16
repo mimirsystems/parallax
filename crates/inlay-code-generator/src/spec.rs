@@ -637,7 +637,7 @@ impl Model {
                 .map(|ty| self.resolve(source, &format!("{key}.value"), ty))
                 .transpose()
         };
-        let events = file
+        let events: Vec<Event> = file
             .events
             .iter()
             .map(|(name, event)| {
@@ -660,7 +660,7 @@ impl Model {
                 })
             })
             .collect::<Result<_, Error>>()?;
-        let commands = file
+        let commands: Vec<Event> = file
             .commands
             .iter()
             .map(|(name, command)| {
@@ -672,6 +672,18 @@ impl Model {
                 })
             })
             .collect::<Result<_, Error>>()?;
+        // Swift/Kotlin send an event as `send{Name}Event`: a command so named would
+        // declare the same signature twice in the generated file.
+        if let Some(command) = commands.iter().find(|command| {
+            events
+                .iter()
+                .any(|event| command.name == format!("send_{}_event", event.name))
+        }) {
+            return Err(source.error(
+                format!("commands.{}", command.name),
+                "collides with the `send…Event` an event generates",
+            ));
+        }
         let kind = Kind {
             name: file.kind.clone(),
             doc: file.doc.clone(),
@@ -860,6 +872,12 @@ fn shape(source: &Source, file: &KindFile) -> Result<Shape, Error> {
             ));
         }
     };
+    // `inf`/`nan` are valid TOML floats but generate non-compiling Rust identifiers.
+    if let Some(radius) = file.android_corner_radius
+        && !(radius.is_finite() && radius >= 0.0)
+    {
+        return Err(source.error("android_corner_radius", "a finite, non-negative radius"));
+    }
     Ok(Shape::View(View {
         pointer_input,
         stacking: file.stacking.unwrap_or_default(),
