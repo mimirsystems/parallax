@@ -64,8 +64,13 @@ pub fn set_progress(
     text: Option<&str>,
     cx: &mut App,
 ) -> Task<Result<(), Error>> {
-    let argument =
-        json!({ "id": id, "fraction": fraction.clamp(0., 1.), "text": text }).to_string();
+    // NaN (done/total with total 0) would serialize as null: report no progress instead.
+    let fraction = if fraction.is_nan() {
+        0.
+    } else {
+        fraction.clamp(0., 1.)
+    };
+    let argument = json!({ "id": id, "fraction": fraction, "text": text }).to_string();
     let done = bridge::call("progress", Some(argument), None, cx);
     cx.spawn(async move |_| done.await.map(drop))
 }
