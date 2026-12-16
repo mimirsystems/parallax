@@ -1,0 +1,40 @@
+[package]
+name = "parallax-background-tasks"
+description = "Work the OS runs while the app is closed: a refresh, an overnight job. Wakes the app's Rust side with no window."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the iPhone scheduler follows Expo's expo-background-task (MIT, LICENSE-EXPO), the Android job and the Mac scheduler Prism's
+# background.rs and PrismJob.java (MIT, LICENSE-PRISM). Ledgers: third_party/expo, third_party/prism.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "background-tasks", "background-fetch"]
+categories = ["os", "gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+thiserror.workspace = true
+serde_json = "1"
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+java = "android/java"
+application = "android/application.xml"
+proguard = "android/proguard-rules.pro"
+permissions = ["android.permission.RECEIVE_BOOT_COMPLETED"]
+
+[package.metadata.parallax.apple]
+sources = "apple"
+frameworks = ["BackgroundTasks"]
+
+# iPhone: the two modes a refresh and a long job need; the app lists the identifiers it schedules (`<bundle id>.<task id>`).
+[package.metadata.parallax.ios]
+info_plist = { UIBackgroundModes = ["fetch", "processing"] }
+requires_info_plist = ["BGTaskSchedulerPermittedIdentifiers"]

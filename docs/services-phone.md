@@ -1,14 +1,14 @@
-# Phone services: reaching people, working while closed, ways in
+# Phone services: reaching people
 
-The 0.10 crates that reach the person when the app is not in front, and that wake the app for work. Each is a plugin on the
+The 0.10 crates that reach the person when the app is not in front. Each is a plugin on the
 facade ([plugins.md](plugins.md)); every function answers `Task<Result<_, Error>>` with the crate's own `Error`, and a target
 without the thing answers `Error::NotAvailable`. What opens the app (a tapped notification, an icon action) arrives through
 [`on_app_opened`](app-opened.md); work that wakes the app with no window is [run-without-a-window.md](run-without-a-window.md).
-Others: [services-every-app.md](services-every-app.md), [services-accounts.md](services-accounts.md),
+Working while closed: [services-background.md](services-background.md). Others: [services-every-app.md](services-every-app.md), [services-accounts.md](services-accounts.md),
 [services-desktop.md](services-desktop.md).
 
 Each crate asks for its own permission and depends only on the services it may (`scripts/check-service-arrows.sh`): push on
-notifications on permissions, background location on location on permissions.
+notifications on permissions.
 
 ## Permissions
 

@@ -9,6 +9,10 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-long-running-tasks`: a job the person started that goes on when the app is closed, with progress shown by the OS: iOS 26's continued processing and an Android foreground service
+  ([services-background.md](docs/services-background.md)).
+- `parallax-background-tasks`: refresh and overnight work the OS runs while the app is closed, on iPhone, Mac and Android; the app starts with no window
+  ([services-background.md](docs/services-background.md)).
 - `parallax-push-notifications`: the device's token and the pushes that reach the app, on APNs (iPhone, Mac), Firebase (configured in code, no Gradle plugin) and UnifiedPush
   ([services-phone.md](docs/services-phone.md)).
 - `parallax-notifications`: show, schedule, buttons that run an `AppAction`, reply, cancel and the badge count: GPUI's own notifications on Windows, Linux and the Mac, `UNUserNotificationCenter` on iPhone, Android's notification manager

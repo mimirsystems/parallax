@@ -1,0 +1,1 @@
+<service android:name="io.github.xuckless.parallax.longrunning.LongRunning$Job" android:foregroundServiceType="dataSync" android:exported="false" />
