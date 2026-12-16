@@ -80,5 +80,5 @@ reads an App Group from the signature, so a widget draws what the app wrote for 
 this widget". `build ios` without a team stays unsigned.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

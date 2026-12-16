@@ -39,5 +39,5 @@ build dependencies: `WESTON_SCALE=2 scripts/record-traces.sh wayland`, then `way
 followed by `cargo test -p parallax-platform --test trace_replay` ([traces-desktop.md](traces-desktop.md)).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

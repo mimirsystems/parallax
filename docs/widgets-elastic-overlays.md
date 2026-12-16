@@ -18,5 +18,5 @@ toolbar. They sit next to the OS-look widgets of the same names (`<widget>/elast
   (`widget-harness`, picker names Popover to Toolbar).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

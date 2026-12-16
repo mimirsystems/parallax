@@ -74,5 +74,5 @@ scripts/publish-fork.sh --published                             # 0 all on crate
 So publish the fork crates first, then land the pin bump or Parallax release that needs them.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

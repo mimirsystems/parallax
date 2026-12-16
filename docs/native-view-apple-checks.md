@@ -66,5 +66,5 @@ macOS over `ssh` has no window server: the owner records the example (`screencap
 resizing the window) and runs the frame check on it; the steps are prepared fresh on pixl-mac when a change needs them.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

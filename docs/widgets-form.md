@@ -74,5 +74,5 @@ See it: `cargo run -p widgets -- --page form` ([form.rs](../examples/widgets/src
 across 600 px. Ledgers: [gpui-kit](../third_party/gpui-kit/PORTED.md), [react-aria](../third_party/react-aria/PORTED.md).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

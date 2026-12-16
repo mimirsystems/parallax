@@ -52,5 +52,5 @@ Checks and verdicts: [api-checks.md](api-checks.md).
 Never publish from a dirty tree, and never put session links in tags, release notes or commits.
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

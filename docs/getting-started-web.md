@@ -59,5 +59,5 @@ uses `index` and `assets`.
 | A blank window, console says `this window may show nothing` | WebGPU draws nothing there and WebGL2 failed too: [web-webgpu.md](web-webgpu.md) lists the browser setups |
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

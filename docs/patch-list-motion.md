@@ -66,5 +66,5 @@ Earlier patches: [patch-list.md](patch-list.md) (0001–0046) and [patch-list-na
 | [0179](../patches/0179-object-fit-copy.patch) | `ObjectFit` derives `Clone`, `Copy`, `Debug`, `PartialEq` and `Eq`, so one value serves several images |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

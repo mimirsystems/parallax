@@ -79,5 +79,5 @@ widget's `<Widget>Motion`.
    `button::tests::tap`), tree; set up with `test_support::init_with_theme`. Run: `cargo test -p parallax-widgets`.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

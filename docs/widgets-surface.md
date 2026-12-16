@@ -74,5 +74,5 @@ card and on glass, and a non-modal bottom sheet ([surface.rs](../examples/widget
 Ported: [third_party/material-color-utilities/PORTED.md](../third_party/material-color-utilities/PORTED.md).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

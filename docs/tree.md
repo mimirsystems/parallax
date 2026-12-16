@@ -22,5 +22,5 @@ selected row, and the scroll bounce wrapper (a list overscrolls natively, [overs
 GPUI Kit's tests for the tree are copied to [third_party/gpui-kit/tests/tree/](../third_party/gpui-kit/tests/tree/), not built.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

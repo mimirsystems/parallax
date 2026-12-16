@@ -65,5 +65,5 @@ Measured on the runner (WebView2 runtime 157 on the image, so the install step o
 both scales: every check passes; the page animates at 64 frames/s while GPUI draws 0 frames and copies nothing.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

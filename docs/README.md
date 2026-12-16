@@ -369,5 +369,5 @@ How the code works:
 | [motion-reduce.md](motion-reduce.md) | Reduce motion: `ReduceMotion` against the OS setting, the `MotionKind` → `Reduced` table (jump or faster) per kind of animation |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -60,5 +60,5 @@ CI is the Mesa-compositor run, the flag repeats it on a machine with a GPU. With
 the script prints `skip: …` and exits 0, so a runner that can't run it says so instead of failing.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -39,5 +39,5 @@ are the fallback's and its save is the `<a download>` (rows' `browsers`). The ta
 and `web-firefox` where a probe answers apart.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -49,5 +49,5 @@ so the dump reads every node (before it, only the root). A grafted tree still co
 `native-view-graft.tsv` needs TalkBack on.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

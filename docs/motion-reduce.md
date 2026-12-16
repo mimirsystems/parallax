@@ -23,5 +23,5 @@ as it sets the icon theme: motion cannot read the theme (it sits below widgets),
 | `Hero` ([motion-hero.md](motion-hero.md)) | `Jump` | no flight: heroes show in their pages | Parallax (Flutter flies at 5% speed) |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

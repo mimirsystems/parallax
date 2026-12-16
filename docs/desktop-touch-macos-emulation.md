@@ -23,5 +23,5 @@ end with one was a two-finger flick (zoom 1.00). `hello` logs a
 `trackpad pinch end` line, so a rerun shows if magnify copies ever leak past the drop.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

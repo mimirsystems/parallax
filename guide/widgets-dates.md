@@ -60,5 +60,5 @@ Reference: [calendar](../docs/widgets-calendar.md), [date picker](../docs/widget
 Next: [Colour picker](widgets-color.md). Up: [Widgets](widgets.md).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

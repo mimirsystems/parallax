@@ -51,5 +51,5 @@ The packet path (Java processor → JNI → decoder) is shared with touch: [andr
   at debug level, below `on_load`'s info level.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

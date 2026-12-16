@@ -69,5 +69,5 @@ every toast (`ToastConfig::part`, `.motion`). Contract: [widgets-styling.md](wid
 | Two-way swipe | — | `horizontal` | several directions | deferred: one direction per window |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -77,5 +77,5 @@ theme; `.motion(|m| …)` overrides `SelectMotion`. One `Option` style row heigh
 Tests: `cargo test -p parallax-widgets select combobox`; demo rows in [widgets-checks.md](widgets-checks.md).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -19,5 +19,5 @@ A target with a host (iOS and macOS: macOS; Linux; Windows) is never cross-built
 with `WrongHost` before anything runs.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

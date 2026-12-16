@@ -78,5 +78,5 @@ that a tap clicks once and that ids, phases and logical px hold at scales 1 and 
 Xwayland rounds touch positions to whole px.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

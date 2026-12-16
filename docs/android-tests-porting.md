@@ -36,5 +36,5 @@ Ported so far (cases kept of Flutter's; the ledger names the dropped ones): `And
 13/13, `TextEditingDeltaTest` 2/2, `PlatformPluginTest` 13/30 (the clipboard reads, [android-clipboard.md](android-clipboard.md); haptics, [haptics.md](haptics.md); the delegate and no-delegate pop and `setFrameworkHandlesBack`), `FlutterActivityTest` 4/48 as `ParallaxActivityTest` (the back callback, [android-predictive-back.md](android-predictive-back.md)).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

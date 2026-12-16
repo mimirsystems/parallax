@@ -61,5 +61,5 @@ The `patch-tests` job in [ci.yml](../.github/workflows/ci.yml) ([ci.md](ci.md)) 
 from the per-target build matrix.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

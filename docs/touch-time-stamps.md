@@ -56,5 +56,5 @@ A backend that gains event times fills `timestamp` the same way: its OS clock an
 the event's age taken off the instant. Never mix clocks: a stamp from another timeline must go through its age.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

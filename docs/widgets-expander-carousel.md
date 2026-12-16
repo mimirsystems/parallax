@@ -61,5 +61,5 @@ is not built (Flutter's PageView, `cacheExtent` 0): no content nodes and no tab 
 | `Viewport`, `Page`, `Dots`, `Dot` (one sheet, `theme.styles.carousel`, for both widgets) | `Pressed` (dragged), `FocusVisible` (viewport); `Selected` (the page's dot) | `CarouselMotion { snap }` (`theme.motion.swipe`) |
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

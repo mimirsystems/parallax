@@ -55,5 +55,5 @@ them into the commands below, `run` executes or prints them. Every row of `plan_
 and runs a Developer ID `--notarize --dry-run` with a placeholder identity. Real notarization is an owner check.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

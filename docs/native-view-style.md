@@ -51,5 +51,5 @@ are always cut per view, from the frame's bounds. What to place and what only to
 - A group is stacked as a whole, where its frontmost view is.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -49,5 +49,5 @@ pub use generated::*;
 | generated code | the templates (`const … = r#"…"#`) in rust.rs, [swift.rs](../crates/inlay-code-generator/src/swift.rs) and [kotlin.rs](../crates/inlay-code-generator/src/kotlin.rs); run the command in every plugin again |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

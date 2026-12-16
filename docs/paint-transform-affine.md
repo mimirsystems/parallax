@@ -73,5 +73,5 @@ shader set validated with naga, the Metal shaders compiled on macOS and the iOS 
 on Linux (no `fxc`); a Windows build and on-screen runs are owed.
 
 ---
-*Last updated: 2026-12-10 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-10 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

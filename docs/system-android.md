@@ -61,5 +61,5 @@ Device: `scripts/widgets-checks.sh --app system android` runs the table's `andro
 ([system-checks.md](system-checks.md)) after pushing `picked.txt` and `picked.png` to Download.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

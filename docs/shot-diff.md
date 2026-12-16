@@ -34,5 +34,5 @@ A new metric is a port first (scikit-image, OpenCV's Apache code) with its test 
 screenshot as a fixture: the pixelmatch fixtures are its own test images.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

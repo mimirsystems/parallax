@@ -78,5 +78,5 @@ context menus (nesting, covered, text field, keyboard corners, reopening), actio
 styling and motion overrides, and the accessibility tree on GPUI's test platform. Demo rows: examples/widgets.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

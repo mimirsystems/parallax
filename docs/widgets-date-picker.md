@@ -76,5 +76,5 @@ Tests: `cargo test -p parallax-widgets -- date_picker` (APG dialog rows, committ
 labels, typed entry and bounds, time granularity, the presentation table and sheet, styling and motion rows).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

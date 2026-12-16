@@ -74,5 +74,5 @@ transition never bypasses it. Surfaces paint their `theme.material` role
    and links here.
 
 ---
-*Last updated: 2026-12-10 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-10 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

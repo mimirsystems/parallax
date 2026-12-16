@@ -46,5 +46,5 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0227](../patches/0227-windows-menu-bar-press.patch) | Windows: a non-client press on an `HMENU` menu bar (`HTMENU`) is left to `DefWindowProc`, so the menu opens |
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

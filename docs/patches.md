@@ -52,5 +52,5 @@ One row per patch: [patch-list.md](patch-list.md) (0001–0046), [patch-list-nat
 and [patch-list-motion.md](patch-list-motion.md) (0096–0179), [patch-list-native-views.md](patch-list-native-views.md) (0180 on).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

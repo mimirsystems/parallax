@@ -63,5 +63,5 @@ baseline row with the guide line ([fluid.rs](../examples/widgets/src/fluid.rs)).
 [widgets-layout.md](widgets-layout.md), [widgets-generic.md](widgets-generic.md).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

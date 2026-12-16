@@ -64,5 +64,5 @@ Owner checks (by hand): the share window by eye with a real target and closed wi
 [known-flaky.md](known-flaky.md#removed-checks)), menus with Narrator, the menu bar's Alt key.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

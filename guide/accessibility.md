@@ -55,5 +55,5 @@ Reference: [core](../docs/a11y-core.md), [Android](../docs/android-a11y.md), [iO
 Next: [API stability](stability.md). Up: [Platforms](platforms.md).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

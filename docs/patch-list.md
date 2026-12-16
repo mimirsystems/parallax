@@ -52,5 +52,5 @@ accessibility (0047–0095): [patch-list-native-a11y.md](patch-list-native-a11y.
 | [0046](../patches/0046-web-ime-mirror-os.patch) | web: the browser's OS read once per window; the IME mirror lets clicks through (`pointer-events: none`) ([web-text-input.md](web-text-input.md)) |
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

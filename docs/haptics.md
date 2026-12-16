@@ -67,5 +67,5 @@ the app has no haptic code. On the Android emulator, `adb shell dumpsys vibrator
 vibrations played (`LONG_PRESS`, from the decor view).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

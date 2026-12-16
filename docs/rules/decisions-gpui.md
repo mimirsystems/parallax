@@ -19,5 +19,5 @@ Settled: do not reopen without the owner.
 | Releases | The API rule (owner decision, 2026-12-02; from 0.4.0): apps and plugin crates depend on the facade `parallax` only; Parallax's own API (Tier A) is source-compatible within a line (`cargo-semver-checks` in CI, `#[deprecated]` shims living at least two lines); GPUI is re-exported as `parallax::gpui`, not wrapped; any breaking change opens the next 0.N line, patch releases only add or fix; a breaking line opens at most every 6–8 weeks; fixes for the current line ship from `release/0.N`. Details: what counts as breaking, tiers and deprecation: [api-stability.md](../api-stability.md); line → fork, upstream commit, toolchain, minimum OS: [compatibility.md](../compatibility.md); plugins: [plugins.md](../plugins.md). |
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

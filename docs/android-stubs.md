@@ -19,5 +19,5 @@ Methods with no Android meaning (`restart`, `minimize`, `zoom`, `set_title`, men
 controls, `on_quit`: Android announces no process death) are no-ops with a one-line reason, not stubs. Density changes without a resize are not tracked yet.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -69,5 +69,5 @@ To add a callback: an `EVENT_*` constant in `ParallaxActivity`, a row in `Callba
 the arms the compiler then asks for in `Lifecycle::next`, each with a test row.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

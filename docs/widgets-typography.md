@@ -46,5 +46,5 @@ Typography's measure and paragraph gap ([PORTED.md](../third_party/tailwindcss-t
 ([examples-widgets.md](examples-widgets.md)).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

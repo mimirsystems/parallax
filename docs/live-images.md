@@ -76,5 +76,5 @@ light ([glass.rs](../examples/native-view/src/glass.rs)); `--glass still` shows 
 wgpu renderer are fork patch [0214](../patches/0214-live-images.patch); open ends: [known gaps](known-gaps.md).
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

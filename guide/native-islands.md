@@ -103,5 +103,5 @@ Reference: [native islands](../docs/native-islands.md), [iOS](../docs/native-isl
 Next: [Web islands](islands.md). Up: [Which way round?](which-way-round.md).
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

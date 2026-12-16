@@ -40,5 +40,5 @@ GPUI widget plays them yet), `min_touch_target`, the pan and scale slops and `dr
 are data GPUI doesn't take yet; widgets that need them read them from the table ([known-gaps.md](known-gaps.md)).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

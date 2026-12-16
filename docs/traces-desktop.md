@@ -64,5 +64,5 @@ pens (Windows injects `PT_PEN`, checked by windows-touch-checks.sh, not yet trac
 line, and the replay gives it the touch slops ([desktop-touch-behaviour.md](desktop-touch-behaviour.md)).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

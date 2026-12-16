@@ -72,5 +72,5 @@ Cross-checking on Linux: `cargo clippy --target x86_64-pc-windows-gnu` works wit
 on `PATH` (gpui's build script embeds a manifest; `cargo check` never links it).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -23,3 +23,7 @@ needs their identifiers in `LSItemContentTypes`, which is not written yet.
 
 **Dragging files out** is GPUI's: `div().on_drag(..).external_drag_payload(|value, _, _| Some(ExternalDragPayload::Files(..)))` starts an
 operating-system drag of real files, on macOS, Windows and Wayland. iOS, Android, X11 and the web have no such drag in GPUI.
+
+---
+*Last updated: 2026-12-16 · Audited for Parallax 0.10.x*
+*If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

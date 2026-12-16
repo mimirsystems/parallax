@@ -101,5 +101,5 @@ Reference: [how inlays work](../docs/inlay.md), [media on Apple](../docs/inlay-m
 Next: [Make your own inlay](make-an-inlay.md). Up: [Which way round?](which-way-round.md).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

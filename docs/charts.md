@@ -18,5 +18,5 @@ Touch: the plots have hover tracking and a long press (`LongPressEvent`) in `Plo
 chart. To check on phones: the tooltip on a long press, label sizes against the touch target, and the sankey on a narrow screen.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

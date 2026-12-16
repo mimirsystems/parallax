@@ -24,5 +24,5 @@ Up: [AGENTS.md](../../AGENTS.md) · See also: [CI](../ci.md), [releasing](../rel
 - **When GPUI surprises you,** add a row to [upstream-notes-2.md](../upstream-notes-2.md) with the commit.
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

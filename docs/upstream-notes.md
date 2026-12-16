@@ -70,5 +70,5 @@ rows of that date); rows about gpui-pre's packaging went with gpui-pre.
 | 2026-12-03 | wgpu 30.0.2 | wgpu's GL backend reports surface usages `RENDER_ATTACHMENT` only (no `COPY_SRC`), so a backdrop on GL and WebGL2 draws its frame off screen and blits it (patch 0151). A headless Android emulator (no display) starts only with `-gpu swangle_indirect` (`-gpu host` needs X11). |
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

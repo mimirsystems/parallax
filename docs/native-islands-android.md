@@ -58,5 +58,5 @@ Its manifest sets, as [the example's](../examples/native-islands/hosts/android/a
 - The host's own fragments must not clear the framework `FragmentManager`.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

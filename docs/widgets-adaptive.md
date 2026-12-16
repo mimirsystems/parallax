@@ -60,5 +60,5 @@ menu's through the same `open_sheet` in [adaptive.rs](../crates/widgets/src/adap
 and a menu stay closed while their list is in a sheet or the OS menu; a combobox's field moves into its sheet.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

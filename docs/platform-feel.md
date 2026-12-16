@@ -49,5 +49,5 @@ Platform behaviour never hides in a `cfg` or a `Default`: every value is a row y
 source ([AGENTS.md](../AGENTS.md), "No hidden behaviour"). To change or add a row: [behaviour.md](behaviour.md#extending).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -80,5 +80,5 @@ AT-SPI reads it on Wayland (a11y-checks.sh `native-view-graft`), uiautomator on 
 WebView2's loader and bindings are credited in the example's [README.md](../examples/native-view/README.md).
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -45,5 +45,5 @@ GitHub's "latest release" for flutter/flutter is a 2024 beta, not the newest sta
 highest `X.Y.Z` tag instead.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

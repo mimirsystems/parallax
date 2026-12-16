@@ -17,5 +17,5 @@ GPUI holds the picked element's style, so the app's own style changes to it wait
 (rem and fraction values show resolved); only a `Div`'s base style (no hover or active styles).
 
 ---
-*Last updated: 2026-12-10 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-10 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

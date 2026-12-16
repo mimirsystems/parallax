@@ -78,5 +78,5 @@ A drag after a double tap (Flutter's consecutive tap count on the drag), `eagerV
 default when no pan competes, and drag-update throttling.
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

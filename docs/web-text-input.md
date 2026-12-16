@@ -80,5 +80,5 @@ events, and iOS Safari may not raise its keyboard for a focus outside a user ges
 `autocapitalize="off"` as its synonym `none`, so the check reads the IDL value. Firefox with touch, Backspace (Flutter's `FirefoxTextEditingStrategy.placeElement`): CI `essentials web` (run 47214321320, job 144640050152) passes `text-field/touch/tap, type, Backspace` and `color picker/touch/tap the hex field, Backspace` on Chromium and Firefox with touch, so Flutter's Firefox fix is not needed.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

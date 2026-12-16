@@ -58,5 +58,5 @@ visibility rows, track side in LTR and RTL, thumb drags by mouse and finger, the
 readers, a `hide` override. Demo: the Lists screen ([examples-widgets.md](examples-widgets.md)).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

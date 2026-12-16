@@ -23,5 +23,5 @@ renderers and text. Know which side a thing lives on before you build it, and ne
 GPUI moves fast: check this table at every sync, and drop our version when GPUI's is as good.
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -68,5 +68,5 @@ constructor and every configuration change; the window's appearance changes only
 Ledgers: [third_party/react-native/PORTED.md](../third_party/react-native/PORTED.md).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

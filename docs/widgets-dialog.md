@@ -68,5 +68,5 @@ Overlays screen ([widgets-checks.md](widgets-checks.md)). Android back (API 35 e
 keyevent 4` closes "Delete…" ("Last: Kept"), hides the keyboard then closes "Details", then finishes the Activity.
 
 ---
-*Last updated: 2026-12-10 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-10 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

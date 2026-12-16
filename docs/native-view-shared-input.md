@@ -80,5 +80,5 @@ What a view made of Rust is passed, by policy: [pointer.rs](../plugins/inlay/src
 Their steps have trackpad phases or explicit times, so no clock ends a scroll.
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

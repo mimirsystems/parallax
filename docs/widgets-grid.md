@@ -50,5 +50,5 @@ Precedence: `.gap(…)` on the instance, then the theme's, then the derived defa
 ([examples-widgets.md](examples-widgets.md)). [`--page shell`](widgets-navigation-shell.md) uses one per destination.
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

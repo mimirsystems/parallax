@@ -53,5 +53,5 @@ How to write one: [patches.md](patches.md).
 | [0095](../patches/0095-linux-accesskit-fork-crates.patch) | Linux: gpui_platform_linux depends on the `parallax-accesskit-unix` fork crate, which carries the AT-SPI fixes through `parallax-accesskit-atspi-common` ([accesskit-fork-crates.md](accesskit-fork-crates.md)) |
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

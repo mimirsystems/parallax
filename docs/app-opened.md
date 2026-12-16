@@ -58,5 +58,5 @@ recreated Activity and one reopened from Recents, which bring the link they were
 `<intent-filter>` for its scheme or domain; `cargo parallax` does not write one yet.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -59,5 +59,5 @@ buttons (`aria-pressed`) or radio buttons. Item node ids: `<id>-<index>`.
 | Vertical group, weights | `VerticalButtonGroupSample`, `weight` | — | `orientation` | — | not ported |
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -77,5 +77,5 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
 - **Dock skin on phones**: `parallax-dock-panels` is desktop first: tabs drag with a pointer, and the tab bar and dock toggles are not checked against the touch target or on a phone.
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

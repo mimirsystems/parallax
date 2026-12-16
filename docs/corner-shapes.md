@@ -61,5 +61,5 @@ Golden rows ([material-goldens.md](material-goldens.md)): `continuous-glass`, `c
 uneven border), `continuous-shadow` (blurred, sharp and inset). `material_shader::tests::the_uniforms_carry_the_corner_shape`.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

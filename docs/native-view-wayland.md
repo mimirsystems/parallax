@@ -71,5 +71,5 @@ rounding and the inset in core's `native_view_placement::tests`; the input rules
 The live checks: [native-view-wayland-checks.md](native-view-wayland-checks.md).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

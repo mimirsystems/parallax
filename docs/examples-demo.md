@@ -72,5 +72,5 @@ Home's feed never ends, so it is a [`VirtualList`](widgets-lists.md): a frame co
 - **Data**: a lane adds its block of tables to data.rs under a `// <lane>:` comment, and one line in `Store::new`.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

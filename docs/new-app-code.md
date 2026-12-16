@@ -73,5 +73,5 @@ pub fn start() {
 A window that hosts overlays (popovers, menus, dialogs, toasts) wraps its view in `Root`: [widgets.md](widgets.md).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

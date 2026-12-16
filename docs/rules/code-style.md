@@ -57,5 +57,5 @@ Hard rules:
 - Looks and motion are judged by eye, in the running app, by the owner ([widget harness](../widget-harness.md)).
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

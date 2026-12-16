@@ -51,3 +51,7 @@ Spotlight; `listen(cx)` delivers a tapped result as `AppOpened { by: SystemSearc
 
 Not a crate: `[[app.file_types]]` in `parallax.toml`, written for each target by `cargo parallax`, and the facade's `OpenedBy::File`. What is
 written, what arrives and dragging files out: [cli-file-types.md](cli-file-types.md).
+
+---
+*Last updated: 2026-12-16 · Audited for Parallax 0.10.x*
+*If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

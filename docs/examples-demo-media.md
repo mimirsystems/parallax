@@ -20,5 +20,5 @@ poster stays. The feed plays it muted while half of it shows, one at a time, as 
 player over without a restart, with sound.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

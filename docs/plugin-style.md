@@ -76,5 +76,5 @@ supported: `group-focus:` (GPUI resolves group styles from hover and press hitbo
 state is not readable while this element is built; lift the state to the parent and use `.data` or `.when`).
 
 ---
-*Last updated: 2026-12-10 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-10 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

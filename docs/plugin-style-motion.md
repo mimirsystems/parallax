@@ -73,5 +73,5 @@ div().children(
   `repeatDelay`, `from: "random"`, multi-stop `scroll_value` (use `keyframes(..).sequence()?.evaluate(progress)`).
 
 ---
-*Last updated: 2026-12-10 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-10 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

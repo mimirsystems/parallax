@@ -80,5 +80,5 @@ beside it, static demos 0 fps idle; every island out of view: 0 rAF callbacks in
 the one live spinner kept 60 rAF/s, 3.4 %). wasm +29.9 KB (+0.13 %), gzip +6.7 KB.
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

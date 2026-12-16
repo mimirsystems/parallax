@@ -38,5 +38,5 @@ detent blend, edge mask, stretch, arrive). Painted backdrops are not readable fr
 `glow`, `morph`, `sheet_full`, `edge_fade` and `stretch` set, in the glass check row of the presets checks.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

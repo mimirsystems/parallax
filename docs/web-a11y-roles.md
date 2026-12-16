@@ -66,5 +66,5 @@ are on the canvas; AT hit tests ignore `pointer-events`), so every event on them
 GPUI's key listeners (the IME mirror); a copy GPUI handled stops the original (Tab moves GPUI's focus, not the DOM's).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

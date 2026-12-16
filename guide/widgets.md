@@ -57,5 +57,5 @@ API: [docs.rs/parallax-widgets](https://docs.rs/parallax-widgets), [api/parallax
 Next: [Theming](theming.md), [Buttons](widgets-buttons.md).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -23,5 +23,5 @@ Touch: the tabs drag and drop with a pointer and a press-drag; there is no long 
 small control's height, below the touch target. To check on phones: dragging a tab, the dock toggle buttons, the ellipsis menu as a sheet.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -61,5 +61,5 @@ For slots (a drawer, a tab bar) return your own `Scaffold` from a view opened wi
 the body, so a second Scaffold inside it would scroll inside the first.
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

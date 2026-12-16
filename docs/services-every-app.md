@@ -17,5 +17,5 @@ from Prism's `PrismSecurity.java`; [ledger](../third_party/prism/PORTED.md)), no
 [parallax-device-and-network-info](../plugins/device-and-network-info/): `device_info` (OS family and version, maker, model, the person's languages as BCP 47) and `network_status` (online, and Wi-Fi, cellular or cable); no events, ask again. Per target: sysfs and `/etc/os-release` (Linux), the registry, `GetUserDefaultLocaleName` and WinRT (Windows), `sysctl`, `NSLocale` and reachability (Apple), `navigator` (web), and a Java class on Android whose online rule is expo-network's ([ledger](../third_party/expo/PORTED.md)).
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

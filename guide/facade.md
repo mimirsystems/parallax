@@ -62,5 +62,5 @@ Errors are typed: `parallax::Error` from `run`, one enum per crate, no panics in
 Next: [Widgets](widgets.md), [Stability](stability.md), [Internals](internals.md).
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

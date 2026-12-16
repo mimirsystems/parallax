@@ -30,5 +30,5 @@ On GPUI's test platform, run by [`scripts/patch-test.sh`](../scripts/patch-test.
 travel taps or pans), 0019 `open_window_takes_a_new_gesture_tuning` (window.rs, one row per retune).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

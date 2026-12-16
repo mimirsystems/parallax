@@ -88,5 +88,5 @@ Reference: [docs/widgets-toggles.md](../docs/widgets-toggles.md), [docs/widgets-
 Next: [Sliders and progress](widgets-sliders.md). Up: [Widgets](widgets.md).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

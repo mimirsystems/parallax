@@ -66,5 +66,5 @@ and curves, push/pop interruptions, a moving or vanishing destination, shuttle a
 tags, gestures, no frames after a flight, reduce motion); [arc.rs](../crates/motion/src/hero/arc.rs): arc_test.dart.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

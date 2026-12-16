@@ -40,5 +40,5 @@ the check went. Each row keeps the evidence that led to it.
 | 2026-12-09 | `system windows`: `share/os/the share window closed without a target answers dismissed (ShareCanceled)` ([expected.json](../plugins/system/example/checks/expected.json)), and its `share` window locator in [widgets_checks.py](../scripts/widgets_checks.py). The other OSes' share rows stay | the status stays `system: ready`, expected `system: share dismissed`: the runner sends no `ShareCanceled` and the window-activated fallback never fires ([system-windows.md](system-windows.md)). Closing the share window stays an owner check | 47222251838, 47272891848 (v0.6.0), 47298457287, 47314678555, 47324167347 (0.6.1), 48231165081 |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

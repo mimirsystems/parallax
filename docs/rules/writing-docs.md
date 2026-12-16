@@ -20,5 +20,5 @@ repeat them.
 - **Every doc keeps its footer** (last-updated date, audited version, issue link). A change to a doc updates its date; the release audit updates the version with [`scripts/docs-stamp.sh`](../../scripts/docs-stamp.sh) `<version>`, which also stamps a doc that has none.
 
 ---
-*Last updated: 2026-12-12 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-12 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

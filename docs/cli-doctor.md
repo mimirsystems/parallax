@@ -28,5 +28,5 @@ To check another tool: add a row to `ROWS` in [doctor.rs](../crates/cli/src/doct
 is wanted, the fix (`{{have}}` is what the probe reported) and the targets that need it. This table repeats it.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

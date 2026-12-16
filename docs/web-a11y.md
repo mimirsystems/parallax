@@ -66,5 +66,5 @@ the action, whose click sends AccessKit `CustomAction` ([widgets-a11y-actions.md
 - Owed by the owner: VoiceOver with Safari (macOS, iPad), NVDA with Chrome, TalkBack with Chrome on the emulator.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

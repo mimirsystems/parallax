@@ -59,5 +59,5 @@ painted; views that don't all have the same layer, so a row that scrolls in rest
 above every plain `View`, as any `SurfaceControl` is.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -72,5 +72,5 @@ removed, tables and the oracle file not counted): 0005's iOS part 1, 0027 126, 0
 0038 199 (641). 0028 is the test table (about 1,020 lines, 971 of them the oracle file).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

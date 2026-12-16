@@ -53,5 +53,5 @@ Also from Flutter: a labelled leaf with no other trait (not a text field) reads 
   ignores, view-controller rebinding, hot restart, channels.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

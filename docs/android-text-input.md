@@ -80,5 +80,5 @@ never text (a field may be a password); raise `on_load`'s info-level logger in [
 to see them. Tests: `cargo test -p parallax-android text_input`, `scripts/java-test.sh` ([android-tests.md](android-tests.md)).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

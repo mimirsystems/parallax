@@ -24,5 +24,5 @@ The loading page has no image crop: the endless shape never sits still in either
 numbers above. Parity results and what is not matched are in [looks-matter.md](looks-matter.md#parity).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

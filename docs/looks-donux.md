@@ -65,5 +65,5 @@ The view switcher, tab bar, sidebar and split views have catalogue pages in the 
 header shade and AdwCarousel's own spring (ratio 1, mass 0.5, stiffness 500, `adw-carousel.c`) are not tokens yet.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

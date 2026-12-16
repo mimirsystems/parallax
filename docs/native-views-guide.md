@@ -55,5 +55,5 @@ while the view animates. What it shows per target: its README; options and log l
 [examples-native-view.md](examples-native-view.md).
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

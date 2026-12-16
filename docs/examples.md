@@ -76,5 +76,5 @@ The `island` example is a Parallax app shown inside a SwiftUI and a Compose app:
 one product-like app ([examples-demo.md](examples-demo.md)).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -75,5 +75,5 @@ action runs when picked, with the app started if it was closed, as an `OpenedBy:
   progress (`ITaskbarList3`). Linux: the badge and progress by the Unity LauncherEntry D-Bus signal ([linux.rs](../plugins/app-icon/src/linux.rs), over zbus), drawn by Ubuntu Dock, Dash to Dock and KDE; the entry is the desktop file the app was launched from, else `<executable>.desktop`. The web answers `NotAvailable`. Ledger: [flutter](../third_party/flutter/PORTED.md).
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

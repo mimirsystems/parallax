@@ -30,5 +30,5 @@ Licence: `Apache-2.0 AND BSD-3-Clause AND MIT`, for the code the looks port
 ([AGENTS.md](../AGENTS.md) porting rules 5 and 11).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

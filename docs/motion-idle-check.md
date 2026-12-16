@@ -64,5 +64,5 @@ on the web its page runs 2 rAF callbacks while loading and none over the next 3 
 frames; the check keeps it so.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

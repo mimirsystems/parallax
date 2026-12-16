@@ -56,5 +56,5 @@ Read from the specs and the browsers' sources (2026-12-11), not yet checked by h
 [AsyncPanZoom](https://source.firefox.dev/docs/gfx/AsyncPanZoom.html), `InputBlockState.cpp`.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

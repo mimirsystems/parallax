@@ -44,5 +44,5 @@ An app of GPUI's own takes the same path as before.
 - GPUI's window calls that mean a whole window (title, fullscreen, activation) do nothing useful in an island.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -63,5 +63,5 @@ Governor under load (`governor_steps_under_load`, lavapipe, 2560 × 1600, 20 hea
 Blur 35.8 ms → Solid 6.9 ms; after 8 good windows Blur again (42.9 ms) → Solid, now waiting 16.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

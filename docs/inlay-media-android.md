@@ -70,5 +70,5 @@ video's full screen is a `Dialog`. Picture in picture hides the Activity's conte
 | `merchant_id` | Google's merchant ID; may be empty with `google_pay_test_environment` |
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

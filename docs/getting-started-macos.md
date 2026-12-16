@@ -80,5 +80,5 @@ box; the log says `touch click` per tap. Why the two modes exist: [desktop-touch
 | No text drawn | the app must build `gpui_platform` with `font-kit` (the `parallax` crate does) |
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

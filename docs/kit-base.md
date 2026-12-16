@@ -19,5 +19,5 @@ Dropped: the wheel claim between nested scroll areas (it belongs to GPUI Kit's `
 To check on phones: a table body's fling and a table inside a vertical scroll area (the wheel claim is gone).
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

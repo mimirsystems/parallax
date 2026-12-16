@@ -73,5 +73,5 @@ macOS wants for this one. Until it can, sign again by hand: `codesign --force --
 The options' `timeout` is a hint: only the browser and Android's provider see it. The JSON and the error names have tests that run on every host.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -68,5 +68,5 @@ named rows, keys, disabled, RTL rows and label sides, sizes, drags (mouse and to
 contract rows (root, part, part × state, motion), and the accessibility tree through the test platform (patch 0073).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

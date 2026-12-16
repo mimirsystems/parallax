@@ -79,5 +79,5 @@ Table rows in the fork, run by [patch-test.sh](../scripts/patch-test.sh) ([patch
 simulator (alert answer, open and save, the iPad menu bar).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

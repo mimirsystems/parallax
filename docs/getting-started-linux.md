@@ -50,5 +50,5 @@ window (`cargo parallax run linux` in `examples/native-view`). X11 has no native
 | Nothing opens over ssh or in a container | it needs a Wayland or X11 display: `WAYLAND_DISPLAY` or `DISPLAY` set |
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

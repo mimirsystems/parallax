@@ -76,5 +76,5 @@ with `gpui::play_trace`, a frame every 16 ms, and checking the offsets, the stre
 painted glows and taps. Run `scripts/patch-test.sh touch_overscroll` ([patch-tests.md](patch-tests.md)).
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

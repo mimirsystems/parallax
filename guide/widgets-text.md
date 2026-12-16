@@ -36,5 +36,5 @@ Reference: [docs/widgets-text-field.md](../docs/widgets-text-field.md). Selectio
 Next: [Select, combobox, menu](widgets-select.md). Up: [Widgets](widgets.md).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

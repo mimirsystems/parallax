@@ -71,5 +71,5 @@ CI: `linux-touch` runs `wayland` and `x11`, `windows-touch` runs `windows` ([ci.
   whether accesskit_windows raises it there or .NET's client misses it is open, so Windows skips `hello-live`.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

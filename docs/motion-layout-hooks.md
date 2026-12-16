@@ -70,5 +70,5 @@ size (what heroes do; changes text wrapping, so not a zoom) and this CPU mapping
 `scripts/apply-patches.sh && scripts/patch-test.sh bounds_history paint_transform` ([patch-tests.md](patch-tests.md)).
 
 ---
-*Last updated: 2026-12-10 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-10 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

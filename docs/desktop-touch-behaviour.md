@@ -31,5 +31,5 @@ backend patches (0021 Windows, 0022 Wayland, 0023 X11, 0025–0026 macOS) only h
   ([traces.md](traces.md)), and the Windows, Wayland and X11 traces with them ([traces-desktop.md](traces-desktop.md)).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

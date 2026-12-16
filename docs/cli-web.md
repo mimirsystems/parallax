@@ -72,5 +72,5 @@ config.rs (`[web]` rows). In a browser: [web-checks.mjs](../scripts/web-checks.m
 ([examples-run.md](examples-run.md#web), [native-view-web-checks.md](native-view-web-checks.md)).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

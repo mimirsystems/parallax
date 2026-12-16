@@ -25,5 +25,5 @@ Touch: long press selects and the handles follow `touch_selection`; to check on 
 target, a table's horizontal scroll against the page behind, and the selection menu.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -73,5 +73,5 @@ recoloured red, screenshots show one caret and one highlight (before the fix, UI
 - Scribble (`UIScribbleInteraction`) and the floating cursor.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -78,5 +78,5 @@ Host tests drive a test window through 0073's test screen reader (`cx.simulate_a
 `Window::debug_a11y_tree_json` shows `live`, `modal`, the scroll keys and `tree_id`.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -51,5 +51,5 @@ regular glass over colour stripes: blur about 12 pt sigma, saturation 1.8. `IOS`
   them to 3.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

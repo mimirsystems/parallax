@@ -68,5 +68,5 @@ names through the test platform's screen reader (patch 0073), reverse, tab stop,
 and the styling contract rows.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

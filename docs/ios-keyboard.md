@@ -80,5 +80,5 @@ Enter submitted; keys reached GPUI with no field focused; the inset rose to the 
 frames and fell back on hide; the input-mode notification fired on focus and on switching to the emoji keyboard. idb sends no key chords, so modifier combinations are covered by the tables only.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

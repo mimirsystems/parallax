@@ -31,5 +31,5 @@ To add an island: a demo row in `SITE_DEMOS` (or `GALLERY`), then the element wi
 `every_demo_draws` renders every row of every table. Docs pages mount the guide's demos the same way.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

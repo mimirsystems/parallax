@@ -59,5 +59,5 @@ one list; build.gradle passes its path as `parallax.hapticsRs`) and checks every
 Versions of the test stack and how to port the next Flutter test: [android-tests-porting.md](android-tests-porting.md).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

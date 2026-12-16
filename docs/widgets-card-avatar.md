@@ -43,5 +43,5 @@ Tests: [card/tests.rs](../crates/widgets/src/card/tests.rs), [avatar/tests.rs](.
 (gpui-kit's initials and limit tests as rows, names, the styling contract).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

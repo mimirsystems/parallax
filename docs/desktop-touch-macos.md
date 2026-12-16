@@ -73,5 +73,5 @@ or is cancelled), `touch_queue` and `touch_copies` in `touch.rs`: `cargo test -p
 parallax-gpui-macos --features test-support --lib touch` inside `build/parallax-gpui/` on a Mac.
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

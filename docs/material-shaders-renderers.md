@@ -38,5 +38,5 @@ waited on, 300 frames; materials 600×120 device px; 2026-12-03):
 | + 10 gradients in one batch, moving backdrop (one capture) | 0.777 | +0.393 |
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

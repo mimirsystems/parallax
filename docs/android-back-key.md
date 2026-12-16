@@ -27,5 +27,5 @@ the next touch. The patch hit-tests the gesture's own position regardless of mod
 preceding input (key press, touch).
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

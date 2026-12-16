@@ -25,5 +25,5 @@ and follow its corners; popups and toasts keep clear of it (the positioner's fra
 facts ([ledger](../third_party/libadwaita/PORTED.md)).
 
 ---
-*Last updated: 2026-12-11 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-11 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -44,5 +44,5 @@ the upstream commit, when upstream surprises you ([AGENTS.md](../AGENTS.md), Wor
 | 2026-12-14 | gpui #291 (`dbda355`) | GPUI refuses images that decode to too many bytes (`MAX_DECODED_IMAGE_BYTES`); the HDR decode of patch 0162 has its own path and no such limit yet. |
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

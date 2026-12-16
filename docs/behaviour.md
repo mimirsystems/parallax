@@ -75,5 +75,5 @@ How the row reaches GPUI (automatically, before app code), density changes, over
 Never pick a value by `cfg` outside the table, and never change one without its Flutter source.
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

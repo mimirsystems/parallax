@@ -59,5 +59,5 @@ the service's suggestion appears under it, and picking it fills the field. `adb 
 log lengths and ranges, never text. Tests: `cargo test -p parallax-android text_input`.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

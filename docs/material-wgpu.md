@@ -76,5 +76,5 @@ motion demo's Glass screen under xvfb with WebGL2, a pixel of the frosted pane o
 Layers, ink and water; a tilt-driven light.
 
 ---
-*Last updated: 2026-12-14 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-14 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

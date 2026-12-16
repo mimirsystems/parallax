@@ -75,5 +75,5 @@ per verb, or a `<driver>_frames` sink for the shared frame builders (a `drivers`
 wayland and x11 share weston's); then its folder name in `PLATFORMS`.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

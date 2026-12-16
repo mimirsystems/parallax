@@ -51,5 +51,5 @@ VM, and GPUI type lerps. Not ported: `toString` checks, `Matrix4Tween` / `Border
 GPUI types), and the controller-driven cases (`parallax-motion`'s tables). Run: `cargo test -p parallax-motion curves`.
 
 ---
-*Last updated: 2026-12-04 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-04 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -56,5 +56,5 @@ Flutter's progressive grow during the press (GPUI reports a long press once, whe
 to dismiss, the landscape layout (menu beside the preview) and drag-to-select across rows.
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -79,5 +79,5 @@ How touch reaches your app: [touch-and-mouse.md](touch-and-mouse.md). Native vie
 GPUI): [native-views-guide.md](native-views-guide.md). Who Parallax ports from: [credits.md](credits.md).
 
 ---
-*Last updated: 2026-12-08 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-08 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

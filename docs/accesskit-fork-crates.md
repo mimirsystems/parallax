@@ -74,5 +74,5 @@ rebase the patches, drop any AccessKit itself now has, and update the ledger's t
 `dbda355`, so the patch that kept it there from 0.7.1 to 0.9 is gone ([CHANGELOG](../CHANGELOG.md), 0.7.1).
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -15,5 +15,5 @@ the code editor so rich text and the diff viewer can share it without depending 
 - Features of the editor forward to this crate's, with the same names.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
