@@ -75,7 +75,15 @@ pub(crate) fn claim(app_id: &str, sender: UnboundedSender<OtherLaunch>) -> Resul
         }
         Err(error) => return Err(Error::failed(error)),
     }
-    let listener = UnixListener::bind(&path).map_err(Error::failed)?;
+    // Two copies launched together: the loser of the bind is not an error, it hands its launch to the winner.
+    let listener = match UnixListener::bind(&path) {
+        Ok(listener) => listener,
+        Err(error) if error.kind() == ErrorKind::AddrInUse => {
+            notify_first_copy(&path).map_err(Error::failed)?;
+            return Err(Error::AnotherCopyIsRunning);
+        }
+        Err(error) => return Err(Error::failed(error)),
+    };
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
         .map_err(Error::failed)?;
     let stop = Arc::new(AtomicBool::new(false));

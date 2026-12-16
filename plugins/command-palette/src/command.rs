@@ -268,7 +268,7 @@ impl Styled for Command {
 }
 
 impl RenderOnce for Command {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let options = self.options;
         let model = CommandModel {
             entries: self.entries,
@@ -282,7 +282,7 @@ impl RenderOnce for Command {
         };
         self.state.update(cx, |state, cx| {
             state.set_options(options);
-            state.install_model(model, cx);
+            state.install_model(model, window, cx);
         });
 
         self.state

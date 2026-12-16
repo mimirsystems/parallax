@@ -238,7 +238,12 @@ impl CommandState {
         self.options = options;
     }
 
-    pub(crate) fn install_model(&mut self, model: CommandModel, cx: &mut Context<Self>) {
+    pub(crate) fn install_model(
+        &mut self,
+        model: CommandModel,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let selected_index_path = self.selected_index();
         // The model reinstalls on every host re-render, usually unchanged.
         // Keep the rows and their measured sizes then: measuring lays out
@@ -278,6 +283,11 @@ impl CommandState {
             self.pending_scroll = None;
         } else {
             self.reset_selection();
+        }
+
+        // The selection may have moved (or vanished) under a re-render: tell the host, as `set_selected_index` does.
+        if let Some((on_select, index)) = self.on_select_if_changed(selected_index_path) {
+            window.defer(cx, move |window, cx| on_select(index, window, cx));
         }
     }
 
