@@ -13,14 +13,14 @@ use parallax::gpui::{App, Window};
 
 use crate::{Error, backend};
 
-/// Where events go: held while nobody listens, then sent to the one handler. Every event in flight
-/// carries the generation of the `listen` that owned the inbox when it was pushed, so events queued
-/// for a handler that a later `listen` replaced are dropped, not delivered to the old one.
+/// Where events go: held while nobody listens, then sent to the one handler. Each `listen` takes the next generation;
+/// a handler is called only while its generation still owns the inbox, so events still queued for a handler that a later
+/// `listen` replaced are dropped, not delivered to the old one.
 enum Inbox {
     Holding(Vec<(String, String)>),
     Listening {
         generation: u64,
-        send: mpsc::UnboundedSender<(u64, String, String)>,
+        send: mpsc::UnboundedSender<(String, String)>,
     },
 }
 
@@ -36,9 +36,8 @@ pub(crate) fn push(name: &str, json: &str) {
     match &mut *inbox {
         Inbox::Holding(held) => held.push((name.to_owned(), json.to_owned())),
         // The handler may be gone with the app.
-        Inbox::Listening { generation, send } => {
-            send.unbounded_send((*generation, name.to_owned(), json.to_owned()))
-                .ok();
+        Inbox::Listening { send, .. } => {
+            send.unbounded_send((name.to_owned(), json.to_owned())).ok();
         }
     }
 }
@@ -49,7 +48,7 @@ pub(crate) fn listen(
     cx: &mut App,
     mut handler: impl FnMut(&str, &str, &mut App) + 'static,
 ) -> Result<(), Error> {
-    let (send, mut events) = mpsc::unbounded::<(u64, String, String)>();
+    let (send, mut events) = mpsc::unbounded::<(String, String)>();
     let generation;
     {
         let mut inbox = INBOX
@@ -61,16 +60,21 @@ pub(crate) fn listen(
         };
         if let Inbox::Holding(held) = std::mem::replace(&mut *inbox, Inbox::Holding(Vec::new())) {
             for (name, json) in held {
-                send.unbounded_send((generation, name, json)).ok();
+                send.unbounded_send((name, json)).ok();
             }
         }
         *inbox = Inbox::Listening { generation, send };
     }
     cx.spawn(async move |cx| {
-        while let Some((sent, name, json)) = events.next().await {
-            if sent == generation {
-                cx.update(|cx| handler(&name, &json, cx));
+        while let Some((name, json)) = events.next().await {
+            // Only while this listen still owns the inbox; the lock is let go before the handler, which may listen again.
+            let owns = INBOX.lock().is_ok_and(|inbox| {
+                matches!(&*inbox, Inbox::Listening { generation: owner, .. } if *owner == generation)
+            });
+            if !owns {
+                break;
             }
+            cx.update(|cx| handler(&name, &json, cx));
         }
     })
     .detach();
