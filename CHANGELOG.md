@@ -41,6 +41,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 - `parallax-kit-base`: GPUI Kit's variable-size `VirtualList` and unstyled table parts, for the data table. See [docs/kit-base.md](docs/kit-base.md).
 
+- `parallax-data-table`: a virtualized data table (ported from GPUI Kit) and `Theme::table`; two new `Text` strings for its sort button. See [docs/data-table.md](docs/data-table.md).
+
 ### Changed
 
 - GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its

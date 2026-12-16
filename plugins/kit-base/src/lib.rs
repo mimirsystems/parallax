@@ -19,4 +19,4 @@ mod kit_glue;
 pub mod table;
 pub mod virtual_list;
 
-pub use kit_glue::{AxisExt, InteractiveElementExt, StyledExt};
+pub use kit_glue::{AxisExt, InteractiveElementExt, StyledExt, TestSupportExt};
