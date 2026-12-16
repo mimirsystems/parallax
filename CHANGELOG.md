@@ -7,17 +7,21 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-16
+
+The app as part of the phone and the PC: services the OS offers, from the lock screen and home screen to the tray and Dock.
+Ready-made parts (charts, tables, a code editor, a diff viewer, rich text, docking), and start, translate and publish from `cargo parallax`.
+
 ### Added
 
 - `parallax-push-sender`: a library for your own server (an Axum handler, a worker), not a UI crate: sends one push to
   APNs, FCM v1, Web Push (VAPID), WNS and UnifiedPush from one `Push` (title, subtitle, body, link, data), in the shape
   `parallax-push-notifications` reads on the device. Ported from Prism's `prism-push`
   ([README](plugins/push-sender/README.md)).
-- `parallax-live-activities`: `running()` lists the live activities and their ids after a relaunch (iOS and Android), so the app can
-  update or end them.
 - Right to left on every target: the app's language sets the widgets' `LayoutDirection` and a navigator's `TextDirection`
-  (`TextDirection::global`), until the app or the platform sets one; Android's OS report still wins there
-  ([i18n.md](docs/i18n.md)).
+  (`TextDirection::global`), until the app or the platform sets one. On Android the view reports the resolved OS layout
+  direction (configuration changes included) and it still wins; `LayoutDirection::from_locales` reads a locale
+  preference list ([i18n.md](docs/i18n.md)).
 - `cargo parallax publish app-store --public` submits the uploaded build for App Review (App Store Connect's API: waits
   for processing, makes or reuses the App Store version, attaches the build); `publish flathub --url` writes the Flathub
   manifest for the `.deb` of `package linux`; a `store/` folder of texts and screenshots is written to the App Store
@@ -28,23 +32,14 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   ([cli-doctor.md](docs/cli-doctor.md)).
 - `cargo parallax new <name>`: an app crate (Cargo.toml, parallax.toml, rust-toolchain.toml, `src/lib.rs`, `src/main.rs`) from
   templates, on the facade alone ([new-app.md](docs/new-app.md)); `new --plugin` is unchanged.
-- `parallax-app-icon`: the badge and progress on Linux launchers, by the Unity LauncherEntry D-Bus signal.
-- `parallax-print`: the print dialog on Windows (`PrintDlgExW`, pages from `Windows.Data.Pdf`) and Linux (the desktop's print portal).
-- `parallax-push-notifications`: WNS on Windows (`PushService::Wns`) and Web Push on the web (`register_web_push`, `PushService::WebPush`,
-  the `WEB_PUSH_WORKER` service worker).
-- `parallax-in-app-purchases`: the Microsoft Store on Windows (`StoreContext`: products, buy, what is owned, licence changes).
-- `parallax-notifications`: `Notification::at` on Windows is a scheduled toast the OS keeps (shown with the app closed), and
-  `at` on Linux and `every` on Windows and Linux wait in the app while it runs.
 - `parallax-home-screen-widgets`: home-screen widgets on iPhone and Android, declared as `[[widgets]]` in
   `parallax.toml` and drawn from Rust surfaces: `register_widget` gives a kind its render function, `reload` writes
-  its drawings now and ahead (Prism's timeline). Buttons run an `AppAction` without opening the app; a tap opens it as
-  `AppOpened { by: Widget, page: <kind> }` ([README](plugins/home-screen-widgets/README.md)).
+  its drawings now and ahead (Prism's timeline). `[[controls]]` adds a Control Center button on iOS 18 and a
+  quick-settings tile on Android. Buttons run an `AppAction` without opening the app (`opens_app` also brings it to
+  the front); a tap opens it as `AppOpened { by: Widget, page: <kind> }` ([README](plugins/home-screen-widgets/README.md)).
 - `cargo parallax`: `[[widgets]]` in parallax.toml; a widget extension's `widget_bundle` (its generated `@main`
   WidgetBundle) and a plugin's `android.app_widget_provider` (one provider subclass, XML and receiver per kind);
   `PARALLAX_APP_ID` in Generated.xcconfig ([ios-extensions.md](docs/ios-extensions.md), [cli.md](docs/cli.md)).
-- `parallax-home-screen-widgets`: `[[controls]]` in parallax.toml, a Control Center button on iOS 18 and a
-  quick-settings tile on Android, each running an `AppAction` in the app (`opens_app` also brings it to the front) and
-  reaching `on_app_opened` as `AppOpened { by: Widget }` ([README](plugins/home-screen-widgets/README.md)).
 - `cargo parallax package <windows|linux|macos>`: the release build as an installer: NSIS and MSI, `.deb`, AppImage and
   pacman through cargo-packager 0.11, configured from parallax.toml; the Mac's dmg is `build macos --dmg`
   ([publishing.md](docs/publishing.md)).
@@ -72,7 +67,6 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   ([services-opened.md](docs/services-opened.md)).
 - `parallax-receive-shared-content`: your app in the share sheet, on iPhone (a share extension) and Android (`SEND` intents); what is shared arrives as `AppOpened { by: SharedContent }`
   ([services-opened.md](docs/services-opened.md)). `parallax::set_payload_reader`; `PARALLAX_APP_ID` in the iOS project's `Generated.xcconfig`.
-- `parallax-notifications` on Android: scheduled notifications are scheduled again after a restart. `parallax-push-notifications`: a tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`.
 - Android plugins can read the intents that open the app: an `IntentReader` named in the plugin's `application.xml` ([app-opened.md](docs/app-opened.md)).
 - `cargo parallax`: `[android.firebase]` (project id, app id, api key, sender id) in `parallax.toml`; `parallax-push-notifications` starts Firebase from it, so an app needs no code, and uses `firebase-messaging` 26.0.3
   ([cli-android.md](docs/cli-android.md)).
@@ -80,32 +74,37 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-diff-viewer`: GPUI Kit's diff viewer (unified or split patch view, virtualized, highlighted, with folding, selection, annotations and merge-conflict resolution); the widgets' text table gains its 36 strings in every language. See [docs/diff-viewer.md](docs/diff-viewer.md).
 - `parallax-rich-text`: GPUI Kit's text view (Markdown and HTML as selectable, streaming text with tables, code blocks, task lists, images, frontmatter and window-wide selection); the code editor's hover draws its Markdown with it. `parallax-kit-base` gains the text boundary, touch selection, auto-scroll and selection files the editor shared. See [docs/rich-text.md](docs/rich-text.md).
 - `parallax-syntax-highlighting`: the code editor's highlighter and rope helpers, moved into a crate of their own so rich text and the diff viewer share them; the editor's grammar features forward to it. See [docs/syntax-highlighting.md](docs/syntax-highlighting.md).
-- `parallax-code-editor`: the right-click menu is the in-app `ContextMenu`, rebuilt each frame around the input.
-- `parallax-live-activities`: `image(path)`, a file of the app's `app.assets` in a surface, read by the iPhone
-  extension from the app's bundle and on Android from the APK ([README](plugins/live-activities/README.md)).
-- `parallax-live-activities` on Android: an activity is an ongoing notification drawing its lock-screen surface
-  (Prism's RemoteViews renderer), or with a `progress_track` an Android 16 Live Update; buttons start the app without
-  a window and reach `on_app_opened` ([README](plugins/live-activities/README.md)).
-- `parallax-live-activities`: a pressed button reaches `on_app_opened` as `AppOpened { by: Widget, page: <action> }`
-  before its action is dispatched; presses that come before `init` wait for it.
 - `cargo parallax`: a plugin's App Intents (`app_intents = true`) get their metadata extracted into the iOS app's
   bundle (`Metadata.appintents`), so a Live Activity button runs with the app closed
   ([plugins-apple.md](docs/plugins-apple.md)).
-- `parallax-app-icon`: long-press actions (iPhone, Android, the Mac's Dock, Windows' jump list), a badge number, and progress on the taskbar or Dock
+- `parallax-app-icon`: long-press actions (iPhone, Android, the Mac's Dock, Windows' jump list), a badge number (also on
+  Linux launchers, by the Unity LauncherEntry D-Bus signal), and progress on the taskbar or Dock
   ([services-background.md](docs/services-background.md)). An icon action's `parallax-icon-action:` link runs its action.
 - `parallax-background-location`: follow the person when the app is closed: iPhone's background updates and an Android foreground service; its own crate because Google reviews every app that has it
   ([services-background.md](docs/services-background.md)).
 - `parallax-location`: where the device is, once or as it moves while the app is open, on iPhone, Mac, Android, Windows and Linux (the desktop portal)
 - `parallax-long-running-tasks`: a job the person started that goes on when the app is closed, with progress shown by the OS: iOS 26's continued processing and an Android foreground service
 - `parallax-background-tasks`: refresh and overnight work the OS runs while the app is closed, on iPhone, Mac and Android; the app starts with no window
-- `parallax-push-notifications`: the device's token and the pushes that reach the app, on APNs (iPhone, Mac), Firebase (configured in code, no Gradle plugin) and UnifiedPush
+- `parallax-push-notifications`: the device's token and the pushes that reach the app, on APNs (iPhone, Mac), Firebase
+  (configured in code, no Gradle plugin), UnifiedPush, WNS on Windows (`PushService::Wns`) and Web Push on the web
+  (`register_web_push`, `PushService::WebPush`, the `WEB_PUSH_WORKER` service worker)
   ([services-phone.md](docs/services-phone.md)).
-- `parallax-notifications`: show, schedule, buttons that run an `AppAction`, reply, cancel and the badge count: GPUI's own notifications on Windows, Linux and the Mac, `UNUserNotificationCenter` on iPhone, Android's notification manager
-  ([services-phone.md](docs/services-phone.md)). A tapped Android notification or icon action opens the app through a `parallax-notification:` or `parallax-icon-action:` link, which the facade makes an `AppOpened` ([app-opened.md](docs/app-opened.md)).
+- `parallax-notifications`: show, schedule, buttons that run an `AppAction`, reply, cancel and the badge count: GPUI's
+  own notifications on Windows, Linux and the Mac, `UNUserNotificationCenter` on iPhone, Android's notification
+  manager ([services-phone.md](docs/services-phone.md)). `Notification::at` on Windows is a scheduled toast the OS keeps
+  (shown with the app closed); `at` on Linux and `every` on Windows and Linux wait in the app while it runs; on Android
+  scheduled notifications are scheduled again after a restart. A tapped Android notification or icon action opens the
+  app through a `parallax-notification:` or `parallax-icon-action:` link, which the facade makes an `AppOpened`
+  ([app-opened.md](docs/app-opened.md)). A tap on a notification Firebase drew itself while the app was closed arrives
+  as `AppOpened { by: Notification }`.
 - `parallax-permissions`: the one answer to "may the app" (`PermissionAnswer`) every service crate gives, and `open_settings`
 - `parallax-live-activities`: Live Activities on the lock screen and in the Dynamic Island, described in Rust as
   small trees of our own parts and drawn by a shipped SwiftUI renderer extension ported from Prism; start, update and
-  end, push tokens, and buttons that run an `AppAction` without opening the app ([README](plugins/live-activities/README.md)).
+  end, push tokens, `running()` (the activities and their ids after a relaunch), `image(path)` (a file of the app's
+  `app.assets`), and buttons that run an `AppAction` without opening the app. A pressed button reaches `on_app_opened`
+  as `AppOpened { by: Widget, page: <action> }` before its action is dispatched; presses before `init` wait for it. On
+  Android an activity is an ongoing notification drawing its lock-screen surface (Prism's RemoteViews renderer), or with
+  a `progress_track` an Android 16 Live Update; buttons start the app without a window ([README](plugins/live-activities/README.md)).
 - `cargo parallax`: plugins declare iPhone extensions (a widget, a notification service, a share extension) built
   from their own Swift, each a target of the generated Runner project embedded in the app
   ([ios-extensions.md](docs/ios-extensions.md)).
@@ -125,12 +124,13 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   browser with a one-shot loopback) and OAuth's code exchange with PKCE ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-device-account-sign-in`: Apple's sign-in sheet on iPhone and Mac and Google's on Android
   ([services-accounts.md](docs/services-accounts.md)).
-- `parallax-in-app-purchases`: products, buy, what is owned and its changes, on StoreKit 2 and Google Play Billing
-  ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-in-app-purchases`: products, buy, what is owned and its changes, on StoreKit 2, Google Play Billing and the
+  Microsoft Store (`StoreContext`, licence changes) ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-store-review`: the store's rating prompt on iPhone, Mac and Android ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-biometric-unlock`: face, finger or the device's code on iPhone, Mac, Android and Windows ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-screen-control`: lock rotation, hide from screenshots and keep the screen on ([services-accounts.md](docs/services-accounts.md)).
-- `parallax-print`: the OS print dialog for a PDF on iPhone, Mac and Android ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-print`: the OS print dialog for a PDF on iPhone, Mac, Android, Windows (`PrintDlgExW`, pages from
+  `Windows.Data.Pdf`) and Linux (the desktop's print portal) ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; through souvlaki, which
   `parallax-inlay-video` uses on Windows ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and
@@ -145,9 +145,6 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   Mac, Windows and Linux; single-instance and deep-link code ported from Tauri's plugins ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-tray-icon`: a tray icon with a menu and a small window beside it on Mac, Windows and Linux (StatusNotifier, no
   GTK), through tray-icon; every other target answers `NotAvailable` ([services-desktop.md](docs/services-desktop.md)).
-- Android widgets follow the OS layout direction: the view reports the resolved direction (configuration
-  changes included) and the facade sets `LayoutDirection` from it; `LayoutDirection::from_locales` reads a
-  locale preference list.
 - Glass over an inlay (video, camera, web page, map, PDF, controls) bends and blurs what the OS draws there, on iOS,
   macOS, Android, Linux and Windows (not yet run on a PC), and over a video, camera or map on the web. Pictures of it
   are taken only while glass lies over it; protected video keeps the fallback colour. An app's own native view gives
@@ -158,43 +155,33 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - Any number of fingers at once: each taps, presses, drags, pans, pinches and flings on its own, on GPUI's elements, the
   widgets and native views ([many-fingers.md](docs/many-fingers.md)). `MultitouchDragStrategy` says how several fingers
   move one scroll view; `Window::current_touch_id` and `Window::is_touch_down` name the finger behind an event.
-
 - Languages: the app's language is one global (`parallax::widgets::i18n::Language`) that follows the OS and changes
   live, with `rust-i18n` for the app's own text. The widgets' own text (screen reader labels, calendar names) is a
   table per language, and `i18n::number`, `date`, `unit` and more write numbers, dates and units as the language does
   (from Native Shell). Only the languages an app lists ship (`language-de`, …, `all-languages` features). See
   [docs/i18n.md](docs/i18n.md).
-
 - `parallax::test` (feature `test-support`): GPUI Kit's test kit. Render a view in a headless window, click, type, scroll
   and drag it, and read `ElementSnapshot`s of what it painted; `.test_support()` registers an element. See
   [docs/test-kit.md](docs/test-kit.md).
-
 - `parallax_widgets::tree`: a virtualized tree view (`TreeState`, `TreeItem`, the themed `Tree`), ported from GPUI Kit.
   See [docs/tree.md](docs/tree.md).
-
 - `parallax-charts`: line, area, bar, pie, radar, candlestick and sankey charts (ported from GPUI Kit), and `Theme::charts`
   for their colours and motion. See [docs/charts.md](docs/charts.md).
-
 - `parallax-kit-base`: GPUI Kit's variable-size `VirtualList` and unstyled table parts, for the data table. See [docs/kit-base.md](docs/kit-base.md).
-
 - `parallax-data-table`: a virtualized data table (ported from GPUI Kit) and `Theme::table`; two new `Text` strings for its sort button. See [docs/data-table.md](docs/data-table.md).
-
 - `parallax-command-palette`: a command palette (ported from GPUI Kit); `TextField::set_placeholder`, `menu::shortcut_text` public. See [docs/command-palette.md](docs/command-palette.md).
-
 - `parallax-dock-panels`: dockable panels with tab groups, side and bottom docks, zoom and drag to rearrange (the skin over `parallax-kit-base`'s dock, ported from GPUI Kit), `Theme::dock`; six new `Text` strings. See [docs/dock-panels.md](docs/dock-panels.md).
-
-- `parallax-code-editor`: GPUI Kit's code editor engine (rope buffer, wrapping, folding, selections, undo, search, completions, diagnostics, touch selection) with syntax highlighting (one feature per language grammar, off by default; `syntect`; plain text on wasm32), `Theme::code`; `StateStyle::into_refinement` public. See [docs/code-editor.md](docs/code-editor.md).
-- `parallax-code-editor`: the styled layer over the engine (`editor_view`: border and sizes, completion menu, hover and diagnostic popovers, code-action menu, search and replace panel, touch selection overlay) on GPUI Kit's `List`; `Theme::code` gains input heights and paddings; the widgets' text table gains the editor's 14 strings in every language. See [docs/code-editor.md](docs/code-editor.md).
+- `parallax-code-editor`: GPUI Kit's code editor engine (rope buffer, wrapping, folding, selections, undo, search, completions, diagnostics, touch selection) with syntax highlighting (one feature per language grammar, off by default; `syntect`; plain text on wasm32), and the styled layer over it (`editor_view`: border and sizes, completion menu, hover and diagnostic popovers, code-action menu, search and replace panel, touch selection overlay) on GPUI Kit's `List`; the right-click menu is the in-app `ContextMenu`. `Theme::code` (with input heights and paddings); `StateStyle::into_refinement` public; the widgets' text table gains the editor's 14 strings in every language. See [docs/code-editor.md](docs/code-editor.md).
 
 ### Changed
 
 - `cargo parallax run web` and `build web`: the wasm-bindgen check is `doctor`'s row (the same fix text, all unmet tools
   listed); `CliError::WasmBindgen` is `ToolsMissing`.
-- `Theme::diff` and `Theme::rich_text` derive from the theme's text ramp and control sizes (`DiffTokens::derive`,
-  `RichTextTokens::derive`) instead of fixed constants; the diff viewer's and editor's icon sizes are the control sizes'
-  icons, and a touch press is remembered for `MotionTokens::touch_press_memory` (twice GPUI's multi-tap interval).
 - `parallax-widgets`: `Theme::diff` (`DiffTokens`) and `Theme::rich_text` (`RichTextTokens`) hold the diff viewer's row,
-  gutter and scroll numbers, the stream fade's timings and the description list's sizes.
+  gutter and scroll numbers, the stream fade's timings and the description list's sizes, and derive from the theme's
+  text ramp and control sizes (`DiffTokens::derive`, `RichTextTokens::derive`); the diff viewer's and editor's icon
+  sizes are the control sizes' icons, and a touch press is remembered for `MotionTokens::touch_press_memory` (twice
+  GPUI's multi-tap interval).
 - `parallax-inlay`: the measured-size cache keys on `Language::generation` (a number `Language` bumps on every change)
   instead of a copy of the language tag, so a cache lookup no longer allocates; `parallax-widgets` adds
   `Language::generation`.
@@ -210,7 +197,6 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   breaking changes reach apps that use those APIs: see Migration below.
 - `list` and `uniform_list` overscroll as `div` scroll containers do (a bounce on iOS and macOS, a stretch on Android),
   and only one of several nested scroll views moves with a pan ([overscroll-lists.md](docs/overscroll-lists.md)).
-
 - wgpu is 31 (was 30; patch `0000-wgpu-30` is gone). `parallax::android::gpu_backends()`'s `wgpu::Backends` and
   `parallax_3d::wgpu` are wgpu 31's: an app that names wgpu types adds `texture_binding_view_dimension: None` to its
   `TextureDescriptor`s, and `Queue::submit` and `TextureFormat::is_srgb` (now `has_srgb_suffix`) follow wgpu 31.
@@ -283,8 +269,24 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-inlay-pdf` (web): a page index cannot overflow its `#page=`; `parallax-inlay-video` (web): an empty
   title and artist clear the OS controls; `parallax-inlay-camera` (web): the barcode scanner stops with the
   camera.
+- `parallax-notifications`: a zero `every` interval is an error, not a timer that spins forever; `parallax-passkeys` on Windows asks for indirect attestation, as the other targets do; `parallax-push-sender` drops a rejected (401) cached FCM token and retries once with a fresh one.
+- `parallax-app-storage`: `.` and `..` are not keys, and durable files are written atomically; `parallax-app-icon`: a NaN progress means none; `parallax-style`: a spring overshoot no longer hands GPUI a negative shadow blur; `parallax-kit-base`: panel indices out of range are ignored instead of panicking.
+- `parallax-desktop-app-lifecycle`: names and link schemes are validated, and launches at the same moment hand off to the first copy; `parallax-desktop-app-updater` installs only over https; `parallax-tray-icon` keeps its menu when setting a new one fails; `parallax-command-palette` notifies a changed selection on reinstall.
+- `parallax-location`: `watch()` reports a provider that failed to start, and start and stop are atomic; `parallax-push-notifications` on Windows plans again after a failed channel renewal, and on UnifiedPush a waiting `register` is answered when the service fails or unregisters, not left hanging; Apple push and background-location timeouts are per waiter; `parallax-web-sign-in` reads the loopback request until its head ends, Android refuses a second sign-in at once, and the web push page listener registers once.
+- Native races and trust gaps: Android Billing claims its reply before the async details query; `parallax-permissions` records a first-ask denial so `blocked` is reachable; `parallax-background-tasks` cancels before it resubmits and builds its event JSON with `JSONSerialization`; Windows print checks the BMP header against the buffer before GDI; the planned menu bar's HWND is looked up again through the window handle.
+- `parallax-code-editor`: LSP edits are converted against one snapshot and applied as one descending batch instead of corrupting later ones, and semantic tokens, document colours and inlay hints are dropped when the document moved on; `parallax-charts` rejects NaN dashes (an endless loop) and negative or NaN sankey values; `parallax-data-table` ignores stale column indices; `parallax-diff-viewer` bounds-checks custom highlighter ranges; registry locks recover from poisoning, and plot and inlay scope stacks restore their depth after a panic.
+- Hostile numbers and stale indices: the sliders clamp at store (crossed ranges are ordered), a tooltip's Escape latch is released when either input leaves, NaN detents and zoom scales are sanitised, the roving step, `ring_points`, `virtual_list` and menu `items_at` are total, a `TextField`'s UTF-16 conversion floors at a character boundary, the i18n decimal exponent is bounded, and the generic checkbox is one `Check` value. The CLI's web server caps connections at 32 and reads only the ranged part of a file.
 
 ### Migration
+
+In full: [migrations/0.10.md](docs/migrations/0.10.md). Parallax's own APIs and tools; an app that uses none of these changes nothing.
+
+| Before | After |
+|---|---|
+| wgpu 30 (`parallax::android::gpu_backends()`, `parallax_3d::wgpu`) | wgpu 31: add `texture_binding_view_dimension: None` to your `TextureDescriptor`s; `Queue::submit` and `TextureFormat::is_srgb` (now `has_srgb_suffix`) follow wgpu 31 |
+| `android.target_sdk` defaults to 35 | 36; an app that sets 35 keeps it |
+| `android_main!` with separate hook arguments (the hidden macro of `parallax-android`) | one `Hooks` value (`Hooks::NONE` hears nothing) |
+| `CliError::WasmBindgen { have, want }` | `CliError::ToolsMissing(Vec<String>)`, with every unmet tool of `doctor` |
 
 From GPUI `dbda355`; its [release notes](https://github.com/zed-industries/gpui/tree/dbda355/release_notes/breaking) have
 the full steps. An app that uses none of these changes nothing.
