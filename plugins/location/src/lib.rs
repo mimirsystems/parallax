@@ -73,14 +73,29 @@ pub struct Location {
 pub fn location_from_json(json: &str) -> Result<Location, Error> {
     let value: Value = serde_json::from_str(json).map_err(|e| Error::Failed(e.to_string()))?;
     let number = |key: &str| value.get(key).and_then(Value::as_f64);
+    let latitude = number("latitude").ok_or(Error::NoFix)?;
+    let longitude = number("longitude").ok_or(Error::NoFix)?;
+    // A native side's word is not a proof: out-of-range coordinates have no meaning, and a
+    // negative or absurd `time` saturated to the epoch (or past the end of `SystemTime`).
+    if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
+        return Err(Error::NoFix);
+    }
+    let time = number("time").and_then(|millis| {
+        // No native clock reports past 9999-12-31; beyond that the value is malformed.
+        if millis >= 0.0 && millis <= 253_402_300_799_999.0 {
+            UNIX_EPOCH.checked_add(Duration::from_millis(millis as u64))
+        } else {
+            None
+        }
+    });
     Ok(Location {
-        latitude: number("latitude").ok_or(Error::NoFix)?,
-        longitude: number("longitude").ok_or(Error::NoFix)?,
+        latitude,
+        longitude,
         accuracy: number("accuracy"),
         altitude: number("altitude"),
         speed: number("speed"),
         heading: number("heading"),
-        time: number("time").map(|millis| UNIX_EPOCH + Duration::from_millis(millis as u64)),
+        time,
     })
 }
 
@@ -158,4 +173,48 @@ pub fn watch(
 /// Ends [`watch`].
 pub fn stop(cx: &mut App) {
     bridge::call("stop", None, None, cx).detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // (json, expected latitude, expected time millis)
+    const CASES: &[(&str, Option<f64>, Option<u64>)] = &[
+        (
+            r#"{"latitude":51.5,"longitude":-0.12,"time":1000}"#,
+            Some(51.5),
+            Some(1000),
+        ),
+        (r#"{"latitude":90.0,"longitude":180.0}"#, Some(90.0), None),
+        (r#"{"latitude":999.0,"longitude":0.0}"#, None, None),
+        (r#"{"latitude":0.0,"longitude":-181.0}"#, None, None),
+        (r#"{"longitude":0.0}"#, None, None),
+        (
+            r#"{"latitude":1.0,"longitude":2.0,"time":-1}"#,
+            Some(1.0),
+            None,
+        ),
+        (
+            r#"{"latitude":1.0,"longitude":2.0,"time":1e30}"#,
+            Some(1.0),
+            None,
+        ),
+    ];
+
+    #[test]
+    fn location_json_is_validated() {
+        for (json, latitude, millis) in CASES {
+            let parsed = location_from_json(json);
+            match latitude {
+                Some(want) => {
+                    let location = parsed.unwrap_or_else(|e| panic!("{json}: {e}"));
+                    assert_eq!(location.latitude, *want, "{json}");
+                    let time = millis.map(|ms| UNIX_EPOCH + Duration::from_millis(ms));
+                    assert_eq!(location.time, time, "{json}");
+                }
+                None => assert_eq!(parsed, Err(Error::NoFix), "{json}"),
+            }
+        }
+    }
 }
