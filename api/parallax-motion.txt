@@ -2409,6 +2409,9 @@ impl core::marker::StructuralPartialEq for parallax_motion::transitions::PageTra
 pub enum parallax_motion::transitions::TextDirection
 pub parallax_motion::transitions::TextDirection::Ltr
 pub parallax_motion::transitions::TextDirection::Rtl
+impl parallax_motion::transitions::TextDirection
+pub fn parallax_motion::transitions::TextDirection::global(&gpui::app::App) -> Self
+pub fn parallax_motion::transitions::TextDirection::set_global(self, &mut gpui::app::App)
 impl core::clone::Clone for parallax_motion::transitions::TextDirection
 pub fn parallax_motion::transitions::TextDirection::clone(&self) -> Self
 impl core::cmp::Eq for parallax_motion::transitions::TextDirection
@@ -2420,6 +2423,7 @@ impl core::fmt::Debug for parallax_motion::transitions::TextDirection
 pub fn parallax_motion::transitions::TextDirection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for parallax_motion::transitions::TextDirection
 impl core::marker::StructuralPartialEq for parallax_motion::transitions::TextDirection
+impl gpui::global::Global for parallax_motion::transitions::TextDirection
 pub struct parallax_motion::transitions::PageFrame
 pub parallax_motion::transitions::PageFrame::backdrop: core::option::Option<gpui::color::Hsla>
 pub parallax_motion::transitions::PageFrame::edge_shadow: core::option::Option<gpui::color::Hsla>

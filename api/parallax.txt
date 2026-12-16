@@ -113,6 +113,7 @@ pub fn parallax::prelude::app::app_fixed<V: gpui::element::Render>(impl core::co
 pub fn parallax::prelude::app<V: gpui::element::Render>(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::context::Context<'_, V>) -> V + 'static) -> core::result::Result<(), parallax_platform::Error>
 pub fn parallax::prelude::app_fixed<V: gpui::element::Render>(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::context::Context<'_, V>) -> V + 'static) -> core::result::Result<(), parallax_platform::Error>
 pub fn parallax::prelude::run(impl core::ops::function::FnOnce(&mut gpui::app::App) + 'static) -> core::result::Result<(), parallax_platform::Error>
+pub fn parallax::prelude::run_with_window_when_shown(impl core::ops::function::FnOnce(&mut gpui::app::App) + 'static, impl core::ops::function::FnOnce(&mut gpui::app::App) + 'static) -> core::result::Result<(), parallax_platform::Error>
 pub macro parallax::android_app!
 pub macro parallax::android_app_fixed!
 pub macro parallax::android_main!
@@ -129,8 +130,71 @@ impl core::fmt::Debug for parallax::AppBody
 pub fn parallax::AppBody::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for parallax::AppBody
 impl core::marker::StructuralPartialEq for parallax::AppBody
+#[non_exhaustive] pub enum parallax::OpenedBy
+pub parallax::OpenedBy::File
+pub parallax::OpenedBy::IconAction
+pub parallax::OpenedBy::Link
+pub parallax::OpenedBy::Notification
+pub parallax::OpenedBy::SharedContent
+pub parallax::OpenedBy::SystemSearch
+pub parallax::OpenedBy::Tray
+pub parallax::OpenedBy::VoiceAssistant
+pub parallax::OpenedBy::Widget
+impl core::clone::Clone for parallax::OpenedBy
+pub fn parallax::OpenedBy::clone(&self) -> Self
+impl core::cmp::Eq for parallax::OpenedBy
+impl core::cmp::PartialEq for parallax::OpenedBy
+pub fn parallax::OpenedBy::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax::OpenedBy
+pub fn parallax::OpenedBy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for parallax::OpenedBy
+pub fn parallax::OpenedBy::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for parallax::OpenedBy
+impl core::marker::StructuralPartialEq for parallax::OpenedBy
+#[non_exhaustive] pub struct parallax::AppAction
+pub parallax::AppAction::action: alloc::boxed::Box<dyn gpui::action::Action>
+pub parallax::AppAction::icon: core::option::Option<gpui_shared_string::SharedString>
+pub parallax::AppAction::title: gpui_shared_string::SharedString
+impl parallax::AppAction
+pub fn parallax::AppAction::icon(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn parallax::AppAction::new(impl gpui::action::Action) -> Self
+pub fn parallax::AppAction::title(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+impl core::clone::Clone for parallax::AppAction
+pub fn parallax::AppAction::clone(&self) -> Self
+impl core::fmt::Debug for parallax::AppAction
+pub fn parallax::AppAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct parallax::AppOpened
+pub parallax::AppOpened::by: parallax::OpenedBy
+pub parallax::AppOpened::page: core::option::Option<alloc::string::String>
+pub parallax::AppOpened::payload: core::option::Option<alloc::string::String>
+impl parallax::AppOpened
+pub fn parallax::AppOpened::new(parallax::OpenedBy) -> Self
+pub fn parallax::AppOpened::page(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn parallax::AppOpened::payload(self, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for parallax::AppOpened
+pub fn parallax::AppOpened::clone(&self) -> Self
+impl core::cmp::Eq for parallax::AppOpened
+impl core::cmp::PartialEq for parallax::AppOpened
+pub fn parallax::AppOpened::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax::AppOpened
+pub fn parallax::AppOpened::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for parallax::AppOpened
+pub trait parallax::TestSupportExt: gpui::element::Element<PrepaintState = core::option::Option<gpui::window::Hitbox>> + gpui::elements::div::InteractiveElement + core::marker::Sized
+pub fn parallax::TestSupportExt::test_support(self) -> Self
+impl<E: gpui::element::Element<PrepaintState = core::option::Option<gpui::window::Hitbox>> + gpui::elements::div::InteractiveElement> parallax::TestSupportExt for E
+pub fn E::test_support(self) -> Self
+pub trait parallax::TestTextExt: gpui::element::IntoElement + core::marker::Sized
+pub fn parallax::TestTextExt::test_alt_text(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self::Element
+pub fn parallax::TestTextExt::test_text(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self::Element
+impl<E: gpui::element::IntoElement> parallax::TestTextExt for E
+pub fn E::test_alt_text(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self::Element
+pub fn E::test_text(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self::Element
 pub fn parallax::app<V: gpui::element::Render>(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::context::Context<'_, V>) -> V + 'static) -> core::result::Result<(), parallax_platform::Error>
 pub fn parallax::app_fixed<V: gpui::element::Render>(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::context::Context<'_, V>) -> V + 'static) -> core::result::Result<(), parallax_platform::Error>
+pub fn parallax::deliver_app_opened(&mut gpui::app::App, parallax::AppOpened)
+pub fn parallax::on_app_opened(&mut gpui::app::App, impl core::ops::function::Fn(parallax::AppOpened, &mut gpui::app::App) + 'static)
 pub fn parallax::run(impl core::ops::function::FnOnce(&mut gpui::app::App) + 'static) -> core::result::Result<(), parallax_platform::Error>
+pub fn parallax::run_with_window_when_shown(impl core::ops::function::FnOnce(&mut gpui::app::App) + 'static, impl core::ops::function::FnOnce(&mut gpui::app::App) + 'static) -> core::result::Result<(), parallax_platform::Error>
 pub fn parallax::set_gesture_tuning(&mut gpui::app::App, gpui::gestures::GestureTuning)
+pub fn parallax::set_payload_reader(&mut gpui::app::App, parallax::OpenedBy, fn() -> core::option::Option<alloc::string::String>)
 pub fn parallax::set_platform_gesture_tuning(&mut gpui::app::App) -> core::result::Result<(), parallax_platform::Error>

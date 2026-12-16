@@ -6015,6 +6015,159 @@ impl core::fmt::Debug for parallax_widgets::glass::GlassTokens
 pub fn parallax_widgets::glass::GlassTokens::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for parallax_widgets::glass::GlassTokens
 impl core::marker::StructuralPartialEq for parallax_widgets::glass::GlassTokens
+pub mod parallax_widgets::i18n
+pub use parallax_widgets::i18n::rust_i18n
+pub enum parallax_widgets::i18n::DateStyle
+pub parallax_widgets::i18n::DateStyle::Full
+pub parallax_widgets::i18n::DateStyle::Long
+pub parallax_widgets::i18n::DateStyle::Numeric
+impl core::clone::Clone for parallax_widgets::i18n::DateStyle
+pub fn parallax_widgets::i18n::DateStyle::clone(&self) -> Self
+impl core::cmp::Eq for parallax_widgets::i18n::DateStyle
+impl core::cmp::PartialEq for parallax_widgets::i18n::DateStyle
+pub fn parallax_widgets::i18n::DateStyle::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax_widgets::i18n::DateStyle
+pub fn parallax_widgets::i18n::DateStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for parallax_widgets::i18n::DateStyle
+impl core::marker::StructuralPartialEq for parallax_widgets::i18n::DateStyle
+pub enum parallax_widgets::i18n::Text
+pub parallax_widgets::i18n::Text::Alpha
+pub parallax_widgets::i18n::Text::Back
+pub parallax_widgets::i18n::Text::Card
+pub parallax_widgets::i18n::Text::Carousel
+pub parallax_widgets::i18n::Text::ChooseDate
+pub parallax_widgets::i18n::Text::Clear
+pub parallax_widgets::i18n::Text::Close
+pub parallax_widgets::i18n::Text::CommandEmpty
+pub parallax_widgets::i18n::Text::CommandPlaceholder
+pub parallax_widgets::i18n::Text::DiffAcceptBoth
+pub parallax_widgets::i18n::Text::DiffAcceptCurrent
+pub parallax_widgets::i18n::Text::DiffAcceptIncoming
+pub parallax_widgets::i18n::Text::DiffAcceptedBoth
+pub parallax_widgets::i18n::Text::DiffAcceptedCurrent
+pub parallax_widgets::i18n::Text::DiffAcceptedIncoming
+pub parallax_widgets::i18n::Text::DiffAddAnnotation
+pub parallax_widgets::i18n::Text::DiffAddedFile
+pub parallax_widgets::i18n::Text::DiffAddedLine
+pub parallax_widgets::i18n::Text::DiffBaseChange
+pub parallax_widgets::i18n::Text::DiffBinaryChanges
+pub parallax_widgets::i18n::Text::DiffCollapseFile
+pub parallax_widgets::i18n::Text::DiffConflictedFile
+pub parallax_widgets::i18n::Text::DiffCopiedFile
+pub parallax_widgets::i18n::Text::DiffCurrentChange
+pub parallax_widgets::i18n::Text::DiffDeletedFile
+pub parallax_widgets::i18n::Text::DiffEmptyFile
+pub parallax_widgets::i18n::Text::DiffExpandAbove
+pub parallax_widgets::i18n::Text::DiffExpandBelow
+pub parallax_widgets::i18n::Text::DiffExpandFile
+pub parallax_widgets::i18n::Text::DiffExpandLines
+pub parallax_widgets::i18n::Text::DiffHiddenLines
+pub parallax_widgets::i18n::Text::DiffIncomingChange
+pub parallax_widgets::i18n::Text::DiffModified
+pub parallax_widgets::i18n::Text::DiffNoChanges
+pub parallax_widgets::i18n::Text::DiffNoNewline
+pub parallax_widgets::i18n::Text::DiffNoTextChanges
+pub parallax_widgets::i18n::Text::DiffOriginal
+pub parallax_widgets::i18n::Text::DiffRemovedLine
+pub parallax_widgets::i18n::Text::DiffRenamedFile
+pub parallax_widgets::i18n::Text::DiffSelectLine
+pub parallax_widgets::i18n::Text::DiffSourceLine
+pub parallax_widgets::i18n::Text::DiffUnchangedLines
+pub parallax_widgets::i18n::Text::DiffUndoResolution
+pub parallax_widgets::i18n::Text::DiffViewer
+pub parallax_widgets::i18n::Text::DiffViewerFiles
+pub parallax_widgets::i18n::Text::Dismiss
+pub parallax_widgets::i18n::Text::DockCollapse
+pub parallax_widgets::i18n::Text::DockExpand
+pub parallax_widgets::i18n::Text::DockUnavailablePanel
+pub parallax_widgets::i18n::Text::DockUnnamed
+pub parallax_widgets::i18n::Text::DockZoomIn
+pub parallax_widgets::i18n::Text::DockZoomOut
+pub parallax_widgets::i18n::Text::EditorCopy
+pub parallax_widgets::i18n::Text::EditorCut
+pub parallax_widgets::i18n::Text::EditorGoToDefinition
+pub parallax_widgets::i18n::Text::EditorHidePassword
+pub parallax_widgets::i18n::Text::EditorLearnSpelling
+pub parallax_widgets::i18n::Text::EditorNoGuessesFound
+pub parallax_widgets::i18n::Text::EditorPaste
+pub parallax_widgets::i18n::Text::EditorReplace
+pub parallax_widgets::i18n::Text::EditorReplaceAll
+pub parallax_widgets::i18n::Text::EditorSearch
+pub parallax_widgets::i18n::Text::EditorSelectAll
+pub parallax_widgets::i18n::Text::EditorShowCodeActions
+pub parallax_widgets::i18n::Text::EditorShowPassword
+pub parallax_widgets::i18n::Text::EditorWholeWord
+pub parallax_widgets::i18n::Text::Hex
+pub parallax_widgets::i18n::Text::High
+pub parallax_widgets::i18n::Text::Hue
+pub parallax_widgets::i18n::Text::List
+pub parallax_widgets::i18n::Text::Loading
+pub parallax_widgets::i18n::Text::Low
+pub parallax_widgets::i18n::Text::MoreActions
+pub parallax_widgets::i18n::Text::MoreOptions
+pub parallax_widgets::i18n::Text::Next
+pub parallax_widgets::i18n::Text::Notifications
+pub parallax_widgets::i18n::Text::Ok
+pub parallax_widgets::i18n::Text::Open
+pub parallax_widgets::i18n::Text::OpenNavigationMenu
+pub parallax_widgets::i18n::Text::Previous
+pub parallax_widgets::i18n::Text::Refresh
+pub parallax_widgets::i18n::Text::ScrollView
+pub parallax_widgets::i18n::Text::SelectDate
+pub parallax_widgets::i18n::Text::SheetGrabber
+pub parallax_widgets::i18n::Text::SortBy
+pub parallax_widgets::i18n::Text::SortPriority
+pub parallax_widgets::i18n::Text::Swatches
+pub parallax_widgets::i18n::Text::Time
+pub parallax_widgets::i18n::Text::Today
+impl parallax_widgets::i18n::Text
+pub const fn parallax_widgets::i18n::Text::english(self) -> &'static str
+pub fn parallax_widgets::i18n::Text::in_language(self, &str) -> &'static str
+impl core::clone::Clone for parallax_widgets::i18n::Text
+pub fn parallax_widgets::i18n::Text::clone(&self) -> Self
+impl core::cmp::Eq for parallax_widgets::i18n::Text
+impl core::cmp::PartialEq for parallax_widgets::i18n::Text
+pub fn parallax_widgets::i18n::Text::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax_widgets::i18n::Text
+pub fn parallax_widgets::i18n::Text::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for parallax_widgets::i18n::Text
+impl core::marker::StructuralPartialEq for parallax_widgets::i18n::Text
+pub enum parallax_widgets::i18n::Width
+pub parallax_widgets::i18n::Width::Long
+pub parallax_widgets::i18n::Width::Narrow
+pub parallax_widgets::i18n::Width::Short
+impl core::clone::Clone for parallax_widgets::i18n::Width
+pub fn parallax_widgets::i18n::Width::clone(&self) -> Self
+impl core::cmp::Eq for parallax_widgets::i18n::Width
+impl core::cmp::PartialEq for parallax_widgets::i18n::Width
+pub fn parallax_widgets::i18n::Width::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax_widgets::i18n::Width
+pub fn parallax_widgets::i18n::Width::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for parallax_widgets::i18n::Width
+impl core::marker::StructuralPartialEq for parallax_widgets::i18n::Width
+pub struct parallax_widgets::i18n::Language
+impl parallax_widgets::i18n::Language
+pub fn parallax_widgets::i18n::Language::choose(&mut gpui::app::App, core::option::Option<&str>)
+pub fn parallax_widgets::i18n::Language::follow_system(&mut gpui::app::App)
+pub fn parallax_widgets::i18n::Language::generation(&self) -> u32
+pub fn parallax_widgets::i18n::Language::set_system(&mut gpui::app::App, alloc::vec::Vec<alloc::string::String>)
+pub fn parallax_widgets::i18n::Language::tag(&self) -> &str
+impl core::clone::Clone for parallax_widgets::i18n::Language
+pub fn parallax_widgets::i18n::Language::clone(&self) -> Self
+impl core::default::Default for parallax_widgets::i18n::Language
+pub fn parallax_widgets::i18n::Language::default() -> Self
+impl core::fmt::Debug for parallax_widgets::i18n::Language
+pub fn parallax_widgets::i18n::Language::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl gpui::global::Global for parallax_widgets::i18n::Language
+pub fn parallax_widgets::i18n::currency(f64, &str) -> alloc::string::String
+pub fn parallax_widgets::i18n::date(jiff::civil::date::Date, parallax_widgets::i18n::DateStyle) -> alloc::string::String
+pub fn parallax_widgets::i18n::is_english() -> bool
+pub fn parallax_widgets::i18n::month_name(i8, parallax_widgets::i18n::Width) -> alloc::string::String
+pub fn parallax_widgets::i18n::number(f64) -> alloc::string::String
+pub fn parallax_widgets::i18n::percent(f64) -> alloc::string::String
+pub fn parallax_widgets::i18n::text(parallax_widgets::i18n::Text) -> &'static str
+pub fn parallax_widgets::i18n::unit(f64, &str, parallax_widgets::i18n::Width) -> alloc::string::String
+pub fn parallax_widgets::i18n::weekday_name(i8, parallax_widgets::i18n::Width) -> alloc::string::String
 pub mod parallax_widgets::icons
 pub mod parallax_widgets::icons::choice
 pub fn parallax_widgets::icons::choice::tick_dash(f32) -> [(f32, f32); 3]
@@ -6311,6 +6464,8 @@ pub fn parallax_widgets::layout_direction::LayoutDirection::clone(&self) -> Self
 impl core::cmp::Eq for parallax_widgets::layout_direction::LayoutDirection
 impl core::cmp::PartialEq for parallax_widgets::layout_direction::LayoutDirection
 pub fn parallax_widgets::layout_direction::LayoutDirection::eq(&self, &Self) -> bool
+impl core::convert::From<parallax_widgets::layout_direction::LayoutDirection> for parallax_motion::transitions::TextDirection
+pub fn parallax_motion::transitions::TextDirection::from(parallax_widgets::layout_direction::LayoutDirection) -> Self
 impl core::default::Default for parallax_widgets::layout_direction::LayoutDirection
 pub fn parallax_widgets::layout_direction::LayoutDirection::default() -> Self
 impl core::fmt::Debug for parallax_widgets::layout_direction::LayoutDirection
@@ -6983,6 +7138,7 @@ pub fn parallax_widgets::split_button::SplitButton::on_open_change(self, impl co
 pub fn parallax_widgets::split_button::SplitButton::open(self, bool) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::shortcut_text(&gpui::platform::keystroke::Modifiers, &str, gpui::platform::platform_info::OperatingSystem) -> alloc::string::String
 pub mod parallax_widgets::navigation_drawer
 pub mod parallax_widgets::navigation_drawer::elastic
 pub enum parallax_widgets::navigation_drawer::elastic::Hold
@@ -12314,6 +12470,8 @@ pub fn parallax_widgets::state_style::State::hash<__H: core::hash::Hasher>(&self
 impl core::marker::Copy for parallax_widgets::state_style::State
 impl core::marker::StructuralPartialEq for parallax_widgets::state_style::State
 pub struct parallax_widgets::state_style::StateStyle
+impl parallax_widgets::state_style::StateStyle
+pub fn parallax_widgets::state_style::StateStyle::into_refinement(self) -> gpui::style::StyleRefinement
 impl core::default::Default for parallax_widgets::state_style::StateStyle
 pub fn parallax_widgets::state_style::StateStyle::default() -> Self
 impl gpui::styled::Styled for parallax_widgets::state_style::StateStyle
@@ -13546,6 +13704,7 @@ pub fn parallax_widgets::text_field::TextField::set_configuration(&mut self, gpu
 pub fn parallax_widgets::text_field::TextField::set_description(&mut self, core::option::Option<gpui_shared_string::SharedString>, &mut gpui::app::context::Context<'_, Self>)
 pub fn parallax_widgets::text_field::TextField::set_editing(&mut self, parallax_ext::text_field_a11y::Editing, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
 pub fn parallax_widgets::text_field::TextField::set_invalid(&mut self, core::option::Option<gpui_shared_string::SharedString>, &mut gpui::app::context::Context<'_, Self>)
+pub fn parallax_widgets::text_field::TextField::set_placeholder(&mut self, impl core::convert::Into<gpui_shared_string::SharedString>, &mut gpui::app::context::Context<'_, Self>)
 pub fn parallax_widgets::text_field::TextField::set_secure(&mut self, bool, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
 pub fn parallax_widgets::text_field::TextField::set_selection(&mut self, parallax_ext::text_selection::Selection, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
 pub fn parallax_widgets::text_field::TextField::set_text(&mut self, &str, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
@@ -13601,8 +13760,12 @@ impl core::marker::Copy for parallax_widgets::theme::Appearance
 impl core::marker::StructuralPartialEq for parallax_widgets::theme::Appearance
 #[non_exhaustive] pub struct parallax_widgets::theme::Theme
 pub parallax_widgets::theme::Theme::appearance: parallax_widgets::theme::Appearance
+pub parallax_widgets::theme::Theme::charts: parallax_widgets::ChartTokens
+pub parallax_widgets::theme::Theme::code: parallax_widgets::CodeTokens
 pub parallax_widgets::theme::Theme::color_picker: parallax_widgets::color_picker::ColorPickerTokens
 pub parallax_widgets::theme::Theme::colors: parallax_widgets::theme_tokens::ColorTokens
+pub parallax_widgets::theme::Theme::diff: parallax_widgets::DiffTokens
+pub parallax_widgets::theme::Theme::dock: parallax_widgets::DockTokens
 pub parallax_widgets::theme::Theme::feedback: parallax_widgets::theme_feedback::FeedbackTokens
 pub parallax_widgets::theme::Theme::layout: parallax_widgets::layout::LayoutTokens
 pub parallax_widgets::theme::Theme::lists: parallax_widgets::theme_lists::ListTokens
@@ -13610,11 +13773,13 @@ pub parallax_widgets::theme::Theme::material: parallax_widgets::theme_tokens::Ma
 pub parallax_widgets::theme::Theme::motion: parallax_widgets::theme_tokens::MotionTokens
 pub parallax_widgets::theme::Theme::parts: parallax_widgets::part_tokens::PartTokens
 pub parallax_widgets::theme::Theme::radius: parallax_widgets::theme_tokens::RadiusTokens
+pub parallax_widgets::theme::Theme::rich_text: parallax_widgets::RichTextTokens
 pub parallax_widgets::theme::Theme::shadow: parallax_widgets::theme_tokens::ShadowTokens
 pub parallax_widgets::theme::Theme::size: parallax_widgets::theme_tokens::SizeTokens
 pub parallax_widgets::theme::Theme::space: parallax_widgets::space::SpaceTokens
 pub parallax_widgets::theme::Theme::styles: parallax_widgets::ThemeStyles
 pub parallax_widgets::theme::Theme::surfaces: parallax_widgets::surface::SurfaceTokens
+pub parallax_widgets::theme::Theme::table: parallax_widgets::TableTokens
 pub parallax_widgets::theme::Theme::text: parallax_widgets::TextTokens
 impl parallax_widgets::theme::Theme
 pub fn parallax_widgets::theme::Theme::clear_for_window(gpui::window::WindowId, &mut gpui::app::App)
@@ -14023,6 +14188,7 @@ pub parallax_widgets::theme_tokens::MotionTokens::toggle: parallax_motion::motio
 pub parallax_widgets::theme_tokens::MotionTokens::tooltip_grace_period: core::time::Duration
 pub parallax_widgets::theme_tokens::MotionTokens::tooltip_show_delay: core::time::Duration
 pub parallax_widgets::theme_tokens::MotionTokens::tooltip_touch_duration: core::time::Duration
+pub parallax_widgets::theme_tokens::MotionTokens::touch_press_memory: core::time::Duration
 impl parallax_widgets::theme_tokens::MotionTokens
 pub fn parallax_widgets::theme_tokens::MotionTokens::neutral() -> Self
 impl core::clone::Clone for parallax_widgets::theme_tokens::MotionTokens
@@ -15216,6 +15382,109 @@ pub fn parallax_widgets::tooltip::TooltipMotion::open(self, impl core::convert::
 impl core::clone::Clone for parallax_widgets::tooltip::TooltipMotion
 pub fn parallax_widgets::tooltip::TooltipMotion::clone(&self) -> Self
 pub const parallax_widgets::tooltip::TOOLTIP_PRIORITY: usize
+pub mod parallax_widgets::tree
+pub enum parallax_widgets::tree::TreeEvent
+pub parallax_widgets::tree::TreeEvent::Collapsed(gpui_shared_string::SharedString)
+pub parallax_widgets::tree::TreeEvent::Expanded(gpui_shared_string::SharedString)
+impl core::clone::Clone for parallax_widgets::tree::TreeEvent
+pub fn parallax_widgets::tree::TreeEvent::clone(&self) -> Self
+impl core::cmp::Eq for parallax_widgets::tree::TreeEvent
+impl core::cmp::PartialEq for parallax_widgets::tree::TreeEvent
+pub fn parallax_widgets::tree::TreeEvent::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax_widgets::tree::TreeEvent
+pub fn parallax_widgets::tree::TreeEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for parallax_widgets::tree::TreeEvent
+impl gpui::EventEmitter<parallax_widgets::tree::TreeEvent> for parallax_widgets::tree::TreeState
+pub struct parallax_widgets::tree::Tree
+impl parallax_widgets::tree::Tree
+pub fn parallax_widgets::tree::Tree::context_menu(self, impl core::ops::function::Fn(usize, &parallax_widgets::tree::TreeEntry) -> alloc::vec::Vec<parallax_widgets::menu::MenuItem> + 'static) -> Self
+pub fn parallax_widgets::tree::Tree::new<R>(&gpui::app::entity_map::Entity<parallax_widgets::tree::TreeState>, R) -> Self where R: core::ops::function::Fn(usize, &parallax_widgets::tree::TreeEntry, bool, &mut gpui::window::Window, &mut gpui::app::App) -> parallax_widgets::list::ListRow + 'static
+impl gpui::element::IntoElement for parallax_widgets::tree::Tree
+pub type parallax_widgets::tree::Tree::Element = gpui::view::ViewElement<parallax_widgets::tree::Tree>
+pub fn parallax_widgets::tree::Tree::into_any_element(self) -> gpui::element::AnyElement
+pub fn parallax_widgets::tree::Tree::into_element(self) -> Self::Element
+impl gpui::element::RenderOnce for parallax_widgets::tree::Tree
+pub fn parallax_widgets::tree::Tree::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+impl gpui::styled::Styled for parallax_widgets::tree::Tree
+pub fn parallax_widgets::tree::Tree::style(&mut self) -> &mut gpui::style::StyleRefinement
+pub struct parallax_widgets::tree::TreeEntry
+impl parallax_widgets::tree::TreeEntry
+pub fn parallax_widgets::tree::TreeEntry::depth(&self) -> usize
+pub fn parallax_widgets::tree::TreeEntry::is_disabled(&self) -> bool
+pub fn parallax_widgets::tree::TreeEntry::is_expanded(&self) -> bool
+pub fn parallax_widgets::tree::TreeEntry::is_folder(&self) -> bool
+pub fn parallax_widgets::tree::TreeEntry::is_root(&self) -> bool
+pub fn parallax_widgets::tree::TreeEntry::item(&self) -> &parallax_widgets::tree::TreeItem
+pub fn parallax_widgets::tree::TreeEntry::new(parallax_widgets::tree::TreeItem, usize) -> Self
+impl core::clone::Clone for parallax_widgets::tree::TreeEntry
+pub fn parallax_widgets::tree::TreeEntry::clone(&self) -> Self
+pub struct parallax_widgets::tree::TreeEntryState
+impl parallax_widgets::tree::TreeEntryState
+pub fn parallax_widgets::tree::TreeEntryState::is_right_clicked(self) -> bool
+pub fn parallax_widgets::tree::TreeEntryState::is_selected(self) -> bool
+impl core::clone::Clone for parallax_widgets::tree::TreeEntryState
+pub fn parallax_widgets::tree::TreeEntryState::clone(&self) -> Self
+impl core::cmp::Eq for parallax_widgets::tree::TreeEntryState
+impl core::cmp::PartialEq for parallax_widgets::tree::TreeEntryState
+pub fn parallax_widgets::tree::TreeEntryState::eq(&self, &Self) -> bool
+impl core::default::Default for parallax_widgets::tree::TreeEntryState
+pub fn parallax_widgets::tree::TreeEntryState::default() -> Self
+impl core::fmt::Debug for parallax_widgets::tree::TreeEntryState
+pub fn parallax_widgets::tree::TreeEntryState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for parallax_widgets::tree::TreeEntryState
+impl core::marker::StructuralPartialEq for parallax_widgets::tree::TreeEntryState
+pub struct parallax_widgets::tree::TreeItem
+pub parallax_widgets::tree::TreeItem::children: alloc::vec::Vec<parallax_widgets::tree::TreeItem>
+pub parallax_widgets::tree::TreeItem::id: gpui_shared_string::SharedString
+pub parallax_widgets::tree::TreeItem::label: gpui_shared_string::SharedString
+impl parallax_widgets::tree::TreeItem
+pub fn parallax_widgets::tree::TreeItem::ancestors(&self, &gpui_shared_string::SharedString) -> core::option::Option<alloc::vec::Vec<parallax_widgets::tree::TreeItem>>
+pub fn parallax_widgets::tree::TreeItem::child(self, parallax_widgets::tree::TreeItem) -> Self
+pub fn parallax_widgets::tree::TreeItem::children(self, impl core::iter::traits::collect::IntoIterator<Item = parallax_widgets::tree::TreeItem>) -> Self
+pub fn parallax_widgets::tree::TreeItem::disabled(self, bool) -> Self
+pub fn parallax_widgets::tree::TreeItem::expanded(self, bool) -> Self
+pub fn parallax_widgets::tree::TreeItem::folder(self, bool) -> Self
+pub fn parallax_widgets::tree::TreeItem::is_disabled(&self) -> bool
+pub fn parallax_widgets::tree::TreeItem::is_expanded(&self) -> bool
+pub fn parallax_widgets::tree::TreeItem::is_folder(&self) -> bool
+pub fn parallax_widgets::tree::TreeItem::new(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+impl core::clone::Clone for parallax_widgets::tree::TreeItem
+pub fn parallax_widgets::tree::TreeItem::clone(&self) -> Self
+pub struct parallax_widgets::tree::TreeState
+impl parallax_widgets::tree::TreeState
+pub fn parallax_widgets::tree::TreeState::entry(&self, usize) -> core::option::Option<&parallax_widgets::tree::TreeEntry>
+pub fn parallax_widgets::tree::TreeState::focus(&mut self, &mut gpui::window::Window, &mut gpui::app::App)
+pub fn parallax_widgets::tree::TreeState::index_of(&self, &gpui_shared_string::SharedString) -> core::option::Option<usize>
+pub fn parallax_widgets::tree::TreeState::items(self, impl core::convert::Into<alloc::vec::Vec<parallax_widgets::tree::TreeItem>>) -> Self
+pub fn parallax_widgets::tree::TreeState::new(&mut gpui::app::App) -> Self
+pub fn parallax_widgets::tree::TreeState::reveal_item(&mut self, &gpui_shared_string::SharedString, gpui::elements::uniform_list::ScrollStrategy, &mut gpui::app::context::Context<'_, Self>)
+pub fn parallax_widgets::tree::TreeState::scroll_handle(&self) -> &gpui::elements::uniform_list::UniformListScrollHandle
+pub fn parallax_widgets::tree::TreeState::scroll_to_item(&mut self, usize, gpui::elements::uniform_list::ScrollStrategy)
+pub fn parallax_widgets::tree::TreeState::selected_entry(&self) -> core::option::Option<&parallax_widgets::tree::TreeEntry>
+pub fn parallax_widgets::tree::TreeState::selected_index(&self) -> core::option::Option<usize>
+pub fn parallax_widgets::tree::TreeState::selected_item(&self) -> core::option::Option<&parallax_widgets::tree::TreeItem>
+pub fn parallax_widgets::tree::TreeState::set_items(&mut self, impl core::convert::Into<alloc::vec::Vec<parallax_widgets::tree::TreeItem>>, &mut gpui::app::context::Context<'_, Self>)
+pub fn parallax_widgets::tree::TreeState::set_selected_index(&mut self, core::option::Option<usize>, &mut gpui::app::context::Context<'_, Self>)
+pub fn parallax_widgets::tree::TreeState::set_selected_item(&mut self, core::option::Option<&parallax_widgets::tree::TreeItem>, &mut gpui::app::context::Context<'_, Self>)
+impl gpui::EventEmitter<parallax_widgets::tree::TreeEvent> for parallax_widgets::tree::TreeState
+impl gpui::element::Render for parallax_widgets::tree::TreeState
+pub fn parallax_widgets::tree::TreeState::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
+impl gpui::window::Focusable for parallax_widgets::tree::TreeState
+pub fn parallax_widgets::tree::TreeState::focus_handle(&self, &gpui::app::App) -> gpui::window::FocusHandle
+pub struct parallax_widgets::tree::UnstyledTree
+impl parallax_widgets::tree::UnstyledTree
+pub fn parallax_widgets::tree::UnstyledTree::item<R>(self, R) -> Self where R: core::ops::function::Fn(usize, &parallax_widgets::tree::TreeEntry, parallax_widgets::tree::TreeEntryState, &mut gpui::window::Window, &mut gpui::app::App) -> gpui::element::AnyElement + 'static
+pub fn parallax_widgets::tree::UnstyledTree::list_style(self, gpui::style::StyleRefinement) -> Self
+pub fn parallax_widgets::tree::UnstyledTree::new(&gpui::app::entity_map::Entity<parallax_widgets::tree::TreeState>) -> Self
+impl gpui::element::IntoElement for parallax_widgets::tree::UnstyledTree
+pub type parallax_widgets::tree::UnstyledTree::Element = gpui::view::ViewElement<parallax_widgets::tree::UnstyledTree>
+pub fn parallax_widgets::tree::UnstyledTree::into_any_element(self) -> gpui::element::AnyElement
+pub fn parallax_widgets::tree::UnstyledTree::into_element(self) -> Self::Element
+impl gpui::element::RenderOnce for parallax_widgets::tree::UnstyledTree
+pub fn parallax_widgets::tree::UnstyledTree::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+impl gpui::styled::Styled for parallax_widgets::tree::UnstyledTree
+pub fn parallax_widgets::tree::UnstyledTree::style(&mut self) -> &mut gpui::style::StyleRefinement
+pub fn parallax_widgets::tree::tree<R>(&gpui::app::entity_map::Entity<parallax_widgets::tree::TreeState>, R) -> parallax_widgets::tree::Tree where R: core::ops::function::Fn(usize, &parallax_widgets::tree::TreeEntry, bool, &mut gpui::window::Window, &mut gpui::app::App) -> parallax_widgets::list::ListRow + 'static
 pub mod parallax_widgets::typography
 pub enum parallax_widgets::typography::Heading
 impl parallax_widgets::typography::Heading
@@ -16262,6 +16531,8 @@ pub fn parallax_widgets::layout_direction::LayoutDirection::clone(&self) -> Self
 impl core::cmp::Eq for parallax_widgets::layout_direction::LayoutDirection
 impl core::cmp::PartialEq for parallax_widgets::layout_direction::LayoutDirection
 pub fn parallax_widgets::layout_direction::LayoutDirection::eq(&self, &Self) -> bool
+impl core::convert::From<parallax_widgets::layout_direction::LayoutDirection> for parallax_motion::transitions::TextDirection
+pub fn parallax_motion::transitions::TextDirection::from(parallax_widgets::layout_direction::LayoutDirection) -> Self
 impl core::default::Default for parallax_widgets::layout_direction::LayoutDirection
 pub fn parallax_widgets::layout_direction::LayoutDirection::default() -> Self
 impl core::fmt::Debug for parallax_widgets::layout_direction::LayoutDirection
@@ -18003,6 +18274,19 @@ pub fn parallax_widgets::carousel::CarouselState::page(&self) -> usize
 pub fn parallax_widgets::carousel::CarouselState::position(&self) -> f32
 pub fn parallax_widgets::carousel::CarouselState::scroll_to(&mut self, usize, impl core::convert::Into<parallax_motion::motion::driver::Transition>, &mut gpui::app::context::Context<'_, Self>)
 impl gpui::EventEmitter<parallax_widgets::carousel::CarouselEvent> for parallax_widgets::carousel::CarouselState
+#[non_exhaustive] pub struct parallax_widgets::ChartTokens
+pub parallax_widgets::ChartTokens::appear: parallax_motion::motion::driver::Transition
+pub parallax_widgets::ChartTokens::bearish: gpui::color::Hsla
+pub parallax_widgets::ChartTokens::bullish: gpui::color::Hsla
+pub parallax_widgets::ChartTokens::enter: parallax_motion::motion::driver::Transition
+pub parallax_widgets::ChartTokens::exit: parallax_motion::motion::driver::Transition
+pub parallax_widgets::ChartTokens::grid: gpui::color::Hsla
+pub parallax_widgets::ChartTokens::palette: [gpui::color::Hsla; 5]
+pub parallax_widgets::ChartTokens::pointer: parallax_motion::motion::spring::Spring
+impl parallax_widgets::ChartTokens
+pub fn parallax_widgets::ChartTokens::derive(&parallax_widgets::theme_tokens::ColorTokens, &parallax_widgets::theme_tokens::MotionTokens) -> Self
+impl core::clone::Clone for parallax_widgets::ChartTokens
+pub fn parallax_widgets::ChartTokens::clone(&self) -> Self
 #[non_exhaustive] pub struct parallax_widgets::CheckDraw
 pub parallax_widgets::CheckDraw::draw_in: bool
 impl core::clone::Clone for parallax_widgets::part_tokens::CheckDraw
@@ -18058,6 +18342,41 @@ pub fn parallax_widgets::checkbox::Checkbox::disabled(self, bool) -> Self
 pub struct parallax_widgets::Cluster
 impl parallax_widgets::Cluster
 pub fn parallax_widgets::Cluster::new(parallax_widgets::space::Space) -> parallax_widgets::Stack
+#[non_exhaustive] pub struct parallax_widgets::CodeStyle
+pub parallax_widgets::CodeStyle::bold: bool
+pub parallax_widgets::CodeStyle::color: gpui::color::Hsla
+pub parallax_widgets::CodeStyle::italic: bool
+impl core::clone::Clone for parallax_widgets::CodeStyle
+pub fn parallax_widgets::CodeStyle::clone(&self) -> Self
+impl core::cmp::PartialEq for parallax_widgets::CodeStyle
+pub fn parallax_widgets::CodeStyle::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax_widgets::CodeStyle
+pub fn parallax_widgets::CodeStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for parallax_widgets::CodeStyle
+impl core::marker::StructuralPartialEq for parallax_widgets::CodeStyle
+#[non_exhaustive] pub struct parallax_widgets::CodeTokens
+pub parallax_widgets::CodeTokens::active_line: gpui::color::Hsla
+pub parallax_widgets::CodeTokens::active_line_number: gpui::color::Hsla
+pub parallax_widgets::CodeTokens::gutter_background: gpui::color::Hsla
+pub parallax_widgets::CodeTokens::input_height: [gpui::geometry::Pixels; 3]
+pub parallax_widgets::CodeTokens::input_padding_x: [gpui::geometry::Pixels; 3]
+pub parallax_widgets::CodeTokens::input_padding_y: [gpui::geometry::Pixels; 3]
+pub parallax_widgets::CodeTokens::invisible: gpui::color::Hsla
+pub parallax_widgets::CodeTokens::line_number: gpui::color::Hsla
+pub parallax_widgets::CodeTokens::syntax: alloc::vec::Vec<(&'static str, parallax_widgets::CodeStyle)>
+impl parallax_widgets::CodeTokens
+pub fn parallax_widgets::CodeTokens::derive(&parallax_widgets::theme_tokens::ColorTokens, &parallax_widgets::theme_tokens::SizeTokens) -> Self
+impl parallax_widgets::CodeTokens
+pub fn parallax_widgets::CodeTokens::input_height(&self, parallax_widgets::theme_tokens::ControlSize) -> gpui::geometry::Pixels
+pub fn parallax_widgets::CodeTokens::input_padding_x(&self, parallax_widgets::theme_tokens::ControlSize) -> gpui::geometry::Pixels
+pub fn parallax_widgets::CodeTokens::input_padding_y(&self, parallax_widgets::theme_tokens::ControlSize) -> gpui::geometry::Pixels
+impl core::clone::Clone for parallax_widgets::CodeTokens
+pub fn parallax_widgets::CodeTokens::clone(&self) -> Self
+impl core::cmp::PartialEq for parallax_widgets::CodeTokens
+pub fn parallax_widgets::CodeTokens::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax_widgets::CodeTokens
+pub fn parallax_widgets::CodeTokens::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for parallax_widgets::CodeTokens
 pub struct parallax_widgets::ColorPicker
 impl parallax_widgets::color_picker::ColorPicker
 pub fn parallax_widgets::color_picker::ColorPicker::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -18455,6 +18774,28 @@ pub fn parallax_widgets::dialog::DialogMotion::from_theme(&parallax_widgets::the
 pub fn parallax_widgets::dialog::DialogMotion::snap(self, impl core::convert::Into<parallax_motion::motion::driver::Transition>) -> Self
 impl core::clone::Clone for parallax_widgets::dialog::DialogMotion
 pub fn parallax_widgets::dialog::DialogMotion::clone(&self) -> Self
+#[non_exhaustive] pub struct parallax_widgets::DiffTokens
+pub parallax_widgets::DiffTokens::click_slop: gpui::geometry::Pixels
+pub parallax_widgets::DiffTokens::column_step_rem: f32
+pub parallax_widgets::DiffTokens::content_margin_rem: f32
+pub parallax_widgets::DiffTokens::digit_width_em: f32
+pub parallax_widgets::DiffTokens::gutter_padding_rem: f32
+pub parallax_widgets::DiffTokens::line_step_rem: f32
+pub parallax_widgets::DiffTokens::marker_gap_rem: f32
+pub parallax_widgets::DiffTokens::page_step: f32
+pub parallax_widgets::DiffTokens::row_height_em: f32
+pub parallax_widgets::DiffTokens::split_ratio: [f32; 2]
+pub parallax_widgets::DiffTokens::status_strip: gpui::geometry::Pixels
+impl parallax_widgets::DiffTokens
+pub fn parallax_widgets::DiffTokens::derive(&parallax_widgets::TextTokens, &parallax_widgets::theme_tokens::SizeTokens) -> Self
+impl core::clone::Clone for parallax_widgets::DiffTokens
+pub fn parallax_widgets::DiffTokens::clone(&self) -> Self
+impl core::cmp::PartialEq for parallax_widgets::DiffTokens
+pub fn parallax_widgets::DiffTokens::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax_widgets::DiffTokens
+pub fn parallax_widgets::DiffTokens::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for parallax_widgets::DiffTokens
+impl core::marker::StructuralPartialEq for parallax_widgets::DiffTokens
 pub struct parallax_widgets::Divider
 impl parallax_widgets::Divider
 pub fn parallax_widgets::Divider::color(self, gpui::color::Hsla) -> Self
@@ -18478,6 +18819,17 @@ impl core::fmt::Debug for parallax_widgets::layout::DividerTokens
 pub fn parallax_widgets::layout::DividerTokens::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for parallax_widgets::layout::DividerTokens
 impl core::marker::StructuralPartialEq for parallax_widgets::layout::DividerTokens
+#[non_exhaustive] pub struct parallax_widgets::DockTokens
+pub parallax_widgets::DockTokens::drag_border: gpui::color::Hsla
+pub parallax_widgets::DockTokens::drop_target: gpui::color::Hsla
+pub parallax_widgets::DockTokens::placeholder: parallax_motion::motion::spring::Spring
+pub parallax_widgets::DockTokens::tab_active: gpui::color::Hsla
+pub parallax_widgets::DockTokens::tab_bar: gpui::color::Hsla
+pub parallax_widgets::DockTokens::tab_foreground: gpui::color::Hsla
+impl parallax_widgets::DockTokens
+pub fn parallax_widgets::DockTokens::derive(&parallax_widgets::theme_tokens::ColorTokens) -> Self
+impl core::clone::Clone for parallax_widgets::DockTokens
+pub fn parallax_widgets::DockTokens::clone(&self) -> Self
 pub struct parallax_widgets::DropdownMenu
 impl parallax_widgets::menu::DropdownMenu
 pub fn parallax_widgets::menu::DropdownMenu::anchor(self, gpui::geometry::Anchor) -> Self
@@ -19168,6 +19520,7 @@ pub parallax_widgets::MotionTokens::toggle: parallax_motion::motion::driver::Tra
 pub parallax_widgets::MotionTokens::tooltip_grace_period: core::time::Duration
 pub parallax_widgets::MotionTokens::tooltip_show_delay: core::time::Duration
 pub parallax_widgets::MotionTokens::tooltip_touch_duration: core::time::Duration
+pub parallax_widgets::MotionTokens::touch_press_memory: core::time::Duration
 impl parallax_widgets::theme_tokens::MotionTokens
 pub fn parallax_widgets::theme_tokens::MotionTokens::neutral() -> Self
 impl core::clone::Clone for parallax_widgets::theme_tokens::MotionTokens
@@ -19590,6 +19943,25 @@ impl core::fmt::Debug for parallax_widgets::positioner::ResolvedPosition
 pub fn parallax_widgets::positioner::ResolvedPosition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for parallax_widgets::positioner::ResolvedPosition
 impl core::marker::StructuralPartialEq for parallax_widgets::positioner::ResolvedPosition
+#[non_exhaustive] pub struct parallax_widgets::RichTextTokens
+pub parallax_widgets::RichTextTokens::description_gap: [gpui::geometry::Pixels; 3]
+pub parallax_widgets::RichTextTokens::description_label_width: gpui::geometry::Pixels
+pub parallax_widgets::RichTextTokens::description_padding: [(gpui::geometry::Pixels, gpui::geometry::Pixels); 3]
+pub parallax_widgets::RichTextTokens::stream_fade: core::time::Duration
+pub parallax_widgets::RichTextTokens::stream_fade_stagger: core::time::Duration
+pub parallax_widgets::RichTextTokens::stream_fade_tick: core::time::Duration
+impl parallax_widgets::RichTextTokens
+pub fn parallax_widgets::RichTextTokens::derive(&parallax_widgets::TextTokens, &parallax_widgets::theme_tokens::SizeTokens) -> Self
+pub fn parallax_widgets::RichTextTokens::description_gap(&self, parallax_widgets::theme_tokens::ControlSize) -> gpui::geometry::Pixels
+pub fn parallax_widgets::RichTextTokens::description_padding(&self, parallax_widgets::theme_tokens::ControlSize) -> (gpui::geometry::Pixels, gpui::geometry::Pixels)
+impl core::clone::Clone for parallax_widgets::RichTextTokens
+pub fn parallax_widgets::RichTextTokens::clone(&self) -> Self
+impl core::cmp::PartialEq for parallax_widgets::RichTextTokens
+pub fn parallax_widgets::RichTextTokens::eq(&self, &Self) -> bool
+impl core::fmt::Debug for parallax_widgets::RichTextTokens
+pub fn parallax_widgets::RichTextTokens::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for parallax_widgets::RichTextTokens
+impl core::marker::StructuralPartialEq for parallax_widgets::RichTextTokens
 #[non_exhaustive] pub struct parallax_widgets::RingTokens
 pub parallax_widgets::RingTokens::animate: bool
 pub parallax_widgets::RingTokens::offset: gpui::geometry::Pixels
@@ -20338,6 +20710,8 @@ pub fn parallax_widgets::part_tokens::StateLayer::fmt(&self, &mut core::fmt::For
 impl core::marker::Copy for parallax_widgets::part_tokens::StateLayer
 impl core::marker::StructuralPartialEq for parallax_widgets::part_tokens::StateLayer
 pub struct parallax_widgets::StateStyle
+impl parallax_widgets::state_style::StateStyle
+pub fn parallax_widgets::state_style::StateStyle::into_refinement(self) -> gpui::style::StyleRefinement
 impl core::default::Default for parallax_widgets::state_style::StateStyle
 pub fn parallax_widgets::state_style::StateStyle::default() -> Self
 impl gpui::styled::Styled for parallax_widgets::state_style::StateStyle
@@ -20542,6 +20916,24 @@ pub fn parallax_widgets::tab_bar::TabStacks::select(&mut self, usize, &mut gpui:
 pub fn parallax_widgets::tab_bar::TabStacks::selected(&self) -> usize
 impl gpui::element::Render for parallax_widgets::tab_bar::TabStacks
 pub fn parallax_widgets::tab_bar::TabStacks::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
+#[non_exhaustive] pub struct parallax_widgets::TableTokens
+pub parallax_widgets::TableTokens::active: gpui::color::Hsla
+pub parallax_widgets::TableTokens::active_border: gpui::color::Hsla
+pub parallax_widgets::TableTokens::background: gpui::color::Hsla
+pub parallax_widgets::TableTokens::cell_padding: [gpui::geometry::Edges<gpui::geometry::Pixels>; 3]
+pub parallax_widgets::TableTokens::drag_border: gpui::color::Hsla
+pub parallax_widgets::TableTokens::even: gpui::color::Hsla
+pub parallax_widgets::TableTokens::head: gpui::color::Hsla
+pub parallax_widgets::TableTokens::head_foreground: gpui::color::Hsla
+pub parallax_widgets::TableTokens::hover: gpui::color::Hsla
+pub parallax_widgets::TableTokens::row_border: gpui::color::Hsla
+pub parallax_widgets::TableTokens::row_height: [gpui::geometry::Pixels; 3]
+impl parallax_widgets::TableTokens
+pub fn parallax_widgets::TableTokens::cell_padding(&self, parallax_widgets::theme_tokens::ControlSize) -> gpui::geometry::Edges<gpui::geometry::Pixels>
+pub fn parallax_widgets::TableTokens::derive(&parallax_widgets::theme_tokens::ColorTokens, &parallax_widgets::theme_tokens::SizeTokens) -> Self
+pub fn parallax_widgets::TableTokens::row_height(&self, parallax_widgets::theme_tokens::ControlSize) -> gpui::geometry::Pixels
+impl core::clone::Clone for parallax_widgets::TableTokens
+pub fn parallax_widgets::TableTokens::clone(&self) -> Self
 pub struct parallax_widgets::Tabs
 impl parallax_widgets::tabs::Tabs
 pub fn parallax_widgets::tabs::Tabs::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -20627,8 +21019,12 @@ pub fn parallax_widgets::TextTokens::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::StructuralPartialEq for parallax_widgets::TextTokens
 #[non_exhaustive] pub struct parallax_widgets::Theme
 pub parallax_widgets::Theme::appearance: parallax_widgets::theme::Appearance
+pub parallax_widgets::Theme::charts: parallax_widgets::ChartTokens
+pub parallax_widgets::Theme::code: parallax_widgets::CodeTokens
 pub parallax_widgets::Theme::color_picker: parallax_widgets::color_picker::ColorPickerTokens
 pub parallax_widgets::Theme::colors: parallax_widgets::theme_tokens::ColorTokens
+pub parallax_widgets::Theme::diff: parallax_widgets::DiffTokens
+pub parallax_widgets::Theme::dock: parallax_widgets::DockTokens
 pub parallax_widgets::Theme::feedback: parallax_widgets::theme_feedback::FeedbackTokens
 pub parallax_widgets::Theme::layout: parallax_widgets::layout::LayoutTokens
 pub parallax_widgets::Theme::lists: parallax_widgets::theme_lists::ListTokens
@@ -20636,11 +21032,13 @@ pub parallax_widgets::Theme::material: parallax_widgets::theme_tokens::MaterialT
 pub parallax_widgets::Theme::motion: parallax_widgets::theme_tokens::MotionTokens
 pub parallax_widgets::Theme::parts: parallax_widgets::part_tokens::PartTokens
 pub parallax_widgets::Theme::radius: parallax_widgets::theme_tokens::RadiusTokens
+pub parallax_widgets::Theme::rich_text: parallax_widgets::RichTextTokens
 pub parallax_widgets::Theme::shadow: parallax_widgets::theme_tokens::ShadowTokens
 pub parallax_widgets::Theme::size: parallax_widgets::theme_tokens::SizeTokens
 pub parallax_widgets::Theme::space: parallax_widgets::space::SpaceTokens
 pub parallax_widgets::Theme::styles: parallax_widgets::ThemeStyles
 pub parallax_widgets::Theme::surfaces: parallax_widgets::surface::SurfaceTokens
+pub parallax_widgets::Theme::table: parallax_widgets::TableTokens
 pub parallax_widgets::Theme::text: parallax_widgets::TextTokens
 impl parallax_widgets::theme::Theme
 pub fn parallax_widgets::theme::Theme::clear_for_window(gpui::window::WindowId, &mut gpui::app::App)
