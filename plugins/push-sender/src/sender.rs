@@ -150,7 +150,15 @@ impl Sender {
                 let req = crate::apns::request(sub, push, &token)?;
                 let (status, _, body) = self.execute(req).await?;
                 if status == 403 && body.windows(19).any(|w| w == b"ExpiredProviderToken") {
-                    *locked(&self.apns_token) = None;
+                    // The cached token expired between the 50-minute check and APNs' view:
+                    // drop exactly it, mint a fresh one and resend once (as FCM does).
+                    clear_if(&self.apns_token, &token);
+                    let token = cached(&self.apns_token, Duration::from_secs(50 * 60), || {
+                        key.token(SystemTime::now())
+                    });
+                    let req = crate::apns::request(sub, push, &token)?;
+                    let (status, _, body) = self.execute(req).await?;
+                    return check(status, &body, crate::apns::error);
                 }
                 check(status, &body, crate::apns::error)
             }
@@ -162,8 +170,8 @@ impl Sender {
                 let req = account.request(&sub.token, push, &access);
                 let (status, _, body) = self.execute(req).await?;
                 if status == 401 {
-                    // The cached token was rejected early: drop it and retry once with a fresh one.
-                    *locked(&self.fcm_token) = None;
+                    // The cached token was rejected early: drop exactly it and retry once with a fresh one.
+                    clear_if(&self.fcm_token, &access);
                     let access = self.fcm_access_token(account).await?;
                     let req = account.request(&sub.token, push, &access);
                     let (status, _, body) = self.execute(req).await?;
@@ -183,7 +191,7 @@ impl Sender {
                 let (status, headers, body) = self.execute(req).await?;
                 if status == 401 {
                     // The token expired early: the next send asks again.
-                    *locked(&self.wns_token) = None;
+                    clear_if(&self.wns_token, &access);
                 }
                 crate::wns::response(status, &headers, &body)
             }
@@ -410,6 +418,15 @@ fn screen(name: &str, addrs: Vec<SocketAddr>, open: bool) -> std::io::Result<Vec
 /// A token cache holds no invariant a panic could break, so a poisoned lock is used as it is.
 fn locked<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Clears the cached token only if it is still the rejected one: a concurrent send may
+/// already have stored a fresher token, which a blind clear would throw away.
+fn clear_if(slot: &Mutex<Option<(String, Instant)>>, rejected: &str) {
+    let mut slot = locked(slot);
+    if slot.as_ref().is_some_and(|(t, _)| t == rejected) {
+        *slot = None;
+    }
 }
 
 fn cached(
