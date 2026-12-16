@@ -85,28 +85,66 @@ fn associated(context: &StoreContext) -> Result<Vec<(String, StoreProduct)>, Err
     Ok(products)
 }
 
+/// ISO 4217 currencies whose minor unit is not two digits: (code, digits after the point).
+/// Every other code has two.
+const MINOR_UNITS: &[(&str, usize)] = &[
+    ("BIF", 0),
+    ("CLP", 0),
+    ("DJF", 0),
+    ("GNF", 0),
+    ("ISK", 0),
+    ("JPY", 0),
+    ("KMF", 0),
+    ("KRW", 0),
+    ("PYG", 0),
+    ("RWF", 0),
+    ("UGX", 0),
+    ("UYI", 0),
+    ("VND", 0),
+    ("VUV", 0),
+    ("XAF", 0),
+    ("XOF", 0),
+    ("XPF", 0),
+    ("BHD", 3),
+    ("IQD", 3),
+    ("JOD", 3),
+    ("KWD", 3),
+    ("LYD", 3),
+    ("OMR", 3),
+    ("TND", 3),
+];
+
 /// A formatted price in millionths. The Store formats per locale (`$4.99`, `4,99 €`,
-/// `1.299,99 €`): digits and both separators are kept, the last separator is the decimal
-/// point and earlier ones are thousands — keeping only `.` made `4,99` read as 499.
-/// No digits (a free product's word) is 0.
-fn micros(formatted: &str) -> i64 {
+/// `1.299,99 €`, `¥1,299`): the last `.` or `,` is the decimal point only when the
+/// currency has a minor unit and that many digits or fewer follow it; every other
+/// separator groups thousands. No digits (a free product's word) is 0, and so is a
+/// price too large for an `i64` of millionths.
+fn micros(formatted: &str, currency: &str) -> i64 {
+    let minor = MINOR_UNITS
+        .iter()
+        .find(|(code, _)| currency.eq_ignore_ascii_case(code))
+        .map_or(2, |(_, digits)| *digits);
     let kept: Vec<char> = formatted
         .chars()
         .filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',')
         .collect();
+    let digits =
+        |range: &[char]| -> String { range.iter().filter(|c| c.is_ascii_digit()).collect() };
     let split = kept
         .iter()
         .rposition(|c| *c == '.' || *c == ',')
+        .filter(|at| (1..=minor).contains(&digits(&kept[at + 1..]).len()))
         .unwrap_or(kept.len());
-    let digits =
-        |range: &[char]| -> String { range.iter().filter(|c| c.is_ascii_digit()).collect() };
     let whole: i64 = digits(&kept[..split]).parse().unwrap_or(0);
-    let mut fraction = digits(&kept[split.min(kept.len())..]);
+    let mut fraction = digits(&kept[split..]);
     fraction.truncate(6);
     while fraction.len() < 6 {
         fraction.push('0');
     }
-    whole * 1_000_000 + fraction.parse::<i64>().unwrap_or(0)
+    whole
+        .checked_mul(1_000_000)
+        .and_then(|whole| whole.checked_add(fraction.parse::<i64>().unwrap_or(0)))
+        .unwrap_or(0)
 }
 
 fn products(context: &StoreContext, ids: &str) -> Result<String, Error> {
@@ -120,13 +158,14 @@ fn products(context: &StoreContext, ids: &str) -> Result<String, Error> {
         };
         let price = product.Price().map_err(failed)?;
         let formatted = price.FormattedBasePrice().map_err(failed)?.to_string();
+        let currency = price.CurrencyCode().map_err(failed)?.to_string();
         found.push(json!({
             "id": id,
             "name": product.Title().map_err(failed)?.to_string(),
             "description": product.Description().map_err(failed)?.to_string(),
-            "micros": micros(&formatted),
+            "micros": micros(&formatted, &currency),
             "price": formatted,
-            "currency": price.CurrencyCode().map_err(failed)?.to_string(),
+            "currency": currency,
         }));
     }
     Ok(Value::Array(found).to_string())
@@ -225,20 +264,20 @@ pub(crate) fn watch(window: &Window) -> Result<(), Error> {
 mod tests {
     use super::micros;
 
-    const CASES: &[(&str, i64)] = &[
-        ("$4.99", 4_990_000),
-        ("4,99 €", 4_990_000),
-        ("1.299,99 €", 1_299_990_000),
-        ("$1,299.99", 1_299_990_000),
-        ("5", 5_000_000),
-        ("Free", 0),
-        ("", 0),
+    const CASES: &[(&str, &str, i64)] = &[
+        ("$4.99", "USD", 4_990_000),
+        ("4,99 €", "EUR", 4_990_000),
+        ("1.299,99 €", "EUR", 1_299_990_000),
+        ("$1,299.99", "USD", 1_299_990_000),
+        ("5", "USD", 5_000_000),
+        ("Free", "USD", 0),
+        ("", "USD", 0),
     ];
 
     #[test]
     fn formatted_prices_in_micros() {
-        for (formatted, want) in CASES {
-            assert_eq!(micros(formatted), *want, "{formatted}");
+        for (formatted, currency, want) in CASES {
+            assert_eq!(micros(formatted, currency), *want, "{formatted}");
         }
     }
 }
