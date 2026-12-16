@@ -218,6 +218,8 @@ pub enum CliError {
     },
     #[error("{plugin} adds widgets to {name}, which no plugin declares with a widget_bundle")]
     PluginExtensionWidgetsUnknown { plugin: String, name: String },
+    #[error("[[app.file_types]] {0}")]
+    BadFileType(String),
     #[error(transparent)]
     Inlays(#[from] parallax_inlay_code_generator::Error),
     #[error(

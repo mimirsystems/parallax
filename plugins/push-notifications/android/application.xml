@@ -13,3 +13,5 @@
         <action android:name="org.unifiedpush.android.connector.TEMP_UNAVAILABLE" />
     </intent-filter>
 </receiver>
+<!-- A tap on a notification Firebase drew itself (FirebaseTapReader): ParallaxActivity asks every reader named like this. -->
+<meta-data android:name="parallax.intent_reader.firebase_tap" android:value="io.github.xuckless.parallax.push.FirebaseTapReader" />

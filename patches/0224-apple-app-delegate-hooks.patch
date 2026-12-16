@@ -1,0 +1,319 @@
+Apple: GPUI's app and scene delegates call functions an app registers for a push token, a push and a home screen shortcut.
+
+What (gpui_platform_apple): `AppDelegateHook` and `set_app_delegate_hook` (and `gpui_apple_set_app_delegate_hook`, the
+same for Swift): one function per callback, called with the OS's object and completion block as raw pointers.
+(gpui_platform_ios): the app delegate answers `didRegisterForRemoteNotificationsWithDeviceToken:`,
+`didFailToRegisterForRemoteNotificationsWithError:`, `didReceiveRemoteNotification:fetchCompletionHandler:` and
+`performActionForShortcutItem:`, the scene delegate `windowScene:performActionForShortcutItem:`, and a scene that
+connects because of a shortcut gives it. With no function registered the completion is answered as an app that
+ignores the callback would. (gpui_platform_macos): the delegate answers the three APNs callbacks.
+
+Why: Parallax's push and app icon crates added these methods to GPUI's delegate classes at run time (swizzling). The
+delegate classes are the backend's own, so a hook it exposes replaces that.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui_platform_apple/src/app_delegate_hooks.rs b/gpui_platform_apple/src/app_delegate_hooks.rs
+new file mode 100644
+index 0000000..773e070
+--- /dev/null
++++ b/gpui_platform_apple/src/app_delegate_hooks.rs
+@@ -0,0 +1,79 @@
++//! Callbacks an app delegate hears that GPUI does not use itself, for code that does: a push token, a push, a home
++//! screen shortcut. GPUI's delegate classes are its own, so the code cannot add methods to them at run time without
++//! swizzling; it registers one function per callback here and the delegate calls it.
++//!
++//! One uniform shape: `(argument, completion)`, both raw Objective-C pointers the caller knows the class of, the
++//! completion a block (or null where the callback has none). A callback with no function registered answers the OS the
++//! way an app that ignores it does.
++
++use std::{
++    ffi::c_void,
++    sync::atomic::{AtomicUsize, Ordering},
++};
++
++/// What the delegate heard. The argument and completion of each:
++///
++/// | Hook | argument | completion |
++/// |---|---|---|
++/// | `RemoteNotificationsRegistered` | `NSData`, the APNs token | none |
++/// | `RemoteNotificationsFailed` | `NSError` | none |
++/// | `RemoteNotificationReceived` | `NSDictionary`, the push's `userInfo` | `^(NSUInteger)`, a `UIBackgroundFetchResult` (iOS only) |
++/// | `ShortcutItemChosen` | `UIApplicationShortcutItem` | `^(BOOL)` |
++/// | `ShortcutItemLaunched` | `UIApplicationShortcutItem` that launched the app | none |
++#[repr(u32)]
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum AppDelegateHook {
++    RemoteNotificationsRegistered,
++    RemoteNotificationsFailed,
++    RemoteNotificationReceived,
++    ShortcutItemChosen,
++    ShortcutItemLaunched,
++}
++
++const HOOKS: usize = 5;
++
++/// The shape of every hook's function.
++pub type AppDelegateHookFn = unsafe extern "C" fn(argument: *mut c_void, completion: *mut c_void);
++
++static REGISTERED: [AtomicUsize; HOOKS] = [const { AtomicUsize::new(0) }; HOOKS];
++
++/// Registers `function` for `hook`, replacing an earlier one. Call before the app launches.
++pub fn set_app_delegate_hook(hook: AppDelegateHook, function: AppDelegateHookFn) {
++    REGISTERED[hook as usize].store(function as usize, Ordering::Release);
++}
++
++/// The function registered for `hook`.
++pub fn app_delegate_hook(hook: AppDelegateHook) -> Option<AppDelegateHookFn> {
++    match REGISTERED[hook as usize].load(Ordering::Acquire) {
++        0 => None,
++        // SAFETY: only `set_app_delegate_hook` stores here, and it stores an `AppDelegateHookFn`.
++        address => Some(unsafe { std::mem::transmute::<usize, AppDelegateHookFn>(address) }),
++    }
++}
++
++/// The same for code that is not Rust (Swift): `hook` is an [`AppDelegateHook`]'s number; a number out of range is ignored.
++///
++/// # Safety
++/// `function` is an [`AppDelegateHookFn`].
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn gpui_apple_set_app_delegate_hook(hook: u32, function: AppDelegateHookFn) {
++    let hook = match hook {
++        0 => AppDelegateHook::RemoteNotificationsRegistered,
++        1 => AppDelegateHook::RemoteNotificationsFailed,
++        2 => AppDelegateHook::RemoteNotificationReceived,
++        3 => AppDelegateHook::ShortcutItemChosen,
++        4 => AppDelegateHook::ShortcutItemLaunched,
++        _ => return,
++    };
++    set_app_delegate_hook(hook, function);
++}
++
++/// Runs the hook if one is registered; whether it was.
++pub fn call_app_delegate_hook(hook: AppDelegateHook, argument: *mut c_void, completion: *mut c_void) -> bool {
++    let Some(function) = app_delegate_hook(hook) else {
++        return false;
++    };
++    // SAFETY: the registrant promised `function` accepts what the delegate passes, per the table above.
++    unsafe { function(argument, completion) };
++    true
++}
+diff --git a/gpui_platform_apple/src/gpui_platform_apple.rs b/gpui_platform_apple/src/gpui_platform_apple.rs
+index 1374744..e9b81ba 100644
+--- a/gpui_platform_apple/src/gpui_platform_apple.rs
++++ b/gpui_platform_apple/src/gpui_platform_apple.rs
+@@ -5,6 +5,7 @@
+ //! owns GPU resources, text rendering, Keychain access, and thermal notifications
+ //! while leaving application lifecycle, windowing, and input to each platform backend.
+ 
++mod app_delegate_hooks;
+ mod dispatcher;
+ pub mod display_link;
+ pub mod keychain;
+@@ -23,6 +24,10 @@ mod text_system;
+ 
+ use objc2::MainThreadMarker;
+ 
++pub use app_delegate_hooks::{
++    AppDelegateHook, AppDelegateHookFn, app_delegate_hook, call_app_delegate_hook, gpui_apple_set_app_delegate_hook,
++    set_app_delegate_hook,
++};
+ pub use dispatcher::{AppleActivity, AppleDispatcher};
+ #[cfg(feature = "font-kit")]
+ pub use text_system::AppleTextSystem;
+diff --git a/gpui_platform_ios/src/ios/application.rs b/gpui_platform_ios/src/ios/application.rs
+index 5b81dbb..201868a 100644
+--- a/gpui_platform_ios/src/ios/application.rs
++++ b/gpui_platform_ios/src/ios/application.rs
+@@ -5,12 +5,13 @@ use super::{
+     window::IosWindowState,
+ };
+ use gpui::{AppLifecyclePhase, WindowVisibility};
+-use gpui_platform_apple::main_thread_marker;
++use block2::DynBlock;
++use gpui_platform_apple::{AppDelegateHook, call_app_delegate_hook, main_thread_marker};
+ use objc2::{
+     ClassType, DefinedClass, MainThreadOnly, Message, define_class, extern_class, extern_methods,
+     msg_send,
+     rc::{Allocated, Retained},
+-    runtime::{AnyObject, ProtocolObject},
++    runtime::{AnyObject, Bool, ProtocolObject},
+     sel,
+ };
+ use objc2_foundation::{
+@@ -25,9 +26,24 @@ use objc2_ui_kit::{
+ };
+ use std::{
+     cell::{Cell, RefCell},
++    ffi::c_void,
+     rc::{Rc, Weak},
+ };
+ 
++/// Gives `hook` its argument and the OS's completion block. With no function registered, the completion is answered
++/// with `unhandled`: what an app that ignores the callback would answer.
++fn forward<T: objc2::encode::EncodeArgument>(
++    hook: AppDelegateHook,
++    argument: &AnyObject,
++    completion: &DynBlock<dyn Fn(T)>,
++    unhandled: T,
++) {
++    let (argument, block) = (argument as *const AnyObject, completion as *const DynBlock<dyn Fn(T)>);
++    if !call_app_delegate_hook(hook, argument.cast_mut().cast::<c_void>(), block.cast_mut().cast::<c_void>()) {
++        completion.call((unhandled,));
++    }
++}
++
+ #[derive(Default)]
+ pub(super) struct IosApplicationState {
+     running: Cell<bool>,
+@@ -204,6 +220,10 @@ extern_class!(
+ impl SceneConnectionOptions {
+     extern_methods!(
+         // iOS 18 can return nil on an ordinary launch despite the SDK's nonnull annotation.
++        #[unsafe(method(shortcutItem))]
++        #[unsafe(method_family = none)]
++        fn shortcut_item(&self) -> Option<Retained<AnyObject>>;
++
+         #[unsafe(method(URLContexts))]
+         #[unsafe(method_family = none)]
+         fn url_contexts(&self) -> Option<Retained<NSSet<UIOpenURLContext>>>;
+@@ -298,6 +318,45 @@ define_class!(
+             configuration
+         }
+ 
++        #[unsafe(method(application:didRegisterForRemoteNotificationsWithDeviceToken:))]
++        fn did_register_for_remote_notifications(&self, _application: &UIApplication, token: &AnyObject) {
++            call_app_delegate_hook(
++                AppDelegateHook::RemoteNotificationsRegistered,
++                (token as *const AnyObject).cast_mut().cast(),
++                std::ptr::null_mut(),
++            );
++        }
++
++        #[unsafe(method(application:didFailToRegisterForRemoteNotificationsWithError:))]
++        fn did_fail_to_register_for_remote_notifications(&self, _application: &UIApplication, error: &AnyObject) {
++            call_app_delegate_hook(
++                AppDelegateHook::RemoteNotificationsFailed,
++                (error as *const AnyObject).cast_mut().cast(),
++                std::ptr::null_mut(),
++            );
++        }
++
++        // `UIBackgroundFetchResultNoData` (2) when nothing hears it.
++        #[unsafe(method(application:didReceiveRemoteNotification:fetchCompletionHandler:))]
++        fn did_receive_remote_notification(
++            &self,
++            _application: &UIApplication,
++            user_info: &AnyObject,
++            completion: &DynBlock<dyn Fn(usize)>,
++        ) {
++            forward(AppDelegateHook::RemoteNotificationReceived, user_info, completion, 2);
++        }
++
++        #[unsafe(method(application:performActionForShortcutItem:completionHandler:))]
++        fn perform_action_for_shortcut_item(
++            &self,
++            _application: &UIApplication,
++            item: &AnyObject,
++            completion: &DynBlock<dyn Fn(Bool)>,
++        ) {
++            forward(AppDelegateHook::ShortcutItemChosen, item, completion, Bool::NO);
++        }
++
+         #[unsafe(method(applicationDidReceiveMemoryWarning:))]
+         fn did_receive_memory_warning(&self, _application: &UIApplication) {
+             if let Some(platform) = self.ivars().upgrade() {
+@@ -324,7 +383,17 @@ define_class!(
+     struct SceneDelegate;
+ 
+     unsafe impl NSObjectProtocol for SceneDelegate {}
+-    unsafe impl UIWindowSceneDelegate for SceneDelegate {}
++    unsafe impl UIWindowSceneDelegate for SceneDelegate {
++        #[unsafe(method(windowScene:performActionForShortcutItem:completionHandler:))]
++        fn perform_action_for_shortcut_item(
++            &self,
++            _scene: &UIScene,
++            item: &AnyObject,
++            completion: &DynBlock<dyn Fn(Bool)>,
++        ) {
++            forward(AppDelegateHook::ShortcutItemChosen, item, completion, Bool::NO);
++        }
++    }
+ 
+     impl SceneDelegate {
+         #[unsafe(method_id(init))]
+@@ -370,6 +439,13 @@ define_class!(
+             application.finish_launching();
+             // UIKit can reconnect a scene without restarting the Rust application.
+             application.with_windows(|window| window.attach_to_scene(scene));
++            if let Some(item) = options.shortcut_item() {
++                call_app_delegate_hook(
++                    AppDelegateHook::ShortcutItemLaunched,
++                    (&*item as *const AnyObject).cast_mut().cast(),
++                    std::ptr::null_mut(),
++                );
++            }
+             if let Some(contexts) = options.url_contexts() {
+                 application.open_urls(&contexts);
+             }
+diff --git a/gpui_platform_macos/src/platform.rs b/gpui_platform_macos/src/platform.rs
+index bef4a5b..5d1b06f 100644
+--- a/gpui_platform_macos/src/platform.rs
++++ b/gpui_platform_macos/src/platform.rs
+@@ -139,6 +139,20 @@ unsafe fn build_classes() {
+                 sel!(application:openURLs:),
+                 open_urls as extern "C-unwind" fn(_, Sel, *mut AnyObject, *mut AnyObject),
+             );
++            // The three APNs callbacks go to whoever registered for them (`gpui_platform_apple::AppDelegateHook`).
++            decl.add_method(
++                sel!(application:didRegisterForRemoteNotificationsWithDeviceToken:),
++                did_register_for_remote_notifications as extern "C-unwind" fn(_, Sel, *mut AnyObject, *mut AnyObject),
++            );
++            decl.add_method(
++                sel!(application:didFailToRegisterForRemoteNotificationsWithError:),
++                did_fail_to_register_for_remote_notifications
++                    as extern "C-unwind" fn(_, Sel, *mut AnyObject, *mut AnyObject),
++            );
++            decl.add_method(
++                sel!(application:didReceiveRemoteNotification:),
++                did_receive_remote_notification as extern "C-unwind" fn(_, Sel, *mut AnyObject, *mut AnyObject),
++            );
+ 
+             decl.add_method(
+                 sel!(onKeyboardLayoutChange:),
+@@ -1560,6 +1574,35 @@ extern "C-unwind" fn on_system_wake(this: &AnyObject, _: Sel, _: *mut AnyObject)
+     }
+ }
+ 
++extern "C-unwind" fn did_register_for_remote_notifications(_: &AnyObject, _: Sel, _: *mut AnyObject, token: *mut AnyObject) {
++    gpui_platform_apple::call_app_delegate_hook(
++        gpui_platform_apple::AppDelegateHook::RemoteNotificationsRegistered,
++        token.cast(),
++        ptr::null_mut(),
++    );
++}
++
++extern "C-unwind" fn did_fail_to_register_for_remote_notifications(
++    _: &AnyObject,
++    _: Sel,
++    _: *mut AnyObject,
++    error: *mut AnyObject,
++) {
++    gpui_platform_apple::call_app_delegate_hook(
++        gpui_platform_apple::AppDelegateHook::RemoteNotificationsFailed,
++        error.cast(),
++        ptr::null_mut(),
++    );
++}
++
++extern "C-unwind" fn did_receive_remote_notification(_: &AnyObject, _: Sel, _: *mut AnyObject, user_info: *mut AnyObject) {
++    gpui_platform_apple::call_app_delegate_hook(
++        gpui_platform_apple::AppDelegateHook::RemoteNotificationReceived,
++        user_info.cast(),
++        ptr::null_mut(),
++    );
++}
++
+ extern "C-unwind" fn open_urls(this: &AnyObject, _: Sel, _: *mut AnyObject, urls: *mut AnyObject) {
+     let urls = unsafe {
+         urls.cast::<NSArray<NSURL>>()

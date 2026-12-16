@@ -277,6 +277,9 @@ pub fn command(
         &mut native.extensions,
         &project,
     )?;
+    for (key, value) in crate::file_types::plist(&config.file_types, &config.id) {
+        native.set_info_plist(key, value);
+    }
     let clang_target = format!(
         "{clang_arch}-apple-ios{}{}",
         config.ios.min_ios, row.clang_suffix
@@ -584,7 +587,8 @@ fn xcodebuild_args(
     args
 }
 
-/// `Parallax/Generated.xcconfig`: the binary per SDK, the bundle version and the team.
+/// `Parallax/Generated.xcconfig`: the binary per SDK, the bundle version, the app's id (`$(PARALLAX_APP_ID)`, which an
+/// extension's entitlements and Info.plist name an App Group by) and the team.
 fn generated_xcconfig(
     app_id: &str,
     binaries: &[(&str, PathBuf)],

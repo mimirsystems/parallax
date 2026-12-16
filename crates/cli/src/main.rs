@@ -7,6 +7,7 @@ mod cargo;
 mod config;
 mod desktop;
 mod error;
+mod file_types;
 mod home_screen_widgets;
 mod icon;
 mod inlays;

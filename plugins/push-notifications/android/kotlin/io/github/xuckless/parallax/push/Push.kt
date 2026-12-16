@@ -9,6 +9,7 @@
 package io.github.xuckless.parallax.push
 
 import android.content.Context
+import android.content.pm.PackageManager
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
@@ -84,17 +85,21 @@ object Push {
         }
     }
 
-    /** True once Firebase is running: from the options kept on the device, so a message can start the app before it ran. */
+    /**
+     * True once Firebase is running: from the options kept on the device, so a message can start the app before it ran, else from
+     * the manifest's `parallax.firebase.*` meta-data (`[android.firebase]` in parallax.toml, written by cargo-parallax).
+     */
     @JvmStatic
     fun firebase(context: Context): Boolean {
         if (FirebaseApp.getApps(context).isNotEmpty()) return true
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        val key = preferences.getString("api_key", null) ?: return false
+        val manifest = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA).metaData
+        fun id(key: String): String? = preferences.getString(key, null) ?: manifest?.getString("parallax.firebase.$key")
         val options = FirebaseOptions.Builder()
-            .setApplicationId(preferences.getString("app_id", null) ?: return false)
-            .setApiKey(key)
-            .setProjectId(preferences.getString("project_id", null) ?: return false)
-            .setGcmSenderId(preferences.getString("sender_id", null) ?: return false)
+            .setApplicationId(id("app_id") ?: return false)
+            .setApiKey(id("api_key") ?: return false)
+            .setProjectId(id("project_id") ?: return false)
+            .setGcmSenderId(id("sender_id") ?: return false)
             .build()
         FirebaseApp.initializeApp(context, options)
         return true

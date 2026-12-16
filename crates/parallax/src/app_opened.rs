@@ -25,6 +25,10 @@ pub enum OpenedBy {
     VoiceAssistant,
     /// A home screen widget, a Control Center button or a quick settings tile.
     Widget,
+    /// A result in the system's search (Spotlight) for something the app put there.
+    SystemSearch,
+    /// A file of one of the app's own types, opened from the file manager, the Files app or another app.
+    File,
 }
 
 /// The app was opened: by what, for which page, with what. Built by the crate that heard the OS
@@ -115,12 +119,96 @@ pub fn deliver_app_opened(cx: &mut App, opened: AppOpened) {
 /// Links Android's notifications and icon actions, and a home-screen widget's tap on both systems, open the app with (an
 /// `ACTION_VIEW` intent is all an Activity hears of them): the prefix, what it means, and whether the page names an action to run (an icon action; a notification's buttons
 /// run theirs in `parallax-notifications`). The page is what follows the prefix. Data, so another way in is one row.
-const OPENED_BY_PREFIX: [(&str, OpenedBy, bool); 3] = [
+const OPENED_BY_PREFIX: [(&str, OpenedBy, bool); 4] = [
     ("parallax-notification:", OpenedBy::Notification, false),
     ("parallax-icon-action:", OpenedBy::IconAction, true),
     // The page is the widget's kind; its buttons run their actions in parallax-os-surfaces.
     ("parallax-widget:", OpenedBy::Widget, false),
+    // A file of one of the app's own types (`[[app.file_types]]`): the page is its path.
+    ("file://", OpenedBy::File, false),
 ];
+
+/// `text` with its `%XX` escapes undone (a file URL's path); bytes that are not UTF-8 become `U+FFFD`.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let escaped = (bytes[at] == b'%')
+            .then(|| {
+                text.get(at + 1..at + 3)
+                    .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+            })
+            .flatten();
+        out.push(escaped.unwrap_or(bytes[at]));
+        at += if escaped.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The link an Android plugin's intent reader gives for an `AppOpened` it read from an intent
+/// (`parallax-opened:<by>\n<page>\n<payload>`), and the `by` names it may use.
+const OPENED_PREFIX: &str = "parallax-opened:";
+const OPENED_BY_NAME: [(&str, OpenedBy); 8] = [
+    ("notification", OpenedBy::Notification),
+    ("icon_action", OpenedBy::IconAction),
+    ("shared_content", OpenedBy::SharedContent),
+    ("tray", OpenedBy::Tray),
+    ("voice_assistant", OpenedBy::VoiceAssistant),
+    ("widget", OpenedBy::Widget),
+    ("system_search", OpenedBy::SystemSearch),
+    ("file", OpenedBy::File),
+];
+
+/// What `link` says, if it is an `OPENED_PREFIX` one with a `by` we know.
+fn parse_opened_link(link: &str) -> Option<AppOpened> {
+    let mut lines = link.strip_prefix(OPENED_PREFIX)?.splitn(3, '\n');
+    let by = lines.next()?;
+    let (_, by) = OPENED_BY_NAME.iter().find(|(name, _)| *name == by)?;
+    let mut opened = AppOpened::new(*by);
+    opened.page = lines
+        .next()
+        .filter(|page| !page.is_empty())
+        .map(str::to_owned);
+    opened.payload = lines
+        .next()
+        .filter(|payload| !payload.is_empty())
+        .map(str::to_owned);
+    Some(opened)
+}
+
+/// Where the platform's own way in puts the page's data: a function that gives it when the app is opened by `by`.
+#[derive(Default)]
+struct PayloadReaders(Vec<(OpenedBy, PayloadReader)>);
+
+/// Reads what an extension left for the app.
+type PayloadReader = fn() -> Option<String>;
+
+impl Global for PayloadReaders {}
+
+/// For crates on Apple: what opens the app by `by` through a `<the app's scheme>://parallax-opened/<by>` link (an
+/// extension that cannot hand the app its data, a share or a file) leaves the data somewhere the app can read, and
+/// `reader` reads it, once: it becomes the [`AppOpened`]'s `payload`. A second reader for the same `by` replaces the first.
+pub fn set_payload_reader(cx: &mut App, by: OpenedBy, reader: PayloadReader) {
+    let readers = cx.default_global::<PayloadReaders>();
+    readers.0.retain(|(have, _)| *have != by);
+    readers.0.push((by, reader));
+}
+
+/// What `<scheme>://parallax-opened/<by>` says: opened by `by`, with what its reader finds.
+fn parse_scheme_link(cx: &mut App, link: &str) -> Option<AppOpened> {
+    let (_, name) = link.split_once("://parallax-opened/")?;
+    let (_, by) = OPENED_BY_NAME.iter().find(|(known, _)| *known == name)?;
+    let mut opened = AppOpened::new(*by);
+    let reader = cx
+        .default_global::<PayloadReaders>()
+        .0
+        .iter()
+        .find(|(have, _)| have == by)
+        .map(|(_, reader)| *reader);
+    opened.payload = reader.and_then(|reader| reader());
+    Some(opened)
+}
 
 /// Links that opened the app, from the platform (`Platform::on_open_urls`), each as an [`OpenedBy::Link`], or as the
 /// [`OPENED_BY_PREFIX`] row it starts with. What [`crate::run`] and [`crate::android_main!`] hand GPUI; public only for
@@ -128,6 +216,10 @@ const OPENED_BY_PREFIX: [(&str, OpenedBy, bool); 3] = [
 #[doc(hidden)]
 pub fn links_opened(cx: &mut App, links: Vec<String>) {
     for link in links {
+        if let Some(opened) = parse_opened_link(&link).or_else(|| parse_scheme_link(cx, &link)) {
+            deliver_app_opened(cx, opened);
+            continue;
+        }
         let row = OPENED_BY_PREFIX.iter().find_map(|(prefix, by, runs)| {
             link.strip_prefix(prefix).map(|page| (*by, page, *runs))
         });
@@ -135,8 +227,13 @@ pub fn links_opened(cx: &mut App, links: Vec<String>) {
             deliver_app_opened(cx, AppOpened::new(OpenedBy::Link).page(link));
             continue;
         };
-        deliver_app_opened(cx, AppOpened::new(by).page(page));
-        if runs && let Ok(action) = cx.build_action(page, None) {
+        let page = if by == OpenedBy::File {
+            percent_decode(page)
+        } else {
+            page.to_owned()
+        };
+        deliver_app_opened(cx, AppOpened::new(by).page(page.clone()));
+        if runs && let Ok(action) = cx.build_action(&page, None) {
             cx.dispatch_action(&*action);
         }
     }
