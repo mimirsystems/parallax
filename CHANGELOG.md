@@ -222,6 +222,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- `ScaleGestureRecognizer` (public in the gestures module) no longer panics when `accept_gesture` follows `add_pointer` before any
+  event reaches `handle_event`; its focal point starts at the touch (patch 0015).
 - Windows: a click on a native menu bar opens the menu in any GPUI window; GPUI no longer treats the press as a mouse event
   (patch 0227), so the plugin's own workaround is gone.
 - macOS: a web link opened by Handoff or a Universal Link reaches the app's link handler again when a Spotlight hook is

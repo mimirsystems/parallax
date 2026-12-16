@@ -43,7 +43,7 @@ new file mode 100644
 index 0000000..1e90c63
 --- /dev/null
 +++ b/gpui/src/gestures/scale.rs
-@@ -0,0 +1,667 @@
+@@ -0,0 +1,670 @@
 +// Ported from flutter/flutter packages/flutter/lib/src/gestures/scale.dart @ 3.50.1
 +// (ae9b586f34a8443573f82ef57c3bf914a908cbf7): `ScaleGestureRecognizer`, with the parts of
 +// `OneSequenceGestureRecognizer` (recognizer.dart) it uses. Copyright 2014 The Flutter Authors. BSD-3-Clause, see
@@ -340,6 +340,9 @@ index 0000000..1e90c63
 +            self.initial_vertical_span = 0.0;
 +            self.current_vertical_span = 0.0;
 +        }
++        // Parallax: `accept_gesture` may come before any event reaches `handle_event` (the type is public), so the
++        // focal point starts at the touch rather than being missing.
++        self.current_focal_point.get_or_insert(event.position.map(f32::from));
 +    }
 +
 +    /// Flutter's `handleEvent`, for an event of a tracked touch (the pointer router routes no other).
