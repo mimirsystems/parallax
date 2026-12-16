@@ -1,6 +1,6 @@
 # Desktop services
 
-The 0.10 crates only the three desktops have: tray icon, app lifecycle, updater, global shortcuts and media keys. Each is a plugin on the facade ([plugins.md](plugins.md)), and the plan for the set is the 0.10 crate table. Every function answers `Task<Result<_, Error>>` with the crate's own `Error`; where a target has no such thing the crate still compiles and answers `Error::NotAvailable`, never a panic. Events arrive on the main thread. Each README lists what its crate adds to an app.
+The 0.10 crates the desktops have: tray icon, app lifecycle, updater, global shortcuts and media keys (which the iPhone has too). Each is a plugin on the facade ([plugins.md](plugins.md)), and the plan for the set is the 0.10 crate table. Every function answers `Task<Result<_, Error>>` with the crate's own `Error`; where a target has no such thing the crate still compiles and answers `Error::NotAvailable`, never a panic. Events arrive on the main thread. Each README lists what its crate adds to an app.
 
 ## Tray icon
 
@@ -17,6 +17,10 @@ The 0.10 crates only the three desktops have: tray icon, app lifecycle, updater,
 ## Global shortcuts
 
 [parallax-global-keyboard-shortcuts](../plugins/global-keyboard-shortcuts/): `register_global_shortcut("CmdOrCtrl+Shift+K", description, on_pressed, cx)` answers a `GlobalShortcut` that holds the shortcut while it lives. [global-hotkey](https://github.com/tauri-apps/global-hotkey) (a dependency) on Windows, macOS and X11; on Wayland the GlobalShortcuts portal through `ashpd`, where the compositor asks the person and may pick another key. One pump on the main thread calls the callbacks.
+
+## Media keys
+
+[parallax-media-keys](../plugins/media-keys/): `start_media_controls` answers a `MediaControls` with `set_now_playing` and `set_playback`; presses (`MediaKey`) arrive on the main thread. Windows' overlay is the souvlaki port that lived in `parallax-inlay-video`, which now uses this crate ([ledger](../third_party/souvlaki/PORTED.md)); the Mac, iPhone and Linux depend on souvlaki. Android and the web answer `NotAvailable` until their media sessions are written.
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*

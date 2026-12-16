@@ -7,4 +7,4 @@ Pinned commit: `ba2b21e3188d6471cf6d70a37e5316d660c3e382`.
 
 | Path | Commit | Parallax path | Kind | Dropped parts |
 |---|---|---|---|---|
-| `src/platform/windows/mod.rs` | `ba2b21e` | `plugins/inlay-video/src/windows/controls.rs` | port | stop, next, previous, fast forward, rewind, the timeline and its seeking, cover art, album; the display type is video |
+| `src/platform/windows/mod.rs` | `ba2b21e` | `plugins/media-keys/src/windows.rs` (moved from `plugins/inlay-video/src/windows/controls.rs`, 2026-12-15) | port | fast forward, rewind, the timeline and its seeking, cover art. Added: stop, next and previous as options, the display type as a choice (audio or video), album for audio |

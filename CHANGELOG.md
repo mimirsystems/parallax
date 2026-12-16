@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; Windows' is
+  the souvlaki port moved out of `parallax-inlay-video`, which uses it ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and
   Wayland (the desktop portal) ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-device-and-network-info`: device model, OS, version, languages and whether the device is online, on every

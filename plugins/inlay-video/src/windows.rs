@@ -2,7 +2,6 @@
 //! own (windows/engine.rs) and presents into a swap chain of its own; the view shows that swap chain in a visual on
 //! GPUI's DirectComposition device, so a frame of video costs GPUI nothing.
 
-mod controls;
 mod engine;
 
 use std::cell::{Cell, OnceCell, RefCell};
@@ -22,8 +21,10 @@ use parallax_inlay::{
 };
 
 use crate::{VideoFit, VideoPlayerCommand, VideoPlayerProps, VideoViewProps};
-use controls::Controls;
 use engine::{Change, Engine, Notice};
+use parallax_media_keys::{
+    MediaControls, MediaControlsConfig, MediaKey, MediaKind, NowPlaying, Playback,
+};
 
 /// The player that has a window's media controls, by its `HWND`. A GPUI global because Windows has one set of controls a
 /// window and tells every listener of them, so the players of a window must know of each other. Set by the first player.
@@ -97,7 +98,7 @@ struct Player {
     /// The views that show it. The last one has the picture; the one before gets it back.
     views: RefCell<Vec<Weak<View>>>,
     /// While it is the window's owner of them.
-    controls: RefCell<Option<Controls>>,
+    controls: RefCell<Option<MediaControls>>,
 }
 
 /// The engine's swap chain, and the video's size in its own pixels.
@@ -143,7 +144,7 @@ impl Player {
         }
     }
 
-    fn try_name(&self, began: bool) -> Com<()> {
+    fn try_name(&self, began: bool) -> Result<(), parallax_media_keys::Error> {
         let props = self.props.borrow();
         if self.controls.borrow().is_none() {
             if props.now_playing_title.is_empty() && props.now_playing_artist.is_empty() {
@@ -157,7 +158,19 @@ impl Player {
                 }
                 past.controls.take();
             }
-            let controls = Controls::new(self.hwnd, &self.engine)?;
+            // Windows' overlay has no app id; the person's play and pause go to the engine's own thread.
+            let mut config = MediaControlsConfig::new("", "");
+            config.kind = MediaKind::Video;
+            let engine = self.engine.sender();
+            let controls = MediaControls::for_hwnd(self.hwnd.0 as isize, &config, move |key| {
+                let playing = match key {
+                    MediaKey::Play => true,
+                    MediaKey::Pause => false,
+                    // Not what a video's overlay is given to press.
+                    _ => return,
+                };
+                engine.send(Change::Person(playing)).ok();
+            })?;
             self.controls.replace(Some(controls));
             *owner = self.this.clone();
         }
@@ -165,11 +178,14 @@ impl Player {
         let Some(controls) = &*controls else {
             return Ok(());
         };
-        controls.set(
-            &props.now_playing_title,
-            &props.now_playing_artist,
-            props.playing,
-        )
+        controls.set_now_playing(&NowPlaying::new(
+            props.now_playing_title.as_str(),
+            props.now_playing_artist.as_str(),
+        ))?;
+        controls.set_playback(match props.playing {
+            true => Playback::Playing { position: None },
+            false => Playback::Paused { position: None },
+        })
     }
 }
 
