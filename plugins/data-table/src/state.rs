@@ -1356,6 +1356,10 @@ where
     /// Select the first cell whose column participates in selection, for a
     /// keyboard action with nothing selected.
     fn select_first_cell(&mut self, cx: &mut Context<Self>) {
+        // No rows, no first cell: selecting row 0 would invent one.
+        if self.delegate.rows_count(cx) == 0 {
+            return;
+        }
         if let Some(col_ix) = self.first_selectable_col() {
             self.select_cell(0, col_ix, true, cx);
         }
@@ -1504,16 +1508,16 @@ where
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let columns_count = self.delegate.columns_count(cx);
-
         // Cell selection mode: move to the last selectable cell in the row
         if self.selection_mode.is_cell() {
-            let last = self
-                .last_selectable_col()
-                .unwrap_or_else(|| columns_count.saturating_sub(1));
+            // No selectable column: there is no last cell to select (the old
+            // saturating fallback selected a phantom column, or column 0 of none).
+            let Some(last) = self.last_selectable_col() else {
+                return;
+            };
             if let Some((row_ix, _)) = self.selected_cell {
                 self.select_cell(row_ix, last, true, cx);
-            } else {
+            } else if self.delegate.rows_count(cx) > 0 {
                 // No cell selected, select last cell of first row
                 self.select_cell(0, last, true, cx);
             }
@@ -1533,10 +1537,9 @@ where
         if !self.col_selectable {
             return;
         }
-        let last = self
-            .last_selectable_col()
-            .unwrap_or_else(|| columns_count.saturating_sub(1));
-        self.select_col(last, true, cx);
+        if let Some(last) = self.last_selectable_col() {
+            self.select_col(last, true, cx);
+        }
     }
 
     pub(super) fn action_select_page_up(
