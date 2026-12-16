@@ -43,7 +43,7 @@ impl MediaControls {
 #[cfg(windows)]
 fn window_handle(window: &Window) -> Result<isize, Error> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    match window.window_handle().map(|handle| handle.as_raw()) {
+    match HasWindowHandle::window_handle(window).map(|handle| handle.as_raw()) {
         Ok(RawWindowHandle::Win32(handle)) => Ok(handle.hwnd.get()),
         _ => Err(Error::NotAvailable),
     }
