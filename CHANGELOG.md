@@ -9,6 +9,10 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- One way in and one list of actions: `parallax::on_app_opened` hears an `AppOpened { by, page, payload }` (by a link,
+  notification, icon action, shared content, the tray, a voice assistant or a widget), and `AppAction` is a GPUI
+  action with the title and icon the OS shows. Links reach it on every target; on Android an Activity's
+  `ACTION_VIEW` intent now reaches GPUI's `on_open_urls` ([app-opened.md](docs/app-opened.md)).
 - The app runs without a window: `parallax::run_with_window_when_shown(launch, open_window)` keeps the app's setup
   apart from its window, as `android_main!` does. On Android, `ParallaxStartWithoutWindow.start(context)` starts the
   app's Rust side from a Service, receiver or Worker; on iOS, GPUI's launch runs when the app finishes launching, so

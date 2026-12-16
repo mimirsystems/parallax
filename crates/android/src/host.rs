@@ -45,7 +45,7 @@ const VIEW_CLASS: &str = "io/github/xuckless/parallax/ParallaxSurfaceView";
 
 /// Java's native methods → Rust functions. To add one: declare it `static native` in `ParallaxSurfaceView.java`
 /// and add a row here with its JNI signature.
-fn natives() -> [NativeMethod; 35] {
+fn natives() -> [NativeMethod; 36] {
     let row = |name: &str, sig: &str, fn_ptr: *mut c_void| NativeMethod {
         name: name.into(),
         sig: sig.into(),
@@ -88,6 +88,11 @@ fn natives() -> [NativeMethod; 35] {
             "nativeStartWithoutWindow",
             "(Ljava/lang/String;)V",
             start_without_window as *mut c_void,
+        ),
+        row(
+            "nativeOpenUrl",
+            "(Ljava/lang/String;)V",
+            open_url as *mut c_void,
         ),
         row(
             "nativeFrameworkCalls",
@@ -236,6 +241,8 @@ struct MainThreadHost {
     touch_slop_changed: TouchSlopChanged,
     /// The app's hook for a changed OS layout direction ([`LayoutDirectionChanged`]).
     layout_direction_changed: LayoutDirectionChanged,
+    /// The app's hook for links that opened it ([`UrlsOpened`]).
+    urls_opened: UrlsOpened,
 }
 
 /// Called on the main thread, in its own looper turn, when the device's touch slop moves to a new value (logical
@@ -248,6 +255,11 @@ pub type TouchSlopChanged = fn(&mut App, Option<AnyWindowHandle>, Pixels);
 /// widgets' [`LayoutDirection`](https://docs.rs/parallax-widgets) global from it. The initial value is
 /// [`crate::layout_direction`]'s `Some` once a view has reported one.
 pub type LayoutDirectionChanged = fn(&mut App, bool);
+
+/// Called on the main thread, in its own looper turn, with links that opened the app: an Activity's `ACTION_VIEW`
+/// intent, at its create or a new intent ([`Shell::open_urls`]). Links that came before GPUI started arrive right
+/// after the app's `launch`. The facade makes each an `AppOpened`.
+pub type UrlsOpened = fn(&mut App, Vec<String>);
 
 enum AppState {
     /// `JNI_OnLoad` ran; GPUI starts on the first Activity's first surface (it needs one to open a window), or
@@ -362,9 +374,17 @@ impl MainThreadHost {
                 Err(error) => return log::error!("parallax: cannot start the app: {error}"),
             };
         let platform: Rc<dyn gpui::Platform> = Rc::new(platform);
-        let app = Application::with_platform(platform).run_embedded(launch);
+        let app = Application::with_platform(platform.clone()).run_embedded(launch);
+        let cx = app.to_async();
+        // After `launch`, so the app hears links that came before it (held by the shell) once it is set up.
+        let (hook, urls_cx) = (self.urls_opened, cx.clone());
+        platform.on_open_urls(Box::new(move |urls| {
+            urls_cx
+                .spawn(async move |cx| cx.update(|cx| hook(cx, urls)))
+                .detach();
+        }));
         *self.app.borrow_mut() = AppState::Running {
-            cx: app.to_async(),
+            cx,
             app: Rc::new(app),
             fonts,
         };
@@ -465,6 +485,7 @@ pub unsafe fn on_load(
     open_window: fn(&mut App),
     touch_slop_changed: TouchSlopChanged,
     layout_direction_changed: LayoutDirectionChanged,
+    urls_opened: UrlsOpened,
 ) -> jint {
     // SAFETY: the caller passes the JVM's own pointer (see # Safety).
     let installed = unsafe { JavaVM::from_raw(vm) }
@@ -476,6 +497,7 @@ pub unsafe fn on_load(
                 open_window,
                 touch_slop_changed,
                 layout_direction_changed,
+                urls_opened,
             )
         });
     match installed {
@@ -494,6 +516,7 @@ pub(crate) fn install(
     open_window: fn(&mut App),
     touch_slop_changed: TouchSlopChanged,
     layout_direction_changed: LayoutDirectionChanged,
+    urls_opened: UrlsOpened,
 ) -> Result<(), Error> {
     if shell().is_ok() {
         return Ok(());
@@ -515,6 +538,7 @@ pub(crate) fn install(
             open_window,
             touch_slop_changed,
             layout_direction_changed,
+            urls_opened,
         });
     });
     Ok(())
@@ -704,6 +728,21 @@ extern "system" fn contrast_changed(_env: JNIEnv, _class: JClass, activity: jint
 extern "system" fn start_without_window(mut env: JNIEnv, _class: JClass, tags: JString) {
     let locales = locales(&mut env, &tags);
     with_host(|host| host.start_without_window(&locales));
+}
+
+/// `ParallaxActivity`: its intent is a link (`ACTION_VIEW` with data), at its create or a new intent. GPUI's
+/// `on_open_urls` hears it, or the shell holds it until GPUI starts ([`Shell::open_urls`]).
+extern "system" fn open_url(mut env: JNIEnv, _class: JClass, url: JString) {
+    let url = match env.get_string(&url) {
+        Ok(url) => String::from(url),
+        Err(error) => {
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_clear();
+            }
+            return log::error!("parallax: unreadable link: {error}");
+        }
+    };
+    with_host(|host| host.shell.open_urls(vec![url]));
 }
 
 extern "system" fn locales_changed(
@@ -1126,6 +1165,15 @@ pub(crate) struct Shell {
     pub(crate) layout_direction_rtl: Cell<Option<bool>>,
     /// Prompts and file prompts Java has not answered yet ([`crate::services`]).
     pub(crate) requests: Requests,
+    /// Where links that opened the app go ([`Shell::open_urls`]).
+    links: RefCell<Links>,
+}
+
+/// Where links that opened the app go: held until GPUI listens (`Platform::on_open_urls`), since an Activity's create
+/// brings its link before GPUI starts, then to GPUI's callback.
+enum Links {
+    Held(Vec<String>),
+    Listening(Box<dyn FnMut(Vec<String>)>),
 }
 
 impl Shell {
@@ -1142,7 +1190,38 @@ impl Shell {
             text_scale: Cell::new(1.0),
             layout_direction_rtl: Cell::new(None),
             requests: Requests::default(),
+            links: RefCell::new(Links::Held(Vec::new())),
         }
+    }
+
+    /// Links that opened the app: to GPUI's callback, or held for it (`Held → Held`). From a JNI call on a looper turn
+    /// of its own, never inside GPUI. The callback runs with the state taken out, so it may set a new one.
+    pub(crate) fn open_urls(&self, urls: Vec<String>) {
+        let taken = self.links.replace(Links::Held(Vec::new()));
+        match taken {
+            Links::Held(mut held) => {
+                held.extend(urls);
+                self.links.replace(Links::Held(held));
+            }
+            Links::Listening(mut callback) => {
+                callback(urls);
+                let mut links = self.links.borrow_mut();
+                // A callback GPUI set while this one ran wins.
+                if matches!(&*links, Links::Held(_)) {
+                    *links = Links::Listening(callback);
+                }
+            }
+        }
+    }
+
+    /// GPUI listens for links (`Held → Listening`): the held ones go to it at once. Set again: the new one listens.
+    pub(crate) fn listen_for_urls(&self, mut callback: Box<dyn FnMut(Vec<String>)>) {
+        if let Links::Held(held) = self.links.replace(Links::Held(Vec::new()))
+            && !held.is_empty()
+        {
+            callback(held);
+        }
+        self.links.replace(Links::Listening(callback));
     }
 
     /// Java's latest settings: GPUI's callback runs when they moved. From a looper turn of its own (a `ContentObserver`

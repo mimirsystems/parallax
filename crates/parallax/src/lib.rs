@@ -97,15 +97,21 @@ pub mod parallax_widgets {
     pub use ::parallax_widgets::*;
 }
 
+use std::{cell::RefCell, rc::Rc};
+
 use platform::behaviour::{TuningSource, current_behaviour};
 
 mod app;
+mod app_opened;
 pub mod native_island;
 #[doc(hidden)]
 pub mod visibility_lifecycle;
 pub use app::{AppBody, app, app_fixed};
 #[doc(hidden)]
 pub use app::{app_launch, open_app_window, open_app_window_as};
+#[doc(hidden)]
+pub use app_opened::links_opened;
+pub use app_opened::{AppAction, AppOpened, OpenedBy, deliver_app_opened, on_app_opened};
 
 /// Who set the app's gesture tuning last: a GPUI global, so it lives in the app's own state. Unset until the
 /// platform row or the app sets the tuning.
@@ -232,7 +238,18 @@ pub fn run(launch: impl FnOnce(&mut gpui::App) + 'static) -> Result<(), platform
         target_family = "wasm" => platform::web_platform(&semantics),
         _ => platform::current_platform(false)?,
     };
-    gpui::Application::with_platform(platform).run(move |cx| {
+    let links = Rc::new(RefCell::new(Links::BeforeLaunch(Vec::new())));
+    let app = gpui::Application::with_platform(platform);
+    app.on_open_urls({
+        let links = links.clone();
+        move |urls| match &mut *links.borrow_mut() {
+            Links::BeforeLaunch(held) => held.extend(urls),
+            Links::Launched(cx) => cx
+                .spawn(async move |cx| cx.update(|cx| links_opened(cx, urls)))
+                .detach(),
+        }
+    });
+    app.run(move |cx| {
         #[cfg(target_family = "wasm")]
         {
             cx.set_global(semantics);
@@ -240,9 +257,19 @@ pub fn run(launch: impl FnOnce(&mut gpui::App) + 'static) -> Result<(), platform
             cx.set_http_client(std::sync::Arc::new(fetch));
         }
         apply_platform_behaviour(cx);
+        if let Links::BeforeLaunch(held) = links.replace(Links::Launched(cx.to_async())) {
+            links_opened(cx, held);
+        }
         launch(cx)
     });
     Ok(())
+}
+
+/// Where [`run`] sends links that opened the app (`on_open_urls`): held until GPUI launched, since macOS brings a
+/// cold start's link before it finished launching, then to [`on_app_opened`]'s handler on GPUI's next turn.
+enum Links {
+    BeforeLaunch(Vec<String>),
+    Launched(gpui::AsyncApp),
 }
 
 /// When [`run_with_window_when_shown`] opens the window, per target. iOS starts an app in the background (a push, a
@@ -314,7 +341,8 @@ macro_rules! android_main {
             },
             $open_window,
             $crate::device_touch_slop_changed,
-            $crate::device_layout_direction_changed
+            $crate::device_layout_direction_changed,
+            $crate::links_opened
         );
     };
 }

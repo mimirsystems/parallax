@@ -1,7 +1,7 @@
 # Running without a window
 
 Up: [facade.md](facade.md) · See also: [android-multi-window.md](android-multi-window.md),
-[android-lifecycle.md](android-lifecycle.md)
+[android-lifecycle.md](android-lifecycle.md), [app-opened.md](app-opened.md)
 
 A push, a background task or a location change can start the app while nothing is on screen. The app's Rust side then
 runs as always (its `launch`, globals, entities, timers and tasks), with no window. A window opens when the person

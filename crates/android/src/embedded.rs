@@ -24,6 +24,8 @@ pub fn load_into_host_app(
         |_| log::error!("parallax: this app has islands only, no window for a ParallaxActivity"),
         touch_slop_changed,
         layout_direction_changed,
+        // Links open the app the islands sit in, not them.
+        |_, _| {},
     )
 }
 

@@ -51,6 +51,9 @@ final class ParallaxSurfaceView extends SurfaceView implements SurfaceHolder.Cal
   // the app's locales as nativeSurfaceCreated sends them. The first Activity's surface then opens a window.
   static native void nativeStartWithoutWindow(String languageTags);
 
+  // A link that opened the app: an Activity's ACTION_VIEW intent, at its create or a new intent.
+  static native void nativeOpenUrl(String url);
+
   // Configuration.fontScale, when the view is made and after every configuration change: GPUI's
   // text scale factor. As FlutterView.sendUserSettingsToFlutter's setTextScaleFactor.
   static native void nativeTextScaleFactor(float fontScale);
