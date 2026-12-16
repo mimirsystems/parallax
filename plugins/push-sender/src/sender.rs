@@ -149,7 +149,10 @@ impl Sender {
                 });
                 let req = crate::apns::request(sub, push, &token)?;
                 let (status, _, body) = self.execute(req).await?;
-                if status == 403 && body.windows(19).any(|w| w == b"ExpiredProviderToken") {
+                if matches!(
+                    crate::apns::error(status, &body),
+                    PushError::Rejected { status: 403, reason } if reason == "ExpiredProviderToken"
+                ) {
                     // The cached token expired between the 50-minute check and APNs' view:
                     // drop exactly it, mint a fresh one and resend once (as FCM does).
                     clear_if(&self.apns_token, &token);
