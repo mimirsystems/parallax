@@ -1848,7 +1848,8 @@ where
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if col_ix == to_ix {
+        // The delegate's column count may have shrunk since the drag began; stale indices are ignored.
+        if col_ix == to_ix || col_ix >= self.col_groups.len() || to_ix >= self.col_groups.len() {
             return;
         }
 
@@ -2197,11 +2198,9 @@ where
                             }
                             view.resizing_col = Some(ix);
 
-                            let col_group = view
-                                .col_groups
-                                .get(ix)
-                                .expect("BUG: invalid col index")
-                                .clone();
+                            let Some(col_group) = view.col_groups.get(ix).cloned() else {
+                                return;
+                            };
 
                             // The width at the press, plus how far the pointer
                             // has moved since. The column's left edge isn't a
@@ -2412,7 +2411,9 @@ where
     /// calculate the item position for itself's `scroll_to_item` method.
     fn render_th(&mut self, col_ix: usize, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let entity_id = cx.entity_id();
-        let col_group = self.col_groups.get(col_ix).expect("BUG: invalid col index");
+        let Some(col_group) = self.col_groups.get(col_ix) else {
+            return div();
+        };
 
         let movable = self.col_movable && col_group.column.movable;
         let paddings = col_group.column.paddings;

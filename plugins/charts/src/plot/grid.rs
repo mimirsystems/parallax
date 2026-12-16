@@ -120,7 +120,8 @@ fn dash_segments(
         return vec![(start, end)];
     };
     let length = ((end.x - start.x).as_f32().powi(2) + (end.y - start.y).as_f32().powi(2)).sqrt();
-    if length <= 0. || dash_array.iter().all(|dash| dash.as_f32() <= 0.) {
+    // `!(dash > 0.)` also catches NaN, whose `.max(0.)` in the walk would never advance `position`.
+    if length <= 0. || dash_array.iter().all(|dash| !(dash.as_f32() > 0.)) {
         return vec![(start, end)];
     }
     let at = |distance: f32| {

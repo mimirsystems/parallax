@@ -127,10 +127,17 @@ impl PlotAppearScope {
 
     /// Run `f` with `appeared` as the innermost scope.
     fn within<R>(appeared: &Appeared, f: impl FnOnce() -> R) -> R {
-        SCOPES.with_borrow_mut(|scopes| scopes.push(appeared.clone()));
-        let result = f();
-        SCOPES.with_borrow_mut(|scopes| scopes.pop());
-        result
+        // Depth is the state: a panicking child must not leave its scope pushed for later plots.
+        let depth = SCOPES.with_borrow_mut(|scopes| {
+            scopes.push(appeared.clone());
+            scopes.len() - 1
+        });
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+        SCOPES.with_borrow_mut(|scopes| scopes.truncate(depth));
+        match result {
+            Ok(result) => result,
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
     }
 }
 

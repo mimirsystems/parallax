@@ -3,6 +3,7 @@
 use anyhow::Result;
 use parallax::gpui::{App, Context, Hsla, SharedString, Task, Window};
 use ropey::Rope;
+use std::ops::Range;
 use std::rc::Rc;
 
 use crate::input::{EditorMode, InputBaseState, RopeExt};
@@ -169,12 +170,17 @@ impl InputBaseState<EditorMode> {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        for edit in text_edits {
-            let start = self.text.position_to_offset(&edit.range.start);
-            let end = self.text.position_to_offset(&edit.range.end);
-
-            let range_utf16 = self.range_to_utf16(&(start..end));
-            self.replace_text_in_range_silent(Some(range_utf16), &edit.new_text, window, cx);
-        }
+        // Every position is against the snapshot document, so all ranges are converted
+        // once, up front, and applied as one batch (descending, one undo transaction):
+        // converting per edit against the already-mutated text corrupts later edits.
+        let edits: Vec<(Range<usize>, String)> = text_edits
+            .iter()
+            .filter_map(|edit| {
+                let start = self.text.position_to_offset(&edit.range.start);
+                let end = self.text.position_to_offset(&edit.range.end);
+                (start <= end).then(|| (start..end, edit.new_text.clone()))
+            })
+            .collect();
+        self.replace_text_in_ranges(&edits, window, cx);
     }
 }

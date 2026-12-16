@@ -190,6 +190,7 @@ impl Lsp {
         // scroll never needs a refetch.
         let range = 0..text.len();
         let input_state = cx.entity();
+        let revision = input_state.read(cx).document_revision;
 
         // debounce timer 100ms
         self._inlay_hint_task = cx.spawn_in(window, async move |_, cx| {
@@ -205,6 +206,9 @@ impl Lsp {
                 if let Ok(hints) = task.await {
                     let inlays = inlays_from_response(&text, hints);
                     let _ = input_state.update(cx, |input_state, cx| {
+                        if input_state.document_revision != revision {
+                            return;
+                        }
                         if inlays != input_state.extras.lsp.inlay_hints.inlays {
                             input_state.extras.lsp.inlay_hints.set(inlays);
                             cx.notify();

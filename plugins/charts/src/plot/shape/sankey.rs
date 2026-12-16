@@ -127,6 +127,8 @@ pub enum SankeyError {
     MissingNode(usize),
     /// The graph contains a circular link.
     CircularLink,
+    /// A link value is negative, NaN or infinite: it has no flow height.
+    InvalidValue,
 }
 
 impl std::fmt::Display for SankeyError {
@@ -134,6 +136,7 @@ impl std::fmt::Display for SankeyError {
         match self {
             Self::MissingNode(index) => write!(f, "missing node: {}", index),
             Self::CircularLink => write!(f, "circular link"),
+            Self::InvalidValue => write!(f, "link value must be finite and non-negative"),
         }
     }
 }
@@ -260,6 +263,9 @@ impl Sankey {
             }
             if link.target >= node_count {
                 return Err(SankeyError::MissingNode(link.target));
+            }
+            if !link.value.is_finite() || link.value < 0. {
+                return Err(SankeyError::InvalidValue);
             }
         }
 

@@ -152,9 +152,19 @@ impl Element for InlayScrollGroup {
         });
         group.begin(bounds);
         // Inner groups win over outer ones: the stack's top is what an inlay moves with.
-        engine.groups.borrow_mut().push(group.clone());
-        self.child.prepaint(window, cx);
-        engine.groups.borrow_mut().pop();
+        // Depth is restored even if the child panics, so no dead group stays on top.
+        let depth = {
+            let mut groups = engine.groups.borrow_mut();
+            groups.push(group.clone());
+            groups.len() - 1
+        };
+        let prepainted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.child.prepaint(window, cx)
+        }));
+        engine.groups.borrow_mut().truncate(depth);
+        if let Err(panic) = prepainted {
+            std::panic::resume_unwind(panic);
+        }
         self.group = Some(group);
     }
 

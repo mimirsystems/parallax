@@ -230,11 +230,23 @@ impl InlineTokenStore {
         let shift = new_len as isize - range.len() as isize;
         self.spans.retain_mut(|span| {
             if span.range.start < range.end && range.start < span.range.end {
-                // Replaying history can cut through a token set after the edit.
-                if range.start <= span.range.start && span.range.end <= range.end {
-                    removed.push(span.shifted(-(range.start as isize)));
+                // The cut part is recorded (relative to the edit start) so undo restores it;
+                // a surviving outside remainder stays, shrunk to what is still the token's text.
+                let inside = span.range.start.max(range.start)..span.range.end.min(range.end);
+                removed.push(InlineTokenSpan {
+                    range: inside.start.saturating_sub(range.start)
+                        ..inside.end.saturating_sub(range.start),
+                    token: span.token.clone(),
+                });
+                if span.range.start < range.start {
+                    span.range.end = range.start;
+                    true
+                } else if span.range.end > range.end {
+                    span.range = range.start + new_len..(span.range.end as isize + shift) as usize;
+                    true
+                } else {
+                    false
                 }
-                false
             } else {
                 if span.range.start >= range.end {
                     *span = span.shifted(shift);

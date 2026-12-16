@@ -354,8 +354,6 @@ pub struct SyntaxHighlighter {
     /// The compiled injections query with precomputed pattern metadata.
     injections_query: Option<Arc<CompiledInjectionsQuery>>,
 
-    locals_pattern_index: usize,
-    highlights_pattern_index: usize,
     // highlight_indices: Vec<Option<Highlight>>,
     non_local_variable_patterns: Vec<bool>,
     local_scope_capture_index: Option<u32>,
@@ -1163,7 +1161,8 @@ impl SyntaxHighlighter {
                     "SyntaxHighlighter init failed, fallback to use `text`, {}",
                     err
                 );
-                Self::build_for_language("text").unwrap()
+                Self::build_for_language("text")
+                    .unwrap_or_else(|_| Self::build_inert("text".into()))
             }
         }
     }
@@ -1176,8 +1175,6 @@ impl SyntaxHighlighter {
             query: None,
             capture_names: Vec::new(),
             injections_query: None,
-            locals_pattern_index: 0,
-            highlights_pattern_index: 0,
             non_local_variable_patterns: Vec::new(),
             local_scope_capture_index: None,
             local_def_capture_index: None,
@@ -1229,7 +1226,6 @@ impl SyntaxHighlighter {
         query_source.push_str(&config.injections);
         let locals_query_offset = query_source.len();
         query_source.push_str(&config.locals);
-        let highlights_query_offset = query_source.len();
         query_source.push_str(&config.highlights);
 
         // Construct a single query by concatenating the three query strings, but record the
@@ -1237,16 +1233,9 @@ impl SyntaxHighlighter {
         let mut query = Query::new(&grammar, &query_source).context("new query")?;
 
         let mut locals_pattern_index = 0;
-        let mut highlights_pattern_index = 0;
         for i in 0..(query.pattern_count()) {
-            let pattern_offset = query.start_byte_for_pattern(i);
-            if pattern_offset < highlights_query_offset {
-                if pattern_offset < highlights_query_offset {
-                    highlights_pattern_index += 1;
-                }
-                if pattern_offset < locals_query_offset {
-                    locals_pattern_index += 1;
-                }
+            if query.start_byte_for_pattern(i) < locals_query_offset {
+                locals_pattern_index += 1;
             }
         }
 
@@ -1299,8 +1288,6 @@ impl SyntaxHighlighter {
             capture_names,
             injections_query,
 
-            locals_pattern_index,
-            highlights_pattern_index,
             non_local_variable_patterns,
             local_scope_capture_index,
             local_def_capture_index,

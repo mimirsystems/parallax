@@ -130,9 +130,11 @@ pub struct Listener {
 impl Listener {
     pub fn new(target: &EventTarget, event: &'static str, call: impl Fn(Event) + 'static) -> Self {
         let call = Closure::new(call);
-        target
-            .add_event_listener_with_callback(event, call.as_ref().unchecked_ref())
-            .ok();
+        if let Err(error) =
+            target.add_event_listener_with_callback(event, call.as_ref().unchecked_ref())
+        {
+            log::warn!("inlay: cannot listen for {event}: {}", message(&error));
+        }
         Self {
             target: target.clone(),
             event,

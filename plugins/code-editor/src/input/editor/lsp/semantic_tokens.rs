@@ -125,6 +125,7 @@ impl Lsp {
         // scroll never needs a refetch.
         let range = 0..text.len();
         let input_state = cx.entity();
+        let revision = input_state.read(cx).document_revision;
 
         // debounce timer 100ms
         self._semantic_tokens_task = cx.spawn_in(window, async move |_, cx| {
@@ -140,6 +141,9 @@ impl Lsp {
                 if let Ok(tokens) = task.await {
                     let decoded = decode_semantic_tokens(&tokens, &legend);
                     let _ = input_state.update(cx, |input_state, cx| {
+                        if input_state.document_revision != revision {
+                            return;
+                        }
                         if decoded != input_state.extras.lsp.semantic_tokens {
                             input_state.extras.lsp.semantic_tokens = decoded;
                             cx.notify();
@@ -174,19 +178,31 @@ fn decode_semantic_tokens(
     let mut character: u32 = 0;
 
     for token in &tokens.data {
+        // Delta-encoded positions are server data: an overflowing stream is dropped from there on.
         if token.delta_line > 0 {
-            line += token.delta_line;
-            character = token.delta_start;
+            match line.checked_add(token.delta_line) {
+                Some(next) => {
+                    line = next;
+                    character = token.delta_start;
+                }
+                None => break,
+            }
         } else {
-            character += token.delta_start;
+            match character.checked_add(token.delta_start) {
+                Some(next) => character = next,
+                None => break,
+            }
         }
+        let Some(end_character) = character.checked_add(token.length) else {
+            break;
+        };
 
         let Some(name) = names.get(token.token_type as usize) else {
             continue;
         };
 
         let start = Position::new(line, character);
-        let end = Position::new(line, character + token.length);
+        let end = Position::new(line, end_character);
         out.push((lsp_types::Range { start, end }, name.clone()));
     }
 

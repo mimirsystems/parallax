@@ -120,7 +120,10 @@ impl FilePresentation {
                     Some(highlight) => highlight(language, text)
                         .into_iter()
                         .filter(|(range, _)| {
-                            text.is_char_boundary(range.start) && text.is_char_boundary(range.end)
+                            range.start <= range.end
+                                && range.end <= text.len()
+                                && text.is_char_boundary(range.start)
+                                && text.is_char_boundary(range.end)
                         })
                         .map(|(range, style)| (range, SyntaxPaint::Style(style)))
                         .collect(),

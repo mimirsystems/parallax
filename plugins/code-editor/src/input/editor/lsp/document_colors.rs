@@ -95,6 +95,7 @@ impl Lsp {
         let provider = provider.clone();
         let text = text.clone();
         let input_state = cx.entity();
+        let revision = input_state.read(cx).document_revision;
 
         // debounce timer 100ms
         self._document_color_task = cx.spawn_in(window, async move |_, cx| {
@@ -109,6 +110,9 @@ impl Lsp {
             if let Some(task) = task_result {
                 if let Ok(colors) = task.await {
                     let _ = input_state.update(cx, |input_state, cx| {
+                        if input_state.document_revision != revision {
+                            return;
+                        }
                         let Some(document_colors) = document_colors_from_response(&colors) else {
                             return;
                         };

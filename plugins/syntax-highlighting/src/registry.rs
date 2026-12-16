@@ -584,7 +584,7 @@ impl LanguageRegistry {
     pub fn register(&self, lang: &str, config: &GrammarConfig) {
         self.languages
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(lang.to_string().into(), config.clone());
         self.generation.fetch_add(1, Ordering::Relaxed);
     }
@@ -596,7 +596,7 @@ impl LanguageRegistry {
     pub fn register_parser_factory(&self, lang: &str, factory: LanguageParserFactory) {
         self.parser_factories
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(lang.to_string().into(), factory);
         self.generation.fetch_add(1, Ordering::Relaxed);
     }
@@ -621,7 +621,7 @@ impl LanguageRegistry {
         let factory = self
             .parser_factories
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&config.name)
             .cloned();
         if let Some(factory) = factory {
@@ -645,7 +645,7 @@ impl LanguageRegistry {
             || self
                 .parser_factories
                 .lock()
-                .unwrap()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .contains_key(&config.name)
     }
 
@@ -657,7 +657,7 @@ impl LanguageRegistry {
     pub fn editing_language_name(&self, name: &str) -> SharedString {
         self.languages
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get_key_value(name)
             .map(|(name, _)| name.clone())
             .unwrap_or_else(|| super::language_name(name))
@@ -665,12 +665,20 @@ impl LanguageRegistry {
 
     /// Returns a list of all registered language names.
     pub fn languages(&self) -> Vec<SharedString> {
-        self.languages.lock().unwrap().keys().cloned().collect()
+        self.languages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Returns the language configuration for the given language name.
     pub fn language(&self, name: &str) -> Option<GrammarConfig> {
-        let languages = self.languages.lock().unwrap();
+        let languages = self
+            .languages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         languages.get(name).cloned().or_else(|| {
             languages::Language::from_name(name)
                 .and_then(|language| languages.get(language.name()).cloned())
