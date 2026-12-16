@@ -112,12 +112,27 @@ pub fn deliver_app_opened(cx: &mut App, opened: AppOpened) {
     handler(opened, cx);
 }
 
-/// Links that opened the app, from the platform (`Platform::on_open_urls`), each as an [`OpenedBy::Link`].
-/// What [`crate::run`] and [`crate::android_main!`] hand GPUI; public only for the macro.
+/// Links Android's notifications and icon actions open the app with (an `ACTION_VIEW` intent is all an Activity hears of
+/// them): the prefix, what it means, and the page is what follows it. Data, so another way in is one row.
+const OPENED_BY_PREFIX: [(&str, OpenedBy); 2] = [
+    ("parallax-notification:", OpenedBy::Notification),
+    ("parallax-icon-action:", OpenedBy::IconAction),
+];
+
+/// Links that opened the app, from the platform (`Platform::on_open_urls`), each as an [`OpenedBy::Link`], or as the
+/// [`OPENED_BY_PREFIX`] row it starts with. What [`crate::run`] and [`crate::android_main!`] hand GPUI; public only for
+/// the macro.
 #[doc(hidden)]
 pub fn links_opened(cx: &mut App, links: Vec<String>) {
     for link in links {
-        deliver_app_opened(cx, AppOpened::new(OpenedBy::Link).page(link));
+        let opened = match OPENED_BY_PREFIX
+            .iter()
+            .find_map(|(prefix, by)| link.strip_prefix(prefix).map(|page| (*by, page)))
+        {
+            Some((by, page)) => AppOpened::new(by).page(page),
+            None => AppOpened::new(OpenedBy::Link).page(link),
+        };
+        deliver_app_opened(cx, opened);
     }
 }
 
