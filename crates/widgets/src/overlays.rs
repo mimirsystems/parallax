@@ -241,7 +241,7 @@ pub struct Presence {
     pub rows: [Tween; MAX_ROWS],
 }
 
-/// How a [`Presence`] moves: derived from the base ([`PresenceTuning::derive`]).
+/// How a [`Presence`] moves: derived from the base (`PresenceTuning::derive`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PresenceTuning {
     /// Body enter time, s.
@@ -574,7 +574,7 @@ impl Piece {
 /// Height of the band under a widget that holds its hint line, logical px: 8 gap, a 16 line, 8.
 pub const HINT_BAND: f32 = 32.;
 
-/// What a widget shows: its text. Defaults per widget ([`Content::demo`]); counts must match the metrics' items.
+/// What a widget shows: its text. Defaults per widget (`Content::demo`); counts must match the metrics' items.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Content {
     /// A title.

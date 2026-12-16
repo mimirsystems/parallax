@@ -134,7 +134,7 @@ impl RenderOnce for Icon {
 }
 
 /// Strokes `paths` (24 grid) into `bounds`: the square is the style's size, centred in `bounds`, its side and origin
-/// on whole device pixels; the stroke is [`snapped_stroke`] (whole device pixels, at least the minimum).
+/// on whole device pixels; the stroke is `snapped_stroke` (whole device pixels, at least the minimum).
 pub fn paint_paths(
     paths: &[Vec<Seg>],
     bounds: Bounds<Pixels>,

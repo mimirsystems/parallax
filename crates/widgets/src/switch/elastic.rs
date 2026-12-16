@@ -949,7 +949,7 @@ pub fn switch_parts(model: &SwitchModel, frame: &Frame) -> Vec<Part> {
 /// WCAG 2 contrast ratio of two colours (moved to [`crate::surface`]; kept here for existing callers).
 pub use crate::surface::contrast;
 
-/// The switch's colours, off and on, from the theme's roles (the `contrast` row of [`GEOMETRY`]).
+/// The switch's colours, off and on, from the theme's roles (the `contrast` row of `GEOMETRY`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Paints {
     /// Track off, on.

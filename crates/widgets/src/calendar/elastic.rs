@@ -603,7 +603,7 @@ pub struct CalendarModel {
     pub ground: Role,
     /// How zoomed out the body is: 0 days, 1 months, 2 years.
     pub lvl: SpringState,
-    /// The view along the months, in pages from [`ZERO`] (days).
+    /// The view along the months, in pages from `ZERO` (days).
     pub view: SpringState,
     /// The view along the years, in years from 2026 (months).
     pub vm: SpringState,

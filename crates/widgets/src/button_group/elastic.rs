@@ -200,7 +200,7 @@ pub fn geometry(m: &GroupMetrics, t: &GroupTuning) -> Vec<Rule> {
     table
 }
 
-/// The rows "matches Button: <field>": every size a button-bearing widget shares with the elastic button, read
+/// The rows "matches Button: `<field>`": every size a button-bearing widget shares with the elastic button, read
 /// from the button's own metrics (`m.button`). `height_of` and `label_of` name the parts measured against it.
 pub fn matches_button(
     m: &GroupMetrics,

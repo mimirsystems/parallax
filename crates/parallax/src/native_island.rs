@@ -5,7 +5,7 @@
 //!
 //! The host's view says where it is and what it hears; everything is decided here, on the web islands' table
 //! ([`crate::visibility_lifecycle`]): a window opens as its island nears the screen, rests while it is out of sight,
-//! and past [`LIVE`] windows the one out of sight longest closes. An island's view is kept while its window is closed,
+//! and past `LIVE` windows the one out of sight longest closes. An island's view is kept while its window is closed,
 //! so it comes back as it was.
 
 #![cfg_attr(
@@ -554,7 +554,7 @@ fn fill(
 /// The app's islands, by name: what a host app shows with `ParallaxNativeIsland("feed")` (docs/native-islands.md).
 /// Write it once in the app's `cdylib` crate, beside `android_main!` or `main` if the app also runs on its own.
 ///
-/// ```ignore
+/// ```text
 /// parallax::native_islands!({
 ///     "feed" => Feed::new,
 ///     "player" => Player::new,

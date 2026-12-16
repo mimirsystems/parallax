@@ -127,7 +127,7 @@ pub fn open_app_window_as<V: Render>(
 
 /// The ten-line app: runs one window titled `title` whose content is the view `build` makes (`Hello::new`), on the
 /// desktop, iOS and the web (call it from the web's `#[wasm_bindgen(start)]` after `platform::web_init()`; Android
-/// starts from [`android_app!`](crate::android_app)). Applies the platform behaviour row as [`run`] does,
+/// starts from [`android_app!`](crate::android_app)). Applies the platform behaviour row as `run` does,
 /// initializes the widgets, picks the neutral look (following the OS's light or dark setting), loads a small
 /// fallback UI font on the web when the app loaded none, and mounts the view as the scrolling body of a
 /// [`widgets::Scaffold`] with an app bar titled `title` (docs/facade-app.md).

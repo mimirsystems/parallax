@@ -160,7 +160,7 @@ type DrawerContent = Rc<dyn Fn(SurfaceTier, &mut Window, &mut App) -> AnyElement
 /// The app's page shell (Flutter's `Scaffold`): the theme's ground and base text, the app bar, the body, the bottom
 /// bar and the drawer, clear of the safe area, the keyboard and the window's own title bar.
 ///
-/// ```ignore
+/// ```text
 /// Scaffold::new("home")
 ///     .app_bar(AppBar::new("bar").title("Inbox").flexible_title(FlexibleTitle::DEFAULT))
 ///     .bottom_bar(tab_bar)

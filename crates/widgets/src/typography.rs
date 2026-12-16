@@ -21,7 +21,7 @@ use gpui::{
 use crate::theme_text::Typeset as _;
 use crate::{ActiveTheme as _, ColorTokens, Root, StyledExt as _, TextTokens, TypeStyle};
 
-/// What a [`Text`] is: picks its ramp role, colour, family and accessibility role ([`TextKind::look`]).
+/// What a [`Text`] is: picks its ramp role, colour, family and accessibility role (`TextKind::look`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TextKind {

@@ -819,7 +819,7 @@ impl Modals {
     }
 
     /// Closes the newest open dialog, without asking its `on_cancel` or telling its `on_close` (the app closed it).
-    /// A widget's own sheet ([`Modals::open_tracked`]) still hears of it, so the widget closes with it.
+    /// A widget's own sheet (`Modals::open_tracked`) still hears of it, so the widget closes with it.
     pub fn close(window: &mut Window, cx: &mut App) -> Result<(), Error> {
         let modals = Self::entity(window, cx)?;
         let told = modals.update(cx, |modals, cx| {

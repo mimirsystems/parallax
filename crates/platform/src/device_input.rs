@@ -1,5 +1,5 @@
 //! What the device is mainly pointed with, probed once at start: fills the behaviour row's
-//! [`PrimaryInput`](crate::behaviour::PrimaryInput), which picks the layout density. The probe only reads facts
+//! [`PrimaryInput`], which picks the layout density. The probe only reads facts
 //! (an OS call at the edge); [`DeviceInput::primary_input`] decides from them, keeping the row's value when nothing
 //! was probed. How it works and how to override it: `docs/behaviour.md`.
 

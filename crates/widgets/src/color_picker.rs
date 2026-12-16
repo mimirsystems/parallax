@@ -837,7 +837,7 @@ impl ColorPicker {
         self
     }
 
-    /// Sets the name screen readers read for the picker (default "Color picker"); the area is "<name>, Color
+    /// Sets the name screen readers read for the picker (default "Color picker"); the area is "`<name>`, Color
     /// picker" (React Aria's `colorInputLabel`).
     pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());

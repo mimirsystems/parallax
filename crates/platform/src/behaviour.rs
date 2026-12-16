@@ -44,7 +44,7 @@ pub const kMinInteractiveDimension: Pixels = px(48.0);
 /// Cupertino's smallest tap target for a touch, 44 logical pixels.
 pub const kMinInteractiveDimensionCupertino: Pixels = px(44.0);
 /// Apple's minimum touch hit area on macOS 27, 36 pt on each axis ("Bring Touch to your Mac app",
-/// https://developer.apple.com/videos/play/tech-talks/111468/, "Expand hit targets for touch"). Flutter has no macOS
+/// <https://developer.apple.com/videos/play/tech-talks/111468/>, "Expand hit targets for touch"). Flutter has no macOS
 /// touch value (its 44 is Cupertino's, for iOS).
 pub const APPLE_MACOS_MIN_TOUCH_TARGET: Pixels = px(36.0);
 

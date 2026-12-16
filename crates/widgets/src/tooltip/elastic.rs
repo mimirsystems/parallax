@@ -575,7 +575,7 @@ fn tip_at(placement: Placement, anchor: Bounds<f32>, w: f32, h: f32, gap: f32) -
     }
 }
 
-/// The placement for a `w` by `h` tip: the first of [`ORDER`] whose full-size rect lies inside `window` (less the
+/// The placement for a `w` by `h` tip: the first of `ORDER` whose full-size rect lies inside `window` (less the
 /// margin), clear of `anchor` and not under `pointer`; else the one with the most room, else above. Pure: logical px.
 pub fn place(
     anchor: Bounds<f32>,

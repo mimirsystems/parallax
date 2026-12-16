@@ -2039,7 +2039,7 @@ fn render_level(
 
 /// A button that opens a menu below it (WAI-ARIA menu button).
 ///
-/// ```ignore
+/// ```text
 /// DropdownMenu::new("file")
 ///     .label("File")
 ///     .trigger(Button::new("file-button").child("File"))
@@ -2255,7 +2255,7 @@ type BuildPreview = Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>;
 /// A touch long press lifts the element into a preview over what is behind it, blurred and dimmed, with the menu
 /// under it (iOS's Haptic Touch; [`PreviewOn`] says when, [`ContextMenu::preview`] draws another preview).
 ///
-/// ```ignore
+/// ```text
 /// ContextMenu::new("row-menu").label("Row").child(row).items([MenuItem::new("Delete").danger(), …])
 /// ```
 #[derive(IntoElement)]

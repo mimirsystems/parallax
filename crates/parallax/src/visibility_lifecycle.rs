@@ -46,7 +46,7 @@ pub enum ViewLifecyclePhase {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewLifecycleEvent {
-    /// In sight, or within [`MARGIN`] of it.
+    /// In sight, or within `MARGIN` of it.
     Near,
     /// Out of sight, for an owner that gives its view back at once (a pooled inlay) or whose view failed.
     Far,

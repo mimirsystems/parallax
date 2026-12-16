@@ -282,7 +282,7 @@ pub type TouchSlopChanged = fn(&mut App, Option<AnyWindowHandle>, Pixels);
 pub type LayoutDirectionChanged = fn(&mut App, bool);
 
 /// Called on the main thread, in its own looper turn, with links that opened the app: an Activity's `ACTION_VIEW`
-/// intent, at its create or a new intent ([`Shell::open_urls`]). Links that came before GPUI started arrive right
+/// intent, at its create or a new intent (`Shell::open_urls`). Links that came before GPUI started arrive right
 /// after the app's `launch`. The facade makes each an `AppOpened`.
 pub type UrlsOpened = fn(&mut App, Vec<String>);
 

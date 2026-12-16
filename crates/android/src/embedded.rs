@@ -1,5 +1,5 @@
 //! GPUI in an Activity someone else wrote (`ParallaxNativeIslandView`, docs/native-islands-android.md): what the
-//! facade's `parallax::native_island` needs beside the `ParallaxActivity` way in. Each island has an [`ActivityId`] of
+//! facade's `parallax::native_island` needs beside the `ParallaxActivity` way in. Each island has an `ActivityId` of
 //! its own, which Java walks through the host Activity's lifecycle. Hidden: apps write `parallax::native_islands!`.
 //! Main thread only.
 

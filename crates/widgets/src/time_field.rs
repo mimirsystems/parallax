@@ -1512,7 +1512,7 @@ impl TimeField {
         }
     }
 
-    /// The field's accessible name; each segment reads as "<segment>, <label>" (React Aria prepends the segment
+    /// The field's accessible name; each segment reads as "`<segment>, <label>`" (React Aria prepends the segment
     /// name, as VoiceOver on iOS does not announce groups).
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.look.label = Some(label.into());

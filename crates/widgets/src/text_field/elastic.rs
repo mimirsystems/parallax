@@ -447,15 +447,15 @@ pub struct FieldModel {
     pub time: f64,
     /// What it moves toward.
     pub target: FieldTarget,
-    /// Label float, 0 resting, [`UNIT`] floated.
+    /// Label float, 0 resting, `UNIT` floated.
     pub float: SpringState,
-    /// Focus indicator extent, 0 none, [`UNIT`] full.
+    /// Focus indicator extent, 0 none, `UNIT` full.
     pub bar: SpringState,
-    /// Error colour and message, 0 helper, [`UNIT`] error.
+    /// Error colour and message, 0 helper, `UNIT` error.
     pub error: SpringState,
-    /// Leading icon, 0 magnifier, [`UNIT`] clear ×.
+    /// Leading icon, 0 magnifier, `UNIT` clear ×.
     pub icon: SpringState,
-    /// The value text: 0 the old text, [`UNIT`] the new one (changing text crossfades in place at one x and baseline).
+    /// The value text: 0 the old text, `UNIT` the new one (changing text crossfades in place at one x and baseline).
     pub value: SpringState,
 }
 

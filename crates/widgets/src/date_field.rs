@@ -128,7 +128,7 @@ impl DateField {
         }
     }
 
-    /// The field's accessible name; each segment reads as "<segment>, <label>".
+    /// The field's accessible name; each segment reads as "`<segment>, <label>`".
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.look.label = Some(label.into());
         self

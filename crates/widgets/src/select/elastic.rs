@@ -227,17 +227,17 @@ pub struct ListModel {
     pub time: f64,
     /// What it moves toward.
     pub target: ListTarget,
-    /// Open progress, 0 closed to [`UNIT`] open.
+    /// Open progress, 0 closed to `UNIT` open.
     pub open: SpringState,
-    /// Each row's height factor, 0 hidden to [`UNIT`] whole.
+    /// Each row's height factor, 0 hidden to `UNIT` whole.
     pub rows: Vec<SpringState>,
     /// The highlight's top among the rows, px, and its presence.
     pub hl: SpringState,
-    /// 0..[`UNIT`].
+    /// 0..`UNIT`.
     pub hl_on: SpringState,
     /// The check's top among the rows, px, and its presence.
     pub check: SpringState,
-    /// 0..[`UNIT`].
+    /// 0..`UNIT`.
     pub check_on: SpringState,
     /// The scroll, px.
     pub scroll: SpringState,
