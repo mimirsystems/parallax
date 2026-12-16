@@ -226,6 +226,11 @@ impl ResizableState {
         if panels_count < self.panels.len() {
             self.panels.truncate(panels_count);
             self.sizes.truncate(panels_count);
+            // A drag on a panel that no longer exists is over; the handlers
+            // would otherwise index a truncated vec.
+            if self.resizing_panel_ix.is_some_and(|ix| ix >= panels_count) {
+                self.resizing_panel_ix = None;
+            }
             changed = true;
         }
 
@@ -370,6 +375,10 @@ impl ResizableState {
         fixed: bool,
         cx: &mut Context<Self>,
     ) {
+        // A stale prepaint can name a panel the group has since dropped.
+        if panel_ix >= self.panels.len() {
+            return;
+        }
         self.panels[panel_ix].fixed = fixed;
         let size = bounds.size.along(self.axis);
         // The first measure gives a freshly created panel its size. It is
@@ -398,6 +407,9 @@ impl ResizableState {
         if let Some(resizing_panel_ix) = self.resizing_panel_ix {
             if resizing_panel_ix > panel_ix {
                 self.resizing_panel_ix = Some(resizing_panel_ix - 1);
+            } else if resizing_panel_ix == panel_ix {
+                // The panel being dragged is gone: the drag is over.
+                self.resizing_panel_ix = None;
             }
         }
         self.adjust_to_container_size(cx);

@@ -328,14 +328,25 @@ impl RenderOnce for ResizablePanel {
             return div().id(("resizable-panel", self.panel_ix));
         }
 
-        let state = self
-            .state
-            .expect("BUG: The `state` in ResizablePanel should be present.");
-        let panel_state = state
-            .read(cx)
-            .panels
-            .get(self.panel_ix)
-            .expect("BUG: The `index` of ResizablePanel should be one of in `state`.");
+        // Outside a group (or after it dropped this panel) there is no managed size to
+        // apply: the panel is a plain styled flex child, not a panic.
+        let grouped = self.state.as_ref().and_then(|state| {
+            state
+                .read(cx)
+                .panels
+                .get(self.panel_ix)
+                .map(|panel| (state.clone(), panel.clone()))
+        });
+        let Some((state, panel_state)) = grouped else {
+            return div()
+                .id(("resizable-panel", self.panel_ix))
+                .flex()
+                .flex_grow_1()
+                .size_full()
+                .relative()
+                .refine_style(&self.style)
+                .children(self.children);
+        };
         let size_range = self.size_range.clone();
         // A fixed panel needs a size to keep; without one it lays out as usual.
         let fixed = self.fixed && self.initial_size.is_some();
@@ -506,18 +517,21 @@ impl Element for ResizePanelGroupElement {
                 };
 
                 state.update(cx, |state, cx| {
-                    let panel = state.panels.get(ix).expect("BUG: invalid panel index");
+                    // The dragged panel can be removed mid-drag; then there is nothing to resize.
+                    let Some(bounds) = state.panels.get(ix).map(|panel| panel.bounds) else {
+                        return;
+                    };
 
                     match axis {
                         Axis::Horizontal => state.resize_panel_at_handle(
                             ix,
-                            e.position.x - panel.bounds.left(),
+                            e.position.x - bounds.left(),
                             window,
                             cx,
                         ),
                         Axis::Vertical => state.resize_panel_at_handle(
                             ix,
-                            e.position.y - panel.bounds.top(),
+                            e.position.y - bounds.top(),
                             window,
                             cx,
                         ),
