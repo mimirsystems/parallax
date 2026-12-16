@@ -88,6 +88,10 @@ pub struct Theme {
     pub dock: crate::theme_dock::DockTokens,
     /// Data table colours (parallax-data-table).
     pub table: crate::theme_table::TableTokens,
+    /// The diff viewer's row height, gutter and scroll steps (parallax-diff-viewer).
+    pub diff: crate::theme_diff::DiffTokens,
+    /// Stream fade timings and description list sizes (parallax-rich-text).
+    pub rich_text: crate::theme_rich_text::RichTextTokens,
     /// The colour picker's sizes (docs/widgets-color-picker.md).
     pub color_picker: ColorPickerTokens,
     /// Parts a look adds to the everyday widgets; every default is today's look.
@@ -133,6 +137,8 @@ impl Theme {
             code: crate::theme_code::CodeTokens::derive(&colors, &size),
             dock: crate::theme_dock::DockTokens::derive(&colors),
             table: crate::theme_table::TableTokens::derive(&colors, &size),
+            diff: crate::theme_diff::DiffTokens::NEUTRAL,
+            rich_text: crate::theme_rich_text::RichTextTokens::NEUTRAL,
             color_picker: ColorPickerTokens::NEUTRAL,
             parts: PartTokens::default(),
             styles: ThemeStyles::default(),
