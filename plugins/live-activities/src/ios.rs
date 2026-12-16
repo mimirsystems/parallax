@@ -6,7 +6,7 @@ use std::ffi::{CStr, CString, c_char};
 
 use parallax::gpui::App;
 
-use crate::bridge::{take_id, with_app};
+use crate::bridge::{running_from_json, take_id, with_app};
 use crate::{ActivityContent, ActivityId, Error, PushToken, RunningActivity};
 
 // apple/app/ParallaxLiveActivities.swift. Strings are NUL-terminated UTF-8, borrowed for the call.
@@ -55,16 +55,7 @@ pub fn running() -> Result<Vec<RunningActivity>, Error> {
         .into_owned();
     // SAFETY: `pointer` came from `strdup` and is not used again.
     unsafe { free(pointer.cast()) };
-    let listed: Vec<serde_json::Value> = serde_json::from_str(&json).map_err(|_| Error::Refused)?;
-    Ok(listed
-        .iter()
-        .filter_map(|entry| {
-            Some(RunningActivity {
-                id: ActivityId(entry["id"].as_str()?.parse().ok()?),
-                kind: entry["kind"].as_str()?.to_owned(),
-            })
-        })
-        .collect())
+    running_from_json(&json)
 }
 
 /// `text` for C, cut at a NUL (JSON and ids never hold one).

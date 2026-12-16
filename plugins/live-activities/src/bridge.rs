@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use parallax::gpui::{App, AsyncApp};
 
-use crate::{Error, PushToken};
+use crate::{ActivityId, Error, PushToken, RunningActivity};
 
 pub(crate) type OnPushToken = Rc<dyn Fn(PushToken, &mut App)>;
 
@@ -57,6 +57,21 @@ pub(crate) fn take_id(requested: u64) -> Result<u64, Error> {
             Ok(id)
         }
     })
+}
+
+/// A native side's list of running activities, JSON `[{"id": "…", "kind": "…"}]`.
+#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
+pub(crate) fn running_from_json(json: &str) -> Result<Vec<RunningActivity>, Error> {
+    let listed: Vec<serde_json::Value> = serde_json::from_str(json).map_err(|_| Error::Refused)?;
+    Ok(listed
+        .iter()
+        .filter_map(|entry| {
+            Some(RunningActivity {
+                id: ActivityId(entry["id"].as_str()?.parse().ok()?),
+                kind: entry["kind"].as_str()?.to_owned(),
+            })
+        })
+        .collect())
 }
 
 /// `Ok` once `init` ran.

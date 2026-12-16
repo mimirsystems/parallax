@@ -4,11 +4,11 @@
 
 use parallax::android::jni::JNIEnv;
 use parallax::android::jni::errors;
-use parallax::android::jni::objects::{JClass, JObject, JValue};
+use parallax::android::jni::objects::{JClass, JObject, JString, JValue};
 use parallax::android::jni_helpers::framed;
 use parallax::gpui::App;
 
-use crate::bridge::take_id;
+use crate::bridge::{running_from_json, take_id};
 use crate::{ActivityContent, ActivityId, Error, PushToken, RunningActivity};
 
 const LIVE_UPDATES: &str = "io.github.xuckless.parallax.liveactivities.LiveUpdates";
@@ -57,6 +57,10 @@ fn with_live_updates<T>(
 
 pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static) {
     crate::bridge::start(cx, on_push_token);
+    // The ids of activities an earlier run started are taken: the first new one starts past the highest.
+    for activity in running().unwrap_or_default() {
+        take_id(activity.id.0).ok();
+    }
 }
 
 pub fn available() -> bool {
@@ -78,6 +82,7 @@ fn show(
     json: Option<&str>,
     content: Option<&ActivityContent>,
     state: i32,
+    kind: Option<&str>,
 ) -> Result<(), Error> {
     let track = content
         .and_then(|c| c.progress_track.as_ref())
@@ -92,16 +97,21 @@ fn show(
             Some(track) => JObject::from(env.new_string(track)?),
             None => JObject::null(),
         };
+        let kind = match kind {
+            Some(kind) => JObject::from(env.new_string(kind)?),
+            None => JObject::null(),
+        };
         env.call_static_method(
             class,
             "show",
-            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)I",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)I",
             &[
                 JValue::Object(context),
                 JValue::Object(&key),
                 JValue::Object(&json),
                 JValue::Object(&track),
                 JValue::Int(state),
+                JValue::Object(&kind),
             ],
         )?
         .i()
@@ -113,18 +123,18 @@ fn show(
 }
 
 pub fn start(
-    _kind: &str,
+    kind: &str,
     json: &str,
     content: &ActivityContent,
     _push: bool,
 ) -> Result<ActivityId, Error> {
     let id = ActivityId(take_id(0)?);
-    show(id, Some(json), Some(content), LIVE)?;
+    show(id, Some(json), Some(content), LIVE, Some(kind))?;
     Ok(id)
 }
 
 pub fn update(id: ActivityId, json: &str, content: &ActivityContent) -> Result<(), Error> {
-    show(id, Some(json), Some(content), LIVE)
+    show(id, Some(json), Some(content), LIVE, None)
 }
 
 pub fn end(
@@ -137,10 +147,23 @@ pub fn end(
         true => ENDED_IMMEDIATELY,
         false => ENDED,
     };
-    show(id, json, last, state)
+    show(id, json, last, state, None)
 }
 
-/// Android's ongoing notifications outlive the process, but their ids do not (they restart at 1): not listed yet.
+/// The activities still running, read back from the notifications' extras (`LiveUpdates.running`): ongoing notifications
+/// outlive the process, and their ids and kinds are kept in them.
 pub fn running() -> Result<Vec<RunningActivity>, Error> {
-    Err(Error::NotAvailable)
+    let json: String = with_live_updates(|env, context, class| {
+        let json = env
+            .call_static_method(
+                class,
+                "running",
+                "(Landroid/content/Context;)Ljava/lang/String;",
+                &[JValue::Object(context)],
+            )?
+            .l()?;
+        let text: String = env.get_string(&JString::from(json))?.into();
+        Ok(text)
+    })?;
+    running_from_json(&json)
 }

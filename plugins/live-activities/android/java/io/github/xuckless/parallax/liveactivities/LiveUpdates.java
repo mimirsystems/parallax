@@ -14,6 +14,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.os.Build;
+import android.os.Bundle;
+import android.service.notification.StatusBarNotification;
 import android.util.DisplayMetrics;
 
 import io.github.xuckless.parallax.ossurfaces.Surface;
@@ -31,6 +33,8 @@ public final class LiveUpdates {
 
     static final String CHANNEL = "parallax.live";
     static final String TAG = "parallax.activity";
+    /** The notification's extras: the activity's id (Rust's `ActivityId`) and `kind`, which `running` reads back after a relaunch. */
+    static final String EXTRA_ID = "parallax.live.id", EXTRA_KIND = "parallax.live.kind";
     /** How long an ended activity stays (iOS keeps them up to four hours). */
     static final long ENDED_FOR_MS = 4 * 3600 * 1000L;
 
@@ -46,9 +50,9 @@ public final class LiveUpdates {
     /**
      * Shows activity `key`: `json` is its content (ActivityContent::to_json, null to remove it), `track` its progress
      * track or null. With a track it is a promoted Live Update (Android 16), else an ongoing notification drawing the
-     * lock-screen surface.
+     * lock-screen surface. `kind` is what Rust started it with; null keeps the kind the notification has already.
      */
-    static int show(Context c, String key, String json, String track, int state) throws JSONException {
+    static int show(Context c, String key, String json, String track, int state, String kind) throws JSONException {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (json == null || state == ENDED_IMMEDIATELY) {
             nm.cancel(TAG, key.hashCode());
@@ -87,9 +91,37 @@ public final class LiveUpdates {
                     .setCustomBigContentView(s.render(ls, w, 256))
                     .setStyle(new Notification.DecoratedCustomViewStyle());
         }
+        Bundle extras = new Bundle();
+        extras.putString(EXTRA_ID, key);
+        extras.putString(EXTRA_KIND, kind != null ? kind : kindOf(nm, key));
+        b.addExtras(extras);
         if (ended) b.setTimeoutAfter(ENDED_FOR_MS);
         nm.notify(TAG, key.hashCode(), b.build());
         return SHOWN;
+    }
+
+    /** The kind the notification of activity `key` carries, or "" when there is none. */
+    private static String kindOf(NotificationManager nm, String key) {
+        for (StatusBarNotification n : nm.getActiveNotifications()) {
+            Bundle extras = n.getNotification().extras;
+            if (TAG.equals(n.getTag()) && key.equals(extras.getString(EXTRA_ID))) return extras.getString(EXTRA_KIND, "");
+        }
+        return "";
+    }
+
+    /**
+     * The activities still running, as JSON `[{"id","kind"}]`: this plugin's notifications that are not ended (an ended one
+     * is no longer ongoing). The ids and kinds come from the notifications' extras, so they survive a relaunch.
+     */
+    static String running(Context c) throws JSONException {
+        JSONArray listed = new JSONArray();
+        for (StatusBarNotification n : c.getSystemService(NotificationManager.class).getActiveNotifications()) {
+            Bundle extras = n.getNotification().extras;
+            String id = extras.getString(EXTRA_ID);
+            if (!TAG.equals(n.getTag()) || id == null || (n.getNotification().flags & Notification.FLAG_ONGOING_EVENT) == 0) continue;
+            listed.put(new JSONObject().put("id", id).put("kind", extras.getString(EXTRA_KIND, "")));
+        }
+        return listed.toString();
     }
 
     /**

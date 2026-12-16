@@ -13,7 +13,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   APNs, FCM v1, Web Push (VAPID), WNS and UnifiedPush from one `Push` (title, subtitle, body, link, data), in the shape
   `parallax-push-notifications` reads on the device. Ported from Prism's `prism-push`
   ([README](plugins/push-sender/README.md)).
-- `parallax-live-activities`: `running()` lists the live activities and their ids after a relaunch (iOS), so the app can
+- `parallax-live-activities`: `running()` lists the live activities and their ids after a relaunch (iOS and Android), so the app can
   update or end them.
 - Right to left on every target: the app's language sets the widgets' `LayoutDirection` and a navigator's `TextDirection`
   (`TextDirection::global`), until the app or the platform sets one; Android's OS report still wins there
@@ -222,6 +222,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- `parallax-live-activities` on Android finds its Live Updates after a relaunch: `running()` reads the active notifications
+  (the id and kind are kept in their extras) and new ids start past the highest one found, not at 1.
 - `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
   Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
   WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
