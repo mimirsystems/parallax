@@ -22,7 +22,7 @@ something else, render it to a PDF first.
 | Libraries | `PDFKit` on the Mac; UIKit's printing on iPhone; Android's `PrintManager` |
 | Native code | Apple: `Print.swift`, Android: `Print.java` (both ported from expo-print), compiled by `cargo parallax` |
 | Linux | the desktop's print portal (`PreparePrint`, `Print`) through ashpd, no GTK |
-| Windows | `PrintDlgExW`, and the pages as bitmaps from `Windows.Data.Pdf`: all pages, the dialog's page range is not read |
+| Windows | `PrintDlgExW`, and the pages as bitmaps from `Windows.Data.Pdf`: the pages the dialog's range picks (all by default). The dialog is modal inside the click handler, so its repaints log `RefCell already borrowed` errors while it is open |
 | Other targets | `Error::NotAvailable` (the web) |
 
 ## Compatibility
