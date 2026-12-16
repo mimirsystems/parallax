@@ -1,0 +1,43 @@
+[package]
+name = "parallax-web-sign-in"
+description = "Sign in through the OS's own browser, and OAuth's code exchange with PKCE, in a Parallax app."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the Apple and Android browser code ports expo-web-browser (MIT, LICENSE-EXPO) and the OAuth code
+# Prism (MIT, LICENSE-PRISM). Ledgers: third_party/expo, third_party/prism.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "oauth", "sign-in", "pkce"]
+categories = ["authentication", "gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+thiserror.workspace = true
+
+# The code exchange (src/oauth.rs, ported from Prism): a form post, on a background thread. The web has no sign-in
+# browser here yet (it would redirect the page), so it carries neither.
+[dependencies.serde_json]
+version = "1"
+[dependencies.sha2]
+version = "0.11"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+getrandom = "0.3"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+java = "android/java"
+proguard = "android/proguard-rules.pro"
+dependencies = ["androidx.browser:browser:1.8.0"]
+
+[package.metadata.parallax.apple]
+sources = "apple"
+frameworks = ["AuthenticationServices"]
