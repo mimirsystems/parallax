@@ -1,0 +1,1 @@
+<service android:name="io.github.xuckless.parallax.background.BackgroundTasks$Job" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />

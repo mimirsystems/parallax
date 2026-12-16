@@ -1,0 +1,36 @@
+[package]
+name = "parallax-notifications"
+description = "Notifications for Parallax apps: show, schedule, buttons, reply and the badge count, on every target that has them."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the Android side ports Choochmeque/tauri-plugin-notifications (MIT, LICENSE-TAURI-NOTIFICATIONS). Ledger:
+# third_party/tauri-notifications. The iPhone side follows GPUI's system_notifications.rs (Apache-2.0).
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "notifications", "local-notifications"]
+categories = ["gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+thiserror.workspace = true
+parallax-permissions = { path = "../permissions", version = "0.9.0" }
+serde_json = "1"
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+kotlin = "android/kotlin"
+application = "android/application.xml"
+proguard = "android/proguard-rules.pro"
+permissions = ["android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"]
+
+[package.metadata.parallax.apple]
+sources = "apple"
+frameworks = ["UserNotifications"]

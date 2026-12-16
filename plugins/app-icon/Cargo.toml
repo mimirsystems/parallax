@@ -1,0 +1,36 @@
+[package]
+name = "parallax-app-icon"
+description = "What the app's icon can do: long-press actions, a badge number, and progress on the taskbar or Dock."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the iPhone and Android long-press actions port Flutter's quick_actions (BSD-3-Clause, LICENSE-FLUTTER). Ledger: third_party/flutter.
+license = "Apache-2.0 AND BSD-3-Clause"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "app-icon", "quick-actions", "badge"]
+categories = ["gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+thiserror.workspace = true
+serde_json = "1"
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+java = "android/java"
+proguard = "android/proguard-rules.pro"
+
+[package.metadata.parallax.apple]
+sources = "apple"
+
+# Windows (src/windows.rs): the taskbar's progress, ITaskbarList3, on the windows crate gpui_windows uses.
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }

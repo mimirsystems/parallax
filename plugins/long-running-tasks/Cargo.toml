@@ -1,0 +1,44 @@
+[package]
+name = "parallax-long-running-tasks"
+description = "A job the person started that goes on when the app is closed, with progress shown by the OS: iOS 26's continued processing and Android's foreground service."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the iPhone side ports workmanager's BGContinuedProcessingTaskScheduler.swift (MIT, LICENSE-WORKMANAGER), the Android service
+# follows Expo's expo-location BaseForegroundTaskService.kt (MIT, LICENSE-EXPO). Ledgers: third_party/workmanager, third_party/expo.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "background", "foreground-service"]
+categories = ["os", "gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+thiserror.workspace = true
+serde_json = "1"
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+java = "android/java"
+application = "android/application.xml"
+proguard = "android/proguard-rules.pro"
+# The reason Google Play asks for in the Console: `dataSync`.
+permissions = [
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.POST_NOTIFICATIONS",
+]
+
+[package.metadata.parallax.apple]
+sources = "apple"
+frameworks = ["BackgroundTasks"]
+
+# iPhone: the app lists the wildcard it submits under (`<bundle id>.<context>.*`).
+[package.metadata.parallax.ios]
+requires_info_plist = ["BGTaskSchedulerPermittedIdentifiers"]

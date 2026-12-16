@@ -5232,6 +5232,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-app-icon"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "parallax",
+ "raw-window-handle",
+ "serde_json",
+ "thiserror 2.0.21",
+ "windows",
+]
+
+[[package]]
 name = "parallax-app-storage"
 version = "0.9.0"
 dependencies = [
@@ -5239,6 +5252,30 @@ dependencies = [
  "parallax",
  "thiserror 2.0.21",
  "web-sys",
+]
+
+[[package]]
+name = "parallax-background-location"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "parallax",
+ "parallax-location",
+ "parallax-permissions",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "parallax-background-tasks"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "parallax",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6068,7 +6105,32 @@ version = "0.9.0"
 dependencies = [
  "log",
  "parallax",
- "parallax-os-surfaces",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "parallax-location"
+version = "0.9.0"
+dependencies = [
+ "ashpd 0.13.13",
+ "futures",
+ "futures-channel",
+ "futures-util",
+ "parallax",
+ "parallax-permissions",
+ "serde_json",
+ "thiserror 2.0.21",
+ "windows",
+]
+
+[[package]]
+name = "parallax-long-running-tasks"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "parallax",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -6111,12 +6173,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "parallax-os-surfaces"
+name = "parallax-notifications"
 version = "0.9.0"
 dependencies = [
- "log",
+ "futures-channel",
+ "futures-util",
  "parallax",
+ "parallax-permissions",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6140,6 +6205,16 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "windows",
+]
+
+[[package]]
+name = "parallax-permissions"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "parallax",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6182,6 +6257,19 @@ version = "0.9.0"
 dependencies = [
  "futures-channel",
  "parallax",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "parallax-push-notifications"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "parallax",
+ "parallax-notifications",
+ "parallax-permissions",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 

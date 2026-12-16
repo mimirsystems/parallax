@@ -102,6 +102,8 @@ For app developers, start here:
 | [services-desktop.md](services-desktop.md) | The 0.10 desktop crates: tray icon, app lifecycle, updater, global shortcuts, media keys; what each depends on and adds to an app |
 | [services-every-app.md](services-every-app.md) | The 0.10 crates every app can add: app storage (settings, folders, secrets), device and network info |
 | [services-accounts.md](services-accounts.md) | The 0.10 crates about the person: web sign-in, device account sign-in, purchases, biometric unlock, store review, screen control, print |
+| [services-phone.md](services-phone.md) | The 0.10 crates that reach people: permissions, notifications, push |
+| [services-background.md](services-background.md) | The 0.10 crates that work while the app is closed: background tasks, long-running tasks, location, background location, app icon |
 | [api-stability.md](api-stability.md) | From 0.4.0: Tier A (Parallax's API) and Tier B (GPUI), semver per line, what counts as breaking, deprecation over two lines, `release/0.N` branches |
 | [compatibility.md](compatibility.md) | Each line's fork version, upstream commit, Rust toolchain and minimum iOS and Android |
 | [migration-template.md](migration-template.md) | The template every breaking line's `docs/migrations/0.N.md` starts from |

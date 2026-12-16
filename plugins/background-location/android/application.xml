@@ -1,0 +1,1 @@
+<service android:name="io.github.xuckless.parallax.backgroundlocation.BackgroundLocation$Follow" android:foregroundServiceType="location" android:exported="false" />
