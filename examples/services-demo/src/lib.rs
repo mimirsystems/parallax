@@ -125,6 +125,18 @@ impl Services {
         say(cx, line);
     }
 
+    /// After a relaunch: adopts the first activity `running()` lists, so Update and End reach it.
+    fn find_running(&mut self, cx: &mut Context<Self>) {
+        let line = match live::running() {
+            Ok(found) => {
+                self.activity = found.first().map(|one| one.id);
+                format!("running: {found:?}")
+            }
+            Err(error) => format!("running failed: {error}"),
+        };
+        say(cx, line);
+    }
+
     fn draw_widget(&mut self, cx: &mut Context<Self>) {
         self.reloads += 1;
         let now = SystemTime::now();
@@ -155,10 +167,11 @@ type DemoButton = (
 
 impl Render for Services {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let buttons: [DemoButton; 4] = [
+        let buttons: [DemoButton; 5] = [
             ("start", "Start activity", Self::start),
             ("update", "Update activity", Self::update),
             ("end", "End activity", Self::end),
+            ("find", "Find running", Self::find_running),
             ("widget", "Draw widget", Self::draw_widget),
         ];
         let mut section = Section::new("Services")
