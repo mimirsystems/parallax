@@ -90,7 +90,9 @@ pub fn word_range_from_chars(
     let start = previous
         .take(128)
         .take_while(|character| connects(*character))
-        .fold(offset, |offset, character| offset - character.len_utf8());
+        .fold(offset, |offset, character| {
+            offset.saturating_sub(character.len_utf8())
+        });
     let end = following
         .take(128)
         .take_while(|character| connects(*character))
