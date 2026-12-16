@@ -239,7 +239,7 @@ pub enum CliError {
     #[error("device {serial:?} is not online; online: {online:?}")]
     DeviceNotFound { serial: String, online: Vec<String> },
     #[error(
-        "app.name {0:?} cannot name a macOS bundle: no / or :, no leading . (the bundle is <app.name>.app). Rename app.name in parallax.toml"
+        "app.name {0:?} cannot name a file (<app.name>.app on macOS, <app.name>.msix on Windows): no leading ., no control characters, no / or : (and on Windows no < > \" \\ | ? *). Rename app.name in parallax.toml"
     )]
     BadBundleName(String),
     #[error("parallax.toml: macos.archs is empty; list at least one arch")]

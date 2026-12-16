@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::Verb;
 use crate::cargo::{self, App, Profile};
-use crate::config::Config;
+use crate::config::{self, Config};
 use crate::error::CliError;
 use crate::{icon, macos, publish, template, version};
 
@@ -253,18 +253,9 @@ fn msix_package(
     // The app reads this at run time to ask WNS for its channel (`parallax-push-notifications`).
     let remote_id = windows.wns_remote_id.clone().map(String::into_bytes);
     let logos = icon::AppIcon::read(app_dir, icon)?.app_icon_set(&sizes)?;
-    // The display name becomes a file name: a `/` (or `..`) would write outside
-    // `packages/`, as macOS's bundle_name already refuses for the .app directory.
-    if config.name.is_empty()
-        || config.name.starts_with('.')
-        || config.name.contains(['/', '\\', ':'])
-        || config.name.chars().any(char::is_control)
-    {
-        return Err(CliError::BadBundleName(config.name.clone()));
-    }
-    let out = release
-        .join("packages")
-        .join(format!("{}.msix", config.name));
+    // The display name becomes a file name: a `/` (or `..`) would write outside `packages/`.
+    let name = config::app_name_as_file_name(&config.name, config::WINDOWS_FILE_NAME_REFUSED)?;
+    let out = release.join("packages").join(format!("{name}.msix"));
     if let Some(dir) = out.parent() {
         std::fs::create_dir_all(dir).map_err(|source| CliError::Io {
             path: dir.to_path_buf(),

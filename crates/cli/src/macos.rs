@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::cargo::{App, Profile, step};
-use crate::config::Config;
+use crate::config::{self, Config};
 use crate::error::CliError;
 use crate::macos_sign::{self, Mode, Signing};
 use crate::template::{self, render, write, xml_escape};
@@ -230,17 +230,10 @@ fn bundle(
 
 pub const XCODE_FIX: &str = "Install the Xcode command line tools: xcode-select --install";
 
-/// `<app.name>.app`, the bundle's directory and the name Finder shows. A `/` would put it outside the build directory,
-/// a `:` is Finder's `/`, a leading `.` hides it (and `..` climbs), and control characters break paths: each is refused.
+/// `<app.name>.app`, the bundle's directory and the name Finder shows (`config::app_name_as_file_name`).
 fn bundle_name(name: &str) -> Result<String, CliError> {
-    match name.is_empty()
-        || name.starts_with('.')
-        || name.contains(['/', ':'])
-        || name.chars().any(char::is_control)
-    {
-        true => Err(CliError::BadBundleName(name.to_string())),
-        false => Ok(format!("{name}.app")),
-    }
+    config::app_name_as_file_name(name, config::MACOS_FILE_NAME_REFUSED)
+        .map(|name| format!("{name}.app"))
 }
 
 /// Info.plist from the template; every value XML-escaped. `plugin_plist`: the plugins' entries (plugin.rs).

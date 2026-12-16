@@ -840,6 +840,24 @@ fn hex_rgb(colour: &str) -> Option<Rgb> {
     Some(rgb)
 }
 
+/// Characters a macOS file name refuses: `/`, and `:` (Finder's `/`).
+pub const MACOS_FILE_NAME_REFUSED: &[char] = &['/', ':'];
+/// Characters a Windows file name refuses.
+pub const WINDOWS_FILE_NAME_REFUSED: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+
+/// `app.name` as a file name (the macOS `.app`, the `.msix`): empty, a leading `.` (hidden, and
+/// `..` climbs out of the build directory), a `refused` character or a control character is an error.
+pub fn app_name_as_file_name<'a>(name: &'a str, refused: &[char]) -> Result<&'a str, CliError> {
+    match name.is_empty()
+        || name.starts_with('.')
+        || name.contains(refused)
+        || name.chars().any(char::is_control)
+    {
+        true => Err(CliError::BadBundleName(name.to_string())),
+        false => Ok(name),
+    }
+}
+
 /// Android's rule: two or more dot-separated segments, each a letter followed by letters, digits or `_`.
 fn is_application_id(id: &str) -> bool {
     let segments: Vec<&str> = id.split('.').collect();
