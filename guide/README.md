@@ -25,6 +25,7 @@ iOS, the web, macOS, Windows and Linux.
 | "A table, a chart, a code editor" | [Ready-made parts](ready-made-parts.md) |
 | "Make it, translate it, ship it" | [Start, translate, publish](start-translate-publish.md) |
 | "Will it work for everyone, everywhere?" | [Platforms](platforms.md), [Accessibility](accessibility.md) |
+| "Something isn't working" | [Things that trip people up](pitfalls.md) |
 | "What am I depending on?" | [The facade](facade.md), [API stability](stability.md), [Internals](internals.md) |
 
 ## How a page is written

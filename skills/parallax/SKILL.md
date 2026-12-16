@@ -78,7 +78,8 @@ on; with a long label; and it draws no frames at rest.
 | use a table, chart, palette, dock, code editor, diff or rich text | [app/services](app/services.md) | [ready-made parts](../../guide/ready-made-parts.md) |
 | start, translate, package, publish | [app/services](app/services.md) | [start to store](../../guide/start-translate-publish.md) |
 | know a crate, an exact name, an example | [reference/crates](reference/crates.md), [reference/find](reference/find.md) | [API stability](../../guide/stability.md) |
-| move an app from 0.8 | | [old and new names](../../docs/migrations/0.9.md) |
+| move an app from 0.9 | | [what changed](../../docs/migrations/0.10.md) |
+| fix something that isn't working (emulator, Windows, islands on phones) | | [things that trip people up](../../guide/pitfalls.md) |
 | follow the brand | | [brand](../../guide/brand.md) |
 
 Only have this folder, not the repo? A guide link is `https://xuckless.github.io/parallax/docs/<page>.md`; any other
@@ -86,5 +87,5 @@ file is under `https://github.com/xuckless/parallax/blob/main/`. Changing Parall
 [AGENTS.md](../../AGENTS.md) instead.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
+*Last updated: 2026-12-16 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
