@@ -6282,6 +6282,7 @@ dependencies = [
  "serde_repr",
  "smallvec",
  "syntect",
+ "tracing",
  "tree-sitter",
  "tree-sitter-astro-next",
  "tree-sitter-bash",
