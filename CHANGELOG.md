@@ -7,6 +7,19 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+### Added
+
+- `parallax-inlay`: `NativeObject::downgrade` and `WeakNativeObject`, for a listener of an object's own events: a clone
+  captured there kept the object, and its OS object, for good ([inlay.md](docs/inlay.md)).
+- `parallax-location`: `failed_event_text` and `failed_event_parts`, the one place the typed failed event (the error's
+  native name, then its words) is written and read back.
+- `parallax-system`: `MINUTE_INTERVALS`, the minute intervals `pick_date` accepts.
+
+### Changed
+
+- `parallax-tray-icon`: `Tray::set_menu` returns `Result<(), Error>` and reports a menu the OS refused (it returned `()`
+  and failed silently).
+
 ### Fixed
 
 - Android: `parallax-app-icon`, `parallax-background-location`, `parallax-background-tasks`,
@@ -24,15 +37,103 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   (the cancel button's index, else the last's), where the prompt waited forever.
 - Android: a dispatcher whose setup fails after registering with the Looper (a thread that cannot spawn) unregisters
   and closes its wake fd; a failed wake of the main thread is logged, a full counter (a wake already pending) is not.
+- `parallax-android`: a native view's placement is committed only once Java has taken it, so a call that failed with a
+  transient exception is tried again on the next frame (the views stayed misplaced until something moved); the
+  accessibility placeholders follow the new tree and keep the old ones only for a change Java refused.
+- `parallax-ios` and `parallax-web`: a kind, id or JSON text holding a NUL is an error (iOS wrote under the text cut
+  at the NUL, Android kept it whole, and the caller was told it worked); the web picker's error says the input
+  reported an error, where it always said `error`.
+- `parallax-web`: a live region stranded in a modal dialog that was removed before the clear timer goes back to the
+  host, where later announcements set text nobody could read.
 - `parallax-inlay` on Android: a batch that throws in Kotlin no longer leaks the views and glass pictures it destroyed
   before it threw; Rust asks Kotlin which inlays are still alive and lets go of the rest.
-- `parallax-inlay`: `NativeObject::downgrade` and `WeakNativeObject`, for a listener of an object's own events: a clone
-  captured there kept the object, and its OS object, for good ([inlay.md](docs/inlay.md)).
+- `parallax-inlay`: warming cut short because its window went away is tried again by the next `warm()`, where it
+  ended warming for that window and kind; a kind the OS refuses is not retried, and views already pooled are kept.
+- `parallax-inlay-code-generator`: a record field holding a native object is a spec error (it generated Rust that did
+  not compile); a `prop` entry's real error is shown (`{ bool = true, color = "red" }` was read as a bool); a command
+  named `send_<event>_event` for an existing event and an infinite or NaN `android_corner_radius` are refused.
+- `parallax-inlay-web-view` (Linux): showing a screen again takes the page back from a later view, where `Show` for a
+  known screen did nothing.
+- `parallax-inlay-web-view` (Windows): a discarded page (restart, give-up, replacement, failed open) is closed, where
+  only its references were released and the WebView2 controller and its browser process leaked.
+- `parallax-inlay-camera` (Windows): previews are a stack per camera, so the one beneath resumes when the top is
+  destroyed or switched away; it kept its last frame for good.
+- `parallax-inlay-map` (Linux): a recreated session starts with nothing drawn, so a first-frame failure is reported
+  as a view failure, not a lost GPU.
+- `parallax-inlay-video`: a time update that is late waits zero and fires at once, where it panicked and ended the video
+  thread without `PlaybackFailed`.
+- `parallax-inlay` (Linux): a GStreamer missing-plugin message without a detail, caps or structure name is ignored,
+  where it read a null pointer.
 - `cargo parallax run|build ios|macos` check their Rust targets before the long build, with the `rustup target add`
   that fixes it; `doctor` checks every target this host builds (Android's 32-bit ABIs, macOS, Intel simulators
   included), from one table ([cli-doctor.md](docs/cli-doctor.md)).
+- `cargo parallax`: `[[controls]]` `android_icon` is a checked drawable name and escaped into the manifest (a quote
+  in it injected manifest XML); `app.name` gets one file-name check for the macOS bundle and the MSIX (empty, leading
+  dot, slash, colon, control and Windows' refused characters), so `../evil` cannot write outside `packages/`.
+- `cargo parallax`: duplicate `[[widgets]]`, `[[controls]]` and file-type ids, ids that slugify alike, a file-type
+  name with no letter or digit and `android_min_size` with a 0 are errors at parse time (they overwrote each other's
+  files); extension names used as Swift structs are PascalCased.
+- `cargo parallax publish`: a Microsoft Store product id or tenant is shape-checked before it enters an API path; a
+  Flathub `--url` with whitespace or control characters is refused (it injected keys into the manifest YAML); the
+  `--dry-run` `xcrun` line quotes every argument outside the shell-safe set.
 - `parallax-code-editor` on macOS: a text field's content type (autofill's hint) is held by its window's view and
   released with it; a map keyed by the view's address kept it, and gave it to a later view at the same address.
+- `parallax-notifications`, `parallax-push-notifications`, `parallax-location`, `parallax-background-location` and
+  `parallax-background-tasks`: a replaced handler gets no more events; the old pump went on delivering what was queued
+  for it.
+- `parallax-location` and `parallax-background-location`: a failed start or watch reaches the handler with its error
+  variant (`NotAllowed`, `NoFix`, `Unsupported`), where the handler always saw `Error::Failed`; native plain text in a
+  failed event is taken whole. `parallax-background-location::start` waits for the OS and reports a refused start,
+  where it returned `Ok` and failed silently.
+- `parallax-location`: a fix with a latitude or longitude out of range is `NoFix`, and an unusable time is `None`
+  while the fix stands, where 999 degrees parsed.
+- `parallax-background-tasks`: a finished run leaves the running map.
+- `parallax-live-activities`: an id at `u64::MAX` is refused, where the next id panicked in debug and wrapped to the
+  0 sentinel in release.
+- `parallax-long-running-tasks`: `set_progress(NaN)` reports 0, where it was sent as `null`.
+- `parallax-desktop-app-lifecycle` (Windows): a `WM_COPYDATA` with a null pointer or a payload over 1 MiB is refused
+  before it is read; any local process could send one.
+- `parallax-desktop-app-lifecycle` (Unix): a connection that sends nothing times out after 5 seconds and one launch
+  message is read up to 4 MiB, where it queued every later launch behind it; an oversized message is dropped, not
+  cut.
+- `parallax-web-sign-in` (Android): dropping a sign-in clears it, where every later sign-in failed with "a sign-in is
+  already open".
+- `parallax-web-sign-in`: a 2xx token reply with no `access_token` is no sign-in, and `azp` is checked whatever the
+  number of audiences; on the loopback a callback whose state does not match is answered 404 and the wait goes on,
+  where a stray request ended the sign-in.
+- `parallax-print`: a file path holding a newline prints on every platform (the path was cut at it); on Windows the
+  printer DC is deleted and a started job is aborted on every failure path (they leaked and dangled in the spooler),
+  and a negative bitmap width is refused before it is multiplied.
+- `parallax-in-app-purchases` (Windows): a price in a decimal-comma locale reads right (4,99 was 100 times too large)
+  and the micros follow the currency's ISO 4217 minor units; `watch()` registers once, where a second call doubled
+  every event.
+- `parallax-push-notifications` (Windows): a renewal already running cannot bring back a channel that was
+  unregistered; `Register` happens before the handler is added, so a failed one leaves nothing and no push arrives
+  twice; pushes that come before `Register` are heard.
+- `parallax-push-sender`: an expired APNs provider token is read from the reply's reason and the push is sent again
+  once, as FCM already did; a stale 401 clears only its own token, not a fresher one a concurrent send stored.
+- `parallax-tray-icon`: events of a dropped tray never reach the next one (their menu ids matched the new tray's
+  actions).
+- `parallax-global-keyboard-shortcuts`: a shortcut dropped inside its own press handler stays dropped, where the pump
+  put it back.
+- `parallax-data-table`: End and Home select no cell that does not exist (a table with no columns or rows fired
+  `SelectCell`).
+- `parallax-diff-viewer`: a misplaced conflict marker is a `DiffParseError` at its line, where it was shown as
+  code; a `=======` line in the incoming side is content.
+- `parallax-syntax-highlighting`: LSP positions are UTF-16, so a range after an astral character no longer lands one
+  position too far right and corrupts an edit; `slice_lines` of an empty or reversed range is empty, where it
+  panicked.
+- `parallax-kit-base`: a resizable panel removed in the middle of a drag ends the drag, where the next mouse move
+  panicked; `word_range_from_chars` stops at 0 where it underflowed.
+- `parallax-style`: a huge `transition-delay` saturates, where adding it to the duration panicked.
+- `parallax-widgets`: a scroll thumb in a track shorter than its minimum, or in a negative or NaN one, no longer
+  panics; the `Segmented` and button-group keys with `n == 0` no longer panic; `Tabs` and `SegmentedControl` with a
+  selection past their items stop asking for a frame at the display rate; a plural operand at or past 2^64 keeps its
+  last digits, so Russian and Polish plurals are right.
+- `parallax-motion`: `Cubic` with a non-finite control point returns NaN, where it spun forever; `generate_samples`
+  with a zero or NaN tolerance no longer overflows the stack and stops at float resolution; `Steps::new` truncates
+  extra sequences, where it panicked; `TweenSequence` refuses infinite weights and sums in f64; Catmull-Rom
+  sampling stops when the midpoint reaches an end.
 
 ## [0.10.0] - 2026-12-16
 
