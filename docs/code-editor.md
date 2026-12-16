@@ -23,7 +23,8 @@ overview-ruler decorations, and touch selection with handles.
   paddings are `Theme::code` rows, derived from the control sizes. The list popup (`Input::list`) and the number and
   one-time-code inputs are left out; our [`TextField`](widgets.md) is the field. The hover's Markdown shows as written until
   `parallax-rich-text` draws it (it depends on this crate's highlighting, so the editor cannot depend on it). The right-click
-  menu's `show` draws nothing: the OS menu is `parallax-system`'s, which an editor does not depend on ([known gaps](known-gaps.md)).
+  menu is our in-app [`ContextMenu`](widgets.md) around the input (`NativeMenu::into_items` maps the model to its rows; the
+  items are rebuilt each frame, so they follow the cursor the click moves).
 - Left out: the editor's own overscroll bounce and its wheel claiming among nested scrollers (the fork bounces every scroll area,
   patch 0017), the scrollbar placement (the theme's scrollbar sits right and bottom), the cursor blink policy of the theme.
 - Tests: GPUI Kit's are in `third_party/gpui-kit/tests/code-editor/`, unbuilt and not run.

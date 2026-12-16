@@ -73,7 +73,7 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
   entitlement, which `cargo parallax` doesn't sign in yet ([passkeys.md](passkeys.md)).
 - Android's inlays below API 35, and a Google map with a key.
 
-- **Code editor, right-click menu and hover Markdown**: `parallax-code-editor`'s styled layer builds, but its right-click menu has no way to show (the OS menu is `parallax-system`'s, and the editor depends on the facade only), and the hover shows Markdown as written until `parallax-rich-text` draws it. Not run on a screen yet. The editor's own overscroll bounce and its wheel claiming are left out (the fork's, patch 0017), and so is the scrollbar placement.
+- **Code editor, hover Markdown**: `parallax-code-editor`'s styled layer builds and its right-click menu is our in-app `ContextMenu`, but the hover shows Markdown as written until `parallax-rich-text` draws it. Not run on a screen yet. The editor's own overscroll bounce and its wheel claiming are left out (the fork's, patch 0017), and so is the scrollbar placement. The menu's wrapper may change how a single-line input sizes in a flex row: check on a screen.
 - **Dock skin on phones**: `parallax-dock-panels` is desktop first: tabs drag with a pointer, and the tab bar and dock toggles are not checked against the touch target or on a phone.
 
 ---
