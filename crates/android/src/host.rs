@@ -45,7 +45,7 @@ const VIEW_CLASS: &str = "io/github/xuckless/parallax/ParallaxSurfaceView";
 
 /// Java's native methods → Rust functions. To add one: declare it `static native` in `ParallaxSurfaceView.java`
 /// and add a row here with its JNI signature.
-fn natives() -> [NativeMethod; 34] {
+fn natives() -> [NativeMethod; 35] {
     let row = |name: &str, sig: &str, fn_ptr: *mut c_void| NativeMethod {
         name: name.into(),
         sig: sig.into(),
@@ -83,6 +83,11 @@ fn natives() -> [NativeMethod; 34] {
             "nativeLocalesChanged",
             "(ILjava/lang/String;)V",
             locales_changed as *mut c_void,
+        ),
+        row(
+            "nativeStartWithoutWindow",
+            "(Ljava/lang/String;)V",
+            start_without_window as *mut c_void,
         ),
         row(
             "nativeFrameworkCalls",
@@ -245,7 +250,8 @@ pub type TouchSlopChanged = fn(&mut App, Option<AnyWindowHandle>, Pixels);
 pub type LayoutDirectionChanged = fn(&mut App, bool);
 
 enum AppState {
-    /// `JNI_OnLoad` ran; GPUI starts on the first Activity's first surface (it needs one to open a window).
+    /// `JNI_OnLoad` ran; GPUI starts on the first Activity's first surface (it needs one to open a window), or
+    /// earlier without a window ([`MainThreadHost::start_without_window`]).
     NotStarted,
     /// GPUI is running. The handle keeps it alive for the life of the process and reaches it when the locales
     /// change; `cx` schedules work on GPUI's next looper turn without entering it; `fonts` is `None` when the
@@ -335,7 +341,19 @@ impl MainThreadHost {
         }
     }
 
-    /// Starts GPUI: `launch` sets the app up and opens the first Activity's window.
+    /// Runs the app's `launch` with no window (`NotStarted → Running`), for a Service, receiver or Worker that
+    /// woke the process; the first Activity's surface then runs only `open_window` ([`Self::request_window`]).
+    /// Already running: nothing to do.
+    fn start_without_window(&self, locales: &[String]) {
+        let not_started = matches!(&*self.app.borrow(), AppState::NotStarted);
+        if not_started {
+            log::info!("parallax: starting without a window");
+            self.start(locales, self.launch);
+        }
+    }
+
+    /// Starts GPUI: `launch` sets the app up, and opens the first Activity's window unless the app starts without
+    /// one ([`Self::start_without_window`]).
     fn start(&self, locales: &[String], launch: impl FnOnce(&mut App) + 'static) {
         let fonts = crate::text_system::load(&self.shell.vm, locales);
         let platform =
@@ -681,6 +699,13 @@ extern "system" fn contrast_changed(_env: JNIEnv, _class: JClass, activity: jint
 /// The view's `onConfigurationChanged` (the manifest handles `locale|layoutDirection` itself, as Flutter's does):
 /// the app's locales, which may not have changed. From any live Activity's view: locales are the app's, not one
 /// Activity's, and an unchanged order costs nothing.
+/// `ParallaxStartWithoutWindow`: a Service, receiver or Worker needs the app running with no Activity
+/// ([`MainThreadHost::start_without_window`]). `tags`: the app's locales ([`locales`]).
+extern "system" fn start_without_window(mut env: JNIEnv, _class: JClass, tags: JString) {
+    let locales = locales(&mut env, &tags);
+    with_host(|host| host.start_without_window(&locales));
+}
+
 extern "system" fn locales_changed(
     mut env: JNIEnv,
     _class: JClass,

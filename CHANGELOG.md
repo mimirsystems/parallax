@@ -9,6 +9,11 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- The app runs without a window: `parallax::run_with_window_when_shown(launch, open_window)` keeps the app's setup
+  apart from its window, as `android_main!` does. On Android, `ParallaxStartWithoutWindow.start(context)` starts the
+  app's Rust side from a Service, receiver or Worker; on iOS, GPUI's launch runs when the app finishes launching, so
+  a background start runs it (fork patch 0223), and the window opens when a scene connects. `parallax::app` starts
+  this way ([run-without-a-window.md](docs/run-without-a-window.md)).
 - Android widgets follow the OS layout direction: the view reports the resolved direction (configuration
   changes included) and the facade sets `LayoutDirection` from it; `LayoutDirection::from_locales` reads a
   locale preference list.
