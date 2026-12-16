@@ -45,8 +45,8 @@ token prints hidden), `unregister`, and `listen` (once at launch, with or withou
 by `OpenedBy::Notification`, and `register` asks the person to allow notifications first (a refusal still registers: a silent push needs
 no yes).
 
-- iPhone and Mac: APNs. GPUI's app delegate has no push callbacks, so Swift adds the three to its class at run time, as
-  tauri-plugin-notifications' swizzler does. The iPhone gets `UIBackgroundModes: remote-notification` and the `aps-environment` entitlement from
+- iPhone and Mac: APNs. GPUI's app delegate calls the three callbacks through hooks the backend registers for
+  (patch [0224](../patches/0224-apple-app-delegate-hooks.patch)), where tauri-plugin-notifications swizzles. The iPhone gets `UIBackgroundModes: remote-notification` and the `aps-environment` entitlement from
   the crate; the Mac's entitlement is the app's.
 - Android: Firebase, started in code from the four ids of `google-services.json` (`Firebase::new`), kept on the device so a message can start the
   app before Rust ran; no Google Gradle plugin. Without them UnifiedPush (ported from Prism) is used when a distributor app is installed;
