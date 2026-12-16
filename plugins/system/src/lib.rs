@@ -39,7 +39,7 @@ mod win32;
 
 pub use alert::{ActionSheet, Alert, AlertButton, ButtonRole, action_sheet, alert};
 pub use colour::{ColourPick, pick_colour};
-pub use date::{DateMode, DatePick, pick_date};
+pub use date::{DateMode, DatePick, MINUTE_INTERVALS, pick_date};
 pub use error::Error;
 pub use files::{
     FilePick, FileSource, ImageKinds, ImagePick, PickedFile, SaveFile, SavedFile, pick_files,

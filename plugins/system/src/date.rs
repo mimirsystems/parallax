@@ -35,11 +35,17 @@ pub struct DatePick {
     pub min: Option<DateTime>,
     /// The latest the person may pick.
     pub max: Option<DateTime>,
-    /// Minutes between the times offered (iOS's and Android's wheels); 1 offers every minute.
+    /// Minutes between the times offered (iOS's and Android's wheels); 1 offers every minute. One of
+    /// [`MINUTE_INTERVALS`]; any other is [`Error::Invalid`].
     pub minute_interval: u8,
     /// The element it opened from, in window coordinates: where a popover points (iPad, macOS).
     pub anchor: Option<Bounds<Pixels>>,
 }
+
+/// The minute intervals every picker accepts: 1 to 30, dividing 60. UIDatePicker's `minuteInterval` rule (Apple's
+/// docs; other values fall back to 1) and datetimepicker's `isValidMinuteInterval`
+/// (MinuteIntervalSnappableTimePickerDialog.java), so iOS and Android agree with the web's `step`.
+pub const MINUTE_INTERVALS: [u8; 11] = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30];
 
 impl DatePick {
     /// Picks a `mode` value starting at `initial`, unbounded, every minute.
@@ -66,9 +72,9 @@ impl DatePick {
         self
     }
 
-    /// Minutes between the times offered.
+    /// Minutes between the times offered: one of [`MINUTE_INTERVALS`].
     pub fn minute_interval(mut self, minutes: u8) -> Self {
-        self.minute_interval = minutes.max(1);
+        self.minute_interval = minutes;
         self
     }
 
@@ -78,8 +84,17 @@ impl DatePick {
         self
     }
 
-    /// datetimepicker's `sharedPropsValidation` (src/utils.js): `min` must not be after `max`; either may be unset.
+    /// datetimepicker's `sharedPropsValidation` (src/utils.js): `min` must not be after `max`; either may be unset;
+    /// the minute interval is one of [`MINUTE_INTERVALS`]. Checked once here so every platform agrees.
     fn validate(&self) -> Result<(), Error> {
+        if !MINUTE_INTERVALS.contains(&self.minute_interval) {
+            return Err(Error::Invalid {
+                reason: format!(
+                    "pick_date: minute_interval {} is not one of {MINUTE_INTERVALS:?}.",
+                    self.minute_interval
+                ),
+            });
+        }
         match (self.min, self.max) {
             (Some(min), Some(max)) if min > max => Err(Error::Invalid {
                 reason: format!("pick_date: min ({min}) is after max ({max}). Ensure min < max."),

@@ -155,7 +155,7 @@ pub enum ImageKinds {
 pub struct ImagePick {
     /// What to offer.
     pub kinds: ImageKinds,
-    /// At most this many; `None` is no limit, `Some(1)` a single pick.
+    /// At most this many; `None` is no limit, `Some(1)` a single pick. `Some(0)` is [`Error::Invalid`].
     pub limit: Option<usize>,
 }
 
@@ -352,6 +352,12 @@ pub fn pick_images(
     cx: &mut App,
     pick: ImagePick,
 ) -> Task<Result<Vec<PickedFile>, Error>> {
+    // 0 is "no limit" to PHPicker and Android's picker but one to others: refused here so every platform agrees.
+    if pick.limit == Some(0) {
+        return Task::ready(Err(Error::Invalid {
+            reason: "pick_images: limit is Some(0). Use None for no limit.".into(),
+        }));
+    }
     // iOS: the photo library's PHPicker; Android: the photo picker (image-picker's launchImageLibrary); elsewhere
     // the file picker with media filters.
     pending::present(

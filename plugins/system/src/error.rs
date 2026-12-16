@@ -20,7 +20,8 @@ pub enum Error {
         "the window cannot present it (closed, or its root view is not a parallax::widgets::Root)"
     )]
     NoWindow,
-    /// The call's options contradict each other (a date picker's `min` after its `max`); the text says how.
+    /// The call's options contradict each other or no OS accepts them (a date picker's `min` after its `max`, a
+    /// minute interval not in `MINUTE_INTERVALS`, an image limit of 0); the text says how.
     #[error("invalid options: {reason}")]
     Invalid {
         /// What is wrong.

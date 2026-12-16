@@ -17,6 +17,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-passkeys` (Android): a request whose Kotlin object fails to be made no longer leaks its answer.
 - `parallax-device-account-sign-in` (Android): a sign-in whose Kotlin object or options fail to be made no longer
   leaks its answer.
+- `parallax-system`: `pick_date` refuses a `minute_interval` outside `MINUTE_INTERVALS` (1 to 30, dividing 60) and
+  `pick_images` a `limit` of `Some(0)` with `Error::Invalid`, where each platform read them its own way.
 
 ## [0.10.0] - 2026-12-16
 
