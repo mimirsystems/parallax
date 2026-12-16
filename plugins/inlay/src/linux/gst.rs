@@ -635,21 +635,39 @@ unsafe fn missing(message: Ptr) -> Option<Message> {
     // missing decoder's caps, or the name of an element.
     unsafe {
         let said = (gst.gst_message_get_structure)(message);
+        if said.is_null() {
+            return None;
+        }
         let is = |field: &CStr, value: &CStr| {
             let found = (gst.gst_structure_get_string)(said, field.as_ptr());
             !found.is_null() && CStr::from_ptr(found) == value
         };
-        if said.is_null()
-            || CStr::from_ptr((gst.gst_structure_get_name)(said)) != c"missing-plugin"
+        // Every pointer below can be null on a malformed message (no `detail`, an empty caps):
+        // CStr::from_ptr on null is UB, and this runs on the bus thread.
+        let said_name = (gst.gst_structure_get_name)(said);
+        if said_name.is_null()
+            || CStr::from_ptr(said_name) != c"missing-plugin"
             || !is(c"type", c"decoder")
         {
             return None;
         }
         let detail = (gst.gst_structure_get_value)(said, c"detail".as_ptr());
+        if detail.is_null() {
+            return None;
+        }
         let caps = (gst.g_value_get_boxed)(detail);
-        let stream = CStr::from_ptr((gst.gst_structure_get_name)((gst.gst_caps_get_structure)(
-            caps, 0,
-        )));
+        if caps.is_null() {
+            return None;
+        }
+        let caps_structure = (gst.gst_caps_get_structure)(caps, 0);
+        if caps_structure.is_null() {
+            return None;
+        }
+        let stream_name = (gst.gst_structure_get_name)(caps_structure);
+        if stream_name.is_null() {
+            return None;
+        }
+        let stream = CStr::from_ptr(stream_name);
         let name = (gst.gst_structure_get_string)(said, c"name".as_ptr());
         let name = match name.is_null() {
             true => stream.to_string_lossy(),
