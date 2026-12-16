@@ -58,10 +58,10 @@ pub fn running() -> Result<Vec<RunningActivity>, Error> {
     running_from_json(&json)
 }
 
-/// `text` for C, cut at a NUL (JSON and ids never hold one).
-fn c_string(text: &str) -> CString {
-    let end = text.find('\0').unwrap_or(text.len());
-    CString::new(&text[..end]).unwrap_or_default()
+/// `text` for C. A NUL would cut it silently — an activity started under a truncated
+/// kind while the caller is told it succeeded — so it is an error, never a truncation.
+fn c_string(text: &str) -> Result<CString, Error> {
+    CString::new(text).map_err(|_| Error::Os("text with a NUL byte cannot go to the OS".into()))
 }
 
 pub fn start(
@@ -75,7 +75,7 @@ pub fn start(
         return Err(Error::TurnedOff);
     }
     let id = take_id(0)?;
-    let (key, kind, json) = (c_string(&id.to_string()), c_string(kind), c_string(json));
+    let (key, kind, json) = (c_string(&id.to_string())?, c_string(kind)?, c_string(json)?);
     // SAFETY: the strings live for the call.
     let started = unsafe {
         parallax_live_activities_start(key.as_ptr(), kind.as_ptr(), json.as_ptr(), stale, push)
@@ -87,7 +87,7 @@ pub fn start(
 }
 
 pub fn update(id: ActivityId, json: &str, content: &ActivityContent) -> Result<(), Error> {
-    let (key, json) = (c_string(&id.0.to_string()), c_string(json));
+    let (key, json) = (c_string(&id.0.to_string())?, c_string(json)?);
     // SAFETY: the strings live for the call.
     unsafe {
         parallax_live_activities_update(key.as_ptr(), json.as_ptr(), content.stale_seconds())
@@ -101,8 +101,8 @@ pub fn end(
     _last: Option<&ActivityContent>,
     immediately: bool,
 ) -> Result<(), Error> {
-    let key = c_string(&id.0.to_string());
-    let json = json.map(c_string);
+    let key = c_string(&id.0.to_string())?;
+    let json = json.map(c_string).transpose()?;
     let json_ptr = json.as_ref().map_or(std::ptr::null(), |json| json.as_ptr());
     // SAFETY: the strings live for the call; Swift reads a null `json` as none.
     unsafe { parallax_live_activities_end(key.as_ptr(), json_ptr, immediately) };

@@ -287,7 +287,12 @@ mod dom {
             listen(
                 &input,
                 "error",
-                Box::new(move |event| end(Outcome::Failed(Error::Os(event.type_())))),
+                // The event's type is the literal "error": say what happened instead.
+                Box::new(move |_| {
+                    end(Outcome::Failed(Error::Os(
+                        "the browser's file/date/colour input reported an error".into(),
+                    )))
+                }),
             )?;
         }
         // A browser without the `cancel` event (Safari < 16.4, Chrome < 113) never says a picker closed: the page's
