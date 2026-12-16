@@ -1123,7 +1123,7 @@ new file mode 100644
 index 0000000..270af4c
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
-@@ -0,0 +1,409 @@
+@@ -0,0 +1,413 @@
 +//! Backdrop rows drawn by the real renderer into an offscreen composition swap chain (never presented, no window) on
 +//! the machine's first Direct3D 11 adapter: WARP ("Microsoft Basic Render Driver") on CI's runners. Run with
 +//! `cargo test -p parallax-gpui-d3d11 --features test-support --lib directx_backdrop`, with the repository's
@@ -1400,6 +1400,7 @@ index 0000000..270af4c
 +    const FRAMES: usize = 30;
 +    let mut renderer = renderer(TARGET)?;
 +    let devices = renderer.devices.clone().context("devices missing")?;
++    // SAFETY: a plain read of the live adapter the test's renderer holds.
 +    let adapter = unsafe { devices.adapter.GetDesc1() }?;
 +    let adapter = String::from_utf16_lossy(&adapter.Description)
 +        .trim_matches('\0')
@@ -1470,6 +1471,7 @@ index 0000000..270af4c
 +    fn new(device: &ID3D11Device) -> Result<Self> {
 +        let query = |kind| -> Result<ID3D11Query> {
 +            let mut query = None;
++            // SAFETY: `query` outlives the call and the device is live.
 +            unsafe {
 +                device.CreateQuery(
 +                    &D3D11_QUERY_DESC {
@@ -1494,11 +1496,13 @@ index 0000000..270af4c
 +        context: &ID3D11DeviceContext,
 +        work: impl FnOnce() -> Result<()>,
 +    ) -> Result<f64> {
++        // SAFETY: the context and the queries are live; Begin and End only mark timestamps.
 +        unsafe {
 +            context.Begin(&self.disjoint);
 +            context.End(&self.start);
 +        }
 +        work()?;
++        // SAFETY: the context and the queries are live; End only marks timestamps.
 +        unsafe {
 +            context.End(&self.end);
 +            context.End(&self.disjoint);
