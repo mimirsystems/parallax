@@ -876,6 +876,10 @@ pub fn link_apple(
     let stamp = stamp(apple, target)?;
     crate::template::clear(out)?;
     if apple.sources.iter().any(|s| s.app_intents) {
+        std::fs::create_dir_all(out).map_err(|source| CliError::Io {
+            path: out.to_path_buf(),
+            source,
+        })?;
         let protocols = out.join(INTENTS_PROTOCOLS_FILE);
         std::fs::write(&protocols, INTENTS_PROTOCOLS).map_err(|source| CliError::Io {
             path: protocols,
