@@ -89,7 +89,7 @@ new file mode 100644
 index 0000000..94b4a1f
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs
-@@ -0,0 +1,971 @@
+@@ -0,0 +1,974 @@
 +// Ported from flutter/flutter engine/src/flutter/shell/platform/darwin/ios/framework/Source/FlutterTextInputPluginTest.mm
 +// @ 3.50.1 (ae9b586f34a8443573f82ef57c3bf914a908cbf7): its UITextInput behaviour, text trait and update-count cases.
 +// Copyright 2014 The Flutter Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
@@ -833,6 +833,7 @@ index 0000000..94b4a1f
 +            let selector = sel!(shouldChangeTextInRange:replacementText:);
 +            if view.respondsToSelector(selector) {
 +                let empty = ns_string("");
++                // SAFETY: the view responds to the selector (checked above); it takes a range and a string.
 +                let _: bool = unsafe {
 +                    msg_send![view, shouldChangeTextInRange: &*range(&(0..0)), replacementText: &*empty]
 +                };
@@ -847,6 +848,7 @@ index 0000000..94b4a1f
 +            let selected = NSRange::new(selected.start, selected.len());
 +            if view.respondsToSelector(selector) {
 +                let text = text.map(|text| NSAttributedString::from_nsstring(&ns_string(text)));
++                // SAFETY: the view responds to the selector (checked above); it takes an attributed string and a range.
 +                let _: () = unsafe {
 +                    msg_send![view, setAttributedMarkedText: text.as_deref(), selectedRange: selected]
 +                };
@@ -984,6 +986,7 @@ index 0000000..94b4a1f
 +            let selector = objc2::runtime::Sel::register(
 +                &std::ffi::CString::new(*name).map_err(|e| e.to_string())?,
 +            );
++            // SAFETY: `canPerformAction:withSender:` is a plain UIResponder query, made on the main thread.
 +            check(
 +                &format!("canPerformAction {name}"),
 +                unsafe { view.canPerformAction_withSender(selector, None) },

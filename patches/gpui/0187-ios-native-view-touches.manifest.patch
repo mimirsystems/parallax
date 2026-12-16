@@ -1,0 +1,16 @@
+GPUI's manifest change for patches/0187-ios-native-view-touches.patch, which patch-paths.sh cannot translate: the UIControl UIKit feature for gpui_platform_ios,
+added to its own `objc2-ui-kit` feature list (kept sorted).
+sync-fork.sh translates the patch with --fork and appends this file's diff (docs/patch-translation.md).
+Change it only when the patch's Cargo.toml hunk changes.
+
+diff --git a/crates/gpui_platform_ios/Cargo.toml b/crates/gpui_platform_ios/Cargo.toml
+--- a/crates/gpui_platform_ios/Cargo.toml
++++ b/crates/gpui_platform_ios/Cargo.toml
+@@ -50,6 +50,7 @@
+     "UIAccessibility",
+     "UIAlertController",
+     "UIContentSizeCategory",
++    "UIControl",
+     "UIDevice",
+     "UIDocumentPickerViewController",
+     "UIFeedbackGenerator",

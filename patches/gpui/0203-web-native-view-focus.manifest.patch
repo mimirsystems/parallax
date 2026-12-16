@@ -1,0 +1,15 @@
+GPUI's manifest change for patches/0203-web-native-view-focus.patch, which patch-paths.sh cannot translate: the NodeList web-sys feature for gpui_platform_web.
+sync-fork.sh translates the patch with --fork and appends this file's diff (docs/patch-translation.md).
+Change it only when the patch's Cargo.toml hunk changes.
+
+diff --git a/crates/gpui_platform_web/Cargo.toml b/crates/gpui_platform_web/Cargo.toml
+--- a/crates/gpui_platform_web/Cargo.toml
++++ b/crates/gpui_platform_web/Cargo.toml
+@@ -83,6 +83,7 @@
+     "MediaQueryList",
+     "MouseEvent",
+     "Navigator",
++    "NodeList",
+     "OffscreenCanvas",
+     "OffscreenCanvasRenderingContext2d",
+     "Performance",

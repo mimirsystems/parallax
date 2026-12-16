@@ -5,21 +5,20 @@ on crates.io (docs/accesskit-fork-crates.md); the requirement takes any parallax
 AccessKit versions (the vendored patch pins `=0.27.3` / `=0.35.3`, which fork-crates.sh rewrites to one fork
 version; a GPUI checkout has no such step, so the requirement keeps the relaxed pre-release form).
 sync-fork.sh translates 0090 with --fork and appends this file's diff (docs/patch-translation.md). Change it only
-when 0090's Cargo.toml hunks change. The fork crates are built on AccessKit 0.25; the workspace's accesskit is moved
-to that line by 0000's GPUI change, which this applies on top of.
+when 0090's Cargo.toml hunks change.
 
 diff --git a/Cargo.toml b/Cargo.toml
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -53,9 +53,9 @@
- scap = { git = "https://github.com/zed-industries/scap", rev = "b5c86ec58dd4b6b7732bf6ac8be03d6b1f190a82", default-features = false, package = "zed-scap", version = "0.0.8-zed" }
+@@ -54,9 +54,9 @@
+ wasm_thread = { git = "https://github.com/zed-industries/wasm_thread", rev = "0cf96c7708dfb97ccf3da50347e25edcf75d6937", features = ["es_modules"] }
  
  accesskit = { version = "0.25.2", features = ["enumn"] }
--accesskit_macos = "0.27.2"
+-accesskit_macos = "0.27.3"
 +accesskit_macos = { package = "parallax-accesskit-macos", version = "0.27.3-parallax.gpui.0" }
- accesskit_unix = "0.24.1"
--accesskit_windows = "0.35.2"
+ accesskit_unix = "0.24"
+-accesskit_windows = "0.35"
 +accesskit_windows = { package = "parallax-accesskit-windows", version = "0.35.3-parallax.gpui.0" }
  anyhow = "1.0.86"
- ashpd = { version = "0.13", default-features = false, features = ["async-io", "inhibit", "open_uri", "file_chooser", "settings"] }
+ ashpd = { version = "0.14", default-features = false, features = ["async-io", "inhibit", "open_uri", "file_chooser", "settings"] }
  async-channel = { version = "2.5", default-features = false }

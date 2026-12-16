@@ -1,0 +1,14 @@
+GPUI's manifest change for patches/0198-apple-native-view-scroll.patch, which patch-paths.sh cannot translate: the NSClipView and NSScrollView AppKit features
+for gpui_platform_macos, added to its own `objc2-app-kit` feature list.
+sync-fork.sh translates the patch with --fork and appends this file's diff (docs/patch-translation.md).
+Change it only when the patch's Cargo.toml hunk changes.
+
+diff --git a/crates/gpui_platform_macos/Cargo.toml b/crates/gpui_platform_macos/Cargo.toml
+--- a/crates/gpui_platform_macos/Cargo.toml
++++ b/crates/gpui_platform_macos/Cargo.toml
+@@ -46,4 +46,4 @@
+ objc2.workspace = true
+-objc2-app-kit = { workspace = true, features = ["NSAccessibility", "objc2-quartz-core", "objc2-uniform-type-identifiers"] }
++objc2-app-kit = { workspace = true, features = ["NSAccessibility", "NSClipView", "NSScrollView", "objc2-quartz-core", "objc2-uniform-type-identifiers"] }
+ objc2-core-graphics = { workspace = true, features = ["CGColor", "objc2"] }
+ objc2-core-video = { workspace = true, features = ["CVHostTime"] }

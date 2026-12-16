@@ -1,0 +1,18 @@
+GPUI's manifest change for patches/0206-web-gestures-shared-with-page.patch, which patch-paths.sh cannot translate: the Touch, TouchEvent and TouchList web-sys features
+for gpui_platform_web, after 0203's.
+sync-fork.sh translates the patch with --fork and appends this file's diff (docs/patch-translation.md).
+Change it only when the patch's Cargo.toml hunk changes.
+
+diff --git a/crates/gpui_platform_web/Cargo.toml b/crates/gpui_platform_web/Cargo.toml
+--- a/crates/gpui_platform_web/Cargo.toml
++++ b/crates/gpui_platform_web/Cargo.toml
+@@ -100,6 +100,9 @@
+     "Screen",
+     "Storage",
+     "TextMetrics",
++    "Touch",
++    "TouchEvent",
++    "TouchList",
+     "VisualViewport",
+     "Headers",
+     "Request",

@@ -41,8 +41,8 @@ diff --git a/crates/gpui/Cargo.toml b/crates/gpui/Cargo.toml
  lyon_extra = "1.1.0"
 +naga = { version = "30.0.1", features = ["wgsl-in", "msl-out", "hlsl-out"] }
  rand = { workspace = true, default-features = true }
+ static_assertions = "1.1"
  gpui_scheduler = { workspace = true, features = ["test-support"] }
- 
 diff --git a/crates/gpui_renderer_d3d11/Cargo.toml b/crates/gpui_renderer_d3d11/Cargo.toml
 --- a/crates/gpui_renderer_d3d11/Cargo.toml
 +++ b/crates/gpui_renderer_d3d11/Cargo.toml

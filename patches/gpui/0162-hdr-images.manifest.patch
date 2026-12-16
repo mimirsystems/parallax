@@ -15,13 +15,13 @@ diff --git a/crates/gpui/Cargo.toml b/crates/gpui/Cargo.toml
 +half = "2.4"
 +heifer-isobmff = "0.11"
  http_client.workspace = true
+ icu_properties.workspace = true
  icu_segmenter.workspace = true
- image.workspace = true
 @@ -90,6 +92,7 @@
  profiling.workspace = true
  rand = { workspace = true, features = ["small_rng", "thread_rng"] }
  raw-window-handle.workspace = true
 +rav1d = { package = "sqzer-rav1d", version = "0.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
- regex = { workspace = true, default-features = true }
  refineable.workspace = true
  gpui_scheduler.workspace = true
+ resvg.workspace = true

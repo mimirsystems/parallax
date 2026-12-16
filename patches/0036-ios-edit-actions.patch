@@ -43,7 +43,7 @@ index 2d840db..b36d435 100644
  };
  use objc2_ui_kit::*;
  use std::{
-@@ -214,6 +214,71 @@ define_class!(
+@@ -214,6 +214,72 @@ define_class!(
              }
          }
  
@@ -66,6 +66,7 @@ index 2d840db..b36d435 100644
 +            } else if action == sel!(captureTextFromCamera:) {
 +                true
 +            } else {
++                // SAFETY: UIResponder's own `canPerformAction:withSender:` with the arguments we were called with.
 +                unsafe { msg_send![super(self), canPerformAction: action, withSender: sender] }
 +            }
 +        }
@@ -115,7 +116,7 @@ index 2d840db..b36d435 100644
      }
  
      unsafe impl UIKeyInput for TextInputView {
-@@ -633,6 +698,29 @@ impl TextInputView {
+@@ -633,6 +699,29 @@ impl TextInputView {
          self.with_handler(document_range).flatten()
      }
  
@@ -145,7 +146,7 @@ index 2d840db..b36d435 100644
      // Ported from flutter/flutter FlutterTextInputPlugin.mm `-[FlutterTokenizer lineEnclosingPosition:inDirection:]`
      // @ 3.50.1 (its iOS 17 branch). Copyright 2014 The Flutter Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
      fn line_enclosing_position(
-@@ -771,6 +859,16 @@ impl TextInputView {
+@@ -771,6 +860,16 @@ impl TextInputView {
      }
  }
  
