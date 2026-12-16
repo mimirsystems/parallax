@@ -7,6 +7,9 @@ Copyright 2022 - 2025 Zed Industries, Inc.
 
 Parallax is built on GPUI. It is not affiliated with or endorsed by Zed Industries.
 
+parallax's `test` module (feature `test-support`) ports GPUI Kit's test kit (https://github.com/longbridge/gpui-kit @ e226cb2),
+licensed under the Apache License 2.0 (LICENSE-GPUI-KIT). Copyright 2024 - 2026 Longbridge.
+
 The parallax-gpui* crates on crates.io are GPUI itself: Zed Industries' code from
 https://github.com/zed-industries/gpui (pinned in upstream/UPSTREAM) with Parallax's patches applied, under GPUI's Apache License 2.0
 (LICENSE-APACHE in each). Copyright 2022 - 2025 Zed Industries, Inc. parallax-gpui also includes
@@ -269,6 +272,10 @@ and not under the Apache License 2.0; see assets/brand/README.md.
 parallax-gpui-macros (patch 0123, src/facade_paths.rs) ports the facade module GPUI Kit's script/bump-gpui.ts
 (https://github.com/longbridge/gpui-kit @ 85c05bf) injected into the gpui-pre macros, licensed under the Apache
 License 2.0 (third_party/gpui-kit/LICENSE, third_party/gpui-kit/PORTED.md). Copyright 2024 - 2026 Longbridge.
+
+parallax's test kit (crates/parallax/src/test, behind `test-support`) ports GPUI Kit's test kit (https://github.com/longbridge/gpui-kit
+@ e226cb2: crates/kit/src/test and crates/base/src/test_support.rs), licensed under the Apache License 2.0
+(third_party/gpui-kit/LICENSE, third_party/gpui-kit/PORTED.md). Copyright 2024 - 2026 Longbridge.
 
 parallax-widgets includes code ported from GPUI Kit's gpui-base (https://github.com/longbridge/gpui-kit,
 crates/base @ 57db94a: theme tokens, root, positioner, popup, focus trap, popover, button, tooltip, dialog, alert

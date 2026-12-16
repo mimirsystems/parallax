@@ -6,6 +6,13 @@
 /// it through this crate, so an app needs no `gpui` dependency or `use parallax::gpui;` (patch 0123).
 pub use gpui;
 
+mod observe;
+pub use observe::{TestSupportExt, TestTextExt};
+/// UI integration tests: render a view in a headless window, click, type, scroll and drag it, and query what it
+/// painted (docs/test-kit.md). Ported from GPUI Kit's test kit. Run them with `#[parallax::gpui::test]`.
+#[cfg(feature = "test-support")]
+pub mod test;
+
 /// The OS extension traits on GPUI elements (text selection, formatters).
 pub use ::parallax_ext as ext;
 /// Icons as editable SVG path data, stroked crisply; morph pairs.

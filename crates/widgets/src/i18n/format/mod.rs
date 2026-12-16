@@ -9,7 +9,10 @@
 // the other date and number options) stays so Native Shell's fixes can be diffed in.
 #![allow(dead_code)]
 // The `expect`s are on English's data, built into the binary, and on digit runs of ten: impossible by construction.
-#![allow(clippy::expect_used, reason = "built-in language data and ten-digit runs")]
+#![allow(
+    clippy::expect_used,
+    reason = "built-in language data and ten-digit runs"
+)]
 
 pub(crate) mod date;
 pub(crate) mod list;

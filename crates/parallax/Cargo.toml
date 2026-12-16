@@ -24,6 +24,9 @@ parallax-icons.workspace = true
 parallax-motion.workspace = true
 parallax-platform.workspace = true
 parallax-widgets.workspace = true
+# `parallax::test` (the `test-support` feature): a test image that `smallvec` frames hold. Ported from GPUI Kit's test kit.
+image = { version = "0.25", default-features = false, optional = true }
+smallvec = { version = "1", optional = true }
 
 # The web's semantics tree and its switch (`parallax::run` installs it, docs/web-a11y.md), and the browser's fetch as
 # GPUI's HTTP client (`parallax::run` installs it, so `img("https://…")` loads).
@@ -45,7 +48,7 @@ gpui = { workspace = true, features = ["test-support"] }
 
 [features]
 # GPUI's test platform (`TestAppContext`, `#[parallax::gpui::test]`): an app's [dev-dependencies] turns it on.
-test-support = ["gpui/test-support"]
+test-support = ["gpui/test-support", "dep:image", "dep:smallvec"]
 # The languages an app lists (docs/i18n.md): the widgets' text and the number, date and unit data of each. English is
 # built in; a language not listed shows in English. `all-languages` is every one.
 language-de = ["parallax-widgets/language-de"]

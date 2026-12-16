@@ -4630,6 +4630,7 @@ dependencies = [
 name = "parallax"
 version = "0.9.0"
 dependencies = [
+ "image",
  "log",
  "parallax-android",
  "parallax-ext",
@@ -4642,6 +4643,7 @@ dependencies = [
  "parallax-platform",
  "parallax-web",
  "parallax-widgets",
+ "smallvec",
 ]
 
 [[package]]

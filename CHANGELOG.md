@@ -29,6 +29,10 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   (from Native Shell). Only the languages an app lists ship (`language-de`, …, `all-languages` features). See
   [docs/i18n.md](docs/i18n.md).
 
+- `parallax::test` (feature `test-support`): GPUI Kit's test kit. Render a view in a headless window, click, type, scroll
+  and drag it, and read `ElementSnapshot`s of what it painted; `.test_support()` registers an element. See
+  [docs/test-kit.md](docs/test-kit.md).
+
 ### Changed
 
 - GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its
