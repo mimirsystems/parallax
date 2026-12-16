@@ -202,6 +202,8 @@ pub enum CliError {
         first: String,
         second: String,
     },
+    #[error("{plugin} adds widgets to {name}, which no plugin declares with a widget_bundle")]
+    PluginExtensionWidgetsUnknown { plugin: String, name: String },
     #[error(transparent)]
     Inlays(#[from] parallax_inlay_code_generator::Error),
     #[error(

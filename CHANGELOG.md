@@ -159,6 +159,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- `cargo parallax`: the generated `ParallaxSurfaces` bundle lists `ParallaxLiveActivity()` only when the app depends on
+  `parallax-live-activities` (new `ios.extension_widgets`, [ios-extensions.md](docs/ios-extensions.md)).
 - Android: the Choreographer loop parks while GPUI is idle (no presented or requested frame), so a static
   screen no longer wakes the UI thread at display rate; input, insets, surface events and GPUI's frame
   demand wake it.

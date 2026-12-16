@@ -37,3 +37,5 @@ permissions = ["android.permission.POST_NOTIFICATIONS", "android.permission.POST
 # Intent are parallax-os-surfaces'.
 sources = "apple/app"
 info_plist = { NSSupportsLiveActivities = true }
+# The Live Activity is in parallax-os-surfaces' widget bundle only for apps that depend on this crate.
+extension_widgets = { ParallaxSurfaces = ["ParallaxLiveActivity()"] }

@@ -105,6 +105,10 @@ pub struct AppleDeclared {
     /// Swift in this crate (docs/ios-extensions.md). iOS only.
     #[serde(default)]
     extensions: BTreeMap<String, ExtensionDeclared>,
+    /// Extension name → Swift widget expressions added to that extension's `widget_bundle` (another plugin's): a
+    /// plugin's widget is in the bundle only in apps that depend on the plugin. iOS only.
+    #[serde(default)]
+    extension_widgets: BTreeMap<String, Vec<String>>,
     /// The Swift sources declare App Intents (a Live Activity's buttons): their metadata goes into the app's bundle as
     /// `Metadata.appintents`, so iOS can run them with the app closed (`app_intents_metadata`). iOS only.
     #[serde(default)]
@@ -547,6 +551,8 @@ pub fn apple(
     let mut modules: Vec<(&str, String)> = Vec::new();
     // (plugin, key) for every key a plugin requires, checked once all are merged.
     let mut required: Vec<(&str, &str)> = Vec::new();
+    // (plugin, extension, widgets) of every `extension_widgets` row, added once all extensions are known.
+    let mut extra_widgets: Vec<(&str, &str, &[String])> = Vec::new();
     for plugin in plugins {
         let mut files = Vec::new();
         let mut conditions = Vec::new();
@@ -588,6 +594,9 @@ pub fn apple(
                 }
                 merged.extensions.push(extension);
             }
+            extra_widgets.extend(part.extension_widgets.iter().map(|(name, widgets)| {
+                (plugin.name.as_str(), name.as_str(), widgets.as_slice())
+            }));
             conditions.extend(
                 part.swift_conditions
                     .iter()
@@ -614,6 +623,18 @@ pub fn apple(
             modules.push((&plugin.id, sources.module.clone()));
         }
         merged.sources.push(sources);
+    }
+    for (plugin, name, widgets) in extra_widgets {
+        let bundle = merged
+            .extensions
+            .iter_mut()
+            .find(|extension| extension.name == name)
+            .and_then(|extension| extension.widget_bundle.as_mut())
+            .ok_or_else(|| CliError::PluginExtensionWidgetsUnknown {
+                plugin: plugin.to_string(),
+                name: name.to_string(),
+            })?;
+        bundle.widgets.extend(widgets.iter().cloned());
     }
     if let Some((plugin, key)) = required
         .into_iter()
