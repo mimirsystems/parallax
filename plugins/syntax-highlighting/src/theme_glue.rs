@@ -66,19 +66,41 @@ pub fn highlight_theme_of(
     }
 }
 
-/// The running theme's highlight theme (GPUI Kit's `cx.theme().highlight_theme`).
+/// The highlight theme of the running theme ([`highlight_theme_of`]). It is rebuilt only when the colours or the code tokens
+/// differ from the last call's, so a caller per line pays one comparison, not the JSON round trip.
 pub fn highlight_theme(cx: &App) -> std::sync::Arc<crate::HighlightTheme> {
+    static LAST: std::sync::Mutex<Option<LastHighlightTheme>> = std::sync::Mutex::new(None);
     let theme = cx.theme();
-    let mode = match theme.appearance {
+    let key = (theme.appearance, theme.colors, theme.code.clone());
+    // A poisoned lock only means a rebuild panicked: the cache is still a whole value or `None`.
+    let mut last = LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(last) = last.as_ref()
+        && last.key == key
+    {
+        return last.built.clone();
+    }
+    let mode = match key.0 {
         parallax::widgets::Appearance::Light => ThemeMode::Light,
         parallax::widgets::Appearance::Dark => ThemeMode::Dark,
     };
-    std::sync::Arc::new(highlight_theme_of(
-        "Theme",
-        mode,
-        &theme.colors,
-        &theme.code,
-    ))
+    let built = std::sync::Arc::new(highlight_theme_of("Theme", mode, &key.1, &key.2));
+    *last = Some(LastHighlightTheme {
+        key,
+        built: built.clone(),
+    });
+    built
+}
+
+/// What [`highlight_theme`] built last, and the theme parts it was built from.
+struct LastHighlightTheme {
+    key: (
+        parallax::widgets::Appearance,
+        ColorTokens,
+        parallax::widgets::CodeTokens,
+    ),
+    built: std::sync::Arc<crate::HighlightTheme>,
 }
 
 /// GPUI Kit's `DEFAULT_THEME_COLORS`: the highlight theme of each mode, from `Theme::code` of the neutral palettes. The first
