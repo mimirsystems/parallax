@@ -594,3 +594,6 @@ licensed under the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyr
 parallax-biometric-unlock's Android side ports Prism's PrismSecurity.java @ d8dad48 (MIT, LICENSE-PRISM, third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors;
 its Windows side ports robius-authentication's src/sys/windows/mod.rs @ 17c6a25 (MIT, LICENSE-ROBIUS, third_party/robius/PORTED.md), Copyright (c) the
 robius-authentication authors (Klim Tsoutsman, Kevin Boos, Project Robius Maintainers).
+
+parallax-screen-control's Android and Apple code follows Expo's packages/expo-screen-capture, expo-keep-awake and expo-screen-orientation @ e9e324c, licensed under
+the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).

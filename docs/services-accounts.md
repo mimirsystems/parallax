@@ -52,6 +52,14 @@ the device has a passcode) and `authenticate(reason, allow_passcode)`. LocalAuth
 ([ledgers](../third_party/robius/PORTED.md), [prism](../third_party/prism/PORTED.md)). It checks the person; it does not
 bind a secret to the check. Linux and the web answer `NotAvailable`.
 
+## Screen control
+
+[parallax-screen-control](../plugins/screen-control/): `lock_orientation` (Android), `hide_from_capture` (Android's
+`FLAG_SECURE`, Windows' `WDA_EXCLUDEFROMCAPTURE`, the Mac's `sharingType`) and `keep_screen_on` (Android, iPhone); each
+answers `NotAvailable` where the OS has no such call (iPhone cannot lock or hide yet: that needs the app's root view
+controller). Follows expo-screen-orientation, expo-screen-capture and expo-keep-awake
+([ledger](../third_party/expo/PORTED.md)).
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
