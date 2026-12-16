@@ -686,13 +686,13 @@ mod shell {
     /// macOS menu bar does. Called in the frame, it only plans: `SetMenu` resizes the window, whose messages must
     /// reach GPUI outside its update, so the bar goes on from a foreground task.
     pub(crate) fn menu_bar(window: &mut Window, cx: &mut App) -> Result<(), Error> {
-        let hwnd = hwnd(window)?;
+        let planned = hwnd(window)?;
         let Some(AppMenus { menus, generation }) = cx.try_global::<AppMenus>() else {
             return Ok(());
         };
         let generation = *generation;
         // SAFETY: the subclass's data is the `MenuBar` `put` boxed, alive until `WM_NCDESTROY`, on this thread.
-        let current = attached(hwnd).map(|bar| unsafe { (*bar).generation });
+        let current = attached(planned).map(|bar| unsafe { (*bar).generation });
         if current == Some(generation) {
             return Ok(());
         }
