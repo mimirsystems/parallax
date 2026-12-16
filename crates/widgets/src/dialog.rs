@@ -1479,12 +1479,17 @@ fn detent_heights(
     let mut heights: Vec<Pixels> = detents
         .iter()
         .map(|detent| {
-            match *detent {
+            let height = match *detent {
                 Detent::Fraction(fraction) => max * fraction,
                 Detent::Height(height) => height,
                 Detent::FitContent => natural,
+            };
+            // A NaN detent would sort last and become the sheet's extent, then panic a later clamp.
+            if f32::from(height).is_finite() {
+                height.clamp(px(0.), cap)
+            } else {
+                px(0.)
             }
-            .clamp(px(0.), cap)
         })
         .collect();
     heights.sort_by(|a, b| f32::from(*a).total_cmp(&f32::from(*b)));

@@ -1314,7 +1314,9 @@ fn format(
 
 /// A byte offset in `text` as UTF-16 units.
 fn byte_to_utf16(text: &str, offset: usize) -> usize {
-    text[..offset.min(text.len())].encode_utf16().count()
+    text[..text.floor_char_boundary(offset.min(text.len()))]
+        .encode_utf16()
+        .count()
 }
 
 /// A UTF-16 offset in `text` as a byte offset (the end of `text` past its last unit).

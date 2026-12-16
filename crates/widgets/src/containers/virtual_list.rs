@@ -87,9 +87,14 @@ pub type RowFn = Rc<dyn Fn(usize, &mut App) -> AnyElement>;
 
 /// The visible rows' range for an offset: (first, last + 1).
 pub fn visible(m: &VirtualMetrics, offset: f32) -> (usize, usize) {
-    let first = (offset.max(0.) / m.pitch()).floor() as usize;
-    let last = ((offset.max(0.) + m.scroll.view_h) / m.pitch()).ceil() as usize + 1;
-    (first.min(m.n), last.min(m.n))
+    // A zero or negative pitch (both fields are pub) divides to infinity; saturate instead.
+    let pitch = m.pitch();
+    if !(pitch > 0.) {
+        return (0, m.n.min(1));
+    }
+    let first = (offset.max(0.) / pitch).floor() as usize;
+    let last = ((offset.max(0.) + m.scroll.view_h) / pitch).ceil() as usize;
+    (first.min(m.n), last.saturating_add(1).min(m.n))
 }
 
 /// The parts: the scroll view's, plus the first two visible rows.

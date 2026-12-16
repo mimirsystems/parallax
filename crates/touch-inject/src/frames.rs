@@ -3,7 +3,7 @@
 //! (in contact), `slot:x:y:hover` (a pen in range, not touching) or `slot:up`, in window logical px.
 //! Each frame is injected, then held `ms`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 // POINTER_FLAG_* from WinUser.h, written out so this file builds on any host; `main.rs` asserts each against the
 // windows crate.
@@ -132,6 +132,13 @@ impl Pointers {
     /// frame repeats every pointer in place, which a held contact needs or Windows cancels it (InjectTouchInput:
     /// "For press and hold gestures, multiple frames must be sent").
     pub fn step(&mut self, frame: &Frame) -> Result<Vec<Contact>, String> {
+        // A slot twice in one frame is rejected whole, before anything is mutated.
+        let mut seen = HashSet::new();
+        for (slot, _, _) in &frame.fingers {
+            if !seen.insert(*slot) {
+                return Err(format!("slot {slot} twice in one frame"));
+            }
+        }
         let staying = self
             .in_range
             .iter()
@@ -146,10 +153,13 @@ impl Pointers {
             .collect::<Vec<_>>();
         let mut fingers = [frame.fingers.as_slice(), &staying].concat();
         fingers.sort_by_key(|(slot, _, _)| *slot);
-        fingers
+        // The whole frame is computed against a clone and only committed when every
+        // finger transitioned: a failed frame leaves the model as it was.
+        let mut in_range = self.in_range.clone();
+        let contacts = fingers
             .into_iter()
             .map(|(slot, verb, at)| {
-                let was = self.in_range.get(&slot).copied();
+                let was = in_range.get(&slot).copied();
                 let (_, _, flags, next) = TRANSITIONS
                     .iter()
                     .find(|(state, row_verb, _, _)| {
@@ -160,8 +170,8 @@ impl Pointers {
                     .or(was.map(|(_, at)| at))
                     .ok_or_else(|| format!("slot {slot}: no position"))?;
                 match next {
-                    Some(state) => self.in_range.insert(slot, (*state, at)),
-                    None => self.in_range.remove(&slot),
+                    Some(state) => in_range.insert(slot, (*state, at)),
+                    None => in_range.remove(&slot),
                 };
                 Ok(Contact {
                     slot,
@@ -170,7 +180,9 @@ impl Pointers {
                     touching: *next == Some(InRange::Contact),
                 })
             })
-            .collect()
+            .collect::<Result<Vec<_>, String>>()?;
+        self.in_range = in_range;
+        Ok(contacts)
     }
 
     pub fn any_in_range(&self) -> bool {

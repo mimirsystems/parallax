@@ -181,9 +181,18 @@ impl Frame {
     /// The scales the view rests between: `_matrixScale`'s floor (the boundary never smaller than the viewport) and
     /// the tuning's limits.
     fn scale_limits(&self, t: &ZoomTuning) -> (f32, f32) {
+        // NaN/degenerate tuning scales fall back to the defaults: a NaN bound panics `clamp` in render.
+        let sane = |scale: f32, fallback: f32| {
+            if scale.is_finite() && scale > 0. {
+                scale
+            } else {
+                fallback
+            }
+        };
+        let (min_scale, max_scale) = (sane(t.min_scale, 0.8), sane(t.max_scale, 2.5));
         let fit = (self.viewport.width / self.boundary.size.width)
             .max(self.viewport.height / self.boundary.size.height);
-        (fit.max(t.min_scale).min(t.max_scale), t.max_scale)
+        (fit.max(min_scale).min(max_scale), max_scale)
     }
 
     /// The offsets at `scale` that keep the viewport inside the boundary (`_matrixTranslate`), per axis as

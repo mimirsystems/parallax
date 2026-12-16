@@ -110,6 +110,9 @@ fn compare(args: &[String]) -> Result<ExitCode, String> {
         centred(rect_a, width, height),
         centred(rect_b, width, height),
     );
+    // Crops are validated before the mask is sliced by them below.
+    let crop_a_img = a.crop(crop_a).map_err(|e| e.to_string())?;
+    let crop_b_img = b.crop(crop_b).map_err(|e| e.to_string())?;
     // Masks are in a's image pixels: masked on the whole image, then cut as a is.
     let mask = (!masks.is_empty()).then(|| {
         let full = a.mask(&masks);
@@ -124,8 +127,8 @@ fn compare(args: &[String]) -> Result<ExitCode, String> {
         Some(bits) => image.at_depth(bits),
         None => image,
     };
-    let a = shown(a.crop(crop_a).map_err(|e| e.to_string())?);
-    let b = shown(b.crop(crop_b).map_err(|e| e.to_string())?);
+    let a = shown(crop_a_img);
+    let b = shown(crop_b_img);
     let measured = metrics(&a, &b, mask.as_deref()).map_err(|e| e.to_string())?;
     if let Some(path) = diff {
         let mut out = Image {

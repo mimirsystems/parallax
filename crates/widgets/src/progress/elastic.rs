@@ -309,6 +309,8 @@ pub fn progress_parts(model: &ProgressModel, frame: &Frame) -> Vec<Part> {
 
 /// The ring's arc points, device px: from the top clockwise, `fraction` of a turn.
 pub fn ring_points(centre: Point<f32>, radius: f32, fraction: f32) -> Vec<Point<f32>> {
+    // Clamped first: an infinite fraction would size the point count at usize::MAX.
+    let fraction = fraction.clamp(0., 1.);
     let n = ((fraction * 96.).ceil() as usize).max(2);
     (0..=n)
         .map(|i| {

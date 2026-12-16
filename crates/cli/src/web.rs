@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+use std::sync::{Arc, Condvar, Mutex};
 
 use crate::Verb;
 use crate::cargo::{App, Metadata, Profile, step};
@@ -439,7 +440,8 @@ fn site_vars(
     ]
 }
 
-/// Serves `dist` on `listener` until the process is stopped, one thread per connection.
+/// Serves `dist` on `listener` until the process is stopped, at most 32 threads at a time:
+/// a client that connects and stalls holds its slot until the read timeout, never more.
 fn serve(listener: TcpListener, dist: &Path, url: &str, open: bool) -> Result<(), CliError> {
     println!(
         "cargo parallax: serving {} at {url} (Ctrl-C stops)",
@@ -448,9 +450,31 @@ fn serve(listener: TcpListener, dist: &Path, url: &str, open: bool) -> Result<()
     if open {
         open_browser(url);
     }
+    const MAX_CONNECTIONS: usize = 32;
+    let active = Arc::new((Mutex::new(0usize), Condvar::new()));
     for stream in listener.incoming().flatten() {
+        let (lock, free) = &*active;
+        {
+            let mut count = lock
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            while *count >= MAX_CONNECTIONS {
+                count = free
+                    .wait(count)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+            }
+            *count += 1;
+        }
         let dist = dist.to_path_buf();
-        std::thread::spawn(move || respond(stream, &dist));
+        let active = active.clone();
+        std::thread::spawn(move || {
+            respond(stream, &dist);
+            let (lock, free) = &*active;
+            if let Ok(mut count) = lock.lock() {
+                *count = count.saturating_sub(1);
+                free.notify_one();
+            }
+        });
     }
     Ok(())
 }
@@ -667,39 +691,61 @@ fn respond(stream: TcpStream, dist: &Path) {
         Reply::File { path, body } => {
             let file = dist.join(&path);
             let mime = mime_type(&path);
-            match std::fs::metadata(&file).map(|meta| etag(&meta)) {
-                Ok(tag)
+            match std::fs::metadata(&file) {
+                Ok(meta) => {
+                    let tag = etag(&meta);
                     if if_none_match
                         .as_deref()
-                        .is_some_and(|v| not_modified(v, &tag)) =>
-                {
-                    let headers = format!("ETag: {tag}\r\n");
-                    (Status::NotModified, mime, headers, Vec::new(), false)
-                }
-                Ok(tag) => match std::fs::read(&file) {
-                    Ok(bytes) => {
-                        let len = bytes.len();
+                        .is_some_and(|v| not_modified(v, &tag))
+                    {
+                        let headers = format!("ETag: {tag}\r\n");
+                        (Status::NotModified, mime, headers, Vec::new(), false)
+                    } else {
+                        let len = meta.len() as usize;
                         match range.as_deref().and_then(|v| byte_range(v, len)) {
+                            // Only the asked-for part is read, not the whole file.
                             Some(part) => {
                                 let headers = format!(
                                     "ETag: {tag}\r\nContent-Range: bytes {}-{}/{len}\r\n",
                                     part.start,
                                     part.end - 1
                                 );
-                                let part = bytes[part].to_vec();
-                                (Status::PartialContent, mime, headers, part, body)
+                                let bytes = (|| {
+                                    use std::io::{Read, Seek, SeekFrom};
+                                    let mut file = std::fs::File::open(&file)?;
+                                    file.seek(SeekFrom::Start(part.start as u64))?;
+                                    let mut bytes = vec![0; part.end - part.start];
+                                    file.read_exact(&mut bytes)?;
+                                    Ok::<_, std::io::Error>(bytes)
+                                })();
+                                match bytes {
+                                    Ok(bytes) => {
+                                        (Status::PartialContent, mime, headers, bytes, body)
+                                    }
+                                    Err(_) => (
+                                        Status::NotFound,
+                                        DEFAULT_MIME,
+                                        String::new(),
+                                        Vec::new(),
+                                        body,
+                                    ),
+                                }
                             }
-                            None => (Status::Ok, mime, format!("ETag: {tag}\r\n"), bytes, body),
+                            None => match std::fs::read(&file) {
+                                Ok(bytes) => {
+                                    (Status::Ok, mime, format!("ETag: {tag}\r\n"), bytes, body)
+                                }
+                                Err(_) => (
+                                    Status::NotFound,
+                                    DEFAULT_MIME,
+                                    String::new(),
+                                    Vec::new(),
+                                    body,
+                                ),
+                            },
                         }
                     }
-                    Err(_) => (
-                        Status::NotFound,
-                        DEFAULT_MIME,
-                        String::new(),
-                        Vec::new(),
-                        body,
-                    ),
-                },
+                }
                 Err(_) => (
                     Status::NotFound,
                     DEFAULT_MIME,

@@ -94,7 +94,10 @@ impl Image {
             return Err(Error::Decode("neither a PNG nor a raw screenshot".into()));
         };
         let rgba = bytes.get(RAW_HEADER..).unwrap_or_default().to_vec();
-        if rgba.len() != width as usize * height as usize * 4 {
+        let expected = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|pixels| pixels.checked_mul(4));
+        if width == 0 || height == 0 || expected != Some(rgba.len()) {
             return Err(Error::Decode(format!(
                 "a raw {width}x{height} screenshot with {} bytes",
                 rgba.len()
@@ -128,6 +131,7 @@ impl Image {
     pub fn at_depth(&self, bits: [u32; 3]) -> Image {
         // Bits 4 to 8: the top bits, then as many again from their top (5 bits 11010 → 11010 110).
         let widen = |value: u8, bits: u32| {
+            let bits = bits.clamp(4, 8);
             let top = u32::from(value) >> (8 - bits);
             ((top << (8 - bits)) | (top >> (2 * bits - 8))) as u8
         };
@@ -152,7 +156,10 @@ impl Image {
     }
 
     pub fn crop(&self, rect: Rect) -> Result<Image, Error> {
-        if rect.x + rect.width > self.width || rect.y + rect.height > self.height {
+        // Compared in u64: u32 addition of a hostile rect wraps past the check.
+        let outside = u64::from(rect.x) + u64::from(rect.width) > u64::from(self.width)
+            || u64::from(rect.y) + u64::from(rect.height) > u64::from(self.height);
+        if outside {
             return Err(Error::Outside {
                 rect,
                 width: self.width,
@@ -180,8 +187,16 @@ impl Image {
         let (width, height) = (self.width as usize, self.height as usize);
         let mut mask = vec![0; width * height];
         for rect in rects {
-            for y in (rect.y as usize).min(height)..((rect.y + rect.height) as usize).min(height) {
-                for x in (rect.x as usize).min(width)..((rect.x + rect.width) as usize).min(width) {
+            for y in (rect.y as usize).min(height)
+                ..(rect.y as usize)
+                    .saturating_add(rect.height as usize)
+                    .min(height)
+            {
+                for x in (rect.x as usize).min(width)
+                    ..(rect.x as usize)
+                        .saturating_add(rect.width as usize)
+                        .min(width)
+                {
                     mask[y * width + x] = 1;
                 }
             }
@@ -314,6 +329,9 @@ pub fn metrics(a: &Image, b: &Image, ignore: Option<&[u8]>) -> Result<Metrics, E
 
 /// The bounds of the pixels that differ from the top-left pixel by more than `CONTENT_DELTA_E`.
 fn content(image: &Image) -> Option<Rect> {
+    if image.width == 0 || image.height == 0 {
+        return None;
+    }
     let width = image.width as usize;
     let background = ciede2000::rgb2lab(image.pixel(0));
     let inside = (0..width * image.height as usize).filter(|&i| {
@@ -337,8 +355,10 @@ fn content(image: &Image) -> Option<Rect> {
 /// cut to their common size about their centres before the metrics.
 pub fn centred(rect: Rect, width: u32, height: u32) -> Rect {
     Rect {
-        x: rect.x + (rect.width.saturating_sub(width)) / 2,
-        y: rect.y + (rect.height.saturating_sub(height)) / 2,
+        x: rect.x.saturating_add(rect.width.saturating_sub(width) / 2),
+        y: rect
+            .y
+            .saturating_add(rect.height.saturating_sub(height) / 2),
         width: width.min(rect.width),
         height: height.min(rect.height),
     }

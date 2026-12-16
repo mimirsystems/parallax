@@ -63,6 +63,8 @@ pub(crate) const WRAP: Rule = Rule {
 /// (Next, PageDown, First) lands on the first enabled item, a backward one on the last. `None` when nothing is
 /// enabled. Every widget that moves a highlight among items uses this.
 pub(crate) fn step(enabled: &[bool], from: Option<usize>, step: Step, rule: Rule) -> Option<usize> {
+    // A stale index (the list shrank) counts as nothing highlighted.
+    let from = from.filter(|&ix| ix < enabled.len());
     let first = enabled.iter().position(|&on| on);
     let last = enabled.iter().rposition(|&on| on);
     let next = |at: usize| (at + 1..enabled.len()).find(|&ix| enabled[ix]);

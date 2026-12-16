@@ -998,7 +998,7 @@ impl MenuState {
             return None;
         };
         let mut items = self.items.clone();
-        for level in &levels[..depth] {
+        for level in levels.get(..depth)? {
             let next = items.get(level.highlighted?)?.submenu_items()?.clone();
             items = next;
         }

@@ -230,13 +230,26 @@ impl SliderState {
     /// Sets the minimum, default 0.
     pub fn min(mut self, min: f32) -> Self {
         self.min = min;
+        self.value = self.clamped(self.value);
         self
     }
 
     /// Sets the maximum, default 100.
     pub fn max(mut self, max: f32) -> Self {
         self.max = max;
+        self.value = self.clamped(self.value);
         self
+    }
+
+    /// `value` inside the bounds, with a range's ends in order: the one place a stored
+    /// value is brought into line, so `value()` and the screen reader never disagree
+    /// with the track. Bounds are ordered here, so a crossed min/max cannot invert it.
+    fn clamped(&self, value: SliderValue) -> SliderValue {
+        let (lo, hi) = (self.min.min(self.max), self.min.max(self.max));
+        match value.clamp(lo, hi) {
+            SliderValue::Range(start, end) if start > end => SliderValue::Range(end, start),
+            value => value,
+        }
     }
 
     /// Sets the step, default 1. A step that is not a positive finite number makes the slider continuous.
@@ -263,13 +276,13 @@ impl SliderState {
 
     /// Sets the starting value: an `f32` for one thumb, a tuple or range for two.
     pub fn default_value(mut self, value: impl Into<SliderValue>) -> Self {
-        self.value = value.into();
+        self.value = self.clamped(value.into());
         self
     }
 
     /// Sets the value.
     pub fn set_value(&mut self, value: impl Into<SliderValue>, cx: &mut Context<Self>) {
-        self.value = value.into();
+        self.value = self.clamped(value.into());
         cx.notify();
     }
 

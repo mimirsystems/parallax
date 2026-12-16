@@ -495,7 +495,10 @@ impl Motion for TooltipModel {
             }
             TooltipInput::Hover(false) => {
                 self.hovered = false;
-                self.dismissed = false;
+                // The Escape latch releases only when neither input still holds the tooltip.
+                if !self.focused {
+                    self.dismissed = false;
+                }
                 self.armed = None;
                 if self.open && !self.focused {
                     self.close_at(t);
@@ -509,6 +512,9 @@ impl Motion for TooltipModel {
             }
             TooltipInput::Focus(false) => {
                 self.focused = false;
+                if !self.hovered {
+                    self.dismissed = false;
+                }
                 if self.open && !self.hovered {
                     self.close_at(t);
                 }

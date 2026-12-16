@@ -710,8 +710,7 @@ impl RenderOnce for Button {
 #[derive(IntoElement)]
 pub struct Checkbox {
     id: ElementId,
-    checked: bool,
-    mixed: bool,
+    value: Check,
     disabled: bool,
     on_change: Option<OnChange<Check>>,
     edits: Vec<Edit<ElasticCheckbox>>,
@@ -722,8 +721,7 @@ impl Checkbox {
     pub fn new(id: impl Into<ElementId>, checked: bool) -> Self {
         Self {
             id: id.into(),
-            checked,
-            mixed: false,
+            value: if checked { Check::On } else { Check::Off },
             disabled: false,
             on_change: None,
             edits: vec![Box::new(|e| e.label(""))],
@@ -739,9 +737,13 @@ impl Checkbox {
         self
     }
 
-    /// Shows the dash (some of a set) in place of `checked`.
+    /// Shows the dash (some of a set); `false` clears the dash (a dash cleared this way shows off).
     pub fn mixed(mut self, mixed: bool) -> Self {
-        self.mixed = mixed;
+        self.value = match (mixed, self.value) {
+            (true, _) => Check::Mixed,
+            (false, Check::Mixed) => Check::Off,
+            (false, value) => value,
+        };
         self
     }
 
@@ -791,15 +793,9 @@ impl Checkbox {
 
 impl RenderOnce for Checkbox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        // (mixed, checked) → what the box shows.
-        let value = match (self.mixed, self.checked) {
-            (true, _) => Check::Mixed,
-            (false, true) => Check::On,
-            (false, false) => Check::Off,
-        };
         let state = bind(
             self.id,
-            value,
+            self.value,
             self.on_change,
             |value, _, cx| CheckboxState::checkbox(*value, cx),
             window,

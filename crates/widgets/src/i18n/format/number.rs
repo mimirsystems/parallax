@@ -194,6 +194,10 @@ impl Value {
             Some(i) => (&rest[..i], rest[i + 1..].parse::<i32>().ok()?),
             None => (rest, 0),
         };
+        // An unbounded exponent overflows `point` below and, in `split`, allocates unbounded zeroes.
+        if !(-4096..=4096).contains(&exponent) {
+            return None;
+        }
         let (int, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
         if (int.is_empty() && frac.is_empty())
             || !int.bytes().chain(frac.bytes()).all(|b| b.is_ascii_digit())
