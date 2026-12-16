@@ -69,21 +69,41 @@ struct Camera {
     props: RefCell<CameraSessionProps>,
     /// What it draws into, once it has drawn.
     picture: RefCell<Option<Picture>>,
-    /// The preview that shows it: the last one made.
-    shown: RefCell<Weak<View>>,
+    /// The previews that showed it, last on top (the stack every other Windows inlay
+    /// keeps): when the top one goes, the one beneath shows the camera again instead
+    /// of the picture freezing on a view nobody updates any more.
+    shown: RefCell<Vec<Weak<View>>>,
 }
 
 impl Camera {
+    /// The top live preview still showing this camera, forgetting dead tops on the way down.
+    fn foreground(&self) -> Option<Rc<View>> {
+        let mut shown = self.shown.borrow_mut();
+        while let Some(entry) = shown.last() {
+            match entry.upgrade() {
+                Some(view)
+                    if view
+                        .camera
+                        .borrow()
+                        .as_deref()
+                        .is_some_and(|camera| std::ptr::eq(camera, self)) =>
+                {
+                    return Some(view);
+                }
+                _ => {
+                    shown.pop();
+                }
+            }
+        }
+        None
+    }
+
+    fn forget(&self, view: &Weak<View>) {
+        self.shown.borrow_mut().retain(|v| !Weak::ptr_eq(v, view));
+    }
+
     fn with_view(&self, tell: impl FnOnce(&View, &Camera)) {
-        let view = self.shown.borrow().upgrade();
-        // It may show another camera by now.
-        if let Some(view) = view
-            && view
-                .camera
-                .borrow()
-                .as_deref()
-                .is_some_and(|camera| std::ptr::eq(camera, self))
-        {
+        if let Some(view) = self.foreground() {
             tell(&view, self);
         }
     }
@@ -185,9 +205,14 @@ impl InlayImplementedInRust for View {
         let mut props = CameraPreviewProps::default();
         props.read_changed(mask, from)?;
         let camera = live_inlays.get::<Camera>(props.session);
-        self.camera.replace(camera.clone());
+        // Leave the old camera's stack (another preview beneath resumes there),
+        // then take this camera's top.
+        if let Some(old) = self.camera.replace(camera.clone()).as_deref() {
+            old.forget(&self.this);
+        }
         if let Some(camera) = camera {
-            camera.shown.replace(self.this.clone());
+            camera.forget(&self.this);
+            camera.shown.borrow_mut().push(self.this.clone());
             self.show(&camera);
         }
         Some(())
