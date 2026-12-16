@@ -38,6 +38,10 @@ rustls = { version = "0.23", optional = true, default-features = false, features
 reqwest = { version = "0.13", optional = true, default-features = false, features = ["http2", "rustls-no-provider", "json", "form"] }
 tokio = { version = "1", optional = true, features = ["net"] }
 
+# getrandom 0.4 has no default backend on wasm32-unknown-unknown: `wasm_js` is the browser's crypto.getRandomValues.
+[target.'cfg(target_family = "wasm")'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
+
 [dev-dependencies]
 ring = "0.17"
 tokio = { version = "1", features = ["rt"] }
