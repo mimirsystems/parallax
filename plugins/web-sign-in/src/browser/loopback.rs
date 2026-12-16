@@ -40,10 +40,24 @@ impl Redirect {
     }
 }
 
-/// Waits for one request to the callback path: the request line's target, or why none came.
+/// The `state` this sign-in sent the browser out with, from the authorize address.
+fn state_in(url: &str) -> Option<String> {
+    let query = url.split_once('?')?.1;
+    query
+        .split('&')
+        .filter_map(|kv| kv.split_once('='))
+        .find(|(key, _)| *key == "state")
+        .map(|(_, value)| value.to_owned())
+}
+
+/// Waits for this sign-in's callback: the request line's target, or why none came.
+/// A callback whose `state` is not this sign-in's (a port probe, a stray earlier
+/// request) is answered and ignored — only a match, or the provider's own `error`,
+/// ends the wait; `finish` re-checks `state` regardless.
 fn catch(
     redirect: &Redirect,
     gone: &mut oneshot::Sender<Result<String, Error>>,
+    expected_state: Option<&str>,
 ) -> Result<String, Error> {
     let started = Instant::now();
     loop {
@@ -92,6 +106,27 @@ fn catch(
                 .ok();
             continue;
         };
+        let query = target.split_once('?').map_or("", |(_, q)| q);
+        let params: Vec<(&str, &str)> = query
+            .split('&')
+            .filter_map(|kv| kv.split_once('='))
+            .collect();
+        let provider_error = params.iter().any(|(key, _)| *key == "error");
+        let state_ok = expected_state.is_none_or(|expected| {
+            params.iter().filter(|(key, _)| *key == "state").count() == 1
+                && params
+                    .iter()
+                    .find(|(key, _)| *key == "state")
+                    .is_some_and(|(_, value)| *value == expected)
+        });
+        if !state_ok && !provider_error {
+            stream
+                .write_all(
+                    b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                )
+                .ok();
+            continue;
+        }
         let answer = format!(
             "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\ncache-control: no-store\r\nconnection: close\r\n\r\n{THANKS}",
             THANKS.len()
@@ -108,11 +143,13 @@ pub(crate) fn open(
     _window: &Window,
     cx: &mut App,
 ) -> Task<Result<String, Error>> {
+    let expected_state = state_in(&url);
     cx.open_url(&url);
     let base = format!("http://127.0.0.1:{}", redirect.port);
     let (mut send, mut answer) = oneshot::channel::<Result<String, Error>>();
     let waiting = cx.background_executor().spawn(async move {
-        let caught = catch(&redirect, &mut send).map(|target| format!("{base}{target}"));
+        let caught = catch(&redirect, &mut send, expected_state.as_deref())
+            .map(|target| format!("{base}{target}"));
         send.send(caught).ok();
     });
     cx.spawn(async move |_| {
