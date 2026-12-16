@@ -59,6 +59,10 @@ no yes).
   data key, else its id; `payload` its data as a JSON object (`FirebaseTapReader`, [app-opened.md](app-opened.md)).
 - Windows: WNS, through the system's `PushNotificationChannelManager` ([windows.rs](../plugins/push-notifications/src/windows.rs)); the channel's URI is the token (`PushService::Wns`) and a raw notification is a `Message`, read from Prism's payload shape. The app must be packaged for the Store; a push for a closed app is not delivered (Prism's Windows App SDK server that starts it is not ported).
 - The web: Web Push. `register_web_push(vapid_public_key, worker_url, cx)`, from a click, starts the service worker the app serves (`WEB_PUSH_WORKER`, ported from Prism's `sw.js`) and subscribes; the token (`PushService::WebPush`) is the subscription as JSON. The worker shows a push as a notification while no page is visible and tells open pages, which `listen` hears.
+- Sending: [parallax-push-sender](../plugins/push-sender/) is the server side, a library with no GPUI in it (APNs token JWT over HTTP/2, FCM v1, Web
+  Push with VAPID, WNS, UnifiedPush). One `Push` (title, subtitle, body, link, data, silent, badge) becomes each service's body with the
+  keys this crate reads, so a tap opens `link` everywhere. A `Subscription` is the JSON the app got from `PushSubscription`. A
+  `Gone` answer means delete the subscription. Keys come from the caller and are never logged or shown in `Debug`.
 - Linux answers `NotAvailable`; Ledgers:
   [tauri-notifications](../third_party/tauri-notifications/PORTED.md), [prism](../third_party/prism/PORTED.md).
 

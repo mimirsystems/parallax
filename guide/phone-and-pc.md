@@ -56,6 +56,7 @@ Where a crate does nothing, it answers `NotAvailable`; it never fails the build.
 | `parallax-permissions` | one `PermissionAnswer` for every "may the app", and `open_settings` | nothing itself | iPhone, Android |
 | `parallax-notifications` | show, schedule, buttons, reply, badge | `AppOpened` by `Notification` | iPhone, Android, Mac, Windows, Linux (now only) |
 | `parallax-push-notifications` | the device token, messages, silent pushes | Firebase or APNs set-up | iPhone, Mac, Android |
+| `parallax-push-sender` | send a push from your server to those devices | nothing in the app; on your server | on your server |
 | `parallax-background-tasks` | a refresh or overnight job the OS runs | a run with no window | iPhone, Mac, Android |
 | `parallax-long-running-tasks` | a job that goes on closed, progress shown by the OS | a service or a task id | iPhone (iOS 26), Android |
 | `parallax-location` | where the device is, once or while open | location reasons | iPhone, Mac, Android, Windows, Linux |
