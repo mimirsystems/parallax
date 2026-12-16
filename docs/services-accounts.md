@@ -44,6 +44,14 @@ iPhone and Mac, Google Play's in-app review on Android; the store decides whethe
 whether it can (not on TestFlight, not without Google Play). Ported from expo-store-review
 ([ledger](../third_party/expo/PORTED.md)). Other targets answer `NotAvailable`.
 
+## Biometric unlock
+
+[parallax-biometric-unlock](../plugins/biometric-unlock/): `status` (the sensor, whether a face or finger is enrolled, whether
+the device has a passcode) and `authenticate(reason, allow_passcode)`. LocalAuthentication on iPhone and Mac, Android's
+`BiometricPrompt` ported from Prism's `PrismSecurity.java`, Windows Hello ported from robius-authentication
+([ledgers](../third_party/robius/PORTED.md), [prism](../third_party/prism/PORTED.md)). It checks the person; it does not
+bind a secret to the check. Linux and the web answer `NotAvailable`.
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
