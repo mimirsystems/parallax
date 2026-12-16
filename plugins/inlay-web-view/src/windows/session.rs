@@ -150,8 +150,20 @@ impl Session {
         }
     }
 
+    /// Closes a page being discarded: dropping its COM references alone leaks the
+    /// WebView2 controller (and its browser process) — `Close()` is the teardown.
+    fn close_page(page: &Page) {
+        // SAFETY: plain call on a live controller, as in `Drop for Session`.
+        unsafe { page.controller.Close().ok() };
+    }
+
     fn start(&self) {
-        self.life.replace(Life::Starting(Vec::new()));
+        // A restart discards the old page: close it instead of dropping it live.
+        if let Life::Opening(page, _) | Life::Ready(page) =
+            self.life.replace(Life::Starting(Vec::new()))
+        {
+            Self::close_page(&page);
+        }
         // Of a page whose browser ended: the next one knows none of them.
         self.scripts.take();
         let this = self.this.clone();
@@ -254,11 +266,21 @@ impl Session {
     }
 
     fn give_up(&self, error: &Error) {
-        if let Life::Starting(waited) | Life::Opening(_, waited) = self.life.replace(Life::Failed) {
-            for command in waited {
-                if let WebSessionCommand::EvaluateJavascript(script) = command {
-                    self.hold(script);
-                }
+        let waited = match self.life.replace(Life::Failed) {
+            Life::Starting(waited) => waited,
+            Life::Opening(page, waited) => {
+                Self::close_page(&page);
+                waited
+            }
+            Life::Ready(page) => {
+                Self::close_page(&page);
+                Vec::new()
+            }
+            Life::New | Life::Failed => Vec::new(),
+        };
+        for command in waited {
+            if let WebSessionCommand::EvaluateJavascript(script) = command {
+                self.hold(script);
             }
         }
         self.refuse_scripts("WebView2 is not running");
@@ -268,10 +290,19 @@ impl Session {
         });
     }
 
-    /// The page is there: its view, its scripts, then its first load.
+    /// The page is there: its view, its scripts, then its first load. A page that fails
+    /// to open is closed here, not dropped live for the caller to leak.
     fn open(&self, page: Page) -> Result<()> {
-        self.listen(&page)?;
-        self.set(&page)?;
+        let opened = self.open_page(&page);
+        if opened.is_err() {
+            Self::close_page(&page);
+        }
+        opened
+    }
+
+    fn open_page(&self, page: &Page) -> Result<()> {
+        self.listen(page)?;
+        self.set(page)?;
         let this = self.this.clone();
         let pictures = Screencast::new(&page.webview, move || {
             if let Some(session) = this.upgrade() {
@@ -280,13 +311,17 @@ impl Session {
         })
         .inspect_err(|error| log::warn!("inlay-web-view: no glass over the page: {error}"));
         self.screencast.replace(pictures.ok());
-        let waited = match self.life.replace(Life::New) {
-            Life::Starting(waited) => waited,
-            Life::New | Life::Opening(..) | Life::Ready(_) | Life::Failed => Vec::new(),
+        let (waited, stale) = match self.life.replace(Life::New) {
+            Life::Starting(waited) => (waited, None),
+            Life::Opening(old, _) | Life::Ready(old) => (Vec::new(), Some(old)),
+            Life::New | Life::Failed => (Vec::new(), None),
         };
+        if let Some(old) = stale {
+            Self::close_page(&old);
+        }
         self.life.replace(Life::Opening(page.clone(), waited));
         self.with_view(|view| self.show(view));
-        self.add_scripts(&page, true)
+        self.add_scripts(page, true)
     }
 
     /// The first load has begun: everything that waited for it.
