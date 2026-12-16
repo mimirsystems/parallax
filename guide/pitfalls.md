@@ -1,6 +1,6 @@
 # Things that trip people up
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** what we found while testing 0.10 on emulators, a Windows PC and phone browsers, and what to do about
 each. A line goes when its fix ships. What Parallax leaves open on purpose is in the repo's

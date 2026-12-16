@@ -1,6 +1,6 @@
 # Your app, part of the phone and the PC
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** an app is more than its window. People expect it in the share sheet, on the lock screen, in the tray, in
 search, and awake when a push arrives. Each of those is one small crate you add; whatever opens your app reaches one

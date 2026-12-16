@@ -1497,7 +1497,7 @@ jobs:
       - run: cargo test -p guide-demos -p docs-gen
       - run: cargo check -p guide-demos --target wasm32-unknown-unknown
       - run: cargo check -p guide-demos --features gallery --target wasm32-unknown-unknown
-      - run: cargo run -p docs-gen -- --guide guide --skill skills/parallax/SKILL.md --out target/docs-site --site-url https://xuckless.github.io/parallax/
+      - run: cargo run -p docs-gen -- --guide guide --skill skills/parallax/SKILL.md --out target/docs-site --site-url https://parallaxrs.dev/
       # cargo-parallax from this checkout and wasm-bindgen-cli at the lock file's wasm-bindgen (docs/cli-web.md).
       - run: cargo install --locked --path crates/cli
       - run: cargo install --locked wasm-bindgen-cli --version "$(cargo metadata --format-version 1 | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "wasm-bindgen"))')"

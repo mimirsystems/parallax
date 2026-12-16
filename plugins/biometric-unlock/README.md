@@ -1,6 +1,6 @@
 # parallax-biometric-unlock
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Ask the person to prove it is them: face, finger, or the device's code.
 

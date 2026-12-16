@@ -1,6 +1,6 @@
 # Make your own widget
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** a widget is a small piece of state and a function that draws it. Parallax hands you the hard parts
 (springs, theme, touch, shaders, screen readers), so you write only what makes your control yours, and it sits beside

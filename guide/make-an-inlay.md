@@ -1,6 +1,6 @@
 # Make your own inlay
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** write one small file that says what the view takes and what it tells you. A command turns it into Rust,
 Swift and Kotlin with the wiring done. You fill in the only part nobody can generate: the OS view itself.

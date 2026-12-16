@@ -7,7 +7,7 @@ edition.workspace = true
 # The web's fallback UI font (fonts/Geist-Regular.ttf) is under the SIL OFL 1.1 (fonts/OFL.txt).
 license = "Apache-2.0 AND OFL-1.1"
 repository.workspace = true
-homepage = "https://xuckless.github.io/parallax/"
+homepage = "https://parallaxrs.dev/"
 readme = "README.md"
 keywords = ["gpui", "gui", "cross-platform", "android", "mobile"]
 categories = ["gui"]

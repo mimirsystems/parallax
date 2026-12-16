@@ -82,7 +82,7 @@ on; with a long label; and it draws no frames at rest.
 | fix something that isn't working (emulator, Windows, islands on phones) | | [things that trip people up](../../guide/pitfalls.md) |
 | follow the brand | | [brand](../../guide/brand.md) |
 
-Only have this folder, not the repo? A guide link is `https://xuckless.github.io/parallax/docs/<page>.md`; any other
+Only have this folder, not the repo? A guide link is `https://parallaxrs.dev/docs/<page>.md`; any other
 file is under `https://github.com/xuckless/parallax/blob/main/`. Changing Parallax itself? Read
 [AGENTS.md](../../AGENTS.md) instead.
 

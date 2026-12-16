@@ -1,6 +1,6 @@
 # NavigationShell: one route table, three presentations
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 [`NavigationShell`](../crates/widgets/src/navigation_shell.rs) is an app's top-level navigation. The app lists its
 destinations once (id, label, icon, content); the window's size class shows them as a bottom tab bar, a rail or a

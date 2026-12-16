@@ -1,6 +1,6 @@
 # HDR
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** modern screens can shine brighter than the white of a page. Parallax lets a photo, a glow or a button use
 that light, and tones it down gracefully on screens that can't.

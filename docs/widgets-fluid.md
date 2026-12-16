@@ -1,6 +1,6 @@
 # Fluid controls: hug or fill, shrink guards, one baseline
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The generic (elastic) widgets size themselves, so app code has no width arithmetic. [`fluid.rs`](../crates/widgets/src/fluid.rs)
 holds the contract ([`Width`](../crates/widgets/src/fluid.rs): `Hug`, `Fill`, `Fixed(px)`), applied at each widget's

@@ -1,6 +1,6 @@
 # parallax-device-and-network-info
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 What device and OS a Parallax app runs on, the person's languages, and whether the device is online. It asks the person
 for nothing.

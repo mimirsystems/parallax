@@ -1,6 +1,6 @@
 # parallax-style
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 CSS-, Tailwind- and Framer-Motion-like styling and motion for [Parallax](https://github.com/xuckless/parallax) apps. It
 keeps the plugin contract (docs/plugins.md): it depends on the `parallax` facade only.

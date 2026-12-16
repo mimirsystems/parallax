@@ -1,6 +1,6 @@
 # Motion
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** you say where a thing should be, and Parallax moves it there like a real object would. You never write
 frames, and nothing runs while nothing moves.

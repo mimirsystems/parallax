@@ -1,6 +1,6 @@
 # System UI
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** ask the operating system to do its own things (show an alert, pick a photo, share a link) with one Rust
 call each. The same call works on all six platforms, and you get the answer back.

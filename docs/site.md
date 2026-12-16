@@ -1,6 +1,6 @@
 # The website
 
-`https://xuckless.github.io/parallax/` is Parallax's homepage, published to GitHub Pages with the
+`https://parallaxrs.dev/` is Parallax's homepage, published to GitHub Pages with the
 [docs section](docs-site.md) by [pages.yml](../.github/workflows/pages.yml). Its look follows the owner's design
 (private): the depth-is-value palette (black, carbon, graphite, steel, ash, white, tube `#FF4A1C`), Geist (OFL,
 [site/fonts](../site/fonts)), square corners, 2px rules, the ruled-line ground, and three habits: flicker, parallax
@@ -61,7 +61,7 @@ Live Parallax canvases in the pages: [site-islands.md](site-islands.md).
 ```sh
 scripts/apply-patches.sh                                   # once per checkout
 cargo run -p docs-gen -- --guide guide --skill skills/parallax/SKILL.md --out target/site/parallax \
-  --site-url https://xuckless.github.io/parallax/          # the homepage and docs (add the demos: docs-site.sh)
+  --site-url https://parallaxrs.dev/          # the homepage and docs (add the demos: docs-site.sh)
 cd target/site && python3 -m http.server 8080              # open http://127.0.0.1:8080/parallax/
 scripts/gallery-preview.sh                                 # everything with live islands and the looks page, on
                                                            # http://127.0.0.1:8090/parallax/looks.html

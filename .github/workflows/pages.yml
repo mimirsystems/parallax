@@ -59,7 +59,7 @@ jobs:
       - name: Build the site
         run: |
           set -o pipefail
-          scripts/docs-site.sh target/pages --release --site-url https://xuckless.github.io/parallax/ 2>&1 | tee build.log
+          scripts/docs-site.sh target/pages --release --site-url https://parallaxrs.dev/ 2>&1 | tee build.log
           if grep "wasm-opt not found" build.log; then exit 1; fi
       - run: ls -la target/pages target/pages/docs
       - uses: actions/configure-pages@v5

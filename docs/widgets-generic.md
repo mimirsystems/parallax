@@ -1,6 +1,6 @@
 # Generic widgets: value in, closure out
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 [`generic.rs`](../crates/widgets/src/generic.rs) holds the generic (elastic) widgets as controlled builders: the app
 passes its value each render and gets the user's change in a closure. The pattern is Flutter's controlled widgets

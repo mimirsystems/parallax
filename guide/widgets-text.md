@@ -1,6 +1,6 @@
 # Text input
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 `ElasticField` is a filled field with a floating label around the `text_field::TextField` editor. Make the editor
 and its `ElasticFieldState` once (here with `use_keyed_state`). The editor uses the platform's keyboard and IME.

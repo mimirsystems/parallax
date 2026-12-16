@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 For anyone, agent or human, changing *this repo*. Building an app with Parallax? You only need the
 [skill](skills/parallax/SKILL.md).

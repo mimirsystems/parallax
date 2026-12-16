@@ -13,7 +13,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 site="${1:?usage: scripts/docs-site.sh <site dir> [--release] [--site-url <url>] [--gallery]}"
 shift
 release=()
-site_url="https://xuckless.github.io/parallax/"
+site_url="https://parallaxrs.dev/"
 gallery=0
 while (($#)); do
   case "$1" in

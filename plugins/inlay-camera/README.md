@@ -1,6 +1,6 @@
 # parallax-inlay-camera
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The camera in a Parallax app: preview, photos and code scanning. On [`parallax-inlay`](https://docs.rs/parallax-inlay).
 
@@ -34,7 +34,7 @@ The OS asks the person for the camera when it is first used; refused, `camera_fa
 
 On Android this crate declares `CAMERA`; the app still asks the person.
 
-What draws it on each system, and every option: [Inlays](https://xuckless.github.io/parallax/docs/inlays.html).
+What draws it on each system, and every option: [Inlays](https://parallaxrs.dev/docs/inlays.html).
 
 ## Compatibility
 

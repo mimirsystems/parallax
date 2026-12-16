@@ -1,6 +1,6 @@
 # Restyle ours
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** every size, speed and stretch of our widgets is a named number you can change. Change one, or change the
 few they all come from and the rest follows. You never copy a widget's code to change it.

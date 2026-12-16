@@ -1,6 +1,6 @@
 # parallax-inlay-app-bars
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The OS's own chrome over a Parallax app: a glass tab bar, toolbars and a floating button. On [`parallax-inlay`](https://docs.rs/parallax-inlay).
 
@@ -25,7 +25,7 @@ Inlay::new("tabs", TabBar::new(tabs, self.tab.clone()))
 
 On Windows, Linux and the web Parallax's own bar stands in.
 
-What draws it on each system, and every option: [Inlays](https://xuckless.github.io/parallax/docs/inlays.html).
+What draws it on each system, and every option: [Inlays](https://parallaxrs.dev/docs/inlays.html).
 
 ## Compatibility
 

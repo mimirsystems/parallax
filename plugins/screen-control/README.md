@@ -1,6 +1,6 @@
 # parallax-screen-control
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Lock the rotation, hide the window from screenshots, keep the screen on.
 

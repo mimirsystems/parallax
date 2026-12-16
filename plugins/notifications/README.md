@@ -1,6 +1,6 @@
 # parallax-notifications
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Show a notification now or at a time, with buttons that run your actions and a reply field, and set the number on the app's icon.
 

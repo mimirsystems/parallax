@@ -1,6 +1,6 @@
 # Accessibility
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** some people use your app with their ears, a keyboard or one switch. Parallax's widgets already speak to
 those tools on every platform; for your own widgets, you tell them two things: what it is and what it's called.

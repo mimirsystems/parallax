@@ -1,6 +1,6 @@
 # Platforms
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** one app, one folder, one command per place it runs. You don't open Xcode or Android Studio to get
 started, and each platform still feels like itself under a finger.

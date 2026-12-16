@@ -1,6 +1,6 @@
 # Web islands
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** keep your website a website, and drop live Parallax views into it where they earn their place. These docs
 are built that way: the text is HTML, the demos are islands.

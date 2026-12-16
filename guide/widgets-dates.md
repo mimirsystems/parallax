@@ -1,6 +1,6 @@
 # Dates and time
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Dates are `jiff` civil dates; `parallax::widgets::jiff` re-exports the crate. The generic pickers share one element,
 `pickers::Picker::new(&state, width)`, over a `PickerState` made once with the window around the widget's model.

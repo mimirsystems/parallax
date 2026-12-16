@@ -4,66 +4,66 @@
 
 ## Agent skill (read first)
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
-- [SKILL.md](https://xuckless.github.io/parallax/skill.md): the four ways to get an interface, the rules for every app, and links to short notes (widgets, inlays, motion recipes, islands), one per task
+- [SKILL.md](https://parallaxrs.dev/skill.md): the four ways to get an interface, the rules for every app, and links to short notes (widgets, inlays, motion recipes, islands), one per task
 
 ## Start
 
-- [Guide home](https://xuckless.github.io/parallax/docs/README.html): the pages and how demos are marked
-- [Install and first app](https://xuckless.github.io/parallax/docs/install.html): toolchain, `cargo-parallax`, the five files of an app
-- [The facade and its three tiers](https://xuckless.github.io/parallax/docs/facade.html): Core, Essentials, Plugins
-- [Platforms](https://xuckless.github.io/parallax/docs/platforms.html): `cargo parallax run` and `build` per target
-- [Things that trip people up](https://xuckless.github.io/parallax/docs/pitfalls.html): the Android emulator, Windows notifications and console, islands that won't let the page scroll
+- [Guide home](https://parallaxrs.dev/docs/README.html): the pages and how demos are marked
+- [Install and first app](https://parallaxrs.dev/docs/install.html): toolchain, `cargo-parallax`, the five files of an app
+- [The facade and its three tiers](https://parallaxrs.dev/docs/facade.html): Core, Essentials, Plugins
+- [Platforms](https://parallaxrs.dev/docs/platforms.html): `cargo parallax run` and `build` per target
+- [Things that trip people up](https://parallaxrs.dev/docs/pitfalls.html): the Android emulator, Windows notifications and console, islands that won't let the page scroll
 
 ## Make your own
 
-- [Make your own widget](https://xuckless.github.io/parallax/docs/make-a-widget.html): the recipe (state, shape, motion, theme, surface, input) and a whole example with a shader
-- [Restyle ours](https://xuckless.github.io/parallax/docs/widgets-hackable.html): every size and spring of the generic widgets is a field
-- [Theming](https://xuckless.github.io/parallax/docs/theming.html): `Theme`, tokens, `StyleSheet`, parts
-- [Motion](https://xuckless.github.io/parallax/docs/motion.html): springs, style transitions, chains, pages
-- [Glass and shaders](https://xuckless.github.io/parallax/docs/glass.html): backdrop materials, your own WGSL
-- [HDR](https://xuckless.github.io/parallax/docs/hdr.html)
-- [3D](https://xuckless.github.io/parallax/docs/3d.html): a wgpu renderer in a `Viewport3d`
-- [Looks](https://xuckless.github.io/parallax/docs/looks.html): the `Look` enum and system colours
+- [Make your own widget](https://parallaxrs.dev/docs/make-a-widget.html): the recipe (state, shape, motion, theme, surface, input) and a whole example with a shader
+- [Restyle ours](https://parallaxrs.dev/docs/widgets-hackable.html): every size and spring of the generic widgets is a field
+- [Theming](https://parallaxrs.dev/docs/theming.html): `Theme`, tokens, `StyleSheet`, parts
+- [Motion](https://parallaxrs.dev/docs/motion.html): springs, style transitions, chains, pages
+- [Glass and shaders](https://parallaxrs.dev/docs/glass.html): backdrop materials, your own WGSL
+- [HDR](https://parallaxrs.dev/docs/hdr.html)
+- [3D](https://parallaxrs.dev/docs/3d.html): a wgpu renderer in a `Viewport3d`
+- [Looks](https://parallaxrs.dev/docs/looks.html): the `Look` enum and system colours
 
 ## Parallax and native code
 
-- [Which way round?](https://xuckless.github.io/parallax/docs/which-way-round.html): inlay, system call or island, by who owns the app
-- [Inlays](https://xuckless.github.io/parallax/docs/inlays.html): the OS's own views in your app: maps, video, web pages, camera, controls, pay buttons
-- [Make your own inlay](https://xuckless.github.io/parallax/docs/make-an-inlay.html): a spec, generated Rust, Swift and Kotlin, and the OS view you write
-- [System UI](https://xuckless.github.io/parallax/docs/system.html): alerts, menus, pickers, share
-- [Passkeys](https://xuckless.github.io/parallax/docs/passkeys.html): sign in with the OS's own sheet, WebAuthn JSON in and out
-- [Native islands](https://xuckless.github.io/parallax/docs/native-islands.html): Parallax views inside a SwiftUI, UIKit, Compose or Android app
-- [Web islands](https://xuckless.github.io/parallax/docs/islands.html): live Parallax views inside your own HTML site
+- [Which way round?](https://parallaxrs.dev/docs/which-way-round.html): inlay, system call or island, by who owns the app
+- [Inlays](https://parallaxrs.dev/docs/inlays.html): the OS's own views in your app: maps, video, web pages, camera, controls, pay buttons
+- [Make your own inlay](https://parallaxrs.dev/docs/make-an-inlay.html): a spec, generated Rust, Swift and Kotlin, and the OS view you write
+- [System UI](https://parallaxrs.dev/docs/system.html): alerts, menus, pickers, share
+- [Passkeys](https://parallaxrs.dev/docs/passkeys.html): sign in with the OS's own sheet, WebAuthn JSON in and out
+- [Native islands](https://parallaxrs.dev/docs/native-islands.html): Parallax views inside a SwiftUI, UIKit, Compose or Android app
+- [Web islands](https://parallaxrs.dev/docs/islands.html): live Parallax views inside your own HTML site
 
 ## Ready-made widgets
 
-- [Widgets](https://xuckless.github.io/parallax/docs/widgets.html): start-up, `Root`, the family index
-- [Buttons](https://xuckless.github.io/parallax/docs/widgets-buttons.html)
-- [Toggles](https://xuckless.github.io/parallax/docs/widgets-toggles.html): Switch, Checkbox, Radio
-- [Sliders and progress](https://xuckless.github.io/parallax/docs/widgets-sliders.html)
-- [Text input](https://xuckless.github.io/parallax/docs/widgets-text.html)
-- [Select, combobox, menu](https://xuckless.github.io/parallax/docs/widgets-select.html)
-- [Overlays](https://xuckless.github.io/parallax/docs/widgets-overlays.html): popover, tooltip, dialog, sheet, toast
-- [Lists](https://xuckless.github.io/parallax/docs/widgets-lists.html): List, VirtualList, Card, Avatar
-- [Navigation](https://xuckless.github.io/parallax/docs/widgets-navigation.html): Tabs, TabBar, AppBar
-- [Dates and time](https://xuckless.github.io/parallax/docs/widgets-dates.html)
-- [Colour picker](https://xuckless.github.io/parallax/docs/widgets-color.html)
-- [Icons](https://xuckless.github.io/parallax/docs/icons.html): the Lucide set built in as `parallax::icons`, override by SVG path
+- [Widgets](https://parallaxrs.dev/docs/widgets.html): start-up, `Root`, the family index
+- [Buttons](https://parallaxrs.dev/docs/widgets-buttons.html)
+- [Toggles](https://parallaxrs.dev/docs/widgets-toggles.html): Switch, Checkbox, Radio
+- [Sliders and progress](https://parallaxrs.dev/docs/widgets-sliders.html)
+- [Text input](https://parallaxrs.dev/docs/widgets-text.html)
+- [Select, combobox, menu](https://parallaxrs.dev/docs/widgets-select.html)
+- [Overlays](https://parallaxrs.dev/docs/widgets-overlays.html): popover, tooltip, dialog, sheet, toast
+- [Lists](https://parallaxrs.dev/docs/widgets-lists.html): List, VirtualList, Card, Avatar
+- [Navigation](https://parallaxrs.dev/docs/widgets-navigation.html): Tabs, TabBar, AppBar
+- [Dates and time](https://parallaxrs.dev/docs/widgets-dates.html)
+- [Colour picker](https://parallaxrs.dev/docs/widgets-color.html)
+- [Icons](https://parallaxrs.dev/docs/icons.html): the Lucide set built in as `parallax::icons`, override by SVG path
 
 ## Part of the phone and the PC
 
-- [Your app, part of the phone and the PC](https://xuckless.github.io/parallax/docs/phone-and-pc.html): `AppAction`, running without a window, and a crate each for notifications, push, widgets, search, purchases, the tray and more
-- [Live Activities and widgets](https://xuckless.github.io/parallax/docs/os-surfaces.html): lock screen, Dynamic Island, home-screen widgets and controls, drawn from Rust
-- [Ready-made parts](https://xuckless.github.io/parallax/docs/ready-made-parts.html): data table, charts, command palette, docks, code editor, rich text, diff viewer, tree
-- [Start, translate, publish](https://xuckless.github.io/parallax/docs/start-translate-publish.html): `new`, `doctor`, languages, `package`, `publish`
+- [Your app, part of the phone and the PC](https://parallaxrs.dev/docs/phone-and-pc.html): `AppAction`, running without a window, and a crate each for notifications, push, widgets, search, purchases, the tray and more
+- [Live Activities and widgets](https://parallaxrs.dev/docs/os-surfaces.html): lock screen, Dynamic Island, home-screen widgets and controls, drawn from Rust
+- [Ready-made parts](https://parallaxrs.dev/docs/ready-made-parts.html): data table, charts, command palette, docks, code editor, rich text, diff viewer, tree
+- [Start, translate, publish](https://parallaxrs.dev/docs/start-translate-publish.html): `new`, `doctor`, languages, `package`, `publish`
 
 ## Everyone, for years
 
-- [Accessibility](https://xuckless.github.io/parallax/docs/accessibility.html)
-- [API stability and versions](https://xuckless.github.io/parallax/docs/stability.html)
-- [Brand](https://xuckless.github.io/parallax/docs/brand.html): mark, wordmark, tokens, usage
+- [Accessibility](https://parallaxrs.dev/docs/accessibility.html)
+- [API stability and versions](https://parallaxrs.dev/docs/stability.html)
+- [Brand](https://parallaxrs.dev/docs/brand.html): mark, wordmark, tokens, usage
 
 ## Exact public API
 
@@ -78,10 +78,10 @@
 
 ## Optional
 
-- [Internals](https://xuckless.github.io/parallax/docs/internals.html): how the code works, for contributors
+- [Internals](https://parallaxrs.dev/docs/internals.html): how the code works, for contributors
 - [CHANGELOG](https://github.com/xuckless/parallax/blob/main/CHANGELOG.md)
 - [Migrating to 0.9](https://github.com/xuckless/parallax/blob/main/docs/migrations/0.9.md): old and new names, who gets the pointer over a native view
-- [llms-full.txt](https://xuckless.github.io/parallax/llms-full.txt): every page above in one file
+- [llms-full.txt](https://parallaxrs.dev/llms-full.txt): every page above in one file
 
 <!-- For the site build: llms-full.txt is the guide pages concatenated in the order of the lists above, each separated
      by a line "---". skill.md is skills/parallax/SKILL.md and

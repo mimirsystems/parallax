@@ -1,6 +1,6 @@
 # parallax-passkeys
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Passkeys in a Parallax app, with the OS's own sheet. In and out is WebAuthn's standard JSON, what every server library
 speaks.

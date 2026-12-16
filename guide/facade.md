@@ -1,6 +1,6 @@
 # The facade and its three tiers
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** your app asks for one thing, `parallax`, and gets a set of parts that were tested together. Extras, like
 maps or 3D, are added one by one when you want them.

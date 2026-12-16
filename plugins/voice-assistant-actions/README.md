@@ -1,6 +1,6 @@
 # parallax-voice-assistant-actions
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Siri and Shortcuts: the app's actions offered as App Shortcuts, so a person can say "Run New note in My App" or add one to a shortcut.
 

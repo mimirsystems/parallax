@@ -1,6 +1,6 @@
 # parallax-desktop-app-lifecycle
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 A desktop app's life, on Windows, macOS and Linux: one running copy, start at login, windows where you left them, link
 schemes. Every call on another target answers `Error::NotAvailable`.

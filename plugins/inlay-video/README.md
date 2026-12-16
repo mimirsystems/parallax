@@ -1,6 +1,6 @@
 # parallax-inlay-video
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Video in a Parallax app: AVPlayer, Media3, Media Foundation, GStreamer. On
 [`parallax-inlay`](https://docs.rs/parallax-inlay).
@@ -35,7 +35,7 @@ A file the app ships ([cli-assets.md](https://github.com/xuckless/parallax/blob/
 every target but two: `asset:///video/clip.mp4` in an APK, and on the web a URL beside the page. A `VideoPlayer` takes
 one source, so the app picks a codec the target decodes.
 
-What draws it on each system, and every option: [Inlays](https://xuckless.github.io/parallax/docs/inlays.html).
+What draws it on each system, and every option: [Inlays](https://parallaxrs.dev/docs/inlays.html).
 
 ## Compatibility
 

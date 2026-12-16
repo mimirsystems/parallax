@@ -1,6 +1,6 @@
 # Internals
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 How the code works, for contributors: one lean page per topic in [docs/](../docs/README.md). It covers the
 GPUI fork and its patches, each backend, the gesture and physics ports from Flutter, the checks and CI.

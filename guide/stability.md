@@ -1,6 +1,6 @@
 # API stability and versions
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** within a release line (0.10.1, 0.10.2, …) an update never breaks your code. Only a new line can, and it
 comes with a page that shows each change before and after.

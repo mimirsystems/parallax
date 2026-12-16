@@ -1,6 +1,6 @@
 # parallax-system-search
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The system's search: put what the app has in Spotlight, and hear which result the person tapped.
 

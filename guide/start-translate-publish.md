@@ -1,6 +1,6 @@
 # Start, translate, publish
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** `cargo parallax new` makes an app, `doctor` says what your machine is missing, a Cargo feature per
 language ships your translations, `package` makes the installer, and `publish` sends it to the store's test track.

@@ -1,6 +1,6 @@
 # parallax-in-app-purchases
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Products, buying, what the person owns and when it changes, on the App Store and Google Play.
 

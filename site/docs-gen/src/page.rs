@@ -50,7 +50,7 @@ pub const CRATES: [&str; 20] = [
 const MARKS: &str = "Apple, Android, Windows, Linux and WebAssembly marks belong to their owners; shown to name the \
                      platforms Parallax runs on; no affiliation or endorsement.";
 
-/// Where the site lives: `https://xuckless.github.io/parallax/` is origin + base `/parallax/`.
+/// Where the site lives: `https://parallaxrs.dev/` is origin + base `/`.
 pub struct Site<'a> {
     pub url: &'a str,
     pub base: &'a str,

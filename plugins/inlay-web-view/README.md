@@ -1,6 +1,6 @@
 # parallax-inlay-web-view
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 A web page in a Parallax app: WKWebView, Android's WebView, WebView2, WPE WebKit. On [`parallax-inlay`](https://docs.rs/parallax-inlay).
 
@@ -27,7 +27,7 @@ On Android the app declares what pages may ask the person for: `CAMERA`, `RECORD
 `ACCESS_FINE_LOCATION`. What a browser hides of another site's page is in
 [inlay-media-web.md](https://github.com/xuckless/parallax/blob/main/docs/inlay-media-web.md).
 
-What draws it on each system, and every option: [Inlays](https://xuckless.github.io/parallax/docs/inlays.html).
+What draws it on each system, and every option: [Inlays](https://parallaxrs.dev/docs/inlays.html).
 
 ## Compatibility
 

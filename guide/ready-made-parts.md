@@ -1,6 +1,6 @@
 # Ready-made parts
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** a data table, charts, a command palette, docks, a code editor, rich text, a diff viewer and a tree
 view, each a crate you add when your app needs it. They are ported from GPUI Kit and wear your theme, so they match

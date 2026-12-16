@@ -1,6 +1,6 @@
 # Select, combobox, menu
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 `ElasticSelect` is the generic dropdown: a field that grows into its list. Its `ElasticSelectState` wraps a
 `SelectState` (items plus the chosen index), which keeps the behaviour: arrows, Home/End and letters move; Enter

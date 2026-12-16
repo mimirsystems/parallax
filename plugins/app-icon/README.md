@@ -1,6 +1,6 @@
 # parallax-app-icon
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 What the app's icon can do: long-press actions, a badge number, and progress on the taskbar or Dock.
 

@@ -1,6 +1,6 @@
 # Widgets: ZoomView (pinch to zoom)
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 [`zoom_view.rs`](../crates/widgets/src/zoom_view.rs) zooms and pans one child: Flutter's `InteractiveViewer`
 (`interactive_viewer.dart` @ 3.50.1, ledger [PORTED.md](../third_party/flutter/PORTED.md)) on the fork's pinch

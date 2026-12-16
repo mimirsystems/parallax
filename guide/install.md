@@ -1,6 +1,6 @@
 # Install and first app
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** install Rust and one tool, write three small files, and run the same app on your desktop, a phone or a
 browser. Per-target SDKs are on [Platforms](platforms.md).

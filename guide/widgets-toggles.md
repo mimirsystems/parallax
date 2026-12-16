@@ -1,6 +1,6 @@
 # Toggles
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The generic toggles take your value and give back the user's change, as Flutter's `value` + `onChanged`: pass the
 value each render, store the change in the closure. The widget keeps its motion itself, keyed by the id.

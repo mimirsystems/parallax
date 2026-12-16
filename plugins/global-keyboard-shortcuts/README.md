@@ -1,6 +1,6 @@
 # parallax-global-keyboard-shortcuts
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Keyboard shortcuts that work while another app is in front, on Windows, macOS and Linux. Built on
 [global-hotkey](https://github.com/tauri-apps/global-hotkey) (a dependency; Apache-2.0 OR MIT), and on Wayland on the

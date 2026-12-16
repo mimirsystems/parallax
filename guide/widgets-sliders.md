@@ -1,6 +1,6 @@
 # Sliders and progress
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 `ElasticSlider` keeps its value, 0 to 100 in steps of 1, in an `ElasticSliderState` entity; read it with
 `state.read(cx).value()` or hear `SliderEvent`s with `cx.subscribe`. Drag past an end and the knob stretches back.

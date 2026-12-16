@@ -1,6 +1,6 @@
 # Passkeys: signing in without a password
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** one call shows the phone's or computer's own "use your face to sign in" sheet, and gives you an answer to
 send to your server. No password is typed, stored or stolen.

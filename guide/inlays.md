@@ -1,6 +1,6 @@
 # Inlays: the OS's own views in your app
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** an inlay is a real view of the operating system (Apple's map, Android's switch, a web page) sitting in
 your Parallax page like any other element. You give it values, it tells you what the person did.

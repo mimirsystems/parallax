@@ -1,6 +1,6 @@
 # Live Activities and widgets, from Rust
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** a Live Activity on the lock screen, a home-screen widget and a Control Center button are drawn by the OS
 while your app is closed. You describe each as a small tree of parts in Rust; Parallax draws it with SwiftUI on the

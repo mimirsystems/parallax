@@ -1,6 +1,6 @@
 # parallax-push-notifications
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The device's push token, and the pushes that reach the app, on Apple's push service, Firebase and UnifiedPush.
 

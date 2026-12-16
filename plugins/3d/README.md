@@ -1,6 +1,6 @@
 # parallax-3d
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 3D in [Parallax](https://github.com/xuckless/parallax) apps: a `Viewport3d` shows what a wgpu renderer draws, in a
 native-view surface of its own under GPUI's window, on Wayland, Windows, macOS, iOS, Android and the web (X11 has no

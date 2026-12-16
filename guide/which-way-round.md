@@ -1,6 +1,6 @@
 # Which way round? Parallax and native code
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** Parallax and the operating system's own views can live inside each other, in both directions. Want a
 real iPhone map in your Parallax app? That is an **inlay**. Want one Parallax screen in your Swift app? That is an

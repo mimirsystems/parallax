@@ -1,6 +1,6 @@
 # parallax-receive-shared-content
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Your app in the share sheet: text, links, pictures and files other apps share arrive as `AppOpened { by: SharedContent }`.
 

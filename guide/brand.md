@@ -1,6 +1,6 @@
 # Brand
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The Parallax brand, as the brand kit defines it. One idea: **one scene seen from many viewpoints**, drawn square, from
 one sheared bar. Files are in [assets/brand/](../assets/brand/).

@@ -1,7 +1,7 @@
 //! docs-gen: guide/*.md → the docs section of the GitHub Pages site (docs/docs-site.md).
 //!
 //! `cargo run -p docs-gen -- --guide guide --skill skills/parallax/SKILL.md --out <site>
-//! --site-url https://xuckless.github.io/parallax/` writes `<site>/docs/` (one HTML page and its Markdown per guide
+//! --site-url https://parallaxrs.dev/` writes `<site>/docs/` (one HTML page and its Markdown per guide
 //! page, in guide/llms.txt's order, plus CSS, JS, fonts) and, at `<site>/`, the static homepage (site/web),
 //! `llms.txt`, `llms-full.txt`, `skill.md` and the notes it links to in `skill/`. The demos' wasm (`guide-demos`'s pkg/) is copied to `<site>/docs/pkg/` by the Pages workflow.
 

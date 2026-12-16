@@ -1,8 +1,8 @@
 # parallax-inlay
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
-Real OS views inside a [Parallax](https://xuckless.github.io/parallax/) app: switches, maps, video, glass bars, each an
+Real OS views inside a [Parallax](https://parallaxrs.dev/) app: switches, maps, video, glass bars, each an
 ordinary element with a hole of any shape. This crate is the engine (pools, one batch per frame, synchronous
 measuring, lifecycle); the views come from plugins on it.
 
@@ -27,7 +27,7 @@ Inlay::new("wifi", Switch::new(self.wifi)) // an id, and what to show
 
 Ready-made views: `parallax-inlay-controls`, `-app-bars`, `-web-view`, `-video`, `-map`, `-camera`, `-pdf` and
 `-pay-button`. To wrap your own Swift or Kotlin view: [Make your own
-inlay](https://xuckless.github.io/parallax/docs/make-an-inlay.html).
+inlay](https://parallaxrs.dev/docs/make-an-inlay.html).
 
 ## Compatibility
 

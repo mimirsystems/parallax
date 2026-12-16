@@ -1,6 +1,6 @@
 # parallax-system
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Native OS UI for [Parallax](https://github.com/xuckless/parallax) apps: alerts, action sheets, popup and context
 menus, the app's menu bar, date, file, image and colour pickers, and the share sheet. One function per item, the

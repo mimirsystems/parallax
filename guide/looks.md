@@ -1,6 +1,6 @@
 # Looks
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** a look is a complete [theme](theming.md) someone has already worked out: colours, type, sizes, glass and
 motion in the manner of one system. Pick one and the same widgets wear it.

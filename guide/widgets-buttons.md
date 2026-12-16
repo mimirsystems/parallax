@@ -1,6 +1,6 @@
 # Buttons
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 `ElasticButton`: a label, an icon and a label, or an icon only, over an `ElasticButtonState`. A click emits
 `ButtonClicked` from the state; its phase (`Idle`, `Loading`, `Done`) turns the icon into a spinner, then a tick.

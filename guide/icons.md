@@ -1,6 +1,6 @@
 # Icons
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The whole Lucide set is built in as `parallax::icons`: about 2,200 icons, stored as SVG path data on a 24 grid and
 stroked by GPUI at any size. Use Lucide's names (`circle-check`, `house`) or any Lucide alias (`check-circle`,

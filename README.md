@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/brand/wordmark.svg" alt="Parallax" height="44"></p>
 <p align="center"><a href="https://crates.io/crates/parallax"><img src="https://img.shields.io/crates/v/parallax?label=crates.io&color=FF4A1C" alt="Latest release on crates.io"></a> <a href="https://docs.rs/parallax"><img src="https://img.shields.io/docsrs/parallax" alt="docs.rs"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0"></a></p>
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 <p align="center"><img src="assets/brand/hero-animated.svg" alt="Platform marks fold into the Parallax mark" width="100%"></p>
 <p align="center"><sub>Apple, Android, Windows, Linux and WebAssembly marks belong to their owners; shown to name the platforms Parallax runs on; no affiliation or endorsement.</sub></p>
@@ -85,7 +85,7 @@ Android and the web start the same view with `parallax::android_app!` and from `
 
 ## Docs
 
-- **Docs site:** https://xuckless.github.io/parallax/ and the [guide](guide/README.md): short pages, live demos
+- **Docs site:** https://parallaxrs.dev/ and the [guide](guide/README.md): short pages, live demos
 - **For AI agents:** [SKILL.md](skills/parallax/SKILL.md), [llms.txt](guide/llms.txt)
 - **API:** [docs.rs/parallax](https://docs.rs/parallax), [api/](api/) snapshots
 - [Install and first app](guide/install.md), [Make a widget](guide/make-a-widget.md), [Inlays](guide/inlays.md), [Motion](guide/motion.md), [Moving to 0.10](docs/migrations/0.10.md)

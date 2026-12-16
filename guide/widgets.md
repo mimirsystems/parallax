@@ -1,6 +1,6 @@
 # Widgets
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** the everyday controls, ready to use, and made of the same parts [you get to build your own](make-a-widget.md).
 Take them as they are, [restyle them](widgets-hackable.md), or use them as examples.

@@ -1,6 +1,6 @@
 # Parallax docs
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 How Parallax's code works. Using Parallax? Read the [user guide](../guide/README.md). Rules live in [AGENTS.md](../AGENTS.md); what is open on purpose in [known-gaps.md](known-gaps.md), what shipped in [CHANGELOG.md](../CHANGELOG.md). Agents building an app: [SKILL.md](../skills/parallax/SKILL.md).
 

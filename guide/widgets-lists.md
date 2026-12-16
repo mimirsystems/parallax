@@ -1,6 +1,6 @@
 # Lists
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The generic containers live in `parallax::widgets::containers`. Each keeps its motion in a
 `ContainerState` made once with the window, over a model: `ContainerState::new(ListModel::new(rows, selected, 0.), cx)`.

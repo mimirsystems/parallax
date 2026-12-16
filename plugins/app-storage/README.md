@@ -1,6 +1,6 @@
 # parallax-app-storage
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 What every Parallax app needs and nothing asks the person for: settings, the right folders, and secrets.
 

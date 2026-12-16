@@ -1,6 +1,6 @@
 # Native islands: Parallax in an app you already have
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** you have a Swift or Kotlin app and want one Parallax view on one of its pages. Build your Parallax crate
 as a library, add it to the app, and write `ParallaxNativeIsland("name")` like any other SwiftUI or Compose view.

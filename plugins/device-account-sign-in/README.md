@@ -1,6 +1,6 @@
 # parallax-device-account-sign-in
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Sign in with the account the device already has: Apple's sheet on iPhone and Mac, Google's on Android.
 

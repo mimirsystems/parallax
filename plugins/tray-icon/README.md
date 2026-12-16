@@ -1,6 +1,6 @@
 # parallax-tray-icon
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 A tray icon in a Parallax app: the menu bar on a Mac, the notification area on Windows and Linux. An icon, a menu, and a
 small window beside it. Built on [tray-icon](https://github.com/tauri-apps/tray-icon) (Tauri's, MIT OR Apache-2.0; no

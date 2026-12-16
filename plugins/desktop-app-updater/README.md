@@ -1,6 +1,6 @@
 # parallax-desktop-app-updater
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 A desktop Parallax app that updates itself: check a release manifest, download, verify the signature, install. Built on
 [cargo-packager-updater](https://github.com/crabnebula-dev/cargo-packager) (a dependency; Apache-2.0 OR MIT, no Tauri

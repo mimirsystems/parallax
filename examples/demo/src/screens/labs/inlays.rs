@@ -32,7 +32,7 @@ use super::Labs;
 use crate::screens::control;
 use crate::theme::Palette;
 
-const PAGE: &str = "https://xuckless.github.io/parallax/";
+const PAGE: &str = "https://parallaxrs.dev/";
 /// The web card's buttons: (icon, label, what it asks of the page). To add one: a row.
 const PAGE_BUTTONS: [(&str, &str, WebSessionCommand); 3] = [
     ("arrow-left", "Back", WebSessionCommand::GoBack),

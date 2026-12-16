@@ -1,6 +1,6 @@
 # parallax-permissions
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 The one answer to "may the app" that every service crate gives, and a way to open the app's settings page.
 

@@ -1,6 +1,6 @@
 # Theming
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** every colour, size, corner and speed in your app lives in one plain value called the theme. Change the
 value and the whole app changes, your own widgets included.

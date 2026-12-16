@@ -155,7 +155,7 @@ const LICENCES: [(&str, &str); 6] = [
 
 /// Where About Parallax links: (label, URL). To add one: a row.
 const LINKS: [(&str, &str); 3] = [
-    ("Website", "https://xuckless.github.io/parallax/"),
+    ("Website", "https://parallaxrs.dev/"),
     ("Source", "https://github.com/xuckless/parallax"),
     (
         "Report an issue",

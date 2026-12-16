@@ -1,9 +1,13 @@
 # The docs site
 
-https://xuckless.github.io/parallax/docs/ is the [user guide](../guide/README.md) as static HTML: real text that
+https://parallaxrs.dev/docs/ is the [user guide](../guide/README.md) as static HTML: real text that
 people can select and that crawlers and LLMs read, code highlighted at build time, and a live demo after each
 `rust demo=<id>` block. Build: [docs-site.sh](../scripts/docs-site.sh); published by
 [pages.yml](../.github/workflows/pages.yml) beside the homepage; checked by CI's `docs site` job ([ci.md](ci.md)).
+
+The domain is GitHub Pages' custom domain for this repo (DNS on the owner's Cloudflare, set in the repo's Pages
+settings, not a CNAME file), so the old `https://xuckless.github.io/parallax/<path>` links answer with a 301 to
+`https://parallaxrs.dev/<path>`. The site lives at the root: the guide's base is `/`.
 
 ## Run it locally
 

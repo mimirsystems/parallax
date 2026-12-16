@@ -1,6 +1,6 @@
 # Glass and materials
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** a surface that shows what is behind it, blurred, bent or tinted, with one call. And when glass isn't
 enough, you write the surface yourself as a small shader.

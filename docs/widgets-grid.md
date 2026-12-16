@@ -1,6 +1,6 @@
 # AutoGrid: as many columns as fit
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 [`AutoGrid`](../crates/widgets/src/layout/grid.rs) lays its children out in equal columns, as many as its own width
 holds, each at least `min` wide: CSS `grid-template-columns: repeat(auto-fit, minmax(min, 1fr))` in one call. Cards

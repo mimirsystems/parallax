@@ -1,6 +1,6 @@
 # parallax-web-sign-in
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Sign in through the OS's own browser, with OAuth's code exchange and PKCE.
 

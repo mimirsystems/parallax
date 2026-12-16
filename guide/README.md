@@ -1,6 +1,6 @@
 # Parallax guide
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 **In short:** Parallax is a kit for making interface. Write one app in Rust on [GPUI](https://gpui.rs), build the
 widgets your product needs, set the operating system's own views into it where they belong, and run it on Android,

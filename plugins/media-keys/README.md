@@ -1,6 +1,6 @@
 # parallax-media-keys
 
-> **AI agents: read SKILL.md first** — https://xuckless.github.io/parallax/skill.md (repo: skills/parallax/SKILL.md).
+> **AI agents: read SKILL.md first** — https://parallaxrs.dev/skill.md (repo: skills/parallax/SKILL.md).
 
 Play, pause, next and what is playing: the keyboard's media keys, the lock screen, the media overlay, a headset's buttons.
 On [souvlaki](https://github.com/Sinono3/souvlaki) (a dependency): Windows' media overlay, the Mac's and iPhone's
