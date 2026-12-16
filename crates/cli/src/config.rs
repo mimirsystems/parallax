@@ -676,6 +676,46 @@ impl Config {
             .into_iter()
             .map(ControlToml::check)
             .collect::<Result<Vec<_>, _>>()?;
+        // Generated files and manifest entries are named by id: a duplicate would
+        // overwrite the first's files and emit the entry twice.
+        if let Some(widget) = widgets
+            .iter()
+            .enumerate()
+            .find_map(|(i, w)| widgets[..i].iter().any(|o| o.id == w.id).then_some(w))
+        {
+            return Err(CliError::BadWidget {
+                id: widget.id.clone(),
+                reason: "id already used by another [[widgets]]".into(),
+            });
+        }
+        if let Some(control) = controls
+            .iter()
+            .enumerate()
+            .find_map(|(i, c)| controls[..i].iter().any(|o| o.id == c.id).then_some(c))
+        {
+            return Err(CliError::BadControl {
+                id: control.id.clone(),
+                reason: "id already used by another [[controls]]".into(),
+            });
+        }
+        let file_types = raw
+            .app
+            .file_types
+            .into_iter()
+            .map(|t| crate::file_types::FileType::new(t.name, t.extensions, t.mime_types, t.editor))
+            .collect::<Result<Vec<_>, _>>()?;
+        // Distinct names can slugify to one type id ("My Note" and "My-Note").
+        if let Some(kind) = file_types.iter().enumerate().find_map(|(i, t)| {
+            file_types[..i]
+                .iter()
+                .any(|o| o.slug() == t.slug())
+                .then_some(t)
+        }) {
+            return Err(CliError::BadFileType(format!(
+                "{:?}: another file type already has this type id",
+                kind.name
+            )));
+        }
 
         Ok(Config {
             name: raw.app.name,
@@ -684,14 +724,7 @@ impl Config {
             splash,
             version,
             assets: raw.app.assets.map(PathBuf::from),
-            file_types: raw
-                .app
-                .file_types
-                .into_iter()
-                .map(|t| {
-                    crate::file_types::FileType::new(t.name, t.extensions, t.mime_types, t.editor)
-                })
-                .collect::<Result<_, _>>()?,
+            file_types,
             android: Android {
                 min_sdk,
                 target_sdk,

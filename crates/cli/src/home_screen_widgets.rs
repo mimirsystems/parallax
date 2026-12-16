@@ -86,6 +86,11 @@ impl HomeScreenWidgetToml {
         if !id_ok {
             return Err(bad("id: letters, digits, `_` and `-` only".into()));
         }
+        if let Some(size) = self.android_min_size
+            && size.contains(&0)
+        {
+            return Err(bad("android_min_size: both dimensions above 0".into()));
+        }
         let ios_families = self
             .ios_families
             .clone()
@@ -280,8 +285,32 @@ pub fn ios(
     Ok(files)
 }
 
+/// An extension name as a Swift type name: target names may hold `-` and start with a
+/// digit, neither of which a type name may. Paths and bundle ids keep the raw name.
+fn swift_type_name(name: &str) -> String {
+    let mut out = String::new();
+    let mut capitalize = true;
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            if capitalize {
+                out.extend(c.to_uppercase());
+            } else {
+                out.push(c);
+            }
+            capitalize = false;
+        } else {
+            capitalize = true;
+        }
+    }
+    if out.is_empty() || out.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        out.insert(0, 'X');
+    }
+    out
+}
+
 /// WidgetBundleBuilder takes at most 10 widgets in one block: more go into nested bundles of 10.
 fn bundle_swift(name: &str, lines: &[String]) -> String {
+    let name = swift_type_name(name);
     let body = |widgets: &[String]| -> String {
         widgets
             .iter()

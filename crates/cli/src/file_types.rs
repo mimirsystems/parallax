@@ -32,6 +32,10 @@ impl FileType {
         if name.trim().is_empty() {
             return bad("needs a name");
         }
+        // The type id is built from the name's letters and digits alone.
+        if !name.chars().any(|c| c.is_ascii_alphanumeric()) {
+            return bad("needs a letter or digit in its name");
+        }
         if extensions.is_empty() && mime_types.is_empty() {
             return bad("needs extensions or mime_types");
         }
@@ -54,14 +58,17 @@ impl FileType {
         })
     }
 
-    /// The type id of this kind: the app id and the name's letters and digits.
-    fn type_id(&self, app_id: &str) -> String {
-        let slug: String = self
-            .name
+    /// The name's letters and digits: what the type id is built from.
+    pub(crate) fn slug(&self) -> String {
+        self.name
             .chars()
             .filter(char::is_ascii_alphanumeric)
-            .collect();
-        format!("{app_id}.filetype.{slug}")
+            .collect()
+    }
+
+    /// The type id of this kind: the app id and the name's letters and digits.
+    fn type_id(&self, app_id: &str) -> String {
+        format!("{app_id}.filetype.{}", self.slug())
     }
 }
 
