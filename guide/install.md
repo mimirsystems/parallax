@@ -13,7 +13,7 @@ cargo new --lib myapp && cd myapp
 
 ## Files
 
-`rust-toolchain.toml` is the line's Rust (1.100.0 on 0.9) plus the mobile and web targets:
+`rust-toolchain.toml` is the line's Rust (1.100.0 on 0.10) plus the mobile and web targets:
 
 ```toml
 [toolchain]

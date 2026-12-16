@@ -70,7 +70,7 @@ The files to copy, and how to sign with the entitlement: [docs/passkeys.md](../d
 - **Call it from a click, tap or key press.** Browsers refuse it anywhere else.
 - **Linux has no passkeys yet**: every call answers `NotSupportedOnThisTarget`.
 - **`cargo parallax` can't add Apple's entitlement yet**, so on iOS and macOS you sign the app again by hand.
-- **New in 0.9, and not yet tried against a real website's server.** Try it with yours before you rely on it.
+- **Not yet tried against a real website's server.** Try it with yours before you rely on it.
 
 Reference: [docs/passkeys.md](../docs/passkeys.md), [docs.rs/parallax-passkeys](https://docs.rs/parallax-passkeys).
 
