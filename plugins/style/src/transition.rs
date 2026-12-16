@@ -166,7 +166,7 @@ impl<E> Transitioned<E> {
     fn delayed_transition(&self) -> Transition {
         match &self.transition {
             Transition::Timing(timing) if !self.delay.is_zero() => {
-                let total = timing.duration + self.delay;
+                let total = timing.duration.saturating_add(self.delay);
                 let mut delayed = timing.clone();
                 delayed.duration = total;
                 delayed.curve = std::rc::Rc::new(Interval {
