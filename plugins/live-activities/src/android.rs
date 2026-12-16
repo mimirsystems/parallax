@@ -57,10 +57,6 @@ fn with_live_updates<T>(
 
 pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static) {
     crate::bridge::start(cx, on_push_token);
-    // The ids of activities an earlier run started are taken: the first new one starts past the highest.
-    for activity in running().unwrap_or_default() {
-        take_id(activity.id.0).ok();
-    }
 }
 
 pub fn available() -> bool {
@@ -128,6 +124,11 @@ pub fn start(
     content: &ActivityContent,
     _push: bool,
 ) -> Result<ActivityId, Error> {
+    // The ids of activities still on screen, an earlier run's included, are taken first, so the new one starts past
+    // the highest; an OS that cannot list them fails the start rather than risk reusing one of their ids.
+    for activity in running()? {
+        take_id(activity.id.0)?;
+    }
     let id = ActivityId(take_id(0)?);
     show(id, Some(json), Some(content), LIVE, Some(kind))?;
     Ok(id)

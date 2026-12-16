@@ -22,6 +22,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- `parallax-live-activities` on Android: a new activity's id starts past every activity still on screen, read at each
+  start; a list the OS could not give fails the start, where `init` ignored it and ids restarted at 1 over old ones.
 - Android: `parallax-app-icon`, `parallax-background-location`, `parallax-background-tasks`,
   `parallax-biometric-unlock`, `parallax-in-app-purchases`, `parallax-location`, `parallax-long-running-tasks`,
   `parallax-notifications`, `parallax-permissions`, `parallax-print`, `parallax-push-notifications`,
