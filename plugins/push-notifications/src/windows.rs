@@ -107,6 +107,11 @@ fn start_manager() -> windows::core::Result<()> {
         return Ok(());
     }
     let manager = PushNotificationManager::Default()?;
+    // Register first, and mark started the moment it lands: if the handler registration
+    // below were first, a failed Register would leave `started` false and the next call
+    // would add a second handler (every push delivered twice).
+    manager.Register()?;
+    *started = true;
     manager.PushReceived(&TypedEventHandler::new(
         |_, args: windows::core::Ref<PushNotificationReceivedEventArgs>| {
             if let Some(args) = args.as_ref() {
@@ -115,13 +120,12 @@ fn start_manager() -> windows::core::Result<()> {
             Ok(())
         },
     ))?;
-    manager.Register()?;
-    *started = true;
     Ok(())
 }
 
-/// Asks for a channel and answers `{service, token}`; a renewal timer follows the channel's expiry.
-fn register() -> Result<String, Error> {
+/// Asks for a channel: its `{service, token}` JSON, the channel itself, and when to renew it.
+/// Touches no shared state: the caller decides whether the channel is still wanted when it lands.
+fn create_channel() -> Result<(String, PushNotificationChannel, u64), Error> {
     let remote = remote_id()?;
     start_manager().map_err(failed)?;
     let result = PushNotificationManager::Default()
@@ -146,7 +150,12 @@ fn register() -> Result<String, Error> {
         |_| now_ticks() + 2 * 24 * 3600 * 10_000_000,
         |time| time.UniversalTime,
     );
-    plan_renewal(renew_after_ms(expires, now_ticks()));
+    let token = json!({ "service": "wns", "token": token.to_string() }).to_string();
+    Ok((token, channel, renew_after_ms(expires, now_ticks())))
+}
+
+/// Keeps `channel` as the current one, closing the one it replaces.
+fn store_channel(channel: PushNotificationChannel) -> Result<(), Error> {
     if let Some(old) = CHANNEL
         .lock()
         .map_err(|_| Error::Failed("the channel is poisoned".into()))?
@@ -154,26 +163,67 @@ fn register() -> Result<String, Error> {
     {
         old.Close().ok();
     }
-    Ok(json!({ "service": "wns", "token": token.to_string() }).to_string())
+    Ok(())
+}
+
+/// Asks for a channel and answers `{service, token}`; a renewal timer follows the channel's expiry.
+fn register() -> Result<String, Error> {
+    let (token, channel, renew_after) = create_channel()?;
+    plan_renewal(renew_after);
+    store_channel(channel)?;
+    Ok(token)
 }
 
 /// Renews the channel `ms` from now (replacing a renewal planned before); the new URI is a `token` event.
-fn plan_renewal(ms: u64) {
+/// Returns the renewal's turn: `unregister` bumps the counter, so a turn that is no longer
+/// current (checked again under `CHANNEL`'s lock when the new channel lands) is dead.
+fn plan_renewal(ms: u64) -> u64 {
     let turn = RENEWAL.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(ms));
         if RENEWAL.load(Ordering::SeqCst) != turn {
             return;
         }
-        match register() {
-            Ok(token) => events::push("token", &token),
+        match create_channel() {
+            Ok((token, channel, renew_after)) => {
+                // `unregister` may have run while the channel was being created.
+                if RENEWAL.load(Ordering::SeqCst) != turn {
+                    channel.Close().ok();
+                    return;
+                }
+                let current = plan_renewal(renew_after);
+                // Re-checked under the lock `unregister` takes after bumping the counter:
+                // either it already took the old channel (and this lands stale, closed
+                // here), or it takes this one next. It cannot be resurrected between them.
+                let mut slot = match CHANNEL.lock() {
+                    Ok(slot) => slot,
+                    Err(_) => {
+                        channel.Close().ok();
+                        return;
+                    }
+                };
+                if RENEWAL.load(Ordering::SeqCst) != current {
+                    drop(slot);
+                    channel.Close().ok();
+                    return;
+                }
+                if let Some(old) = slot.replace(channel) {
+                    old.Close().ok();
+                }
+                drop(slot);
+                events::push("token", &token);
+            }
             Err(error) => {
+                if RENEWAL.load(Ordering::SeqCst) != turn {
+                    return;
+                }
                 events::push("failed", &json!({ "words": error.to_string() }).to_string());
                 // A transient renewal failure must not let the channel expire silently: try again in an hour.
                 plan_renewal(3_600_000);
             }
         }
     });
+    turn
 }
 
 fn unregister() -> Result<String, Error> {
