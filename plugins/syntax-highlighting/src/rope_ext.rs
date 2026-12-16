@@ -307,6 +307,11 @@ impl RopeExt for Rope {
     }
 
     fn slice_lines(&self, rows_range: Range<usize>) -> RopeSlice<'_> {
+        // An empty (or reversed) range is the empty slice: `end - 1` on `n..n` would
+        // name the line before `n`, and a reversed range makes ropey's slice assert.
+        if rows_range.start >= rows_range.end {
+            return self.slice(0..0);
+        }
         let start = self.line_start_offset(rows_range.start);
         let end = self.line_end_offset(rows_range.end.saturating_sub(1));
         self.slice(start..end)
@@ -338,22 +343,25 @@ impl RopeExt for Rope {
         }
 
         let line_start = self.line_to_byte_idx(point.row, LineType::LF);
-        line_start + point.column
+        // A stale point (tree-sitter against shrunk text) must not spill into the next line.
+        line_start + point.column.min(self.line_len(point.row))
     }
 
     fn position_to_offset(&self, pos: &Position) -> usize {
         let line = self.slice_line(pos.line as usize);
-        // Clamp out-of-range columns, then use Ropey's index to avoid rescanning long lines.
+        // LSP positions are UTF-16 code units, not chars: after an astral character the
+        // two disagree by one per character, and edits land in the wrong place.
         self.line_start_offset(pos.line as usize)
-            + line.char_to_byte_idx((pos.character as usize).min(line.len_chars()))
+            + line.utf16_to_byte_idx((pos.character as usize).min(line.len_utf16()))
     }
 
     fn offset_to_position(&self, offset: usize) -> Position {
         let point = self.offset_to_point(offset);
         let line = self.slice_line(point.row);
-        let offset = line.utf16_to_byte_idx(line.byte_to_utf16_idx(point.column));
-        let character = line.slice(..offset).chars().count();
-        Position::new(point.row as u32, character as u32)
+        Position::new(
+            point.row as u32,
+            line.byte_to_utf16_idx(point.column) as u32,
+        )
     }
 
     fn line_end_offset(&self, row: usize) -> usize {
@@ -737,5 +745,44 @@ fn find_next_word_end_in_slice(slice: &str, at_eof: bool) -> Option<usize> {
         Some(end)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // (text, byte offset of `x`, LSP character of `x` in UTF-16 units)
+    const ASTRAL: &[(&str, usize, u32)] = &[("🎉x", 4, 2), ("ax", 1, 1), ("中文x", 6, 2)];
+
+    #[test]
+    fn lsp_positions_are_utf16() {
+        for (text, byte, character) in ASTRAL {
+            let rope = Rope::from_str(text);
+            assert_eq!(
+                rope.position_to_offset(&Position::new(0, *character)),
+                *byte,
+                "{text:?}"
+            );
+            assert_eq!(
+                rope.offset_to_position(*byte).character,
+                *character,
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn empty_and_reversed_line_ranges_are_empty() {
+        let rope = Rope::from_str("one\ntwo\nthree");
+        assert_eq!(rope.slice_lines(1..1).to_string(), "");
+        assert_eq!(rope.slice_lines(2..1).to_string(), "");
+        assert_eq!(rope.slice_lines(0..2).to_string(), "one\ntwo");
+    }
+
+    #[test]
+    fn a_stale_point_clamps_to_its_line() {
+        let rope = Rope::from_str("ab");
+        assert_eq!(rope.point_to_offset(Point::new(0, 999)), rope.len());
     }
 }
