@@ -24,10 +24,14 @@
     reason = "`VirtualList` has its id from `virtual_list(id, ..)`, so the element's global id is always set where it is unwrapped"
 )]
 
+pub mod auto_scroll;
 pub mod dock;
 mod kit_glue;
 pub mod resizable;
+pub mod selection;
 pub mod table;
+pub mod text_boundary;
+pub mod touch_selection;
 pub mod virtual_list;
 
 pub use kit_glue::{

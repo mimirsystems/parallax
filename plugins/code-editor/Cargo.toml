@@ -17,9 +17,9 @@ workspace = true
 [features]
 # Syntax highlighting. Off by default: each language's grammar is a C library. On wasm32 the grammars are not built and
 # highlighting is plain text (or `syntect`, which is portable).
-tree-sitter = ["parallax-syntax-highlighting/tree-sitter", "dep:tree-sitter"]
+tree-sitter = ["parallax-syntax-highlighting/tree-sitter", "parallax-rich-text/tree-sitter", "dep:tree-sitter"]
 # Syntax highlighting for Markdown, Input and Diff from syntect and bat's syntax collection (docs/syntax-highlighting.md).
-syntect = ["parallax-syntax-highlighting/syntect", "dep:syntect"]
+syntect = ["parallax-syntax-highlighting/syntect", "parallax-rich-text/syntect", "dep:syntect"]
 
 tree-sitter-languages = ["parallax-syntax-highlighting/tree-sitter-languages", "tree-sitter"]
 tree-sitter-astro = ["parallax-syntax-highlighting/tree-sitter-astro", "tree-sitter"]
@@ -67,6 +67,7 @@ test-support = []
 parallax = { path = "../../crates/parallax", version = "0.9.0" }
 parallax-kit-base = { path = "../kit-base", version = "0.9.0" }
 parallax-syntax-highlighting = { path = "../syntax-highlighting", version = "0.9.0" }
+parallax-rich-text = { path = "../rich-text", version = "0.9.0" }
 anyhow = "1"
 ropey = { version = "=2.0.0-beta.1", features = ["metric_chars", "metric_lines_lf", "metric_utf16"] }
 lsp-types = { version = "0.97.0", features = ["proposed"] }

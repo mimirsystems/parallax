@@ -45,6 +45,7 @@ For app developers, start here:
 | [data-table.md](data-table.md) | `parallax-data-table`: the virtualized data table, `Theme::table`, row menus |
 | [code-editor.md](code-editor.md) | `parallax-code-editor`: the code editor's engine (rope buffer, wrapping, folding, selections, undo, search, completions), highlighting, `Theme::code`, what is left out |
 | [syntax-highlighting.md](syntax-highlighting.md) | `parallax-syntax-highlighting`: tree-sitter grammars by feature, syntect, the rope helpers; shared by the editor, rich text and the diff viewer |
+| [rich-text.md](rich-text.md) | `parallax-rich-text`: Markdown and HTML drawn as selectable, streaming text; what is left out |
 | [dock-panels.md](dock-panels.md) | `parallax-dock-panels`: dockable panels, tab groups and side and bottom docks, `Theme::dock` |
 | [kit-base.md](kit-base.md) | `parallax-kit-base`: GPUI Kit's variable-size virtual list and unstyled table parts |
 | [charts.md](charts.md) | `parallax-charts`: line, area, bar, pie, radar, candlestick and sankey charts, `Theme::charts`, the `kit_glue` module |

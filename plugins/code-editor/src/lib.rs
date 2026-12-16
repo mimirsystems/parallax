@@ -33,8 +33,6 @@
 
 #[path = "support/actions.rs"]
 pub(crate) mod actions;
-#[path = "support/auto_scroll.rs"]
-mod auto_scroll;
 mod beyond_window;
 pub mod editor_view;
 pub mod highlighter;
@@ -43,14 +41,12 @@ pub mod input;
 mod kit_glue;
 mod list;
 mod menu;
-#[path = "support/text_boundary.rs"]
-pub(crate) mod text_boundary;
+pub(crate) use parallax_kit_base::text_boundary;
 mod touch_overlay;
-#[path = "support/touch_selection.rs"]
-pub(crate) mod touch_selection;
+pub(crate) use parallax_kit_base::touch_selection;
 mod ui_glue;
 
-pub(crate) use auto_scroll::AutoScroll;
+pub(crate) use parallax_kit_base::auto_scroll::AutoScroll;
 
 pub(crate) use kit_glue::*;
 pub use kit_glue::{NumberStep, ScrollbarPlacement, Side, StepAction};
@@ -63,6 +59,7 @@ pub(crate) use ui_glue::{button, label, native_menu, root, scroll, skeleton, spi
 
 /// Binds the editor's keys: call once at start-up, with the rest of the widgets' `init`.
 pub fn init(cx: &mut parallax::gpui::App) {
+    parallax_rich_text::init(cx);
     input::init(cx);
     editor_view::init(cx);
     list::init(cx);

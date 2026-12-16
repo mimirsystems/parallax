@@ -28,7 +28,7 @@ impl From<char> for CharacterKind {
 
 /// Scripts are listed one by one rather than taken from `char::is_alphanumeric`,
 /// which would also join runs of CJK ideographs that have no spaces to break on.
-pub(crate) fn is_word_character(character: char) -> bool {
+pub fn is_word_character(character: char) -> bool {
     character == '_'
         || character.is_ascii_alphanumeric()
         || matches!(character, '\u{00C0}'..='\u{024F}' | '\u{0400}'..='\u{04FF}' | '\u{1E00}'..='\u{1EFF}' | '\u{0300}'..='\u{036F}')
@@ -73,7 +73,7 @@ fn is_devanagari_word_character(character: char) -> bool {
             || matches!(character, '\u{0903}' | '\u{093B}' | '\u{093E}'..='\u{0940}' | '\u{0949}'..='\u{094C}' | '\u{094E}'..='\u{094F}'))
 }
 
-pub(crate) fn word_range_from_chars(
+pub fn word_range_from_chars(
     offset: usize,
     character: char,
     previous: impl Iterator<Item = char>,
@@ -100,7 +100,7 @@ pub(crate) fn word_range_from_chars(
     start..end
 }
 
-pub(crate) fn word_range_at(text: &str, offset: usize) -> Option<Range<usize>> {
+pub fn word_range_at(text: &str, offset: usize) -> Option<Range<usize>> {
     let mut offset = clip_offset_left(text, offset);
     if offset == text.len() {
         // A click past the last character, as on a Latin word or number that
@@ -121,7 +121,7 @@ pub(crate) fn word_range_at(text: &str, offset: usize) -> Option<Range<usize>> {
     ))
 }
 
-pub(crate) fn line_range_at(text: &str, offset: usize) -> Range<usize> {
+pub fn line_range_at(text: &str, offset: usize) -> Range<usize> {
     let offset = clip_offset_left(text, offset);
     let start = text[..offset].rfind('\n').map_or(0, |newline| newline + 1);
     let end = text[offset..]

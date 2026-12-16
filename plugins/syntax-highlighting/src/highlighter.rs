@@ -3865,3 +3865,27 @@ fn merge_highlight_style(style: &mut HighlightStyle, other: &HighlightStyle) {
         style.fade_out = Some(fade_out);
     }
 }
+
+impl SyntaxHighlighter {
+    /// [`Self::update`] for the parser-independent edit the input engine makes.
+    pub fn update_input(
+        &mut self,
+        edit: Option<crate::InputEdit>,
+        text: &Rope,
+        timeout: Option<std::time::Duration>,
+    ) -> bool {
+        self.update(edit.map(to_tree_sitter_edit), text, timeout)
+    }
+}
+
+/// The parser-independent edit as tree-sitter's.
+pub fn to_tree_sitter_edit(edit: crate::InputEdit) -> InputEdit {
+    InputEdit {
+        start_byte: edit.start_byte,
+        old_end_byte: edit.old_end_byte,
+        new_end_byte: edit.new_end_byte,
+        start_position: Point::new(edit.start_position.row, edit.start_position.column),
+        old_end_position: Point::new(edit.old_end_position.row, edit.old_end_position.column),
+        new_end_position: Point::new(edit.new_end_position.row, edit.new_end_position.column),
+    }
+}

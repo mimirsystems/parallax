@@ -649,33 +649,9 @@ pub mod root {
     }
 }
 
-/// GPUI Kit's `text::TextView`, for a hover's Markdown: the text as written until `parallax-rich-text` draws it.
+/// GPUI Kit's `text::TextView`, for a hover's Markdown: `parallax-rich-text`'s.
 pub mod text {
-    use super::*;
-
-    #[derive(Default)]
-    pub struct TextViewStyle;
-
-    #[derive(IntoElement)]
-    pub struct TextView {
-        id: ElementId,
-        text: SharedString,
-    }
-
-    impl TextView {
-        pub fn markdown(id: impl Into<ElementId>, markdown: impl Into<SharedString>) -> Self {
-            TextView {
-                id: id.into(),
-                text: markdown.into(),
-            }
-        }
-    }
-
-    impl RenderOnce for TextView {
-        fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-            div().id(self.id).child(self.text)
-        }
-    }
+    pub use parallax_rich_text::{TextView, TextViewStyle};
 }
 
 /// GPUI Kit's `LogicalStyledExt::pe`: padding at the end of the line, which is the left in a right-to-left layout.

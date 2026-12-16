@@ -288,6 +288,8 @@ parallax-command-palette ports GPUI Kit's command palette (crates/component/src/
 parallax-code-editor ports GPUI Kit's input engine (crates/base/src/input, crates/component/src/input, and
 the base files they stand on), Apache-2.0, same files as below. parallax-syntax-highlighting ports its highlighter (crates/component/src/highlighter, crates/base/src/input/base/rope_ext.rs), Apache-2.0, same files.
 
+parallax-rich-text ports GPUI Kit's text view (crates/base/src/text, crates/base/src/text_selection.rs, crates/component/src/text, crates/component/src/description_list.rs), Apache-2.0, same files as below.
+
 parallax-dock-panels ports GPUI Kit's dock skin (crates/component/src/dock, crates/component/src/resizable.rs), Apache-2.0, same files as below.
 
 parallax-data-table and parallax-kit-base port GPUI Kit's table and virtual list (https://github.com/longbridge/gpui-kit @ e226cb2:

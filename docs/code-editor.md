@@ -21,8 +21,8 @@ overview-ruler decorations, and touch selection with handles.
   overlay (`src/touch_overlay/`). It stands on GPUI Kit's `List` (`src/list/`) and menu row (`src/menu/`); `src/ui_glue.rs` maps
   the rest of the names those files call (sizes, icons, button, label, spinner, popup surface) onto ours. Input heights and
   paddings are `Theme::code` rows, derived from the control sizes. The list popup (`Input::list`) and the number and
-  one-time-code inputs are left out; our [`TextField`](widgets.md) is the field. The hover's Markdown shows as written until
-  `parallax-rich-text` draws it (it depends on this crate's highlighting, so the editor cannot depend on it). The right-click
+  one-time-code inputs are left out; our [`TextField`](widgets.md) is the field. The hover's Markdown is drawn by
+  [`parallax-rich-text`](rich-text.md) (both stand on `parallax-syntax-highlighting`, so there is no cycle). The right-click
   menu is our in-app [`ContextMenu`](widgets.md) around the input (`NativeMenu::into_items` maps the model to its rows; the
   items are rebuilt each frame, so they follow the cursor the click moves).
 - Left out: the editor's own overscroll bounce and its wheel claiming among nested scrollers (the fork bounces every scroll area,

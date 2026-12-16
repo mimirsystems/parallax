@@ -48,6 +48,15 @@ impl SyntaxHighlighter {
         true
     }
 
+    pub fn update_input(
+        &mut self,
+        edit: Option<crate::InputEdit>,
+        text: &ropey::Rope,
+        timeout: Option<Duration>,
+    ) -> bool {
+        self.update(edit, text, timeout)
+    }
+
     pub fn capture_names(&mut self, _text: &ropey::Rope) -> Vec<(Range<usize>, SharedString)> {
         #[cfg(feature = "syntect")]
         return super::syntect_backend::capture_names(&self.language, &_text.to_string());

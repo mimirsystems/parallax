@@ -53,7 +53,7 @@ pub struct TouchSelectionSnapshot {
 }
 
 impl TouchSelectionSnapshot {
-    pub(crate) const fn new(start: Bounds<Pixels>, end: Bounds<Pixels>) -> Self {
+    pub const fn new(start: Bounds<Pixels>, end: Bounds<Pixels>) -> Self {
         Self {
             start,
             end,
@@ -64,7 +64,7 @@ impl TouchSelectionSnapshot {
         }
     }
 
-    pub(crate) const fn with_edge_visible(mut self, edge: SelectionEdge, visible: bool) -> Self {
+    pub const fn with_edge_visible(mut self, edge: SelectionEdge, visible: bool) -> Self {
         match edge {
             SelectionEdge::Start => self.start_visible = visible,
             SelectionEdge::End => self.end_visible = visible,
@@ -72,12 +72,12 @@ impl TouchSelectionSnapshot {
         self
     }
 
-    pub(crate) const fn with_menu_open(mut self, menu_open: bool) -> Self {
+    pub const fn with_menu_open(mut self, menu_open: bool) -> Self {
         self.menu_open = menu_open;
         self
     }
 
-    pub(crate) const fn with_dragging(mut self, dragging: Option<SelectionEdge>) -> Self {
+    pub const fn with_dragging(mut self, dragging: Option<SelectionEdge>) -> Self {
         self.dragging = dragging;
         self
     }
@@ -188,14 +188,14 @@ impl TouchHandle {
 }
 
 /// The caret line box at `position`, for reporting a selection end.
-pub(crate) fn caret_line_box(position: Point<Pixels>, line_height: Pixels) -> Bounds<Pixels> {
+pub fn caret_line_box(position: Point<Pixels>, line_height: Pixels) -> Bounds<Pixels> {
     Bounds::new(position, size(px(0.), line_height))
 }
 
 /// Whether a caret line box shows inside `viewport`: its line overlaps the
 /// viewport vertically and its x lies within it. A zero-width box never
 /// intersects anything, so this is not `Bounds::intersects`.
-pub(crate) fn caret_in_view(caret: Bounds<Pixels>, viewport: Bounds<Pixels>) -> bool {
+pub fn caret_in_view(caret: Bounds<Pixels>, viewport: Bounds<Pixels>) -> bool {
     caret.bottom() > viewport.top()
         && caret.top() < viewport.bottom()
         && caret.left() >= viewport.left()
@@ -210,30 +210,30 @@ pub(crate) fn caret_in_view(caret: Bounds<Pixels>, viewport: Bounds<Pixels>) -> 
 /// mapped point then picks lines exactly as a pointer does, crossing into the
 /// line above or below at its edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct EdgeDrag {
+pub struct EdgeDrag {
     edge: SelectionEdge,
     offset: Point<Pixels>,
 }
 
 impl EdgeDrag {
-    pub(crate) fn begin(edge: SelectionEdge, caret: Bounds<Pixels>, finger: Point<Pixels>) -> Self {
+    pub fn begin(edge: SelectionEdge, caret: Bounds<Pixels>, finger: Point<Pixels>) -> Self {
         Self {
             edge,
             offset: caret.center() - finger,
         }
     }
 
-    pub(crate) const fn edge(&self) -> SelectionEdge {
+    pub const fn edge(&self) -> SelectionEdge {
         self.edge
     }
 
     /// The finger dragged its end past the other one; it now holds that one.
-    pub(crate) fn set_edge(&mut self, edge: SelectionEdge) {
+    pub fn set_edge(&mut self, edge: SelectionEdge) {
         self.edge = edge;
     }
 
     /// The text position the finger points at.
-    pub(crate) fn text_position(&self, finger: Point<Pixels>) -> Point<Pixels> {
+    pub fn text_position(&self, finger: Point<Pixels>) -> Point<Pixels> {
         point(finger.x + self.offset.x, finger.y + self.offset.y)
     }
 }
