@@ -137,6 +137,10 @@ and fixed without breaking 0.10 code. The fork crates move to revision 3 (patch 
   extra sequences, where it panicked; `TweenSequence` refuses infinite weights and sums in f64; Catmull-Rom
   sampling stops when the midpoint reaches an end.
 
+Fresh install (2026-12-16, Linux, outside the repo): `cargo install cargo-parallax --version 0.10.1`, then a
+`cargo parallax new` app with `parallax-notifications` added, built for the host and checked for wasm32, and a
+`cargo parallax new --plugin` crate checked, with no path dependency in either.
+
 ## [0.10.0] - 2026-12-16
 
 The app as part of the phone and the PC: services the OS offers, from the lock screen and home screen to the tray and Dock.
