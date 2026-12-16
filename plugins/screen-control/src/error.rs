@@ -14,7 +14,7 @@ pub enum Error {
 impl Error {
     /// From the name a native side gives and the OS's words.
     #[cfg_attr(
-        not(any(target_vendor = "apple", target_os = "android", windows)),
+        not(any(target_vendor = "apple", target_os = "android")),
         allow(dead_code)
     )]
     pub(crate) fn from_native(name: &str, words: String) -> Self {
