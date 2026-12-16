@@ -19,8 +19,8 @@ workspace = true
 
 [dependencies]
 # The facade and the inlay engine only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.10.0" }
-parallax-inlay = { path = "../inlay", version = "0.10.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.1" }
+parallax-inlay = { path = "../inlay", version = "0.10.1" }
 
 # The kinds' generated Rust, Swift and Kotlin: `cargo parallax inlays` (docs/cli-inlays.md).
 [package.metadata.parallax.inlays]

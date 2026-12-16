@@ -7,6 +7,11 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-16
+
+A hardening pass after 0.10.0: leaks, hangs, panics and wrong answers found by a read of every plugin and essential,
+and fixed without breaking 0.10 code. The fork crates move to revision 3 (patch 0153's test explains its `unsafe`).
+
 ### Added
 
 - `parallax-inlay`: `NativeObject::downgrade` and `WeakNativeObject`, for a listener of an object's own events: a clone

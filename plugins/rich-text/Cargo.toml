@@ -25,9 +25,9 @@ gpui-fast = []
 
 [dependencies]
 # The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.10.0" }
-parallax-kit-base = { path = "../kit-base", version = "0.10.0" }
-parallax-syntax-highlighting = { path = "../syntax-highlighting", version = "0.10.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.1" }
+parallax-kit-base = { path = "../kit-base", version = "0.10.1" }
+parallax-syntax-highlighting = { path = "../syntax-highlighting", version = "0.10.1" }
 data-url = "0.3"
 futures = "0.3"
 itertools = "0.14"

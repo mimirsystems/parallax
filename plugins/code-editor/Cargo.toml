@@ -64,10 +64,10 @@ test-support = []
 
 [dependencies]
 # The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.10.0" }
-parallax-kit-base = { path = "../kit-base", version = "0.10.0" }
-parallax-syntax-highlighting = { path = "../syntax-highlighting", version = "0.10.0" }
-parallax-rich-text = { path = "../rich-text", version = "0.10.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.1" }
+parallax-kit-base = { path = "../kit-base", version = "0.10.1" }
+parallax-syntax-highlighting = { path = "../syntax-highlighting", version = "0.10.1" }
+parallax-rich-text = { path = "../rich-text", version = "0.10.1" }
 anyhow = "1"
 ropey = { version = "=2.0.0-beta.1", features = ["metric_chars", "metric_lines_lf", "metric_utf16"] }
 lsp-types = { version = "0.97.0", features = ["proposed"] }

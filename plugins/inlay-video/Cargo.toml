@@ -19,8 +19,8 @@ workspace = true
 
 [dependencies]
 # The facade and the inlay engine only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.10.0" }
-parallax-inlay = { path = "../inlay", version = "0.10.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.1" }
+parallax-inlay = { path = "../inlay", version = "0.10.1" }
 
 # The kinds' generated Rust, Swift and Kotlin: `cargo parallax inlays` (docs/cli-inlays.md).
 [package.metadata.parallax.inlays]
@@ -60,7 +60,7 @@ frameworks = ["AVFoundation", "AVKit", "CoreMedia", "MediaPlayer"]
 # (docs/inlay-windows.md), on the windows crate gpui_windows uses.
 [target.'cfg(target_os = "windows")'.dependencies]
 # Windows' media overlay and keys: the souvlaki port that was here (third_party/souvlaki/PORTED.md).
-parallax-media-keys = { path = "../media-keys", version = "0.10.0" }
+parallax-media-keys = { path = "../media-keys", version = "0.10.1" }
 async-channel = "2"
 log = "0.4"
 # What `#[implement]` expands to.

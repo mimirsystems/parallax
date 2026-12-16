@@ -332,6 +332,7 @@ pub fn parallax_system::Share::default() -> Self
 impl core::fmt::Debug for parallax_system::Share
 pub fn parallax_system::Share::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for parallax_system::Share
+pub const parallax_system::MINUTE_INTERVALS: [u8; 11]
 pub trait parallax_system::NativeContextMenuExt: gpui::element::IntoElement + core::marker::Sized
 pub fn parallax_system::NativeContextMenuExt::native_context_menu(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) -> alloc::vec::Vec<parallax_system::NativeMenuItem> + 'static, impl core::ops::function::Fn(&parallax_system::MenuItemId, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> parallax_system::NativeContextMenu
 impl<E: gpui::element::IntoElement> parallax_system::NativeContextMenuExt for E

@@ -6,7 +6,7 @@ exclude = ["upstream", "build"]
 
 [workspace.package]
 authors = ["Syed Ali (xuckless)"]
-version = "0.10.0"
+version = "0.10.1"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/xuckless/parallax"
@@ -26,14 +26,14 @@ gpui_ios = { package = "parallax-gpui-ios", version = "=0.3.1-parallax.0.gpui.20
 gpui_linux = { package = "parallax-gpui-linux", version = "=0.3.1-parallax.0.gpui.20261214.3.gdbda355" }
 # Windows only: GPUI's DirectComposition device for hosted visuals (examples/native-view, `--view webview2`).
 gpui_windows = { package = "parallax-gpui-windows", version = "=0.3.1-parallax.0.gpui.20261214.3.gdbda355" }
-parallax-android = { path = "crates/android", version = "0.10.0" }
-parallax-ext = { path = "crates/ext", version = "0.10.0" }
-parallax-motion = { path = "crates/motion", version = "0.10.0" }
-parallax-widgets = { path = "crates/widgets", version = "0.10.0" }
-parallax-icons = { path = "crates/icons", version = "0.10.0" }
-parallax-ios = { path = "crates/ios", version = "0.10.0" }
-parallax-platform = { path = "crates/platform", version = "0.10.0" }
-parallax-web = { path = "crates/web", version = "0.10.0" }
+parallax-android = { path = "crates/android", version = "0.10.1" }
+parallax-ext = { path = "crates/ext", version = "0.10.1" }
+parallax-motion = { path = "crates/motion", version = "0.10.1" }
+parallax-widgets = { path = "crates/widgets", version = "0.10.1" }
+parallax-icons = { path = "crates/icons", version = "0.10.1" }
+parallax-ios = { path = "crates/ios", version = "0.10.1" }
+parallax-platform = { path = "crates/platform", version = "0.10.1" }
+parallax-web = { path = "crates/web", version = "0.10.1" }
 thiserror = "2"
 
 [workspace.lints.clippy]

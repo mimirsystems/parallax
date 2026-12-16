@@ -21,7 +21,7 @@ workspace = true
 [dependencies]
 # The facade only: one version pins a tested set of GPUI and the Parallax crates (docs/plugins.md). Never
 # parallax-gpui*, gpui* or the inner parallax-* crates; scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.10.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.1" }
 thiserror.workspace = true
 # The answer of a presentation that ends in a callback (a fallback dialog, later JNI and Objective-C).
 futures-channel = "0.3"

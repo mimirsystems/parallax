@@ -18,7 +18,7 @@ workspace = true
 
 [dependencies]
 # The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.10.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.1" }
 thiserror.workspace = true
 log = "0.4"
 # Events from OS callbacks reach the engine on the main thread through this channel (its sender is Send).
