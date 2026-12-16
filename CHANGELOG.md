@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-tray-icon`: a tray icon with a menu and a small window beside it on Mac, Windows and Linux (StatusNotifier, no
+  GTK), through tray-icon; every other target answers `NotAvailable` ([services-desktop.md](docs/services-desktop.md)).
 - Android widgets follow the OS layout direction: the view reports the resolved direction (configuration
   changes included) and the facade sets `LayoutDirection` from it; `LayoutDirection::from_locales` reads a
   locale preference list.

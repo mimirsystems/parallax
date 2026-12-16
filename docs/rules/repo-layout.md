@@ -25,7 +25,7 @@ crates/
   widget-harness/ dev-only: the generic widgets on a blueprint canvas (Linux desktop)
   shot-diff/   dev-only: screenshot measures for the OS-look checks
 plugins/       plugin crates on the facade: inlay (the engine) and inlay-* (its views), system (OS dialogs), passkeys,
-               looks (OS looks), style (CSS-style motion), 3d; native-ui and presets are 0.9's shims for the old names
+               looks (OS looks), style (CSS-style motion), 3d, the 0.10 services (tray-icon, ...); native-ui and presets are 0.9's shims for the old names
 examples/      built for every target: hello (the main app), hello-app (`parallax::app`), motion, widgets, native-view,
                demo (Paraphrase, a whole product-like app), native-islands (Parallax in a SwiftUI and a Compose app),
                inlay-wheel (an app's own inlay), plugin-hello (a sample plugin crate and its example app)
