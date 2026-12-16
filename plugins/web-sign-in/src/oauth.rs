@@ -308,8 +308,14 @@ pub(crate) fn parse_token_response(status: u16, body: &[u8]) -> Result<Tokens, E
     if !(200..300).contains(&status) {
         return Err(Error::Failed(format!("token endpoint: HTTP {status}")));
     }
+    // A 2xx without an access token (a misconfigured endpoint answering `{}`) is no sign-in.
+    let Some(access_token) = text("access_token") else {
+        return Err(Error::Failed(format!(
+            "token endpoint: HTTP {status}: no access_token"
+        )));
+    };
     Ok(Tokens {
-        access_token: text("access_token").map(Secret),
+        access_token: Some(Secret(access_token)),
         token_type: text("token_type"),
         refresh_token: text("refresh_token").map(Secret),
         id_token: text("id_token").map(Secret),
@@ -364,7 +370,12 @@ fn check_id_token(
     if !audiences.contains(&config.client_id.as_str()) {
         return Err(bad("audience"));
     }
-    if audiences.len() > 1 && text("azp") != Some(config.client_id.as_str()) {
+    // OIDC Core 3.1.3.7: a present `azp` must be this client whatever the audience
+    // count; with several audiences it must also be present.
+    let azp = text("azp");
+    if azp.is_some_and(|azp| azp != config.client_id.as_str())
+        || (audiences.len() > 1 && azp.is_none())
+    {
         return Err(bad("authorized party"));
     }
     let exp = claims.get("exp").and_then(|v| {
