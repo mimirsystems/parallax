@@ -31,7 +31,7 @@ diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios
 index 8a1c3be..1297780 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
-@@ -109,6 +109,28 @@ define_class!(
+@@ -109,6 +109,29 @@ define_class!(
      }
  );
  
@@ -51,6 +51,7 @@ index 8a1c3be..1297780 100644
 +                // The default UITextInputStringTokenizer does not handle line granularity correctly.
 +                self.ivars().load().and_then(|view| view.line_enclosing_position(position, direction))
 +            } else {
++                // SAFETY: the superclass is UITextInputStringTokenizer, which implements this selector with these arguments.
 +                unsafe { msg_send![super(self), rangeEnclosingPosition: position, withGranularity: granularity, inDirection: direction] }
 +            }
 +        }
@@ -60,7 +61,7 @@ index 8a1c3be..1297780 100644
  pub(super) struct TextInputIvars {
      window: WindowReference,
      input_field: Cell<Option<gpui::FocusId>>,
-@@ -124,6 +146,7 @@ pub(super) struct TextInputIvars {
+@@ -124,6 +147,7 @@ pub(super) struct TextInputIvars {
      selection_changed: Cell<bool>,
      content_changed: Cell<bool>,
      native_edit: Cell<bool>,
@@ -68,7 +69,7 @@ index 8a1c3be..1297780 100644
  }
  
  define_class!(
-@@ -200,10 +223,21 @@ define_class!(
+@@ -200,10 +224,21 @@ define_class!(
          }
          #[unsafe(method(insertText:))]
          fn insert_text(&self, text: &NSString) {
@@ -91,7 +92,7 @@ index 8a1c3be..1297780 100644
              self.edit(|handler| {
                  let Some(selection) = handler.selected_text_range(false) else { return; };
                  let mut range = selection.range;
-@@ -211,13 +245,26 @@ define_class!(
+@@ -211,13 +246,26 @@ define_class!(
                      let start = handler.text_input_editable_range().map_or(0, |range| range.start);
                      if range.start <= start { return; }
                      let Some(text) = read_text(handler, start..range.start) else { return; };
@@ -122,7 +123,7 @@ index 8a1c3be..1297780 100644
          }
      }
  
-@@ -263,7 +310,12 @@ define_class!(
+@@ -263,7 +311,12 @@ define_class!(
          fn text_in_range(&self, range: &UITextRange) -> Option<Retained<NSString>> {
              (|| {
              let range = self.validated_range(range)?;
@@ -136,7 +137,7 @@ index 8a1c3be..1297780 100644
              })()
          }
          #[unsafe(method(replaceRange:withText:))]
-@@ -271,7 +323,7 @@ define_class!(
+@@ -271,7 +324,7 @@ define_class!(
              if let Some(range) = self.validated_range(range) {
                  self.edit(|handler| {
                      if allowed_range(handler, &range) {
@@ -145,7 +146,7 @@ index 8a1c3be..1297780 100644
                      }
                  });
              }
-@@ -308,12 +360,15 @@ define_class!(
+@@ -308,12 +361,15 @@ define_class!(
          }
          #[unsafe(method(setMarkedText:selectedRange:))]
          fn set_marked_text(&self, text: Option<&NSString>, selection: NSRange) {
@@ -163,17 +164,18 @@ index 8a1c3be..1297780 100644
          #[unsafe(method_id(beginningOfDocument))]
          fn beginning_of_document(&self) -> Retained<UITextPosition> {
              self.new_position(self.document_range().map_or(0, |range| range.start))
-@@ -381,7 +436,8 @@ define_class!(
+@@ -381,7 +437,9 @@ define_class!(
          }
          #[unsafe(method_id(tokenizer))]
          fn input_tokenizer(&self) -> Retained<ProtocolObject<dyn UITextInputTokenizer>> {
 -            let tokenizer = unsafe { UITextInputStringTokenizer::initWithTextInput(UITextInputStringTokenizer::alloc(self.mtm()), self) };
 +            let tokenizer = Tokenizer::alloc(self.mtm()).set_ivars(Weak::new(self));
++            // SAFETY: `initWithTextInput:` on a freshly allocated Tokenizer, with the view as its text input.
 +            let tokenizer: Retained<Tokenizer> = unsafe { msg_send![super(tokenizer), initWithTextInput: self] };
              ProtocolObject::from_retained(tokenizer)
          }
          #[unsafe(method_id(positionWithinRange:farthestInDirection:))]
-@@ -467,6 +523,13 @@ define_class!(
+@@ -467,6 +525,13 @@ define_class!(
                  self.character_range(self.validated_offset(&position)?)
              })()
          }
@@ -187,7 +189,7 @@ index 8a1c3be..1297780 100644
          #[unsafe(method_id(textInputView))]
          fn text_input_view(&self) -> Retained<UIView> {
              // GPUI's bounds and hit testing use the rendering view's coordinate space,
-@@ -494,6 +557,7 @@ impl TextInputView {
+@@ -494,6 +559,7 @@ impl TextInputView {
              selection_changed: Cell::new(false),
              content_changed: Cell::new(false),
              native_edit: Cell::new(false),
@@ -195,7 +197,7 @@ index 8a1c3be..1297780 100644
          });
          unsafe { msg_send![super(this), initWithFrame: frame] }
      }
-@@ -526,6 +590,7 @@ impl TextInputView {
+@@ -526,6 +592,7 @@ impl TextInputView {
          // Retaining the token in native objects prevents identity reuse, even
          // after returning to a field or destroying and recreating a responder.
          *self.ivars().session.borrow_mut() = Rc::new(());
@@ -203,7 +205,7 @@ index 8a1c3be..1297780 100644
      }
  
      fn with_handler<R>(&self, callback: impl FnOnce(&mut PlatformInputHandler) -> R) -> Option<R> {
-@@ -554,6 +619,51 @@ impl TextInputView {
+@@ -554,6 +621,51 @@ impl TextInputView {
          self.with_handler(document_range).flatten()
      }
  
@@ -255,7 +257,7 @@ index 8a1c3be..1297780 100644
      fn bounds(&self, range: Range<usize>) -> Option<CGRect> {
          self.with_handler(|handler| {
              if !allowed_range(handler, &range) {
-@@ -699,6 +809,47 @@ fn checked_range(location: usize, length: usize, document_length: usize) -> Opti
+@@ -699,6 +811,47 @@ fn checked_range(location: usize, length: usize, document_length: usize) -> Opti
      (end <= document_length).then_some(location..end)
  }
  

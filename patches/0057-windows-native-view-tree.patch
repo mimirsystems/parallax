@@ -243,13 +243,15 @@ index 027810c..3199c09 100644
      }
  
      /// Clear the render target to `clear_color` and encode every
-@@ -1163,19 +1173,26 @@ impl DirectComposition {
+@@ -1163,19 +1173,28 @@ impl DirectComposition {
      fn new(dxgi_device: &IDXGIDevice, hwnd: HWND) -> Result<Self> {
          let comp_device = get_comp_device(dxgi_device)?;
          let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, false) }?;
++        // SAFETY: `comp_device` is a live IDCompositionDevice created above.
 +        let root_visual = unsafe { comp_device.CreateVisual() }?;
 +        let view_tree = NativeViewTree::new(&comp_device, &root_visual)?;
          let comp_visual = unsafe { comp_device.CreateVisual() }?;
++        // SAFETY: the target and both visuals belong to this device; no reference visual puts the new one above its siblings.
 +        unsafe {
 +            // Inserting with no reference visual and insertAbove false puts it above every sibling.
 +            root_visual.AddVisual(&comp_visual, false, None)?;
