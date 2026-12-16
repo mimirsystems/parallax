@@ -31,6 +31,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `cargo parallax run|build ios|macos` check their Rust targets before the long build, with the `rustup target add`
   that fixes it; `doctor` checks every target this host builds (Android's 32-bit ABIs, macOS, Intel simulators
   included), from one table ([cli-doctor.md](docs/cli-doctor.md)).
+- `parallax-code-editor` on macOS: a text field's content type (autofill's hint) is held by its window's view and
+  released with it; a map keyed by the view's address kept it, and gave it to a later view at the same address.
 
 ## [0.10.0] - 2026-12-16
 

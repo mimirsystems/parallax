@@ -2,7 +2,7 @@
 // third_party/gpui-kit/LICENSE. Changed: names, theme and scrolling read through `kit_glue` (docs/code-editor.md); tests left out.
 #[cfg(target_os = "macos")]
 mod macos {
-    use std::{cell::RefCell, collections::HashMap, mem, ptr, sync::Once};
+    use std::{ffi::c_void, mem, ptr, sync::Once};
 
     use objc2::{
         ffi, msg_send,
@@ -16,9 +16,12 @@ mod macos {
 
     static INSTALL_TEXT_CONTENT: Once = Once::new();
 
-    thread_local! {
-        static CONTENT_TYPES: RefCell<HashMap<usize, Retained<NSString>>> =
-            RefCell::new(HashMap::new());
+    /// The view's content type is an associated object under this key's address, so it is released with the view
+    /// (a map keyed by the view's address outlived it, and handed its type to the next view at that address).
+    static CONTENT_TYPE_KEY: u8 = 0;
+
+    fn content_type_key() -> *const c_void {
+        ptr::from_ref(&CONTENT_TYPE_KEY).cast()
     }
 
     pub fn set_text_content_type(window: &Window, content_type: Option<&str>) {
@@ -40,6 +43,9 @@ mod macos {
             Retained::as_ptr(value).cast_mut().cast::<AnyObject>()
         });
 
+        // SAFETY: `view` is a live NSView (see `ns_view`), on the main thread GPUI's `Window` is confined to. Its class
+        // answers `setContentType:` (checked above), with the `v@:@` signature this call uses; the argument is nil or
+        // an NSString that `ns_content_type`'s `Retained` keeps alive until after the call.
         unsafe {
             let _: () = msg_send![view, setContentType: ns_content_type];
         }
@@ -51,6 +57,8 @@ mod macos {
             return None;
         };
 
+        // SAFETY: an AppKit window handle's `ns_view` is the non-null NSView of GPUI's window, which owns it for the
+        // window's life; the returned reference borrows `window`, so it cannot outlive it.
         Some(unsafe { &*(handle.ns_view.as_ptr() as *const AnyObject) })
     }
 
@@ -58,6 +66,11 @@ mod macos {
         let class = view.class();
         let class = class as *const _ as *mut _;
 
+        // SAFETY: `class` is the registered class of a live view, and the runtime allows adding protocols and methods
+        // to a registered class (adding one that exists already is refused, not undefined). Each `Imp` is the
+        // function whose real signature its type encoding states (`@@:` returns an object from self and _cmd,
+        // `v@:@` takes one object); the runtime calls them only through those signatures. The encodings are
+        // NUL-terminated C string literals.
         unsafe {
             let protocol = AnyProtocol::get(c"NSTextContent");
             if let Some(protocol) = protocol {
@@ -82,27 +95,23 @@ mod macos {
     }
 
     unsafe extern "C-unwind" fn content_type(this: &AnyObject, _: Sel) -> *mut AnyObject {
-        let key = this as *const _ as usize;
-        CONTENT_TYPES.with(|content_types| {
-            content_types
-                .borrow()
-                .get(&key)
-                .map_or(ptr::null_mut(), |value| {
-                    Retained::as_ptr(value).cast_mut().cast::<AnyObject>()
-                })
-        })
+        // SAFETY: `this` is the live receiver of `contentType`, and the key is a static's address. The result is
+        // unretained (+0), as a getter returns it; the view's association keeps it alive.
+        unsafe { ffi::objc_getAssociatedObject(this, content_type_key()) }.cast_mut()
     }
 
     unsafe extern "C-unwind" fn set_content_type(this: &AnyObject, _: Sel, value: *mut AnyObject) {
-        let key = this as *const _ as usize;
-        CONTENT_TYPES.with(|content_types| {
-            let mut content_types = content_types.borrow_mut();
-            if value.is_null() {
-                content_types.remove(&key);
-            } else if let Some(value) = unsafe { Retained::retain(value.cast::<NSString>()) } {
-                content_types.insert(key, value);
-            }
-        });
+        // SAFETY: `this` is the live receiver of `setContentType:` and `value` nil or the object its caller passed.
+        // The runtime retains `value` for `this` and releases it when replaced, set to nil, or when `this` is
+        // deallocated; no other reference to `this` is written through.
+        unsafe {
+            ffi::objc_setAssociatedObject(
+                ptr::from_ref(this).cast_mut(),
+                content_type_key(),
+                value,
+                ffi::OBJC_ASSOCIATION_RETAIN_NONATOMIC,
+            );
+        }
     }
 }
 
