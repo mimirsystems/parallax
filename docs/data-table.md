@@ -15,8 +15,9 @@ start-up with the widgets' `init`.
 - **Row menus**: the delegate's `context_menu(row_ix, PopupMenu, ..)` adds `MenuItem`s; each row is wrapped in a `ContextMenu`
   (right click or long press) when it adds any.
 - **Strings**: the sort button's label is `Text::SortBy` and `Text::SortPriority`.
-- Not ported: the overscroll bounce and the wheel mask around the list (`ScrollBounce`, `ScrollableMask`; GPUI Kit's, 3,000 lines),
-  so a table in a scrolling page lets its wheel through at the edge as GPUI does.
+- `ScrollBounce` and `ScrollableMask` are kept as no-ops on purpose: list overscroll and fling are the fork's own (patch 0017, as the
+  [tree](tree.md) and the lists), so the table's rows already have them. Only the wheel claim between nested scrollers (GPUI Kit's)
+  is missing, so a table in a scrolling page lets the wheel through at its edge.
 
 Touch: the table has no touch code of its own; a row's long press opens its menu through `ContextMenu`, the column resize handle
 is a mouse drag. Not checked yet on phones: the header sort button and the resize handle against the touch target, a fling of the
