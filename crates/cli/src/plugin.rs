@@ -90,6 +90,14 @@ pub struct AppleDeclared {
     /// (`NSLocationWhenInUseUsageDescription`). Without one the OS ends the app when it asks; the build fails instead.
     #[serde(default)]
     requires_info_plist: Vec<String>,
+    /// iOS entitlements (`aps-environment`, `com.apple.security.application-groups`), merged from every plugin and the
+    /// app as `info_plist` is: lists join, other values must agree. cargo parallax signs the app with them.
+    #[serde(default)]
+    entitlements: BTreeMap<String, PlistValue>,
+    /// Cargo feature → Swift condition: with the feature on, the plugin's Swift compiles with `-D <condition>`, so
+    /// code behind `#if` (and the frameworks it links) is only in apps that ask for it.
+    #[serde(default)]
+    swift_conditions: BTreeMap<String, String>,
 }
 
 /// An Info.plist value, from its TOML form. Integer before Real, so whole numbers stay integers.
@@ -115,6 +123,8 @@ pub struct Plugin {
     id: String,
     /// The ids of every package it reaches through normal dependencies, its own included.
     reaches: BTreeSet<String>,
+    /// Its cargo features turned on in this build.
+    features: BTreeSet<String>,
     pub declared: Declared,
 }
 
@@ -142,11 +152,17 @@ pub fn plugins(metadata: &Metadata, app: &MetaPackage) -> Result<Vec<Plugin>, Cl
         reached
     };
     let reached = reach(&app.id);
+    let features: BTreeMap<&str, &[String]> = metadata
+        .resolve
+        .iter()
+        .flat_map(|r| &r.nodes)
+        .map(|n| (n.id.as_str(), n.features.as_slice()))
+        .collect();
     let mut plugins = metadata
         .packages
         .iter()
         .filter(|p| reached.contains(&p.id))
-        .filter_map(|p| plugin(p, &reach).transpose())
+        .filter_map(|p| plugin(p, &reach, &features).transpose())
         .collect::<Result<Vec<Plugin>, CliError>>()?;
     // A package reaches everything its dependencies reach and itself, so always more than any of them.
     plugins.sort_by_key(|p| p.reaches.len());
@@ -156,6 +172,7 @@ pub fn plugins(metadata: &Metadata, app: &MetaPackage) -> Result<Vec<Plugin>, Cl
 fn plugin(
     package: &MetaPackage,
     reach: &dyn Fn(&str) -> BTreeSet<String>,
+    features: &BTreeMap<&str, &[String]>,
 ) -> Result<Option<Plugin>, CliError> {
     let Some(table) = package
         .metadata
@@ -178,6 +195,10 @@ fn plugin(
             .to_path_buf(),
         id: package.id.clone(),
         reaches: reach(&package.id),
+        features: features
+            .get(package.id.as_str())
+            .map(|f| f.iter().cloned().collect())
+            .unwrap_or_default(),
         declared,
     }))
 }
@@ -378,6 +399,8 @@ pub struct Sources {
     imports: Vec<String>,
     /// Sorted by path.
     files: Vec<(Language, PathBuf)>,
+    /// Swift `-D` conditions of its turned-on features (`swift_conditions`).
+    conditions: Vec<String>,
 }
 
 impl Sources {
@@ -394,6 +417,8 @@ pub struct Apple {
     frameworks: BTreeSet<String>,
     /// Key → (plugin that set it, value).
     info_plist: BTreeMap<String, (String, PlistValue)>,
+    /// iOS entitlements, the same way.
+    entitlements: BTreeMap<String, (String, PlistValue)>,
 }
 
 impl Apple {
@@ -418,6 +443,7 @@ pub fn apple(
     let mut required: Vec<(&str, &str)> = Vec::new();
     for plugin in plugins {
         let mut files = Vec::new();
+        let mut conditions = Vec::new();
         for (sources_key, table) in os.tables {
             let Some(part) = table(&plugin.declared) else {
                 continue;
@@ -438,28 +464,17 @@ pub fn apple(
                         key: key.clone(),
                     });
                 }
-                let (first, existing) = merged
-                    .info_plist
-                    .entry(key.clone())
-                    .or_insert_with(|| (plugin.name.clone(), value.clone()));
-                match (existing, value) {
-                    (PlistValue::Array(items), PlistValue::Array(more)) => {
-                        for item in more {
-                            if !items.contains(item) {
-                                items.push(item.clone());
-                            }
-                        }
-                    }
-                    (existing, value) if existing == value => {}
-                    _ => {
-                        return Err(CliError::PluginPlistConflict {
-                            key: key.clone(),
-                            first: first.clone(),
-                            second: plugin.name.clone(),
-                        });
-                    }
-                }
+                merge_plist(&mut merged.info_plist, &plugin.name, key, value)?;
             }
+            for (key, value) in &part.entitlements {
+                merge_plist(&mut merged.entitlements, &plugin.name, key, value)?;
+            }
+            conditions.extend(
+                part.swift_conditions
+                    .iter()
+                    .filter(|(feature, _)| plugin.features.contains(*feature))
+                    .map(|(_, condition)| condition.clone()),
+            );
         }
         if files.is_empty() {
             continue;
@@ -473,6 +488,7 @@ pub fn apple(
                 .map(|(_, module)| module.clone())
                 .collect(),
             files,
+            conditions,
         };
         if sources.has_swift() {
             modules.push((&plugin.id, sources.module.clone()));
@@ -489,6 +505,35 @@ pub fn apple(
         });
     }
     Ok(merged)
+}
+
+/// Sets `key` to `plugin`'s `value` in `merged`: lists join (the first's items, then each new one), other values must
+/// agree.
+fn merge_plist(
+    merged: &mut BTreeMap<String, (String, PlistValue)>,
+    plugin: &str,
+    key: &str,
+    value: &PlistValue,
+) -> Result<(), CliError> {
+    let (first, existing) = merged
+        .entry(key.to_string())
+        .or_insert_with(|| (plugin.to_string(), value.clone()));
+    match (existing, value) {
+        (PlistValue::Array(items), PlistValue::Array(more)) => {
+            for item in more {
+                if !items.contains(item) {
+                    items.push(item.clone());
+                }
+            }
+            Ok(())
+        }
+        (existing, value) if existing == value => Ok(()),
+        _ => Err(CliError::PluginPlistConflict {
+            key: key.to_string(),
+            first: first.clone(),
+            second: plugin.to_string(),
+        }),
+    }
 }
 
 /// Every file under `dir`, subdirectories included, in one of `LANGUAGES`.
@@ -523,8 +568,23 @@ pub fn plist_keys(plist: &str) -> BTreeSet<String> {
 
 /// The plugins' Info.plist entries, as lines of the top-level `<dict>`.
 pub fn plist_entries(apple: &Apple) -> String {
-    apple
-        .info_plist
+    dict_entries(&apple.info_plist)
+}
+
+/// The app's iOS entitlements file, merged from the plugins and the app (`entitlements`); `None` without any, so the
+/// app is signed as before.
+pub fn entitlements_plist(apple: &Apple) -> Option<String> {
+    (!apple.entitlements.is_empty()).then(|| {
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<!-- Generated by cargo-parallax from the plugins' and the app's entitlements. Rewritten every run. -->\n<plist version=\"1.0\">\n<dict>\n{}</dict>\n</plist>\n",
+            dict_entries(&apple.entitlements)
+        )
+    })
+}
+
+/// A merged table's entries, as lines of a `<dict>`.
+fn dict_entries(entries: &BTreeMap<String, (String, PlistValue)>) -> String {
+    entries
         .iter()
         .map(|(key, (_, value))| {
             format!(
@@ -596,6 +656,9 @@ fn compile_steps(
                 for import in &sources.imports {
                     args.extend(["-I".into(), path(&out.join(import))]);
                 }
+                for condition in &sources.conditions {
+                    args.extend(["-D".into(), condition.clone()]);
+                }
                 args.extend(["-o".into(), path(&object)]);
                 args.extend(files.iter().map(|f| path(f)));
                 steps.push((args, object));
@@ -623,6 +686,9 @@ fn stamp(apple: &Apple, target: &str) -> Result<u64, CliError> {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::hash::DefaultHasher::new();
     target.hash(&mut hasher);
+    for sources in &apple.sources {
+        sources.conditions.hash(&mut hasher);
+    }
     for (_, file) in apple.sources.iter().flat_map(|s| &s.files) {
         file.hash(&mut hasher);
         crate::template::read(file)?.hash(&mut hasher);
@@ -785,14 +851,17 @@ mod tests {
                     dep("build", &[Some("build")]),
                     dep("plain", &[None]),
                 ],
+                features: Vec::new(),
             },
             ResolveNode {
                 id: "lib-id".into(),
                 deps: vec![dep("deep", &[Some("dev"), None])],
+                features: Vec::new(),
             },
             ResolveNode {
                 id: "other-id".into(),
                 deps: vec![dep("lib", &[None])],
+                features: Vec::new(),
             },
         ];
         let metadata = Metadata {
@@ -880,9 +949,13 @@ mod tests {
             ),
         ];
         for (name, metadata, want) in cases {
-            let got = plugin(&package("p", metadata), &|_| BTreeSet::new())
-                .map(|p| p.map(|p| (p.declared.android.is_some(), p.declared.ios.is_some())))
-                .map_err(|e| e.variant());
+            let got = plugin(
+                &package("p", metadata),
+                &|_| BTreeSet::new(),
+                &BTreeMap::new(),
+            )
+            .map(|p| p.map(|p| (p.declared.android.is_some(), p.declared.ios.is_some())))
+            .map_err(|e| e.variant());
             assert_eq!(got, want.map_err(String::from), "{name}");
         }
     }
@@ -895,6 +968,7 @@ mod tests {
             dir: env!("CARGO_MANIFEST_DIR").into(),
             id: name.into(),
             reaches: BTreeSet::new(),
+            features: BTreeSet::new(),
             declared: Declared::deserialize(&declared).expect("test metadata parses"),
         }
     }
@@ -1112,6 +1186,7 @@ mod tests {
                 (Language::Swift, "/p/ios/B.swift".into()),
                 (Language::Swift, "/p/ios/C.swift".into()),
             ],
+            conditions: Vec::new(),
         };
         let target = "arm64-apple-ios17.0-simulator";
         // Objects are joined onto the output directory, so the expected ones are too (`\` on Windows).
@@ -1161,6 +1236,7 @@ mod tests {
                 (Language::Clang(&OBJC), "/p/swift.m".into()),
                 (Language::Swift, "/p/S.swift".into()),
             ],
+            conditions: Vec::new(),
         };
         let objects: Vec<PathBuf> = compile_steps(&clash, "iphoneos", target, out, 1)
             .into_iter()
@@ -1180,9 +1256,11 @@ mod tests {
                 module: "m".into(),
                 imports: Vec::new(),
                 files,
+                conditions: Vec::new(),
             }],
             frameworks: BTreeSet::from(["UIKit".to_string(), "Foundation".to_string()]),
             info_plist: BTreeMap::new(),
+            entitlements: BTreeMap::new(),
         };
         // (name, sources' languages, link arguments after the object and the Swift paths)
         let objcxx_file = |name: &str| (Language::Clang(&OBJCXX), PathBuf::from(name));
@@ -1238,6 +1316,7 @@ mod tests {
                 module: "p".into(),
                 imports: Vec::new(),
                 files: vec![(Language::Swift, file.to_path_buf())],
+                conditions: Vec::new(),
             }],
             ..Apple::default()
         };

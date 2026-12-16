@@ -9,6 +9,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `cargo parallax`: iOS entitlements from plugins and the app (`entitlements` in `[package.metadata.parallax.ios]`),
+  merged and signed into the app; and Swift conditions per cargo feature (`swift_conditions`), so a plugin's optional
+  Swift is only in apps that turn the feature on ([plugins-apple.md](docs/plugins-apple.md)).
 - One way in and one list of actions: `parallax::on_app_opened` hears an `AppOpened { by, page, payload }` (by a link,
   notification, icon action, shared content, the tray, a voice assistant or a widget), and `AppAction` is a GPUI
   action with the title and icon the OS shows. Links reach it on every target; on Android an Activity's

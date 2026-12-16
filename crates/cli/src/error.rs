@@ -165,7 +165,7 @@ pub enum CliError {
         path: PathBuf,
     },
     #[error(
-        "Info.plist key {key} is set by both {first} and {second} with different values; one plugin must drop it"
+        "Info.plist or entitlements key {key} is set by both {first} and {second} with different values; one plugin must drop it"
     )]
     PluginPlistConflict {
         key: String,
