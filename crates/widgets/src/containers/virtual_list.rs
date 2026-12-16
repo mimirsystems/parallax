@@ -89,7 +89,7 @@ pub type RowFn = Rc<dyn Fn(usize, &mut App) -> AnyElement>;
 pub fn visible(m: &VirtualMetrics, offset: f32) -> (usize, usize) {
     // A zero or negative pitch (both fields are pub) divides to infinity; saturate instead.
     let pitch = m.pitch();
-    if !(pitch > 0.) {
+    if pitch.partial_cmp(&0.) != Some(std::cmp::Ordering::Greater) {
         return (0, m.n.min(1));
     }
     let first = (offset.max(0.) / pitch).floor() as usize;
