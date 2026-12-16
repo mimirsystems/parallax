@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and
+  Wayland (the desktop portal) ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-device-and-network-info`: device model, OS, version, languages and whether the device is online, on every
   target; the Android network rule ports expo-network ([services-every-app.md](docs/services-every-app.md)).
 - `parallax-app-storage`: settings as files, the app's folders and secrets in the OS's keychain (the Android Keystore on

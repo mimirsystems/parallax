@@ -14,6 +14,10 @@ The 0.10 crates only the three desktops have: tray icon, app lifecycle, updater,
 
 [parallax-desktop-app-updater](../plugins/desktop-app-updater/): `check_for_update`, `download_update` (progress on the main thread; the minisign signature is checked here) and `install_update`, over [cargo-packager-updater](https://github.com/crabnebula-dev/cargo-packager) (a dependency, blocking calls run on the background pool). Releases and signatures come from `cargo packager`; Windows' installer ends the process.
 
+## Global shortcuts
+
+[parallax-global-keyboard-shortcuts](../plugins/global-keyboard-shortcuts/): `register_global_shortcut("CmdOrCtrl+Shift+K", description, on_pressed, cx)` answers a `GlobalShortcut` that holds the shortcut while it lives. [global-hotkey](https://github.com/tauri-apps/global-hotkey) (a dependency) on Windows, macOS and X11; on Wayland the GlobalShortcuts portal through `ashpd`, where the compositor asks the person and may pick another key. One pump on the main thread calls the callbacks.
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
