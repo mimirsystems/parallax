@@ -24,6 +24,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-in-app-purchases`: products, buy, what is owned and its changes, on StoreKit 2 and Google Play Billing
   ([services-accounts.md](docs/services-accounts.md)).
+- `parallax-store-review`: the store's rating prompt on iPhone, Mac and Android ([services-accounts.md](docs/services-accounts.md)).
 - `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; through souvlaki, which
   `parallax-inlay-video` uses on Windows ([services-desktop.md](docs/services-desktop.md)).
 - `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and

@@ -5981,6 +5981,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-store-review"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "parallax",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "parallax-style"
 version = "0.9.0"
 dependencies = [

@@ -37,6 +37,13 @@ offers, upgrades, consumables and Windows (tauri-plugin-iap's `windows.rs`, the 
 targets answer `NotAvailable`. Ledgers: [prism](../third_party/prism/PORTED.md),
 [tauri-plugin-iap](../third_party/tauri-plugin-iap/PORTED.md).
 
+## Store review
+
+[parallax-store-review](../plugins/store-review/): `request_review` shows the store's own rating prompt (StoreKit's on
+iPhone and Mac, Google Play's in-app review on Android; the store decides whether it appears) and `is_available` says
+whether it can (not on TestFlight, not without Google Play). Ported from expo-store-review
+([ledger](../third_party/expo/PORTED.md)). Other targets answer `NotAvailable`.
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
