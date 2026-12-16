@@ -68,7 +68,9 @@ runs by hand are listed in `drafts/owner-checks.md` (git-ignored), not here.
 
 ## Not run by hand yet (0.9.0)
 
-- Inlays and native islands on real phones, and on a Windows PC: CI compiles them there and runs their tests.
+- Inlays and native islands on real phones: CI compiles them there and runs their tests. Windows 11 was looked at by
+  hand in a VM (2026-12-16). Open from it: ZoomView spills about 4 px at its top and left, rounded `overflow_hidden`
+  clips square, and two-finger pinches went unrecognised with Windows' 3/4-finger gestures off (taps worked).
 - Passkeys against a real website's server, in the OS's own sheets. On Apple they also need the associated-domains
   entitlement, which `cargo parallax` doesn't sign in yet ([passkeys.md](passkeys.md)).
 - Android's inlays below API 35, and a Google map with a key.
