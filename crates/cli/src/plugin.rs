@@ -102,6 +102,10 @@ pub struct AppleDeclared {
     /// Swift in this crate (docs/ios-extensions.md). iOS only.
     #[serde(default)]
     extensions: BTreeMap<String, ExtensionDeclared>,
+    /// The Swift sources declare App Intents (a Live Activity's buttons): their metadata goes into the app's bundle as
+    /// `Metadata.appintents`, so iOS can run them with the app closed (`app_intents_metadata`). iOS only.
+    #[serde(default)]
+    app_intents: bool,
 }
 
 /// `[package.metadata.parallax.ios.extensions.<name>]`: one iPhone extension. `<name>` is its target's name and the
@@ -476,6 +480,8 @@ pub struct Sources {
     files: Vec<(Language, PathBuf)>,
     /// Swift `-D` conditions of its turned-on features (`swift_conditions`).
     conditions: Vec<String>,
+    /// Its Swift declares App Intents (`AppleDeclared::app_intents`).
+    app_intents: bool,
 }
 
 impl Sources {
@@ -521,6 +527,7 @@ pub fn apple(
     for plugin in plugins {
         let mut files = Vec::new();
         let mut conditions = Vec::new();
+        let mut app_intents = false;
         for (sources_key, table) in os.tables {
             let Some(part) = table(&plugin.declared) else {
                 continue;
@@ -529,6 +536,7 @@ pub fn apple(
                 source_files(&plugin.path(sources_key, dir)?, &mut files)?;
             }
             merged.frameworks.extend(part.frameworks.iter().cloned());
+            app_intents |= part.app_intents;
             required.extend(
                 part.requires_info_plist
                     .iter()
@@ -577,6 +585,7 @@ pub fn apple(
                 .collect(),
             files,
             conditions,
+            app_intents,
         };
         if sources.has_swift() {
             modules.push((&plugin.id, sources.module.clone()));
@@ -747,6 +756,17 @@ fn compile_steps(
                 for condition in &sources.conditions {
                     args.extend(["-D".into(), condition.clone()]);
                 }
+                if sources.app_intents {
+                    // The intents' constant values, which `app_intents_metadata` reads (rules_apple's flags).
+                    args.extend([
+                        "-emit-const-values-path".into(),
+                        path(&dir.join(format!("{module}.swiftconstvalues"))),
+                        "-Xfrontend".into(),
+                        "-const-gather-protocols-file".into(),
+                        "-Xfrontend".into(),
+                        path(&out.join(INTENTS_PROTOCOLS_FILE)),
+                    ]);
+                }
                 args.extend(["-o".into(), path(&object)]);
                 args.extend(files.iter().map(|f| path(f)));
                 steps.push((args, object));
@@ -855,6 +875,13 @@ pub fn link_apple(
     }
     let stamp = stamp(apple, target)?;
     crate::template::clear(out)?;
+    if apple.sources.iter().any(|s| s.app_intents) {
+        let protocols = out.join(INTENTS_PROTOCOLS_FILE);
+        std::fs::write(&protocols, INTENTS_PROTOCOLS).map_err(|source| CliError::Io {
+            path: protocols,
+            source,
+        })?;
+    }
     let mut objects = Vec::new();
     for sources in &apple.sources {
         let dir = out.join(&sources.module);
@@ -891,6 +918,153 @@ pub fn link_apple(
         false => Vec::new(),
     };
     Ok(link_args(apple, &objects, &swift))
+}
+
+/// The protocols whose conformances swiftc records constant values of, for the App Intents metadata processor: the
+/// list Xcode passes (copied from Prism's prism-apple-build, MIT OR Apache-2.0, third_party/prism/PORTED.md).
+const INTENTS_PROTOCOLS: &str = r#"["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider","AnyResolverProviding","AppIntentsPackage","DynamicOptionsProvider","_IntentValueRepresentable","_AssistantIntentsProvider","_GenerativeFunctionExtractable","IntentValueQuery","Resolver"]"#;
+const INTENTS_PROTOCOLS_FILE: &str = "app-intents-protocols.json";
+
+/// Writes `Metadata.appintents` into `into` (removing an earlier one first) from the plugins' App Intents
+/// (`app_intents`), compiled by `link_apple` into `out` for the clang `target`, so iOS finds a button's intent in the
+/// app with the app closed. The first such plugin is the bundle's module; any others are extracted on their own and
+/// listed as static modules, as rules_apple does for static Swift libraries (`resource_actions/app_intents.bzl`, Apache-2.0).
+/// Nothing without one.
+pub fn app_intents_metadata(
+    apple: &Apple,
+    sdk: &str,
+    target: &str,
+    min_os: &str,
+    bundle_id: &str,
+    out: &Path,
+    into: &Path,
+) -> Result<(), CliError> {
+    crate::template::clear(&into.join("Metadata.appintents"))?;
+    let modules: Vec<&Sources> = apple
+        .sources
+        .iter()
+        .filter(|s| s.app_intents && s.has_swift())
+        .collect();
+    let Some((main, statics)) = modules.split_first() else {
+        return Ok(());
+    };
+    let text = |cmd: &mut Command, what: &'static str| -> Result<String, CliError> {
+        Ok(String::from_utf8_lossy(&capture(cmd, what, XCODE_FIX)?)
+            .trim()
+            .to_string())
+    };
+    let sdk_root = text(
+        Command::new("xcrun").args(["--sdk", sdk, "--show-sdk-path"]),
+        "xcrun --show-sdk-path",
+    )?;
+    let swiftc = PathBuf::from(text(
+        Command::new("xcrun").args(["--find", "swiftc"]),
+        "xcrun --find swiftc",
+    )?);
+    // …/XcodeDefault.xctoolchain/usr/bin/swiftc → the toolchain.
+    let toolchain = swiftc
+        .ancestors()
+        .nth(3)
+        .unwrap_or(Path::new("/"))
+        .to_path_buf();
+    let version = text(
+        Command::new("xcrun").args(["xcodebuild", "-version"]),
+        "xcodebuild -version",
+    )?;
+    let build = version
+        .lines()
+        .find_map(|line| line.strip_prefix("Build version "))
+        .unwrap_or_default()
+        .to_string();
+    let write = |path: PathBuf, lines: Vec<PathBuf>| -> Result<PathBuf, CliError> {
+        let text: String = lines.iter().map(|l| format!("{}\n", l.display())).collect();
+        std::fs::write(&path, text).map_err(|source| CliError::Io {
+            path: path.clone(),
+            source,
+        })?;
+        Ok(path)
+    };
+    // One processor run: `sources`' module into `output`, with `extra` arguments.
+    let process = |sources: &Sources, output: &Path, extra: &[String]| -> Result<(), CliError> {
+        let dir = out.join(&sources.module);
+        let swift = sources
+            .files
+            .iter()
+            .filter(|(l, _)| *l == Language::Swift)
+            .map(|(_, f)| f.clone())
+            .collect();
+        let source_list = write(dir.join("app-intents-sources.txt"), swift)?;
+        let values = dir.join(format!("{}.swiftconstvalues", sources.module));
+        let values_list = write(dir.join("app-intents-constvalues.txt"), vec![values])?;
+        std::fs::create_dir_all(output).map_err(|source| CliError::Io {
+            path: output.to_path_buf(),
+            source,
+        })?;
+        step(
+            Command::new("xcrun")
+                .arg("appintentsmetadataprocessor")
+                .args(["--output".as_ref(), output.as_os_str()])
+                .args(["--toolchain-dir".as_ref(), toolchain.as_os_str()])
+                .args([
+                    "--module-name",
+                    &sources.module,
+                    "--sdk-root",
+                    &sdk_root,
+                    "--xcode-version",
+                    &build,
+                ])
+                .args([
+                    "--platform-family",
+                    "iOS",
+                    "--deployment-target",
+                    min_os,
+                    "--target-triple",
+                    target,
+                ])
+                // Not read with --compile-time-extraction, but required (rules_apple's FB347041279).
+                .args([
+                    "--binary-file",
+                    "/parallax/fakepath",
+                    "--bundle-identifier",
+                    bundle_id,
+                ])
+                .args(["--source-file-list".as_ref(), source_list.as_os_str()])
+                .args(["--swift-const-vals-list".as_ref(), values_list.as_os_str()])
+                .args([
+                    "--compile-time-extraction",
+                    "--deployment-aware-processing",
+                    "--no-app-shortcuts-localization",
+                ])
+                .args(extra),
+            "appintentsmetadataprocessor",
+            XCODE_FIX,
+            format!(
+                "A plugin's App Intents could not be read: {}",
+                sources.module
+            ),
+        )
+    };
+    let mut extracted = Vec::new();
+    for sources in statics {
+        let output = out.join(&sources.module).join("app-intents");
+        process(sources, &output, &[])?;
+        extracted.push(
+            output
+                .join("Metadata.appintents")
+                .join("extract.actionsdata"),
+        );
+    }
+    let extra = match extracted.is_empty() {
+        true => Vec::new(),
+        false => {
+            let list = write(out.join("app-intents-static.txt"), extracted)?;
+            vec![
+                "--static-metadata-file-list".into(),
+                list.to_string_lossy().into_owned(),
+            ]
+        }
+    };
+    process(main, into, &extra)
 }
 
 #[cfg(test)]
@@ -1275,6 +1449,7 @@ mod tests {
                 (Language::Swift, "/p/ios/C.swift".into()),
             ],
             conditions: Vec::new(),
+            app_intents: false,
         };
         let target = "arm64-apple-ios17.0-simulator";
         // Objects are joined onto the output directory, so the expected ones are too (`\` on Windows).
@@ -1325,6 +1500,7 @@ mod tests {
                 (Language::Swift, "/p/S.swift".into()),
             ],
             conditions: Vec::new(),
+            app_intents: false,
         };
         let objects: Vec<PathBuf> = compile_steps(&clash, "iphoneos", target, out, 1)
             .into_iter()
@@ -1345,6 +1521,7 @@ mod tests {
                 imports: Vec::new(),
                 files,
                 conditions: Vec::new(),
+                app_intents: false,
             }],
             frameworks: BTreeSet::from(["UIKit".to_string(), "Foundation".to_string()]),
             info_plist: BTreeMap::new(),
@@ -1406,6 +1583,7 @@ mod tests {
                 imports: Vec::new(),
                 files: vec![(Language::Swift, file.to_path_buf())],
                 conditions: Vec::new(),
+                app_intents: false,
             }],
             ..Apple::default()
         };

@@ -9,6 +9,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `cargo parallax`: a plugin's App Intents (`app_intents = true`) get their metadata extracted into the iOS app's
+  bundle (`Metadata.appintents`), so a Live Activity button runs with the app closed
+  ([plugins-apple.md](docs/plugins-apple.md)).
 - `parallax-live-activities`: Live Activities on the lock screen and in the Dynamic Island, described in Rust as
   small trees of our own parts and drawn by a shipped SwiftUI renderer extension ported from Prism; start, update and
   end, push tokens, and buttons that run an `AppAction` without opening the app ([README](plugins/live-activities/README.md)).

@@ -264,16 +264,13 @@ pub fn command(
     // Plugins' Swift and Objective-C, compiled and linked into the app's binary, which is what Xcode bundles.
     let plugins = plugin::plugins(&cargo_app.metadata, &cargo_app.package)?;
     let native = plugin::apple(&plugins, &plugin::IOS, &plugin::plist_keys(INFO_PLIST))?;
-    let link_args = plugin::link_apple(
-        &native,
-        &plugin::IOS,
-        row.sdk,
-        &format!(
-            "{clang_arch}-apple-ios{}{}",
-            config.ios.min_ios, row.clang_suffix
-        ),
-        &cargo_app.artifact(triple, args.profile, "parallax-plugins"),
-    )?;
+    let clang_target = format!(
+        "{clang_arch}-apple-ios{}{}",
+        config.ios.min_ios, row.clang_suffix
+    );
+    let plugins_out = cargo_app.artifact(triple, args.profile, "parallax-plugins");
+    let link_args =
+        plugin::link_apple(&native, &plugin::IOS, row.sdk, &clang_target, &plugins_out)?;
     cargo_app.build(
         &["--bin", &bin],
         args.profile,
@@ -306,6 +303,16 @@ pub fn command(
     for (path, text) in ios_extensions::files(&native.extensions, &config.name) {
         write(&project.join(path), text.as_bytes())?;
     }
+    // The plugins' App Intents, which the Xcode build phase copies into the app's bundle.
+    plugin::app_intents_metadata(
+        &native,
+        row.sdk,
+        &clang_target,
+        &config.ios.min_ios,
+        &config.id,
+        &plugins_out,
+        &project,
+    )?;
     let entitlements = plugin::entitlements_plist(&native);
     if let Some(text) = &entitlements {
         write(&project.join(ENTITLEMENTS), text.as_bytes())?;

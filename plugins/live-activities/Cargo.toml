@@ -28,6 +28,9 @@ serde_json = "1"
 # extension's too.
 sources = "apple/app"
 info_plist = { NSSupportsLiveActivities = true }
+# The buttons' App Intent (shared/ParallaxSurfaceAction.swift): its metadata in the app's bundle lets iOS run it in the
+# app with the app closed.
+app_intents = true
 
 # The renderer extension: draws every surface the app describes (docs/ios-extensions.md).
 [package.metadata.parallax.ios.extensions.ParallaxSurfaces]

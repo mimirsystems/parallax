@@ -15,6 +15,7 @@ rules 3, 4, 10). Pinned commit: `d8dad480158b9d1a207f745b6b2db30dd6a69bdf`. Its 
 | `crates/prism-apple-build/apple/Bridge/PrismBridge.swift` (Live Activities), `Bridge/PrismPush.swift` (Live Activity push tokens) | `d8dad48` | `plugins/live-activities/apple/app/ParallaxLiveActivities.swift` | port | notifications, widgets, background tasks, tvOS and visionOS stubs |
 | `crates/prism-core/src/surfaces.rs` (`SNode::write_json` keys, `ActivityContent`, `payload_size`) | `d8dad48` | `plugins/live-activities/src/surface.rs`, `src/lib.rs` | port (keys) | snapshotting GPUI elements (→ our own part tree), drawings, gradients, typography beyond size, weight and tabular digits, fitting by rounding drawings |
 | `crates/prism-apple-build/src/lib.rs` (`BridgeFeatures::swift_flags`, the widget-extension build) | `d8dad48` | `crates/cli/src/plugin.rs` (`swift_conditions`), `crates/cli/src/ios_extensions.rs` | pattern | clang runtime and deployment-target clamping (our link goes through the clang driver; `min_ios` sets the target) |
+| `crates/prism-apple-build/src/lib.rs` (`INTENTS_PROTOCOLS`), `crates/prism-cli/platform/scripts/ios-run.sh` (step 6b, the app's `Metadata.appintents`) | `d8dad48` | `crates/cli/src/plugin.rs` (`INTENTS_PROTOCOLS`, `app_intents_metadata`) | port (list), pattern | the widget extension's own extraction (Xcode builds ours); `--static-metadata-file-list` and `--bundle-identifier` follow rules_apple's `app_intents.bzl` |
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
