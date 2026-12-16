@@ -22,6 +22,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-system` on Windows frees the menu and its submenus when building a popup or menu bar fails midway.
 - `parallax-system`'s fallback alert answers `window.prompt` when its dialog fails to open or closes with no button
   (the cancel button's index, else the last's), where the prompt waited forever.
+- Android: a dispatcher whose setup fails after registering with the Looper (a thread that cannot spawn) unregisters
+  and closes its wake fd; a failed wake of the main thread is logged, a full counter (a wake already pending) is not.
 
 ## [0.10.0] - 2026-12-16
 

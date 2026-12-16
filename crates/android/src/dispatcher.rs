@@ -33,6 +33,36 @@ struct MainQueue {
     receiver: PriorityQueueReceiver<RunnableVariant>,
 }
 
+/// `main_wake` registered with the main thread's Looper, while `AndroidDispatcher::new` can still fail: dropped, it
+/// unregisters and closes the fd, so a failed setup leaks neither.
+struct Registered {
+    looper: *mut ndk_sys::ALooper,
+    fd: c_int,
+}
+
+impl Registered {
+    /// Setup succeeded: the fd stays registered and open for the life of the process.
+    fn keep(self) -> c_int {
+        let fd = self.fd;
+        mem::forget(self);
+        fd
+    }
+}
+
+impl Drop for Registered {
+    fn drop(&mut self) {
+        // SAFETY: `looper` is the main thread's Looper (Loopers live as long as their thread) and `fd` the eventfd
+        // registered with it in `AndroidDispatcher::new`, on this same thread, so no callback for it is running. Once
+        // removed, the Looper never reads the fd again, so closing it is sound.
+        unsafe {
+            if ndk_sys::ALooper_removeFd(self.looper, self.fd) != 1 {
+                log::error!("parallax: cannot unregister the dispatcher's wake fd from the Looper");
+            }
+            libc::close(self.fd);
+        }
+    }
+}
+
 struct Timer {
     due: Instant,
     runnable: RunnableVariant,
@@ -71,6 +101,11 @@ impl AndroidDispatcher {
             unsafe { libc::close(main_wake) };
             return Err(Error::Os("ALooper_addFd", error));
         }
+        // From here a failure unregisters and closes `main_wake`; success keeps it.
+        let registered = Registered {
+            looper,
+            fd: main_wake,
+        };
 
         let (background, background_receiver) = PriorityQueueReceiver::new();
         let workers =
@@ -93,6 +128,7 @@ impl AndroidDispatcher {
             .spawn(move || run_timers(timer_receiver))
             .map_err(|error| Error::Os("spawn timer thread", error))?;
 
+        let main_wake = registered.keep();
         Ok(Self {
             main,
             main_wake,
@@ -170,13 +206,20 @@ impl PlatformDispatcher for AndroidDispatcher {
         }
         let one = 1u64;
         // SAFETY: `main_wake` is the open eventfd; writing an 8-byte u64 adds to its counter.
-        unsafe {
+        let written = unsafe {
             libc::write(
                 self.main_wake,
                 (&raw const one).cast(),
                 mem::size_of::<u64>(),
             )
         };
+        if written < 0 {
+            let error = std::io::Error::last_os_error();
+            // EAGAIN: the counter is full, so the fd is readable and a wake is already pending.
+            if error.kind() != std::io::ErrorKind::WouldBlock {
+                log::error!("parallax: cannot wake the main thread: {error}");
+            }
+        }
     }
 
     fn dispatch_after(&self, duration: Duration, runnable: RunnableVariant) {
