@@ -1,0 +1,1 @@
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/parallax_surface_node" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="fitXY"/>

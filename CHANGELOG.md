@@ -9,6 +9,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-live-activities` on Android: an activity is an ongoing notification drawing its lock-screen surface
+  (Prism's RemoteViews renderer), or with a `progress_track` an Android 16 Live Update; buttons start the app without
+  a window and reach `on_app_opened` ([README](plugins/live-activities/README.md)).
 - `parallax-live-activities`: a pressed button reaches `on_app_opened` as `AppOpened { by: Widget, page: <action> }`
   before its action is dispatched; presses that come before `init` wait for it.
 - `cargo parallax`: a plugin's App Intents (`app_intents = true`) get their metadata extracted into the iOS app's

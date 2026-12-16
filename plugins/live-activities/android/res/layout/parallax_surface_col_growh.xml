@@ -1,0 +1,1 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/parallax_surface_node" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"/>

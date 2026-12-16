@@ -70,18 +70,27 @@ impl From<Rgba> for SurfaceColour {
     }
 }
 
+/// `#RRGGBBAA`.
+fn hex(c: Rgba) -> String {
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!(
+        "#{:02X}{:02X}{:02X}{:02X}",
+        byte(c.r),
+        byte(c.g),
+        byte(c.b),
+        byte(c.a)
+    )
+}
+
 impl SurfaceColour {
+    /// The light one, `#RRGGBBAA` (a Live Update's track has one colour).
+    pub(crate) fn light_hex(self) -> String {
+        match self {
+            SurfaceColour::Same(c) | SurfaceColour::LightDark(c, _) => hex(c),
+        }
+    }
+
     pub(crate) fn to_json(self) -> Value {
-        let hex = |c: Rgba| {
-            let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-            format!(
-                "#{:02X}{:02X}{:02X}{:02X}",
-                byte(c.r),
-                byte(c.g),
-                byte(c.b),
-                byte(c.a)
-            )
-        };
         match self {
             SurfaceColour::Same(c) => json!(hex(c)),
             SurfaceColour::LightDark(light, dark) => json!([hex(light), hex(dark)]),

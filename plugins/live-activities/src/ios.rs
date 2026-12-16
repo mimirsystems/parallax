@@ -2,13 +2,12 @@
 //! cargo-parallax. Rust calls it on the main thread GPUI runs on; it calls back here on the main thread too (its
 //! callbacks run on the main actor).
 
-use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char};
-use std::rc::Rc;
 
-use parallax::gpui::{App, AsyncApp};
+use parallax::gpui::App;
 
-use crate::{ActivityId, Error, PushToken};
+use crate::bridge::{take_id, with_app};
+use crate::{ActivityContent, ActivityId, Error, PushToken};
 
 // apple/app/ParallaxLiveActivities.swift. Strings are NUL-terminated UTF-8, borrowed for the call.
 unsafe extern "C" {
@@ -25,36 +24,8 @@ unsafe extern "C" {
     fn parallax_live_activities_end(key: *const c_char, json: *const c_char, immediately: bool);
 }
 
-type OnPushToken = Rc<dyn Fn(PushToken, &mut App)>;
-
-/// The bridge's one state, on the main thread.
-enum Bridge {
-    NotStarted,
-    Started {
-        cx: AsyncApp,
-        on_push_token: OnPushToken,
-        /// The id the next activity gets.
-        next: u64,
-    },
-}
-
-thread_local! {
-    static BRIDGE: RefCell<Bridge> = const { RefCell::new(Bridge::NotStarted) };
-}
-
 pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static) {
-    let started = BRIDGE.with_borrow_mut(|bridge| match bridge {
-        Bridge::Started { .. } => false,
-        Bridge::NotStarted => {
-            *bridge = Bridge::Started {
-                cx: cx.to_async(),
-                on_push_token: Rc::new(on_push_token),
-                next: 1,
-            };
-            true
-        }
-    });
-    if started {
+    if crate::bridge::start(cx, on_push_token) {
         // SAFETY: no arguments; called on the main thread, as its contract asks.
         unsafe { parallax_live_activities_init() };
     }
@@ -65,28 +36,19 @@ pub fn available() -> bool {
     unsafe { parallax_live_activities_supported() }
 }
 
-/// A new id, or `requested` (nonzero) itself.
-fn take_id(requested: u64) -> Result<u64, Error> {
-    BRIDGE.with_borrow_mut(|bridge| match bridge {
-        Bridge::NotStarted => Err(Error::NotStarted),
-        Bridge::Started { next, .. } => {
-            let id = match requested {
-                0 => *next,
-                requested => requested,
-            };
-            *next = (*next).max(id) + 1;
-            Ok(id)
-        }
-    })
-}
-
 /// `text` for C, cut at a NUL (JSON and ids never hold one).
 fn c_string(text: &str) -> CString {
     let end = text.find('\0').unwrap_or(text.len());
     CString::new(&text[..end]).unwrap_or_default()
 }
 
-pub fn start(kind: &str, json: &str, stale: f64, push: bool) -> Result<ActivityId, Error> {
+pub fn start(
+    kind: &str,
+    json: &str,
+    content: &ActivityContent,
+    push: bool,
+) -> Result<ActivityId, Error> {
+    let stale = content.stale_seconds();
     if !available() {
         return Err(Error::TurnedOff);
     }
@@ -102,31 +64,27 @@ pub fn start(kind: &str, json: &str, stale: f64, push: bool) -> Result<ActivityI
     }
 }
 
-pub fn update(id: ActivityId, json: &str, stale: f64) {
+pub fn update(id: ActivityId, json: &str, content: &ActivityContent) -> Result<(), Error> {
     let (key, json) = (c_string(&id.0.to_string()), c_string(json));
     // SAFETY: the strings live for the call.
-    unsafe { parallax_live_activities_update(key.as_ptr(), json.as_ptr(), stale) };
+    unsafe {
+        parallax_live_activities_update(key.as_ptr(), json.as_ptr(), content.stale_seconds())
+    };
+    Ok(())
 }
 
-pub fn end(id: ActivityId, json: Option<&str>, immediately: bool) {
+pub fn end(
+    id: ActivityId,
+    json: Option<&str>,
+    _last: Option<&ActivityContent>,
+    immediately: bool,
+) -> Result<(), Error> {
     let key = c_string(&id.0.to_string());
     let json = json.map(c_string);
     let json_ptr = json.as_ref().map_or(std::ptr::null(), |json| json.as_ptr());
     // SAFETY: the strings live for the call; Swift reads a null `json` as none.
     unsafe { parallax_live_activities_end(key.as_ptr(), json_ptr, immediately) };
-}
-
-/// Runs `f` with the app, once `init` ran.
-fn with_app(f: impl FnOnce(&OnPushToken, &mut App)) {
-    let started = BRIDGE.with_borrow(|bridge| match bridge {
-        Bridge::NotStarted => None,
-        Bridge::Started {
-            cx, on_push_token, ..
-        } => Some((cx.clone(), on_push_token.clone())),
-    });
-    if let Some((cx, on_push_token)) = started {
-        cx.update(|cx| f(&on_push_token, cx));
-    }
+    Ok(())
 }
 
 /// # Safety

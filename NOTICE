@@ -596,3 +596,8 @@ parallax-live-activities includes code ported from Prism (https://github.com/0xt
 renderer, Live Activity widget, activity attributes, widget action intent and the Live Activities part of its bridge,
 and prism-core's surface JSON keys), licensed under the MIT License (LICENSE-PRISM, third_party/prism/), Copyright (c)
 2026 Prism contributors. cargo-parallax's Swift conditions follow Prism's prism-apple-build.
+Its Android side ports Prism's PrismSurface.java, PrismWidget.java (its button broadcast) and the surface layouts of
+android-run.sh, under the same licence. Its Live Updates' progress track ports flutter_local_notifications
+(https://github.com/MaikuB/flutter_local_notifications @ 3a81a42: FlutterLocalNotificationsPlugin.java's
+setProgressStyle), licensed under the BSD 3-Clause License (third_party/flutter-local-notifications/LICENSE),
+Copyright 2018 Michael Bui.

@@ -1,15 +1,16 @@
 [package]
 name = "parallax-live-activities"
-description = "Live Activities for Parallax apps: the lock screen and Dynamic Island, described in Rust and drawn by a shipped SwiftUI renderer."
+description = "Live Activities for Parallax apps: the lock screen, the Dynamic Island and Android's ongoing notifications, described in Rust."
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
-# Parallax's own code is Apache-2.0 (LICENSE); its Swift and JSON keys are ported from Prism (MIT, LICENSE-PRISM).
-# Credits in NOTICE.
-license = "Apache-2.0 AND MIT"
+# Parallax's own code is Apache-2.0 (LICENSE); its Swift, Java and JSON keys are ported from Prism (MIT, LICENSE-PRISM),
+# the Live Update's progress track from flutter_local_notifications (BSD-3-Clause,
+# LICENSE-FLUTTER-LOCAL-NOTIFICATIONS). Credits in NOTICE.
+license = "Apache-2.0 AND MIT AND BSD-3-Clause"
 repository.workspace = true
 readme = "README.md"
-keywords = ["parallax", "gpui", "live-activities", "ios", "dynamic-island"]
+keywords = ["parallax", "gpui", "live-activities", "dynamic-island", "live-updates"]
 categories = ["gui"]
 
 [lints]
@@ -22,6 +23,15 @@ thiserror.workspace = true
 log = "0.4"
 # The surfaces' compact JSON (src/surface.rs).
 serde_json = "1"
+
+# Android: ongoing notifications and Live Updates (android/java), the surface layouts (android/res), the buttons'
+# receiver (android/application.xml).
+[package.metadata.parallax.android]
+java = "android/java"
+resources = "android/res"
+application = "android/application.xml"
+proguard = "android/proguard-rules.pro"
+permissions = ["android.permission.POST_NOTIFICATIONS", "android.permission.POST_PROMOTED_NOTIFICATIONS"]
 
 [package.metadata.parallax.ios]
 # The app's side: ActivityKit calls and push tokens; shared/ (the attributes, the buttons' App Intent) is the
