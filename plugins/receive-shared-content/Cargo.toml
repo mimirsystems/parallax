@@ -27,7 +27,7 @@ application = "android/application.xml"
 proguard = "android/proguard-rules.pro"
 
 [package.metadata.parallax.apple]
-sources = "apple"
+sources = "apple/app"
 
 # iPhone: the share extension is a second program in the app's bundle (docs/ios-extensions.md). It leaves what is shared in an App Group
 # named after the app (`$(PARALLAX_APP_ID)`) and opens the app at `<the app's id>://parallax-opened/shared_content`, so the app's id is

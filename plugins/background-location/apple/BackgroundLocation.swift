@@ -113,9 +113,11 @@ public func parallaxBackgroundLocationCall(
       }
       let options = (argument.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
       let manager = follower.manager
+      #if os(iOS)
       manager.allowsBackgroundLocationUpdates = true
       manager.pausesLocationUpdatesAutomatically = false
       manager.showsBackgroundLocationIndicator = true
+      #endif
       manager.desiredAccuracy = options["precise"] as? Bool == false ? kCLLocationAccuracyHundredMeters : kCLLocationAccuracyBest
       manager.distanceFilter = options["distance"] as? Double ?? kCLDistanceFilterNone
       manager.startUpdatingLocation()

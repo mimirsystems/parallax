@@ -7,6 +7,7 @@
 import Foundation
 #if canImport(UIKit)
 import UIKit
+import UserNotifications
 #else
 import AppKit
 #endif
@@ -111,7 +112,7 @@ public func parallaxAppIconCall(
       let count = Int(argument) ?? 0
       #if canImport(UIKit)
       // The icon shows the number only where the person allowed badges to notifications.
-      UIApplication.shared.applicationIconBadgeNumber = count
+      UNUserNotificationCenter.current().setBadgeCount(count)
       #else
       NSApp.dockTile.badgeLabel = count == 0 ? nil : String(count)
       #endif

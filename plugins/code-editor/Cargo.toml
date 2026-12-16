@@ -93,3 +93,45 @@ syntect = { version = "5.3.0", default-features = false, features = ["parsing", 
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 tree-sitter = { version = "0.27.2", optional = true }
+tree-sitter-astro-next = { version="0.1.1", optional = true }
+tree-sitter-css = { version = "0.23.2", optional = true }
+tree-sitter-diff = { version = "0.1.0", optional = true }
+tree-sitter-elixir = { version = "0.3", optional = true }
+tree-sitter-embedded-template = { version = "0.23.0", optional = true }
+tree-sitter-go = { version = "0.23.4", optional = true }
+tree-sitter-graphql = { version = "0.1.0", optional = true }
+tree-sitter-html = { version = "0.23.2", optional = true }
+tree-sitter-java = { version = "0.23.5", optional = true }
+tree-sitter-javascript = { version = "0.23.1", optional = true }
+tree-sitter-jsdoc = { version = "0.23.2", optional = true }
+tree-sitter-json = { version = "0.24.8", optional = true }
+tree-sitter-kotlin-sg = { version = "0.4.0", optional = true }
+tree-sitter-make = { version = "1.1.1", optional = true }
+tree-sitter-md = { version = "0.5.4", optional = true }
+tree-sitter-php = { version = "0.24.2", optional = true }
+tree-sitter-proto = { version = "0.2.0", optional = true }
+tree-sitter-python = { version = "0.23.6", optional = true }
+tree-sitter-ruby = { version = "0.23.1", optional = true }
+tree-sitter-rust = { version = "0.24.0", optional = true }
+tree-sitter-scala = { version = "0.23.4", optional = true }
+tree-sitter-svelte-next = { version = "0.1.1", optional = true }
+tree-sitter-toml-ng = { version = "0.7.0", optional = true }
+tree-sitter-typescript = { version = "0.23.2", optional = true }
+tree-sitter-yaml = { version = "0.7.1", optional = true }
+tree-sitter-zig = { version = "1.1.2", optional = true }
+tree-sitter-bash = { version = "0.23.3", optional = true }
+tree-sitter-c = { version = "0.24.1", optional = true }
+tree-sitter-c-sharp = { version = "0.23.5", optional = true }
+tree-sitter-cmake = { version = "0.7.4", optional = true }
+tree-sitter-cpp = { version = "0.23.4", optional = true }
+tree-sitter-lua = { version = "0.4.1", optional = true }
+tree-sitter-sequel = { version = "0.3.8", optional = true }
+tree-sitter-swift = { version = "0.7.0", optional = true }
+
+# macOS (input/base/native.rs, input/editor/lsp/pointer_modifiers.rs): the text input's content type and the hardware's
+# modifier keys, at gpui_macos's objc2 versions (one objc2 in the build).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSEvent"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+raw-window-handle = "0.6"
