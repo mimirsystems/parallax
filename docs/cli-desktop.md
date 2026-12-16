@@ -60,7 +60,8 @@ Needs the Xcode command line tools (`xcrun metal` for GPUI's shaders, `lipo`, `c
 features decide the backends: Linux builds both `wayland` and `x11` and picks Wayland when `WAYLAND_DISPLAY` is set;
 Windows has one renderer (Direct3D 11, gpui_renderer_d3d11). The app crate needs exactly one bin (cargo's own error
 otherwise). Linux system packages: [examples-run.md](examples-run.md). App arguments after `--` go to `cargo run -- …`;
-on macOS to the bundle's executable (`cargo parallax run windows -- --view webview2`).
+on macOS to the bundle's executable (`cargo parallax run windows -- --view webview2`). A new app's `main.rs` marks a Windows
+release build a GUI program (`windows_subsystem`), so an installed app opens no console window; a debug build keeps stderr.
 
 ## Checks
 
