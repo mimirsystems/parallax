@@ -2,7 +2,7 @@
 #[derive(Clone, Debug, thiserror::Error, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
-    /// No store on this target (Windows, Linux and the web are not here yet).
+    /// No store on this target (Linux and the web have none here).
     #[error("in-app purchases are not available on this target")]
     NotAvailable,
     /// The device may not buy (parental controls, no account signed in).

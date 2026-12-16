@@ -23,7 +23,8 @@ proof: this crate trusts StoreKit's verified transactions and Play's purchase st
 | Libraries | `StoreKit`; Android: `com.android.billingclient:billing` |
 | Setup | register the products in App Store Connect and Play Console; Play needs the app uploaded to a testing track |
 | Native code | Apple: `Purchases.swift` (ported from Prism), Android: `Billing.kt` (ported from tauri-plugin-iap), compiled by `cargo parallax` |
-| Not here yet | subscription offers and upgrades, consumables, Windows (`NotAvailable`) |
+| Windows | the Microsoft Store's `StoreContext` (`src/windows.rs`, ported from tauri-plugin-iap); the app must be packaged for the Store (MSIX) with its add-ons in Partner Center, and `account` is ignored |
+| Not here yet | subscription offers and upgrades, consumables, a Windows trial phase |
 
 ## Compatibility
 

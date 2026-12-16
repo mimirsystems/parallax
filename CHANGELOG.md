@@ -9,6 +9,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-in-app-purchases`: the Microsoft Store on Windows (`StoreContext`: products, buy, what is owned, licence changes).
 - `parallax-notifications`: `Notification::at` on Windows is a scheduled toast the OS keeps (shown with the app closed), and
   `at` on Linux and `every` on Windows and Linux wait in the app while it runs.
 - `parallax-home-screen-widgets`: home-screen widgets on iPhone and Android, declared as `[[widgets]]` in

@@ -33,8 +33,9 @@ Google ID option, ported from Flutter's google_sign_in (needs the server's web c
 `Cancelled`, on every store), `owned`, `restore` and `watch` (called now and on every change: another device, a refund, an
 approved Ask to Buy). StoreKit 2 on iPhone and Mac, ported from Prism's `PrismPurchases.swift`; Google Play Billing on
 Android, ported from tauri-plugin-iap's `IapPlugin.kt` (one client, purchases acknowledged as they arrive). Subscription
-offers, upgrades, consumables and Windows (tauri-plugin-iap's `windows.rs`, the Microsoft Store) are not here yet; those
-targets answer `NotAvailable`. Ledgers: [prism](../third_party/prism/PORTED.md),
+offers, upgrades and consumables are not here yet. Windows is the Microsoft Store's `StoreContext`, ported from
+tauri-plugin-iap's `windows.rs` (the app must be packaged for the Store; `account` is ignored; `watch` follows the Store's
+licence-change event). Linux and the web answer `NotAvailable`. Ledgers: [prism](../third_party/prism/PORTED.md),
 [tauri-plugin-iap](../third_party/tauri-plugin-iap/PORTED.md).
 
 ## Store review

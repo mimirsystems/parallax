@@ -6264,8 +6264,11 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "parallax",
+ "raw-window-handle",
  "serde_json",
  "thiserror 2.0.21",
+ "windows",
+ "windows-collections",
 ]
 
 [[package]]
