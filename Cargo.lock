@@ -5390,6 +5390,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-kit-base"
+version = "0.9.0"
+dependencies = [
+ "parallax",
+ "smallvec",
+]
+
+[[package]]
 name = "parallax-looks"
 version = "0.9.0"
 dependencies = [
