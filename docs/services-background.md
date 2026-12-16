@@ -49,6 +49,18 @@ fixes until `stop(cx)`. Each crate asks for its own permission, so this one asks
   (its one question comes with the first fix, so `permission` says `NotAsked`). The web answers `NotAvailable`.
 - Ledger: [robius](../third_party/robius/PORTED.md).
 
+## Background location
+
+[parallax-background-location](../plugins/background-location/): `ask_permission(window, cx)` (location all the time; ask
+`parallax-location` first) and `start(&Options, cx, handler)`, which the app calls in `launch` each time it starts, so the OS can
+restart the app (with no window) for a fix and the handler hears it; `stop`. It depends on `parallax-location` for the `Location` type.
+
+- iPhone: `allowsBackgroundLocationUpdates`, with significant-change monitoring so iOS relaunches the app after a move; the app sets the
+  two location reasons and the crate sets the `location` background mode. Ported from expo-location's task consumer.
+- Android: a foreground service of type `location` with a notification the person sees; Google's Play Console asks for a form and a
+  video for `ACCESS_BACKGROUND_LOCATION`, which is why this is its own crate. On Android 11 and later "all the time" is given in the app's settings.
+- Ledger: [expo](../third_party/expo/PORTED.md). The Mac, Windows, Linux and the web answer `NotAvailable`.
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

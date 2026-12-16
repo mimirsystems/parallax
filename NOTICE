@@ -641,3 +641,6 @@ third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (ak
 
 parallax-location ports robius-location's src/sys/windows.rs and follows its Apple and Android sources (project-robius/robius-location @ 1974355), licensed under the MIT License (LICENSE-ROBIUS,
 third_party/robius/PORTED.md), Copyright (c) the robius authors (Klim Tsoutsman, Kevin Boos, Project Robius Maintainers); its Linux side follows parallax-inlay-map's portal code.
+
+parallax-background-location ports Expo's expo-location task consumers (ios/ExpoLocationObjC/EXLocationTaskConsumer.m, android/.../BaseForegroundTaskService.kt and LocationTaskConsumer.kt) @ e9e324c, licensed under
+the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).

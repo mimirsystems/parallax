@@ -68,8 +68,9 @@ pub struct Location {
     pub time: Option<SystemTime>,
 }
 
-/// A location from a native side's JSON.
-pub(crate) fn location(json: &str) -> Result<Location, Error> {
+/// A location from a native side's JSON (`latitude`, `longitude`, and any of `accuracy`, `altitude`, `speed`, `heading`, `time` in
+/// milliseconds). For crates that follow the person where this one does not, as `parallax-background-location`.
+pub fn location_from_json(json: &str) -> Result<Location, Error> {
     let value: Value = serde_json::from_str(json).map_err(|e| Error::Failed(e.to_string()))?;
     let number = |key: &str| value.get(key).and_then(Value::as_f64);
     Ok(Location {
@@ -120,7 +121,7 @@ pub fn ask_permission(
 /// Where the device is now, once. Ask first: [`Error::NotAllowed`] otherwise.
 pub fn current(accuracy: Accuracy, cx: &mut App) -> Task<Result<Location, Error>> {
     let read = bridge::call("current", Some(accuracy.word().to_owned()), None, cx);
-    cx.spawn(async move |_| location(&read.await?))
+    cx.spawn(async move |_| location_from_json(&read.await?))
 }
 
 /// Calls `handler` with each new fix, or with what went wrong, until [`stop`]. One watch for the app: a second call replaces
@@ -131,7 +132,7 @@ pub fn watch(
     mut handler: impl FnMut(Result<Location, Error>, &mut App) + 'static,
 ) -> Result<(), Error> {
     events::listen(None, cx, move |name, json, cx| match name {
-        "location" => handler(location(json), cx),
+        "location" => handler(location_from_json(json), cx),
         "failed" => handler(Err(Error::from_native("failed", json.to_owned())), cx),
         _ => {}
     })?;

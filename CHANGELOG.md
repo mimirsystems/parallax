@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-background-location`: follow the person when the app is closed: iPhone's background updates and an Android foreground service; its own crate because Google reviews every app that has it
+  ([services-background.md](docs/services-background.md)).
 - `parallax-location`: where the device is, once or as it moves while the app is open, on iPhone, Mac, Android, Windows and Linux (the desktop portal)
   ([services-background.md](docs/services-background.md)).
 - `parallax-long-running-tasks`: a job the person started that goes on when the app is closed, with progress shown by the OS: iOS 26's continued processing and an Android foreground service
