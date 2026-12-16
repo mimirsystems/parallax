@@ -21,7 +21,8 @@ The kinds are one file each: [controls](../plugins/inlay-controls/android/kotlin
 
 - **Without the Kotlin, it still runs.** A missing class makes `supports` false and the fallbacks draw.
 - **One JNI call per frame.** The batch is lent as a direct `ByteBuffer`; the call returns the ids it destroyed, whose
-  references Rust then drops. Events come back through `nativeEmit` from any thread.
+  references Rust then drops; when the call throws, Rust asks `liveIds` and drops the references of every other inlay.
+  Events come back through `nativeEmit` from any thread.
 - **Measuring** asks one prototype per kind and Activity, never a live view. Its composition starts over for each
   question, because Compose recomposes a live one only on the next frame.
 - **Units.** Kotlin counts device pixels. Rust converts limits and sizes, `requestSize` converts its report.

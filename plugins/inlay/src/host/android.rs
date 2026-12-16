@@ -2,7 +2,7 @@
 //! batch and once per measure, the bytes lent as direct buffers. How it fits together: docs/inlay-android.md.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::rc::Rc;
@@ -249,16 +249,32 @@ impl Host {
             env.get_int_array_region(&ids, 0, &mut destroyed)?;
             Ok(destroyed)
         });
-        match destroyed {
-            Ok(ids) => {
-                let mut views = self.views.borrow_mut();
-                let mut pictures = locked(&kotlin.told.pictures_for_glass);
-                for id in ids {
-                    views.remove(&(id as InlayId));
-                    pictures.remove(&(id as InlayId));
+        let ids = match destroyed {
+            Ok(ids) => ids,
+            Err(error) => {
+                log::error!("inlay: a batch failed: {error}");
+                // Kotlin may have destroyed some of the batch's inlays before it threw, and their ids are lost with
+                // the return value: ask which are still alive and let go of the rest. Rust has already dropped each
+                // one it sent a destroy for, so nothing reads their references again.
+                match kotlin.call(live_ids) {
+                    Ok(live) => {
+                        self.views.borrow_mut().retain(|id, _| live.contains(id));
+                        locked(&kotlin.told.pictures_for_glass).retain(|id, _| live.contains(id));
+                    }
+                    Err(error) => {
+                        log::error!(
+                            "inlay: cannot tell which inlays a failed batch destroyed: {error}"
+                        );
+                    }
                 }
+                return;
             }
-            Err(error) => log::error!("inlay: a batch failed: {error}"),
+        };
+        let mut views = self.views.borrow_mut();
+        let mut pictures = locked(&kotlin.told.pictures_for_glass);
+        for id in ids {
+            views.remove(&(id as InlayId));
+            pictures.remove(&(id as InlayId));
         }
     }
 
@@ -352,6 +368,14 @@ impl Host {
     pub fn raw(&self, id: InlayId) -> Option<NonNull<c_void>> {
         NonNull::new(self.views.borrow().get(&id)?.as_raw().cast())
     }
+}
+
+/// Kotlin's `Host.liveIds`: every inlay it still has.
+fn live_ids(env: &mut JNIEnv, host: &JObject) -> errors::Result<HashSet<InlayId>> {
+    let ids = JIntArray::from(env.call_method(host, "liveIds", "()[I", &[])?.l()?);
+    let mut live = vec![0; env.get_array_length(&ids)? as usize];
+    env.get_int_array_region(&ids, 0, &mut live)?;
+    Ok(live.into_iter().map(|id| id as InlayId).collect())
 }
 
 /// `bytes` as a direct `ByteBuffer`, for the length of one call: Kotlin's `WireReader` copies every value out of it.

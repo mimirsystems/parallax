@@ -238,6 +238,9 @@ internal class Host(private val engine: Long, private val application: Context) 
         return if (destroyed.isEmpty()) null else destroyed.toIntArray()
     }
 
+    /** The ids of every live inlay: after an `apply` that threw, the Rust host keeps the references of these only. */
+    fun liveIds(): IntArray = inlays.keys.toIntArray()
+
     /** The next change. Throws only for one that does not decode: a kind's own failure is its inlay's alone. */
     private fun change(from: WireReader, destroyed: MutableList<Int>) {
         val code = from.u8()
