@@ -17,6 +17,7 @@ mod macos_sign;
 mod new;
 mod package;
 mod plugin;
+mod privacy;
 mod publish;
 mod shot;
 mod splash;

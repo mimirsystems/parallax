@@ -34,6 +34,7 @@ rules 3, 4, 10). Pinned commit: `d8dad480158b9d1a207f745b6b2db30dd6a69bdf`. Its 
 | `crates/prism-cli/src/msix.rs` (`Packer`, `Manifest`, `package_name`, `check_publisher`, `check_path`) | `d8dad48` | `crates/cli/src/publish/msix.rs` | port (Rust) | the toast, push and Windows App SDK parts of the manifest; `resource_languages`, `class_id`, `is_guid`, `default_publisher`, `dn_value` and their tests; deflate returns its error |
 | `crates/prism-cli/src/zip.rs` | `d8dad48` | `crates/cli/src/publish/zip.rs` | port (Rust) | none |
 | `crates/prism-cli/src/windows.rs` (`build_msix`, `package_version`) | `d8dad48` | `crates/cli/src/package.rs` (`msix_package`, `msix_version`) | pattern | signing (`winsign.rs` is not ported), the staged files, `[permissions]` device capabilities |
+| `crates/prism-cli/src/privacy.rs` (`API_CATEGORIES`, `DATA_TYPES`, `PURPOSES`, `Privacy::load`) and `platform/scripts/apple-privacy.py` (the manifest's keys) | `d8dad48` | `crates/cli/src/privacy.rs` | port (Rust), the plist as pattern | `[permissions]` and its features; the merged `manifest` file; the binary scan for required-reason APIs; the protected-API check |
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.10.x*

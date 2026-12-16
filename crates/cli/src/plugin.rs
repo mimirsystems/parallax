@@ -542,6 +542,11 @@ pub struct Apple {
 }
 
 impl Apple {
+    /// Whether some plugin sets Info.plist `key`.
+    pub fn has_plist_key(&self, key: &str) -> bool {
+        self.info_plist.contains_key(key)
+    }
+
     /// Whether the app needs the Swift runtime.
     pub fn has_swift(&self) -> bool {
         self.sources.iter().any(Sources::has_swift)

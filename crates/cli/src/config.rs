@@ -12,6 +12,7 @@ use crate::android::{ABIS, Abi};
 use crate::error::CliError;
 use crate::home_screen_widgets::{Control, ControlToml, HomeScreenWidget, HomeScreenWidgetToml};
 use crate::macos::{ARCHS, Arch};
+use crate::privacy::{self, Privacy};
 use crate::version;
 
 /// Lowest `min_sdk` Parallax supports (AGENTS.md, Minimum OS: Android API 28).
@@ -116,6 +117,9 @@ struct ConfigToml {
     windows: WindowsToml,
     #[serde(default)]
     shot: ShotToml,
+    /// `[privacy]`: the App Store's privacy manifest (privacy.rs).
+    #[serde(default)]
+    privacy: toml::Table,
     /// `[[widgets]]`: the app's home-screen widget kinds (home_screen_widgets.rs).
     #[serde(default)]
     widgets: Vec<HomeScreenWidgetToml>,
@@ -253,6 +257,8 @@ pub struct Config {
     pub macos: Macos,
     /// `[windows]`.
     pub windows: Windows,
+    /// `[privacy]`: written as `PrivacyInfo.xcprivacy` into the iPhone project and the Mac bundle.
+    pub privacy: Privacy,
     pub shot: Shot,
     /// `[[widgets]]`; none → no home-screen widgets.
     pub widgets: Vec<HomeScreenWidget>,
@@ -618,6 +624,9 @@ impl Config {
             return Err(CliError::ShotSize);
         }
 
+        // The tracking prompt's text is a plugin's or the app's Info.plist key: ios.rs checks it with the plugins.
+        let privacy =
+            Privacy::load(&privacy::flatten(&raw.privacy), true).map_err(CliError::BadPrivacy)?;
         let widgets = raw
             .widgets
             .into_iter()
@@ -661,6 +670,7 @@ impl Config {
                 publisher_display_name: raw.windows.publisher_display_name,
                 store_product_id: raw.windows.store_product_id,
             },
+            privacy,
             shot,
             widgets,
             controls,
@@ -790,6 +800,7 @@ mod tests {
             web: web("Hello", "#ffffff"),
             macos: macos(false, &[ARM64_MAC], true),
             windows: Windows::default(),
+            privacy: Privacy::default(),
             shot: Shot {
                 weston: None,
                 size: SHOT_DEFAULTS.size,

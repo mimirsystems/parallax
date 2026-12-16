@@ -662,3 +662,4 @@ cargo-parallax's `publish` (crates/cli/src/publish/) ports Prism's crates/prism-
 (LICENSE-MIT in third_party/prism, third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors.
 cargo-parallax's MSIX packages port Prism's crates/prism-cli/src/{msix,zip}.rs @ d8dad48 (MIT, LICENSE-MIT in third_party/prism), Copyright (c) 2026 Prism contributors; its `publish microsoft-store` ports nsh's
 crates/nsh-cli/src/publish_windows.rs @ e7587d98f, licensed under the Apache License 2.0 (third_party/nsh/LICENSE-APACHE, third_party/nsh/PORTED.md), Copyright 2026 Longbridge.
+cargo-parallax's privacy manifest (crates/cli/src/privacy.rs) ports Prism's crates/prism-cli/src/privacy.rs and the keys of platform/scripts/apple-privacy.py @ d8dad48 (MIT, LICENSE-MIT in third_party/prism, third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors.

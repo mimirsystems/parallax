@@ -28,6 +28,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `cargo parallax publish play|app-store`: checks a built bundle or `.ipa` against the store's rules and sends it to
   the test track (Google Play's internal, TestFlight); keys come from the environment and are never printed, `--public`
   is needed for a production track, `--dry-run` sends nothing ([publishing.md](docs/publishing.md)).
+- `cargo parallax`: `[privacy]` in parallax.toml is written as `PrivacyInfo.xcprivacy` into the iPhone project and the Mac
+  bundle, with Apple's reasons and data types checked ([publishing.md](docs/publishing.md)).
 - `parallax-widget:<kind>` links reach `on_app_opened` as `AppOpened { by: Widget, page: <kind> }`
   ([app-opened.md](docs/app-opened.md)).
 - `parallax-os-surfaces`: the surface tree, its SwiftUI renderer extension (`ParallaxSurfaces`), its RemoteViews

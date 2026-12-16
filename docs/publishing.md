@@ -24,6 +24,23 @@ icon.
   (Prism's `winsign.rs`, 1,000 lines and a PowerShell script) is not ported: use `signtool` or `osslsigncode`.
 - The updater ([services-desktop.md](services-desktop.md)) reads the release files and signatures cargo-packager writes.
 
+## Privacy manifest
+
+`[privacy]` in parallax.toml becomes `PrivacyInfo.xcprivacy` (ITMS-91053), written into the iPhone project and the Mac
+bundle on every build; without it the manifest says "no tracking". Ported from Prism's `privacy.rs`.
+
+```toml
+[privacy]
+tracking = false                          # true needs tracking_domains and NSUserTrackingUsageDescription
+[privacy.apis]                            # required-reason APIs the app's own code uses
+user_defaults = ["CA92.1"]
+[privacy.collected]                       # data the app or its server collects: purposes, then linked / tracking
+email_address = ["app_functionality", "linked"]
+```
+
+The binary is not scanned: list every required-reason API under `[privacy.apis]`, or App Store Connect refuses the
+upload. Wrong reasons and unknown data types stop the build with Apple's list.
+
 ## Publish
 
 `cargo parallax publish <store> [--file <package>] [--track <name>] [--public] [--dry-run]`

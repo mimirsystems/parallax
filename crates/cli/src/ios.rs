@@ -264,6 +264,12 @@ pub fn command(
     // Plugins' Swift and Objective-C, compiled and linked into the app's binary, which is what Xcode bundles.
     let plugins = plugin::plugins(&cargo_app.metadata, &cargo_app.package)?;
     let mut native = plugin::apple(&plugins, &plugin::IOS, &plugin::plist_keys(INFO_PLIST))?;
+    // The tracking prompt's text, which only plugins' and the app's Info.plist can hold.
+    if config.privacy.tracking && !native.has_plist_key("NSUserTrackingUsageDescription") {
+        return Err(CliError::BadPrivacy(
+            "parallax.toml [privacy] tracking = true: a plugin or the app must set NSUserTrackingUsageDescription (the App Tracking Transparency prompt)".into(),
+        ));
+    }
     // The widget bundle and App Group: fails before the long build when [[widgets]] has nothing to draw it.
     let widget_files = home_screen_widgets::ios(
         &config.widgets,
@@ -291,6 +297,10 @@ pub fn command(
 
     let runner = project.join("Runner");
     template::clear(&runner)?;
+    write(
+        &runner.join("PrivacyInfo.xcprivacy"),
+        config.privacy.plist().as_bytes(),
+    )?;
     let vars = project_vars(config, plugin::plist_entries(&native), &native.extensions);
     for (path, text) in &PROJECT_FILES {
         write(&project.join(path), render(text, &vars).as_bytes())?;

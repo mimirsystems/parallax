@@ -194,6 +194,8 @@ pub enum CliError {
         "parallax.toml declares [[widgets]] but nothing draws them: add parallax-home-screen-widgets to the app's dependencies"
     )]
     WidgetsWithoutRenderer,
+    #[error("{0}")]
+    BadPrivacy(String),
     #[error("msix: {0}")]
     Msix(String),
     #[error("publish: {0}")]
