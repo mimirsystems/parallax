@@ -102,11 +102,8 @@ pub fn start(
             cx,
         ),
         "failed" => {
-            let error = match json.split_once('\n') {
-                Some((name, words)) => Error::from_native(name, words.to_owned()),
-                None => Error::from_native("failed", json.to_owned()),
-            };
-            handler(Err(error), cx)
+            let (name, words) = parallax_location::failed_event_parts(json);
+            handler(Err(Error::from_native(name, words.to_owned())), cx)
         }
         _ => {}
     })?;
@@ -122,7 +119,10 @@ pub fn start(
     cx.spawn(async move |_| {
         if let Err(error) = started.await {
             let (name, words) = error.native_name();
-            events::push("failed", &format!("{name}\n{words}"));
+            events::push(
+                "failed",
+                &parallax_location::failed_event_text(name, &words),
+            );
         }
     })
     .detach();

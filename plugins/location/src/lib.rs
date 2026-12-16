@@ -68,6 +68,21 @@ pub struct Location {
     pub time: Option<SystemTime>,
 }
 
+/// A `failed` event's text for a typed error: its native name and words, behind a `\u{1}` mark that tells it apart
+/// from the plain text native code pushes. For crates that follow the person where this one does not, as
+/// `parallax-background-location`.
+pub fn failed_event_text(name: &str, words: &str) -> String {
+    format!("\u{1}{name}\n{words}")
+}
+
+/// A `failed` event's native name and words: the marked form [`failed_event_text`] writes, or native plain text taken
+/// whole (every line of it) as `failed`.
+pub fn failed_event_parts(text: &str) -> (&str, &str) {
+    text.strip_prefix('\u{1}')
+        .and_then(|marked| marked.split_once('\n'))
+        .unwrap_or(("failed", text))
+}
+
 /// A location from a native side's JSON (`latitude`, `longitude`, and any of `accuracy`, `altitude`, `speed`, `heading`, `time` in
 /// milliseconds). For crates that follow the person where this one does not, as `parallax-background-location`.
 pub fn location_from_json(json: &str) -> Result<Location, Error> {
@@ -149,11 +164,8 @@ pub fn watch(
     events::listen(None, cx, move |name, json, cx| match name {
         "location" => handler(location_from_json(json), cx),
         "failed" => {
-            let error = match json.split_once('\n') {
-                Some((name, words)) => Error::from_native(name, words.to_owned()),
-                None => Error::from_native("failed", json.to_owned()),
-            };
-            handler(Err(error), cx)
+            let (name, words) = failed_event_parts(json);
+            handler(Err(Error::from_native(name, words.to_owned())), cx)
         }
         _ => {}
     })?;
@@ -163,7 +175,7 @@ pub fn watch(
     cx.spawn(async move |_| {
         if let Err(error) = started.await {
             let (name, words) = error.native_name();
-            events::push("failed", &format!("{name}\n{words}"));
+            events::push("failed", &failed_event_text(name, &words));
         }
     })
     .detach();
