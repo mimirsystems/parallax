@@ -61,6 +61,20 @@ restart the app (with no window) for a fix and the handler hears it; `stop`. It 
   video for `ACCESS_BACKGROUND_LOCATION`, which is why this is its own crate. On Android 11 and later "all the time" is given in the app's settings.
 - Ledger: [expo](../third_party/expo/PORTED.md). The Mac, Windows, Linux and the web answer `NotAvailable`.
 
+## App icon
+
+[parallax-app-icon](../plugins/app-icon/): `set_actions(&[AppAction], cx)` (and `clear_actions`) for what a long press offers: an
+action runs when picked, with the app started if it was closed, as an `OpenedBy::IconAction` whose page is the action's name.
+`set_badge(count, cx)`; `set_progress(Some(fraction) | None, window, cx)`; `listen(cx)` at launch for the iPhone's taps.
+
+- iPhone: `UIApplicationShortcutItem`s ([AppIcon.swift](../plugins/app-icon/apple/AppIcon.swift), ported from Flutter's quick_actions). GPUI owns
+  the delegates, so the shortcut callbacks are added to their classes at run time and the scene delegate's `willConnectToSession` is
+  exchanged to see the launching shortcut. The badge shows only where the person allowed badges to `parallax-notifications`.
+- Android: dynamic shortcuts of the framework's `ShortcutManager`; each opens the Activity with a `parallax-icon-action:<name>` link,
+  which the facade turns into the `AppOpened` and runs ([app-opened.md](app-opened.md)).
+- Mac: GPUI's Dock menu, the Dock badge and a progress bar on the Dock icon. Windows: GPUI's jump list and the taskbar button's
+  progress (`ITaskbarList3`). Linux and the web answer `NotAvailable`. Ledger: [flutter](../third_party/flutter/PORTED.md).
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

@@ -644,3 +644,6 @@ third_party/robius/PORTED.md), Copyright (c) the robius authors (Klim Tsoutsman,
 
 parallax-background-location ports Expo's expo-location task consumers (ios/ExpoLocationObjC/EXLocationTaskConsumer.m, android/.../BaseForegroundTaskService.kt and LocationTaskConsumer.kt) @ e9e324c, licensed under
 the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+
+parallax-app-icon's iPhone and Android long-press actions port Flutter's packages/quick_actions (quick_actions_ios QuickActionsPlugin.swift, quick_actions_android QuickActions.java) @ d97b6c3, licensed under the BSD 3-Clause License
+(LICENSE-FLUTTER, third_party/flutter/PORTED.md), Copyright 2013 The Flutter Authors.

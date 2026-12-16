@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-app-icon`: long-press actions (iPhone, Android, the Mac's Dock, Windows' jump list), a badge number, and progress on the taskbar or Dock
+  ([services-background.md](docs/services-background.md)). An icon action's `parallax-icon-action:` link runs its action.
 - `parallax-background-location`: follow the person when the app is closed: iPhone's background updates and an Android foreground service; its own crate because Google reviews every app that has it
   ([services-background.md](docs/services-background.md)).
 - `parallax-location`: where the device is, once or as it moves while the app is open, on iPhone, Mac, Android, Windows and Linux (the desktop portal)
