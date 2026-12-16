@@ -35,5 +35,7 @@ app_widget_provider = "io.github.xuckless.parallax.homescreenwidgets.HomeScreenW
 [package.metadata.parallax.ios]
 sources = "apple/app"
 frameworks = ["WidgetKit"]
-info_plist = { ParallaxAppGroup = "group.$(PARALLAX_APP_ID)" }
+# `parallax-widget:<kind>`, the URL a widget's tap opens the app on, must be a scheme the app owns: without it iOS
+# answers "no app for this URL" (found by the simulator trial, `simctl openurl`).
+info_plist = { ParallaxAppGroup = "group.$(PARALLAX_APP_ID)", CFBundleURLTypes = [{ CFBundleURLName = "$(PARALLAX_APP_ID).widget", CFBundleURLSchemes = ["parallax-widget"] }] }
 entitlements = { "com.apple.security.application-groups" = ["group.$(PARALLAX_APP_ID)"] }
