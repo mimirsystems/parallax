@@ -288,11 +288,13 @@ fn google_play(
 // --- App Store Connect ---------------------------------------------------------------
 
 fn xcrun_line(args: &[String]) -> String {
-    // For display (copy-paste): quote args a shell would split or swallow, escaping
-    // embedded single quotes the shell way. Execution always uses argv, never this.
+    // For display (copy-paste): single-quote any arg holding a character outside the
+    // shell-safe set, escaping embedded single quotes the shell way. Execution always
+    // uses argv, never this.
+    let safe = |c: char| c.is_ascii_alphanumeric() || "_./=:,@+-".contains(c);
     let quoted: Vec<String> = args
         .iter()
-        .map(|a| match a.is_empty() || a.contains([' ', '\'']) {
+        .map(|a| match a.is_empty() || !a.chars().all(safe) {
             true => format!("'{}'", a.replace('\'', "'\\''")),
             false => a.clone(),
         })
