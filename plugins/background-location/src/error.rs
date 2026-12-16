@@ -26,4 +26,13 @@ impl Error {
             _ => Self::Failed(words),
         }
     }
+
+    /// The native name and words [`Error::from_native`] reads this error back as.
+    pub(crate) fn native_name(&self) -> (&'static str, String) {
+        match self {
+            Self::NotAvailable => ("unsupported", self.to_string()),
+            Self::NotAllowed => ("not_allowed", self.to_string()),
+            Self::Failed(words) => ("failed", words.clone()),
+        }
+    }
 }

@@ -101,7 +101,13 @@ pub fn start(
             parallax_location::location_from_json(json).map_err(|e| Error::Failed(e.to_string())),
             cx,
         ),
-        "failed" => handler(Err(Error::from_native("failed", json.to_owned())), cx),
+        "failed" => {
+            let error = match json.split_once('\n') {
+                Some((name, words)) => Error::from_native(name, words.to_owned()),
+                None => Error::from_native("failed", json.to_owned()),
+            };
+            handler(Err(error), cx)
+        }
         _ => {}
     })?;
     let argument = json!({
@@ -111,7 +117,15 @@ pub fn start(
         "text": options.notification_text,
     })
     .to_string();
-    bridge::call("start", Some(argument), None, cx).detach();
+    // A failed start (permission gone) reaches the handler as `failed`, with its variant.
+    let started = bridge::call("start", Some(argument), None, cx);
+    cx.spawn(async move |_| {
+        if let Err(error) = started.await {
+            let (name, words) = error.native_name();
+            events::push("failed", &format!("{name}\n{words}"));
+        }
+    })
+    .detach();
     Ok(())
 }
 
