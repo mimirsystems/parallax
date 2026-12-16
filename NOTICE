@@ -594,7 +594,9 @@ Bacon.
 
 parallax-os-surfaces and parallax-live-activities include code ported from Prism (https://github.com/0xtlt/prismsdk @
 d8dad48: its Swift and Android renderers, Live Activity widget, activity attributes, widget action intent and its
-receiver, the Live Activities part of its bridge, and prism-core's surface JSON keys), licensed under the MIT License
+receiver, the Live Activities part of its bridge, and prism-core's surface JSON keys), as do
+parallax-home-screen-widgets (its widget provider) and cargo-parallax's [[widgets]] build (android-run.sh's widget
+loop), licensed under the MIT License
 (LICENSE-PRISM, third_party/prism/), Copyright (c) 2026 Prism contributors. cargo-parallax's Swift conditions follow Prism's prism-apple-build.
 
 parallax-web-sign-in's Apple session (apple/WebAuthSession.swift) ports Expo's packages/expo-web-browser/ios/WebAuthSession.swift

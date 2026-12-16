@@ -17,7 +17,7 @@ use crate::config::Config;
 use crate::error::CliError;
 use crate::splash::Splash;
 use crate::template::{self, render, write, xml_escape};
-use crate::{Verb, icon, plugin, version};
+use crate::{Verb, home_screen_widgets, icon, plugin, version};
 
 /// One Android ABI. `clang_target` is the NDK's clang prefix (it differs from the Rust target only for armv7).
 #[derive(Debug, PartialEq)]
@@ -525,6 +525,14 @@ fn package(app_dir: &Path, config: &Config, args: &Args, sdk: &Sdk) -> Result<Pa
 
     let cargo_app = App::find(app_dir)?;
     let mut app = app_crate(config, &cargo_app)?;
+    // [[widgets]]: a provider subclass, its XML and its receiver per kind; fails before the long build when nothing
+    // draws them.
+    let (widget_files, widget_receivers) = home_screen_widgets::android(
+        &config.widgets,
+        app.native.app_widget_provider.as_deref(),
+        &config.id,
+    )?;
+    app.native.application += &widget_receivers;
     let (directory, own_files) = match args.package {
         Package::Apk | Package::Aab => ("android", &[][..]),
         Package::NativeIslands => {
@@ -546,6 +554,11 @@ fn package(app_dir: &Path, config: &Config, args: &Args, sdk: &Sdk) -> Result<Pa
     let project = cargo_app.generated(directory);
     let src = project.join("src");
     template::clear(&src)?;
+    if !widget_files.is_empty() {
+        app.native
+            .java
+            .push(project.join(home_screen_widgets::JAVA_DIR));
+    }
     let mut vars = project_vars(app_dir, config, &app, &sdk.ndk, &sdk.ndk_version);
     vars.push(("variant", args.profile.row().dir.into()));
     for (path, content) in PROJECT_FILES.iter().chain(own_files) {
@@ -557,6 +570,9 @@ fn package(app_dir: &Path, config: &Config, args: &Args, sdk: &Sdk) -> Result<Pa
     }
     for (path, bytes) in icon_files.iter().chain(&splash_files) {
         write(&project.join(path), bytes)?;
+    }
+    for (path, text) in &widget_files {
+        write(&project.join(path), text.as_bytes())?;
     }
     template::copy_assets(app_dir, config, &src.join("main/assets"))?;
     let so_name = format!("lib{}.so", app.lib);

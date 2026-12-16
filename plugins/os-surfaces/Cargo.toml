@@ -42,3 +42,6 @@ app_intents = true
 [package.metadata.parallax.ios.extensions.ParallaxSurfaces]
 kind = "widget"
 sources = ["apple/extension", "apple/app/shared"]
+# cargo parallax writes its `@main` bundle: the Live Activity, then one home-screen widget per [[widgets]] kind of the
+# app's parallax.toml (apple/extension/ParallaxHomeScreenWidgets.swift draws them).
+widget_bundle = { widgets = ["ParallaxLiveActivity()"], app_widget = "ParallaxHomeScreenWidget" }

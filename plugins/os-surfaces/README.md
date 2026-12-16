@@ -1,6 +1,6 @@
 # parallax-os-surfaces
 
-What [Live Activities](../live-activities/README.md) and home-screen widgets share: a `Surface`, a small tree of our
+What [Live Activities](../live-activities/README.md) and [home-screen widgets](../home-screen-widgets/README.md) share: a `Surface`, a small tree of our
 own parts described in Rust, which the OS draws outside the app. Apps use it through those crates, which re-export its
 parts.
 
@@ -13,7 +13,8 @@ parts.
   presses before `listen_for_buttons` (which the crates' `init` calls) wait for it. iOS runs the buttons' App Intent
   in the app's process; Android broadcasts to `SurfacePress`.
 - It adds the second iPhone program: the `ParallaxSurfaces` widget extension ([ios-extensions.md](../../docs/ios-extensions.md)),
-  Swift only, with the SwiftUI renderer. On Android the renderer is RemoteViews (android/java/.../Surface.java).
+  Swift only, with the SwiftUI renderer, the Live Activity and the home-screen widgets' timeline; cargo parallax
+  writes its widget list (`widget_bundle`). On Android the renderer is RemoteViews (android/java/.../Surface.java).
 - It asks the person, a store or Apple for nothing: no permission, Info.plist key or entitlement.
 
 Credits: the Swift (apple/), the Java (android/) and the JSON keys are ported from [Prism](https://github.com/0xtlt/prismsdk)

@@ -5893,6 +5893,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-home-screen-widgets"
+version = "0.9.0"
+dependencies = [
+ "parallax",
+ "parallax-os-surfaces",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "parallax-icons"
 version = "0.9.0"
 dependencies = [

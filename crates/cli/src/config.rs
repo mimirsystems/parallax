@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::android::{ABIS, Abi};
 use crate::error::CliError;
+use crate::home_screen_widgets::{HomeScreenWidget, HomeScreenWidgetToml};
 use crate::macos::{ARCHS, Arch};
 use crate::version;
 
@@ -113,6 +114,9 @@ struct ConfigToml {
     macos: MacosToml,
     #[serde(default)]
     shot: ShotToml,
+    /// `[[widgets]]`: the app's home-screen widget kinds (home_screen_widgets.rs).
+    #[serde(default)]
+    widgets: Vec<HomeScreenWidgetToml>,
 }
 
 #[derive(Deserialize)]
@@ -233,6 +237,8 @@ pub struct Config {
     pub web: Web,
     pub macos: Macos,
     pub shot: Shot,
+    /// `[[widgets]]`; none → no home-screen widgets.
+    pub widgets: Vec<HomeScreenWidget>,
 }
 
 /// An sRGB colour, from `#rgb` or `#rrggbb`.
@@ -580,6 +586,12 @@ impl Config {
             return Err(CliError::ShotSize);
         }
 
+        let widgets = raw
+            .widgets
+            .into_iter()
+            .map(HomeScreenWidgetToml::check)
+            .collect::<Result<Vec<_>, _>>()?;
+
         Ok(Config {
             name: raw.app.name,
             id: raw.app.id,
@@ -607,6 +619,7 @@ impl Config {
                 dmg: raw.macos.dmg.unwrap_or(MACOS_DEFAULTS.dmg),
             },
             shot,
+            widgets,
         })
     }
 
@@ -737,6 +750,7 @@ mod tests {
                 size: SHOT_DEFAULTS.size,
                 scale: SHOT_DEFAULTS.scale,
             },
+            widgets: Vec::new(),
         }
     }
 

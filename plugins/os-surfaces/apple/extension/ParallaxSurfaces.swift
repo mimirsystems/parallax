@@ -1,21 +1,14 @@
 // Ported from 0xtlt/prismsdk crates/prism-apple-build/apple/Extension/PrismWidgetKit.swift @ d8dad48
 // (`PrismLiveActivity`). Copyright (c) 2026 Prism contributors. MIT OR Apache-2.0, see third_party/prism/LICENSE-MIT.
-// Ledger: third_party/prism/PORTED.md. Parallax changes: names; the extension's `@main` bundle is ours. Dropped for
-// now: home-screen widgets (their timelines, configuration intents and refresh), which come with
-// parallax-home-screen-widgets.
+// Ledger: third_party/prism/PORTED.md. Parallax changes: names. Home-screen widgets are in
+// ParallaxHomeScreenWidgets.swift; the extension's `@main` bundle is written by cargo parallax (Cargo.toml's
+// `widget_bundle`).
 //
-// Parallax's renderer extension: draws the surfaces the app describes in Rust. The lock screen and every Dynamic
-// Island region are trees of compact JSON in the activity's content state.
+// The Live Activity: the lock screen and every Dynamic Island region are trees of compact JSON in the activity's
+// content state.
 import ActivityKit
 import SwiftUI
 import WidgetKit
-
-@main
-struct ParallaxSurfacesBundle: WidgetBundle {
-    var body: some Widget {
-        ParallaxLiveActivity()
-    }
-}
 
 struct ParallaxLiveActivity: Widget {
     var body: some WidgetConfiguration {

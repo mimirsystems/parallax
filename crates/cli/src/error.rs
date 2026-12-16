@@ -188,6 +188,14 @@ pub enum CliError {
         "{plugin}: iPhone extension name {name} must be letters, digits and `-` (it ends the extension's bundle id)"
     )]
     PluginExtensionName { plugin: String, name: String },
+    #[error("parallax.toml [[widgets]] `{id}`: {reason}")]
+    BadWidget { id: String, reason: String },
+    #[error(
+        "parallax.toml declares [[widgets]] but nothing draws them: add parallax-home-screen-widgets to the app's dependencies"
+    )]
+    WidgetsWithoutRenderer,
+    #[error("iPhone extension {0} has a widget_bundle with no widget in it")]
+    EmptyWidgetBundle(String),
     #[error("iPhone extension {name} is declared by both {first} and {second}; one must rename it")]
     PluginExtensionClash {
         name: String,

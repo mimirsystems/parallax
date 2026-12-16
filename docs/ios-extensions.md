@@ -21,6 +21,11 @@ entitlements = { "com.apple.security.application-groups" = ["group.$(PRODUCT_BUN
 - `sources`: directories whose `.swift` files are compiled into the extension, by Xcode, not by the plugin build.
   Code both sides need (ActivityKit attributes, an App Intent) is listed in the plugin's `sources` too.
 - `attributes` become `NSExtensionAttributes` (a share extension's activation rule); `info_plist` adds other keys.
+- `widget_bundle = { widgets = ["ParallaxLiveActivity()"], app_widget = "ParallaxHomeScreenWidget" }` (a widget
+  extension): cargo parallax writes its `@main` WidgetBundle, `<name>Bundle.swift`, listing `widgets`, then one
+  generated `Widget` per `[[widgets]]` kind of the app's parallax.toml whose body is `app_widget(kind:title:description:
+  families:).body`. With kinds, it also gets the App Group `group.$(PARALLAX_APP_ID)` and `ParallaxAppGroup` in its
+  Info.plist ([home_screen_widgets.rs](../crates/cli/src/home_screen_widgets.rs)).
 - `entitlements` are the extension's own, written to `Extensions/<name>/<name>.entitlements`. An App Group shared with
   the app must be in both.
 - The extension's Info.plist (`Extensions/<name>/Info.plist`) is generated every run, with the app's display name and
