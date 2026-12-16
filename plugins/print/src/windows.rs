@@ -78,7 +78,7 @@ fn draw(printer: HDC, bmp: &[u8]) -> Result<(), Error> {
     // or a malformed BMP becomes a native over-read inside StretchDIBits.
     let insane = || Error::Failed("the page's bitmap header does not fit its pixels".into());
     let height = header.biHeight.unsigned_abs();
-    let row_bytes = (header.biWidth as u64 * header.biBitCount as u64 + 31) / 32 * 4;
+    let row_bytes = (header.biWidth as u64 * header.biBitCount as u64).div_ceil(32) * 4;
     if header.biSize < size_of::<BITMAPINFOHEADER>() as u32
         || header.biPlanes != 1
         || header.biCompression != 0
