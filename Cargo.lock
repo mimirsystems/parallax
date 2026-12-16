@@ -6343,6 +6343,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-voice-assistant-actions"
+version = "0.9.0"
+dependencies = [
+ "futures-channel",
+ "futures-util",
+ "parallax",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "parallax-web"
 version = "0.9.0"
 dependencies = [

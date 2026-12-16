@@ -1,0 +1,30 @@
+[package]
+name = "parallax-voice-assistant-actions"
+description = "Siri and Shortcuts: the app's actions offered as App Shortcuts, so a person can say them."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "siri", "app-intents", "shortcuts"]
+categories = ["gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+thiserror.workspace = true
+serde_json = "1"
+
+# The App Intents are Swift the app compiles; their metadata goes in the bundle so iOS can run them with the app closed
+# (docs/plugins-apple.md).
+[package.metadata.parallax.apple]
+sources = "apple"
+
+[package.metadata.parallax.ios]
+app_intents = true

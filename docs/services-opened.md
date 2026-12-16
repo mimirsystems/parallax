@@ -22,3 +22,15 @@ picture, video, sound or file is the path of a copy the app owns (kept a day).
   link arrives as `AppOpened { by: SharedContent }` with the payload, like Android's. The extension opens the app through the responder chain
   (`UIApplication.open`), which Apple discourages and apps use; the owner may want it reviewed.
 - The Mac, Windows, Linux and the web: nothing arrives. Ledger: [expo](../third_party/expo/PORTED.md).
+
+## Voice assistant actions
+
+[parallax-voice-assistant-actions](../plugins/voice-assistant-actions/): `set_actions(&[AppAction], cx)` offers the app's actions to Siri and
+Shortcuts, `listen(cx)` runs the one the person says and delivers `AppOpened { by: VoiceAssistant, page: <action name> }`.
+
+- iPhone: one App Shortcut, `Run <action> in <app>`, over an `AppEntity` per action ([VoiceAssistantActions.swift](../plugins/voice-assistant-actions/apple/VoiceAssistantActions.swift)).
+  Phrases in an App Shortcut are fixed when the app is built, so the actions are the entity in the phrase, not one phrase each; the list is kept in
+  the app's defaults, where iOS reads it when the app has not run yet. The intent's metadata is extracted into the bundle (`app_intents = true`,
+  [plugins-apple.md](plugins-apple.md)).
+- Android, the Mac, Windows, Linux and the web answer `NotAvailable`. Android's Assistant reaches the long-press shortcuts of
+  [parallax-app-icon](../plugins/app-icon/README.md); App Actions need capabilities fixed in `shortcuts.xml` at build time and are not here.

@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-voice-assistant-actions`: the app's actions as App Shortcuts for Siri and Shortcuts on iPhone; a spoken action arrives as `AppOpened { by: VoiceAssistant }`
+  ([services-opened.md](docs/services-opened.md)).
 - `parallax-receive-shared-content`: your app in the share sheet, on iPhone (a share extension) and Android (`SEND` intents); what is shared arrives as `AppOpened { by: SharedContent }`
   ([services-opened.md](docs/services-opened.md)). `parallax::set_payload_reader`; `PARALLAX_APP_ID` in the iOS project's `Generated.xcconfig`.
 - `parallax-notifications` on Android: scheduled notifications are scheduled again after a restart. `parallax-push-notifications`: a tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`.
