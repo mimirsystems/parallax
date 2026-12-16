@@ -388,6 +388,9 @@ impl Engine {
                     let made = cx.update(|window, cx| this.make(spec, window, cx));
                     // The window closed, or the OS refused (the inlay that needs one says why).
                     let Ok(Ok(view)) = made else {
+                        // Transient (window closing race, busy GPU): forget the marker
+                        // entry so a later call may warm again.
+                        this.pools.borrow_mut().remove(&key);
                         return;
                     };
                     match this.pools.borrow_mut().get_mut(&key) {
