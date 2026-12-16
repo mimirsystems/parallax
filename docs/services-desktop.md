@@ -10,6 +10,10 @@ The 0.10 crates only the three desktops have: tray icon, app lifecycle, updater,
 
 [parallax-desktop-app-lifecycle](../plugins/desktop-app-lifecycle/): `claim_single_instance` (the second copy gets `AnotherCopyIsRunning` and the app quits it; nothing exits by itself), `set_start_at_login` (`auto-launch`, a dependency), `restored_window_bounds` and `remember_window_bounds` (a text file per app), and `register_link_scheme` (the registry, `.desktop` and `xdg-mime`). The first and the last are ported from Tauri's single-instance and deep-link plugins ([ledger](../third_party/tauri/PORTED.md)); a Linux copy talks over a Unix socket, not D-Bus.
 
+## Updater
+
+[parallax-desktop-app-updater](../plugins/desktop-app-updater/): `check_for_update`, `download_update` (progress on the main thread; the minisign signature is checked here) and `install_update`, over [cargo-packager-updater](https://github.com/crabnebula-dev/cargo-packager) (a dependency, blocking calls run on the background pool). Releases and signatures come from `cargo packager`; Windows' installer ends the process.
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
