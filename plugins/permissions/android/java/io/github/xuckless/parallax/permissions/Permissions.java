@@ -57,6 +57,15 @@ public final class Permissions {
 
     /** Asks for {@code permission} and answers its word; no dialog when it is held or blocked. */
     public static void ask(Activity activity, String permission, Answer answer) {
+        ask(activity, new String[] {permission}, answer);
+    }
+
+    /**
+     * Asks for the permissions in one dialog (Android wants location's fine and coarse together) and answers the word of the
+     * first: {@code allowed} when any is held in the end.
+     */
+    public static void ask(Activity activity, String[] permissions, Answer answer) {
+        String permission = permissions[0];
         String now = check(activity, permission);
         if (now.equals("allowed") || now.equals("blocked")) {
             answer.answer(now);
@@ -64,6 +73,7 @@ public final class Permissions {
         }
         AskFragment fragment = new AskFragment();
         fragment.permission = permission;
+        fragment.permissions = permissions;
         fragment.rationaleBefore = activity.shouldShowRequestPermissionRationale(permission);
         fragment.answer = answer;
         activity.getFragmentManager().beginTransaction().add(fragment, null).commitAllowingStateLoss();
@@ -98,6 +108,7 @@ public final class Permissions {
     @SuppressWarnings("deprecation")
     public static final class AskFragment extends Fragment {
         String permission;
+        String[] permissions;
         boolean rationaleBefore;
         /** Null in one Android made again with its Activity: whoever asked is gone. */
         Answer answer;
@@ -106,16 +117,17 @@ public final class Permissions {
         public void onCreate(Bundle state) {
             super.onCreate(state);
             if (answer == null) remove();
-            else requestPermissions(new String[] {permission}, REQUEST_CODE);
+            else requestPermissions(permissions, REQUEST_CODE);
         }
 
         @Override
-        public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        public void onRequestPermissionsResult(int code, String[] asked, int[] results) {
             Answer done = answer;
             if (done == null) return;
             answer = null;
             remove();
-            boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            boolean granted = false;
+            for (int result : results) granted |= result == PackageManager.PERMISSION_GRANTED;
             done.answer(toWord(getActivity(), permission, granted, rationaleBefore));
         }
 

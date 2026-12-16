@@ -36,6 +36,19 @@ again. If the OS runs out of time first, the task is dropped. Call `on_run` and 
   service. Google Play asks for a reason for that type in the Console, which is why this is its own crate.
 - Ledgers: [workmanager](../third_party/workmanager/PORTED.md), [expo](../third_party/expo/PORTED.md).
 
+## Location
+
+[parallax-location](../plugins/location/): `ask_permission(accuracy, window, cx)` and `permission` answer a
+`parallax_permissions::PermissionAnswer` (`Limited` when the person gave approximate for precise); `current(accuracy, cx)`
+answers a `Location` (latitude, longitude, accuracy, altitude, speed, heading, time) and `watch(accuracy, cx, handler)` streams
+fixes until `stop(cx)`. Each crate asks for its own permission, so this one asks for the location question only while the app is open.
+
+- iPhone and Mac: `CLLocationManager` ([Location.swift](../plugins/location/apple/Location.swift)); the app sets
+  `NSLocationWhenInUseUsageDescription` (the build names it if missing). Android: `LocationManager`, GPS or the network's provider.
+- Windows: the WinRT `Geolocator`, ported from robius-location. Linux: the desktop's location portal through `ashpd`
+  (its one question comes with the first fix, so `permission` says `NotAsked`). The web answers `NotAvailable`.
+- Ledger: [robius](../third_party/robius/PORTED.md).
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
