@@ -1,0 +1,25 @@
+[package]
+name = "services-demo"
+description = "Parallax example: a Live Activity, a home-screen widget and AppOpened, the start of the 0.10.0 demo."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+# Examples are never published.
+publish = false
+
+[lints]
+workspace = true
+
+# cdylib: the Android .so (android_main!). rlib: for the bin in main.rs (desktop and iOS).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+log = "0.4"
+parallax = { path = "../../crates/parallax" }
+parallax-live-activities = { path = "../../plugins/live-activities" }
+parallax-home-screen-widgets = { path = "../../plugins/home-screen-widgets" }
+
+[target.'cfg(not(any(target_os = "android", target_family = "wasm")))'.dependencies]
+env_logger = "0.11"
