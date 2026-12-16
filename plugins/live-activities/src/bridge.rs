@@ -53,7 +53,9 @@ pub(crate) fn take_id(requested: u64) -> Result<u64, Error> {
                 0 => *next,
                 requested => requested,
             };
-            *next = (*next).max(id) + 1;
+            // `u64::MAX` as an id (from a push payload, unvalidated) would overflow
+            // `next` into the `0` sentinel in release and panic in debug.
+            *next = (*next).max(id).checked_add(1).ok_or(Error::Refused)?;
             Ok(id)
         }
     })
