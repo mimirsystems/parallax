@@ -317,6 +317,10 @@ the full steps. An app that uses none of these changes nothing.
 | A custom element that aligns its text only in paint | align in prepaint; `line_clamp` counts hard line breaks too |
 | `env_logger::init()` inside a `#[gpui::test]` | `try_init()`, or nothing: the macro installs one |
 
+Fresh install (2026-12-16, Linux, outside the repo): `cargo install cargo-parallax --version 0.10.0`, then a
+`cargo parallax new` app with `parallax-notifications` added, built for the host and checked for wasm32, and a
+`cargo parallax new --plugin` crate checked, with no path dependency in either.
+
 ## [0.9.0] - 2026-12-12
 
 A new line: the OS's own views as elements of a Parallax page (inlays), Parallax inside existing native apps (native
