@@ -127,6 +127,22 @@ struct AppToml {
     splash: Option<SplashToml>,
     version: Option<String>,
     assets: Option<String>,
+    /// `[[app.file_types]]`.
+    #[serde(default)]
+    file_types: Vec<FileTypeToml>,
+}
+
+/// `[[app.file_types]]`: a kind of file the app opens (docs/cli-file-types.md).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileTypeToml {
+    name: String,
+    #[serde(default)]
+    extensions: Vec<String>,
+    #[serde(default)]
+    mime_types: Vec<String>,
+    #[serde(default)]
+    editor: bool,
 }
 
 /// `[app.icon]`: MAUI's MauiIcon metadata, `file` its `Include`.
@@ -240,6 +256,8 @@ pub struct Config {
     /// `app.assets`: a directory, relative to `parallax.toml`, copied as-is into every build (`template::copy_assets`
     /// names where per target); `None` → none.
     pub assets: Option<PathBuf>,
+    /// `[[app.file_types]]`: the files the app opens (`file_types.rs`).
+    pub file_types: Vec<crate::file_types::FileType>,
     pub android: Android,
     pub ios: Ios,
     pub web: Web,
@@ -601,6 +619,14 @@ impl Config {
             splash,
             version,
             assets: raw.app.assets.map(PathBuf::from),
+            file_types: raw
+                .app
+                .file_types
+                .into_iter()
+                .map(|t| {
+                    crate::file_types::FileType::new(t.name, t.extensions, t.mime_types, t.editor)
+                })
+                .collect::<Result<_, _>>()?,
             android: Android {
                 min_sdk,
                 target_sdk,
@@ -734,6 +760,7 @@ mod tests {
             splash: None,
             version: None,
             assets: None,
+            file_types: Vec::new(),
             android: Android {
                 min_sdk,
                 target_sdk,

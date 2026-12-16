@@ -837,6 +837,7 @@ fn project_vars(
                 .concat()
             }),
         ),
+        ("file_filters", crate::file_types::android_filters(&config.file_types)),
         ("lib", app.lib.clone()),
         ("project", app.package.clone()),
         ("min_sdk", config.android.min_sdk.to_string()),

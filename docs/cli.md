@@ -45,7 +45,7 @@ with `WrongHost` before anything runs.
 ## parallax.toml
 
 Unknown keys and tables are errors. The `[app]` table is shared by every target; each target's own table is in its
-doc: `[android]` [cli-android.md](cli-android.md), `[android.release]` [cli-android-release.md](cli-android-release.md),
+doc: `[android]` [cli-android.md](cli-android.md), `[android.release]` [cli-android-release.md](cli-android-release.md), `[[app.file_types]]` [cli-file-types.md](cli-file-types.md),
 `[ios]` [cli-ios.md](cli-ios.md), `[web]` [cli-web.md](cli-web.md), `[macos]` [cli-desktop.md](cli-desktop.md), `[shot]` [cli-shot.md](cli-shot.md).
 
 | Key | Required | Default | Meaning |

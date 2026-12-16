@@ -46,3 +46,8 @@ Spotlight; `listen(cx)` delivers a tapped result as `AppOpened { by: SystemSearc
 - Android answers `NotAvailable`. AppSearch is private to the app unless a launcher is allowed to read it (`setPubliclyVisibleSchema`, Android 15 and
   later, by signature), so indexing into it would find nothing outside the app. The owner decides whether to publish dynamic shortcuts instead.
 - Windows, Linux and the web answer `NotAvailable`.
+
+## The app's file types
+
+Not a crate: `[[app.file_types]]` in `parallax.toml`, written for each target by `cargo parallax`, and the facade's `OpenedBy::File`. What is
+written, what arrives and dragging files out: [cli-file-types.md](cli-file-types.md).

@@ -194,6 +194,8 @@ pub enum CliError {
         first: String,
         second: String,
     },
+    #[error("[[app.file_types]] {0}")]
+    BadFileType(String),
     #[error(transparent)]
     Inlays(#[from] parallax_inlay_code_generator::Error),
     #[error(

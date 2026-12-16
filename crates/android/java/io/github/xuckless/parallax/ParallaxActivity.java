@@ -158,6 +158,13 @@ public class ParallaxActivity extends Activity
   private static void sendLink(Context context, Intent intent) {
     if (intent == null) return;
     if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getDataString() != null) {
+      String scheme = intent.getData().getScheme();
+      if ("content".equals(scheme) || "file".equals(scheme)) {
+        // A file another app opened with this one: a path the app can read, not a link.
+        String path = OpenedFiles.pathOf(context, intent.getData());
+        if (path != null) ParallaxSurfaceView.nativeOpenUrl(AppOpenedLink.of("file", path, null));
+        return;
+      }
       ParallaxSurfaceView.nativeOpenUrl(intent.getDataString());
       return;
     }

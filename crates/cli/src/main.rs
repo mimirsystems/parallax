@@ -7,6 +7,7 @@ mod cargo;
 mod config;
 mod desktop;
 mod error;
+mod file_types;
 mod icon;
 mod inlays;
 mod ios;

@@ -505,6 +505,12 @@ pub struct Apple {
 }
 
 impl Apple {
+    /// Sets an Info.plist key for the app itself (`parallax.toml`'s file types), after the plugins'.
+    pub fn set_info_plist(&mut self, key: &str, value: PlistValue) {
+        self.info_plist
+            .insert(key.to_string(), ("parallax.toml".into(), value));
+    }
+
     /// Whether the app needs the Swift runtime.
     pub fn has_swift(&self) -> bool {
         self.sources.iter().any(Sources::has_swift)

@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `cargo parallax`: `[[app.file_types]]` in `parallax.toml` registers the files the app opens (iPhone and Mac document types, Android intent filters); an opened file arrives as `AppOpened { by: File }`
+  ([cli-file-types.md](docs/cli-file-types.md)).
 - `parallax-system-search`: put what the app has in Spotlight (iPhone, Mac); a tapped result arrives as `AppOpened { by: SystemSearch }`. `OpenedBy::SystemSearch` and `OpenedBy::File`. Patch 0225: GPUI's Apple delegates hand non-web `NSUserActivity`s to a registered function.
 - `parallax-voice-assistant-actions`: the app's actions as App Shortcuts for Siri and Shortcuts on iPhone; a spoken action arrives as `AppOpened { by: VoiceAssistant }`
   ([services-opened.md](docs/services-opened.md)).
