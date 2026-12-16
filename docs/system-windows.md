@@ -18,7 +18,9 @@ Rules worth knowing:
   (GPUI Kit's rule); GPUI keeps running its tasks inside the loop (its `WM_ENTERMENULOOP` timer).
 - **The menu bar needs `AppMenuBar` in the window.** On Windows it draws nothing and puts the OS bar on its window
   (once per `set_app_menus`); a window with its own title bar (`appears_transparent`) has no room for one, so the
-  `CustomTitleBar` route probe gives it the in-window row instead. Presses on the bar go straight to Windows (GPUI
+  `CustomTitleBar` route probe gives it the in-window row instead. The bar draws only in a window that opens opaque
+  (`WindowBackgroundAppearance::Opaque`, the default): a see-through one has no redirection bitmap for GDI to draw it
+  into (patch [0228](../patches/0228-windows-redirection-bitmap-for-opaque-windows.patch)). Presses on the bar go straight to Windows (GPUI
   would take them as its own mouse events; [upstream-notes.md](upstream-notes.md)), so no fork patch is needed: a mouse
   click on `File` opens it (CI run 47200650842). A row's action goes to the
   focused element, else only to app-wide listeners (`cx.on_action`), as on macOS. GPUI's keymap runs the shortcuts;
@@ -64,5 +66,5 @@ Owner checks (by hand): the share window by eye with a real target and closed wi
 [known-flaky.md](known-flaky.md#removed-checks)), menus with Narrator, the menu bar's Alt key.
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
+*Last updated: 2026-12-16 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

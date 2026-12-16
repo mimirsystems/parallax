@@ -44,6 +44,7 @@ What the native view patches of the 0.9 line change. Earlier patches: [patch-lis
 | [0225](../patches/0225-apple-user-activity-hook.patch) | Apple: GPUI's delegates give an `NSUserActivity` that is not a web link (a Spotlight result) to a registered function ([services-opened.md](services-opened.md)); on macOS a web link goes to `open_urls`, as on iOS, and the function never sees it |
 | [0226](../patches/0226-windows-new-window-on-work-area.patch) | Windows: a new window is kept on its monitor's work area: a frame larger than it shrinks to fit (never below the window's min size), then slides on, title bar first; windows that fit and fullscreen are untouched |
 | [0227](../patches/0227-windows-menu-bar-press.patch) | Windows: a non-client press on an `HMENU` menu bar (`HTMENU`) is left to `DefWindowProc`, so the menu opens |
+| [0228](../patches/0228-windows-redirection-bitmap-for-opaque-windows.patch) | Windows: `WindowParams` carries `window_background`; under DirectComposition only a see-through window (transparent, blurred, Mica) is created with `WS_EX_NOREDIRECTIONBITMAP`, so an opaque one draws its `HMENU` menu bar ([system-windows.md](system-windows.md)) |
 
 ---
 *Last updated: 2026-12-16 · Audited for Parallax 0.10.x*

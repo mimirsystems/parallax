@@ -1,0 +1,66 @@
+Windows: only a see-through window drops its redirection bitmap, so an opaque one draws its `HMENU` menu bar.
+
+What: `WindowParams` carries `window_background` (the `WindowOptions` field, which until now reached the platform only
+after the window opened, through `set_background_appearance`). The Windows backend creates the window with
+`WS_EX_NOREDIRECTIONBITMAP` only when DirectComposition is on and that background is not `Opaque` (transparent,
+blurred, Mica or Mica Alt).
+
+Why: GPUI's frames reach the screen through a DirectComposition visual above the redirection bitmap, and GDI draws
+everything else into that bitmap. Without it a native menu bar (`SetMenu`, parallax-system's `AppMenus`) took clicks but
+drew as an empty transparent strip, and the video inlay's poster showed black before playback; with
+`GPUI_DISABLE_DIRECT_COMPOSITION=1` both drew (found in a Windows 11 VM). The bitmap only hurts a window that shows what
+is behind it, where it would cover the desktop, so those keep the flag. The style must be chosen at `CreateWindowExW`,
+which is why the background has to reach the platform before then. The class brush is black, so the bitmap shows no
+white before the first frame. Left as it was: a window that opens opaque and turns see-through later keeps its bitmap,
+and a see-through window still can't draw a menu bar.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
+index eaaf95d..4961674 100644
+--- a/gpui/src/platform.rs
++++ b/gpui/src/platform.rs
+@@ -3173,6 +3173,11 @@ pub struct WindowParams {
+ 
+     pub window_min_size: Option<Size<Pixels>>,
+ 
++    /// The background the window opens with ([`WindowOptions::window_background`]), for a backend
++    /// that must choose how to create the window by it (Windows' redirection bitmap). The window
++    /// still gets it through `set_background_appearance` once it is open.
++    pub window_background: WindowBackgroundAppearance,
++
+     #[cfg(target_os = "macos")]
+     pub tabbing_identifier: Option<String>,
+ 
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index 5e58dc6..49b48b1 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -2292,6 +2292,7 @@ impl Window {
+                 show,
+                 display_id,
+                 window_min_size,
++                window_background,
+                 app_id: app_id.clone(),
+                 icon,
+                 #[cfg(target_os = "macos")]
+diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
+index 14f3554..a7ee25d 100644
+--- a/gpui_platform_windows/src/window.rs
++++ b/gpui_platform_windows/src/window.rs
+@@ -537,7 +537,14 @@ impl WindowsWindow {
+         };
+         let dwstyle = dwstyle | WS_CAPTION | WS_CLIPSIBLINGS;
+         dwexstyle |= WS_EX_WINDOWEDGE;
+-        if graphics.uses_direct_composition() {
++        // GPUI's frames reach the screen through DirectComposition, above the redirection bitmap; the bitmap is
++        // what GDI draws the rest into (an `HMENU` menu bar). Without it those parts
++        // are an empty strip. Only a window that shows what is behind it (transparent, blurred, Mica) drops it, as
++        // the bitmap would cover the desktop; such a window cannot carry a menu bar. The choice is made here, once:
++        // the style can't be changed on a window that exists.
++        if graphics.uses_direct_composition()
++            && params.window_background != WindowBackgroundAppearance::Opaque
++        {
+             dwexstyle |= WS_EX_NOREDIRECTIONBITMAP;
+         }
+ 

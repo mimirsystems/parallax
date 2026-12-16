@@ -214,6 +214,9 @@ Ready-made parts (charts, tables, a code editor, a diff viewer, rich text, docki
   event reaches `handle_event`; its focal point starts at the touch (patch 0015).
 - Windows: a click on a native menu bar opens the menu in any GPUI window; GPUI no longer treats the press as a mouse event
   (patch 0227), so the plugin's own workaround is gone.
+- Windows: the native menu bar draws in an opaque window (it was an empty strip that took clicks), and the video
+  inlay's poster shows before playback instead of black. Only a transparent, blurred or Mica window now goes without
+  GDI's redirection bitmap (patch 0228).
 - macOS: a web link opened by Handoff or a Universal Link reaches the app's link handler again when a Spotlight hook is
   registered (it was answered as handled and dropped); only other activity types go to the hook, as on iOS.
 - A huge HDR, EXR, PNG, AVIF or gain map JPEG that claims a vast size now fails to load with an error instead of
