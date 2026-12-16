@@ -37,7 +37,7 @@ Enums, records and events may grow in a patch release: build records with `new` 
 | Pay for what is visible: views exist for inlays in sight or within 120 px of it | [visibility_lifecycle.rs](../crates/parallax/src/visibility_lifecycle.rs), the lifecycle table native islands use too |
 | Create before you need: a pool per kind and window, warmed one view per 32 ms after the kind's first frame | `Engine::warm`, `lend`, `take_back` |
 | One crossing per frame: every inlay's changes are one byte batch | [wire.rs](../plugins/inlay/src/wire.rs) |
-| Measure synchronously inside layout, once per kind, props and size limits | `Engine::measure` |
+| Measure synchronously inside layout, once per kind, props, size limits, text scale and language (`Language::generation`) | `Engine::measure` |
 | GPUI's paint order is the z-order | `NativeView`'s hole; `AboveGpuiContent` only for chrome, whose glass samples the app |
 
 ## The pieces

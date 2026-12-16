@@ -57,6 +57,11 @@ public func parallaxLiveActivitiesInit() {
     parallaxSurfaceActionRunner = { kind, action, payload in
         kind.withCString { k in action.withCString { a in payload.withCString { p in parallaxRustSurfaceAction(k, a, p) } } }
     }
+    // On the next turn: `init` is called from the app's Rust, which is inside GPUI's update now.
+    DispatchQueue.main.async {
+        for (kind, action, payload) in parallaxPendingSurfaceActions { parallaxSurfaceActionRunner?(kind, action, payload) }
+        parallaxPendingSurfaceActions.removeAll()
+    }
     Task { @MainActor in
         for activity in Activity<ParallaxActivityAttributes>.activities { parallaxAdopt(activity) }
         for await activity in Activity<ParallaxActivityAttributes>.activityUpdates { parallaxAdopt(activity) }

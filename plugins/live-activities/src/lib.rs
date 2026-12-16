@@ -8,16 +8,25 @@
 
 pub mod surface;
 
-#[cfg(target_os = "ios")]
-mod ios;
+#[cfg(any(target_os = "ios", target_os = "android"))]
+mod bridge;
+// One module per target, each with `init`, `available`, `start`, `update` and `end`.
+#[cfg_attr(target_os = "android", path = "android.rs")]
+#[cfg_attr(target_os = "ios", path = "ios.rs")]
+#[cfg_attr(
+    not(any(target_os = "ios", target_os = "android")),
+    path = "unsupported.rs"
+)]
+mod platform;
 
 use std::time::SystemTime;
 
 use parallax::gpui::App;
+use parallax::{AppOpened, OpenedBy};
 use serde_json::{Map, Value, json};
 
 pub use surface::{
-    Align, Length, Surface, SurfaceColour, column, progress, row, symbol, text, timer,
+    Align, Length, Surface, SurfaceColour, column, image, progress, row, symbol, text, timer,
 };
 
 /// ActivityKit's limit on an activity's attributes and content state together.
@@ -49,8 +58,47 @@ pub struct ActivityContent {
     pub tint: Option<SurfaceColour>,
     /// After this the OS marks the content as out of date.
     pub stale_after: Option<SystemTime>,
-    /// One line a screen reader says for it.
+    /// One line a screen reader says for it, and the notification's title on Android.
     pub summary: String,
+    /// Android 16's Live Update: the notification shows this track (the platform's `ProgressStyle`) instead of the
+    /// lock-screen surface, and is promoted to the status bar and lock screen. Below Android 16 an activity with one
+    /// is `Error::NotAvailable`. iOS ignores it.
+    pub progress_track: Option<ProgressTrack>,
+}
+
+/// A Live Update's progress bar: a value out of the segments' total, the segments' colours and points on it.
+#[derive(Clone, Debug, Default)]
+pub struct ProgressTrack {
+    pub progress: u32,
+    /// The bar moves by itself, the value unknown.
+    pub indeterminate: bool,
+    /// The part not reached yet is drawn paler.
+    pub styled_by_progress: bool,
+    /// (length, colour) of each part, in order; their lengths add up to the bar's maximum (100 without any).
+    pub segments: Vec<(u32, Option<SurfaceColour>)>,
+    /// (position, colour) of each mark on the bar.
+    pub points: Vec<(u32, Option<SurfaceColour>)>,
+}
+
+impl ProgressTrack {
+    /// The JSON LiveUpdates.java reads (`v`, `i`, `sp`, `sg`, `pt`).
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub(crate) fn to_json(&self) -> String {
+        let marks = |marks: &[(u32, Option<SurfaceColour>)]| -> Vec<Value> {
+            marks
+                .iter()
+                .map(|(at, colour)| json!([at, colour.map(|c| c.light_hex())]))
+                .collect()
+        };
+        json!({
+            "v": self.progress,
+            "i": self.indeterminate,
+            "sp": self.styled_by_progress,
+            "sg": marks(&self.segments),
+            "pt": marks(&self.points),
+        })
+        .to_string()
+    }
 }
 
 impl ActivityContent {
@@ -89,7 +137,7 @@ impl ActivityContent {
     }
 
     #[cfg(target_os = "ios")]
-    fn stale_seconds(&self) -> f64 {
+    pub(crate) fn stale_seconds(&self) -> f64 {
         self.stale_after
             .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
             .map_or(0.0, |since| since.as_secs_f64())
@@ -110,66 +158,58 @@ pub enum PushToken {
     StartActivities { token: String },
 }
 
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[derive(Clone, Debug, thiserror::Error, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
-    #[error("Live Activities are not available here (only on iPhone, iOS 16.2 and later)")]
+    #[error(
+        "Live Activities are not available here (iPhone with iOS 16.2, Android 8; a progress track needs Android 16)"
+    )]
     NotAvailable,
-    #[error("Live Activities are turned off for this app in Settings")]
+    #[error(
+        "Live Activities, or on Android notifications, are turned off for this app in Settings"
+    )]
     TurnedOff,
     #[error("the activity's content is {bytes} bytes; ActivityKit allows {PAYLOAD_LIMIT}")]
     TooLarge { bytes: usize },
-    #[error("iOS refused to start the activity (see the device log)")]
+    #[error("the OS refused to start the activity (see the device log)")]
     Refused,
     #[error("Live Activities need `parallax_live_activities::init` at launch")]
     NotStarted,
+    /// Android: the call into Java failed, or the app has no Activity yet (see README).
+    #[error("Android: {0}")]
+    Os(String),
 }
 
-/// At launch: picks up activities started by a push or an earlier run, runs surface buttons' actions, and hands push
-/// tokens to `on_push_token`. Nothing elsewhere than iOS.
+/// At launch: picks up activities started by a push or an earlier run, runs surface buttons' actions (presses that
+/// came before wait for it), and hands push tokens to `on_push_token` (iOS only).
 pub fn init(cx: &mut App, on_push_token: impl Fn(PushToken, &mut App) + 'static) {
-    #[cfg(target_os = "ios")]
-    ios::init(cx, on_push_token);
-    #[cfg(not(target_os = "ios"))]
-    let _ = (cx, on_push_token);
+    platform::init(cx, on_push_token);
 }
 
-/// Whether the app can start Live Activities now.
+/// Whether the app can start Live Activities now: iOS's Live Activities, or Android's notifications, are on.
 pub fn available() -> bool {
-    #[cfg(target_os = "ios")]
-    return ios::available();
-    #[cfg(not(target_os = "ios"))]
-    false
+    platform::available()
 }
 
 /// Starts a Live Activity of `kind` (the app's own name for it, `"delivery"`). With `push_updates` its token comes to
-/// `init`'s `on_push_token`, and the app's server can update and end it (needs the `aps-environment` entitlement).
+/// `init`'s `on_push_token`, and the app's server can update and end it (iOS; needs the `aps-environment`
+/// entitlement).
 pub fn start(
     kind: &str,
     content: &ActivityContent,
     push_updates: bool,
 ) -> Result<ActivityId, Error> {
     let json = fit(kind, content)?;
-    #[cfg(target_os = "ios")]
-    return ios::start(kind, &json, content.stale_seconds(), push_updates);
-    #[cfg(not(target_os = "ios"))]
-    {
-        let _ = (json, push_updates);
-        Err(Error::NotAvailable)
-    }
+    platform::start(kind, &json, content, push_updates)
 }
 
 /// Shows `content` in a running activity; nothing when it ended.
 pub fn update(id: ActivityId, kind: &str, content: &ActivityContent) -> Result<(), Error> {
     let json = fit(kind, content)?;
-    #[cfg(target_os = "ios")]
-    ios::update(id, &json, content.stale_seconds());
-    #[cfg(not(target_os = "ios"))]
-    let _ = (id, json);
-    Ok(())
+    platform::update(id, &json, content)
 }
 
-/// Ends an activity, showing `last` until iOS removes it (`immediately`: at once; otherwise up to four hours).
+/// Ends an activity, showing `last` until the OS removes it (`immediately`: at once; otherwise up to four hours).
 pub fn end(
     id: ActivityId,
     kind: &str,
@@ -177,11 +217,24 @@ pub fn end(
     immediately: bool,
 ) -> Result<(), Error> {
     let json = last.map(|content| fit(kind, content)).transpose()?;
-    #[cfg(target_os = "ios")]
-    ios::end(id, json.as_deref(), immediately);
-    #[cfg(not(target_os = "ios"))]
-    let _ = (id, json, immediately);
-    Ok(())
+    platform::end(id, json.as_deref(), last, immediately)
+}
+
+/// A surface button named `action` was pressed, the app running with or without a window: the press comes in the one
+/// way in (`AppOpened { by: Widget, page: <action name> }`, `payload` when not empty), and the action, built by name,
+/// is dispatched.
+#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
+pub(crate) fn button_pressed(action: &str, payload: String, cx: &mut App) {
+    let opened = AppOpened::new(OpenedBy::Widget).page(action);
+    let opened = match payload.is_empty() {
+        true => opened,
+        false => opened.payload(payload),
+    };
+    parallax::deliver_app_opened(cx, opened);
+    match cx.build_action(action, None) {
+        Ok(built) => cx.dispatch_action(built.as_ref()),
+        Err(error) => log::warn!("surface button: no action {action}: {error}"),
+    }
 }
 
 /// `content`'s JSON, when it fits ActivityKit's limit.

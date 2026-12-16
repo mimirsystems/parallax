@@ -31,6 +31,8 @@ pub struct Language {
     system: Vec<String>,
     /// The tag the app pinned, if it did.
     chosen: Option<String>,
+    /// Counts the changes: 0 before the first, then one more each time (`generation`).
+    generation: u32,
 }
 
 impl Global for Language {}
@@ -70,9 +72,16 @@ impl Language {
             .unwrap_or("en")
     }
 
+    /// A number that changes whenever the language may have: a cache keyed on the language keys on this, which is
+    /// cheap to copy, instead of the tag.
+    pub fn generation(&self) -> u32 {
+        self.generation
+    }
+
     fn update(cx: &mut App, change: impl FnOnce(&mut Language)) {
         let mut language = cx.try_global::<Language>().cloned().unwrap_or_default();
         change(&mut language);
+        language.generation = language.generation.wrapping_add(1);
         rust_i18n::set_locale(language.tag());
         cx.set_global(language);
         cx.refresh_windows();

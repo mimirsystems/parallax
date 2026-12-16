@@ -9,6 +9,16 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-live-activities`: `image(path)`, a file of the app's `app.assets` in a surface, read by the iPhone
+  extension from the app's bundle and on Android from the APK ([README](plugins/live-activities/README.md)).
+- `parallax-live-activities` on Android: an activity is an ongoing notification drawing its lock-screen surface
+  (Prism's RemoteViews renderer), or with a `progress_track` an Android 16 Live Update; buttons start the app without
+  a window and reach `on_app_opened` ([README](plugins/live-activities/README.md)).
+- `parallax-live-activities`: a pressed button reaches `on_app_opened` as `AppOpened { by: Widget, page: <action> }`
+  before its action is dispatched; presses that come before `init` wait for it.
+- `cargo parallax`: a plugin's App Intents (`app_intents = true`) get their metadata extracted into the iOS app's
+  bundle (`Metadata.appintents`), so a Live Activity button runs with the app closed
+  ([plugins-apple.md](docs/plugins-apple.md)).
 - `parallax-live-activities`: Live Activities on the lock screen and in the Dynamic Island, described in Rust as
   small trees of our own parts and drawn by a shipped SwiftUI renderer extension ported from Prism; start, update and
   end, push tokens, and buttons that run an `AppAction` without opening the app ([README](plugins/live-activities/README.md)).
@@ -93,6 +103,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Changed
 
+- `parallax-inlay`: the measured-size cache keys on `Language::generation` (a number `Language` bumps on every change)
+  instead of a copy of the language tag, so a cache lookup no longer allocates; `parallax-widgets` adds
+  `Language::generation`.
 - Android: the app's language (`Language`) follows the Activity's locale list, per-app languages included, after
   launch and on every change; inlays measure their size per language. parallax-android's hidden `android_main!`
   takes one `Hooks` value instead of separate hook arguments.

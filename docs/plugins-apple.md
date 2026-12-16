@@ -20,6 +20,13 @@ cargo build, once per architecture, for iOS ([cli-ios.md](cli-ios.md)) and macOS
   must agree) into `Runner/Runner.entitlements`, which `CODE_SIGN_ENTITLEMENTS` names; without any, none is written.
 - `extensions`: iPhone extensions built from the plugin's Swift by Xcode, as targets of their own
   ([ios-extensions.md](ios-extensions.md)).
+- `app_intents = true` (iOS): the plugin's Swift declares App Intents, such as a Live Activity button's. Its Swift
+  is also compiled with `-emit-const-values-path` and the protocols Xcode gathers, then
+  `xcrun appintentsmetadataprocessor --compile-time-extraction` writes `Metadata.appintents` into the project, and the
+  build phase copies it to the app bundle's root, where iOS finds an intent to run with the app closed
+  (`app_intents_metadata`; arguments from rules_apple's `app_intents.bzl`, protocols from Prism). The first such
+  plugin is the bundle's module; others are listed as static modules. An extension's own intents are extracted by
+  Xcode, which builds it.
 - The deployment target is `ios.min_ios` or macOS 12.0. Newer APIs go behind `@available` and `if #available`.
 - The objects go to the app's link through `cargo rustc`, whole: an `@objc` class nothing references stays in debug
   and release binaries. Their names carry a hash of the sources, so an edited file relinks the app (an edited `.h`
@@ -28,5 +35,5 @@ cargo build, once per architecture, for iOS ([cli-ios.md](cli-ios.md)) and macOS
   the bundle's `Frameworks` by `swift-stdlib-tool` when the binary needs them.
 
 ---
-*Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
+*Last updated: 2026-12-15 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

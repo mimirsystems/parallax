@@ -3,7 +3,7 @@
 // third_party/prism/PORTED.md.
 //
 // Parallax changes: `Prism`/`prism` prefixes are `Parallax`/`parallax`; the deep-link scheme's Info.plist key is
-// `ParallaxURLScheme`; a link may be a whole URL. The compact JSON it reads is written by parallax-live-activities (src/surface.rs), which
+// `ParallaxURLScheme`; a link may be a whole URL; images of the app's (`im`). The compact JSON it reads is written by parallax-live-activities (src/surface.rs), which
 // writes a subset of Prism's keys; the renderer keeps all of them, so later Prism fixes diff in.
 // Renders Prism static snapshots (compact JSON from prism-core `SNode`) with
 // SwiftUI. Used by widgets and Live Activities on iOS and macOS. Mirrors the
@@ -231,10 +231,21 @@ func parallaxBuild(_ node: PNode) -> AnyView {
         view = AnyView(ProgressView(value: min(max(num(n["v"]) ?? 0, 0), 1)).tint(fg))
     case "sh":
         view = AnyView(ParallaxShapeView(drawing: ParallaxDrawing(n["s"] as? String ?? "")))
+    case "im":
+        view = parallaxImage(n["s"] as? String ?? "")
     default:
         view = parallaxContainer(n)
     }
     return parallaxModifiers(view, n)
+}
+
+/// An image of the app's (`im`, Parallax's own kind): `path` in app.assets, which cargo parallax copies into the app
+/// bundle's `assets/`. The extension's bundle is in the app's `PlugIns/`, and it reads the app's bundle.
+private func parallaxImage(_ path: String) -> AnyView {
+    let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+    guard let image = UIImage(contentsOfFile: app.appendingPathComponent("assets").appendingPathComponent(path).path)
+    else { return AnyView(EmptyView()) }
+    return AnyView(Image(uiImage: image).resizable().scaledToFit())
 }
 
 private func parallaxContainer(_ n: PNode) -> AnyView {

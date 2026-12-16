@@ -624,4 +624,8 @@ parallax-screen-control's Android and Apple code follows Expo's packages/expo-sc
 the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
 
 parallax-print's native code ports Expo's packages/expo-print (ios/ExpoPrintWithPrinter.swift, android/.../PrintDocumentAdapter.kt, FileUtils.kt) @ e9e324c, licensed under
-the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).
+Its Android side ports Prism's PrismSurface.java, PrismWidget.java (its button broadcast) and the surface layouts of
+android-run.sh, under the same licence. Its Live Updates' progress track ports flutter_local_notifications
+(https://github.com/MaikuB/flutter_local_notifications @ 3a81a42: FlutterLocalNotificationsPlugin.java's
+setProgressStyle), licensed under the BSD 3-Clause License (third_party/flutter-local-notifications/LICENSE),
+Copyright 2018 Michael Bui.

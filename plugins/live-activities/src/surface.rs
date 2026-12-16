@@ -1,4 +1,4 @@
-//! A surface: a small tree of our own parts (box, row, column, text, symbol, timer, progress, button) that the OS draws
+//! A surface: a small tree of our own parts (box, row, column, text, symbol, timer, progress, image, button) that the OS draws
 //! outside the app, on the lock screen and in the Dynamic Island. It is described here, in Rust, and serialised as
 //! compact JSON; the renderer extension (apple/extension/ParallaxRenderer.swift) draws it with SwiftUI.
 //!
@@ -27,6 +27,8 @@ enum Part {
     Timer { ends: SystemTime, after: String },
     /// A bar from 0 to 1 (`k` `p`, `v`).
     Progress(f32),
+    /// An image from the app's assets (`k` `im`, `s` its path in app.assets): Parallax's own kind, not Prism's.
+    Image(String),
 }
 
 /// A length: points, or all the room there is (`"f"`).
@@ -70,18 +72,27 @@ impl From<Rgba> for SurfaceColour {
     }
 }
 
+/// `#RRGGBBAA`.
+fn hex(c: Rgba) -> String {
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!(
+        "#{:02X}{:02X}{:02X}{:02X}",
+        byte(c.r),
+        byte(c.g),
+        byte(c.b),
+        byte(c.a)
+    )
+}
+
 impl SurfaceColour {
+    /// The light one, `#RRGGBBAA` (a Live Update's track has one colour).
+    pub(crate) fn light_hex(self) -> String {
+        match self {
+            SurfaceColour::Same(c) | SurfaceColour::LightDark(c, _) => hex(c),
+        }
+    }
+
     pub(crate) fn to_json(self) -> Value {
-        let hex = |c: Rgba| {
-            let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-            format!(
-                "#{:02X}{:02X}{:02X}{:02X}",
-                byte(c.r),
-                byte(c.g),
-                byte(c.b),
-                byte(c.a)
-            )
-        };
         match self {
             SurfaceColour::Same(c) => json!(hex(c)),
             SurfaceColour::LightDark(light, dark) => json!([hex(light), hex(dark)]),
@@ -124,6 +135,13 @@ pub fn timer(ends: SystemTime, after: impl Into<String>) -> Surface {
         ends,
         after: after.into(),
     })
+}
+
+/// An image of the app's: `path` inside `app.assets` (`"icons/rider.png"`), drawn scaled to fit the size it is given
+/// (`width`, `height`). The OS draws it from the app's own files: the iPhone extension reads the app's bundle, Android
+/// its APK's assets. Keep it small: a Live Activity's image is drawn at its size, and too large a one is not shown.
+pub fn image(path: impl Into<String>) -> Surface {
+    Surface::new(Part::Image(path.into()))
 }
 
 /// A bar filled to `value`, 0 to 1.
@@ -266,6 +284,7 @@ impl Surface {
                 ("m", Some(("v", json!(seconds))))
             }
             Part::Progress(value) => ("p", Some(("v", json!(value.clamp(0.0, 1.0))))),
+            Part::Image(path) => ("im", Some(("s", json!(path)))),
         };
         node.insert("k".into(), json!(k));
         if let Some((key, value)) = content {

@@ -51,7 +51,7 @@ nothing. Paths are relative to the crate's `Cargo.toml` and must exist.
 | `apple.sources` | A directory of `.swift`, `.m` and `.mm` files, subdirectories included, built for iOS and macOS ([plugins-apple.md](plugins-apple.md)) |
 | `apple.frameworks` | `-framework <name>` for the link, merged. Swift's own imports link by themselves |
 | `apple.info_plist` | Keys added to the app's Info.plist (TOML strings, booleans, numbers, arrays, tables). Keys cargo parallax sets are refused; two plugins setting one key must agree, except arrays (`UIBackgroundModes`), which join, each item once |
-| `apple.requires_info_plist`, `apple.entitlements`, `apple.swift_conditions` | Reason texts the app must set (the build names a missing one), iOS entitlements merged with the app's, cargo feature → Swift `-D` condition ([plugins-apple.md](plugins-apple.md)) |
+| `apple.requires_info_plist`, `apple.entitlements`, `apple.swift_conditions`, `ios.app_intents` | Reason texts the app must set (the build names a missing one), iOS entitlements merged with the app's, cargo feature → Swift `-D` condition, App Intents metadata into the bundle ([plugins-apple.md](plugins-apple.md)) |
 | `ios.*`, `macos.*` | The same keys for one OS, beside `apple`'s. Their `sources` join the same Swift module; the directories must not contain each other |
 
 `parallax-android` declares its own Java this way ([Cargo.toml](../crates/android/Cargo.toml)). Native code is built
