@@ -55,7 +55,7 @@ pub(crate) trait Transport {
     fn send(&mut self, request: Request) -> anyhow::Result<Response>;
 }
 
-struct Http(ureq::Agent);
+pub(crate) struct Http(ureq::Agent);
 
 impl Transport for Http {
     fn send(&mut self, request: Request) -> anyhow::Result<Response> {
@@ -81,7 +81,7 @@ impl Transport for Http {
     }
 }
 
-fn http() -> Http {
+pub(crate) fn http() -> Http {
     let config = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(30 * 60)))

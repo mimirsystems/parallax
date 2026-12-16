@@ -429,11 +429,24 @@ fn json(
 }
 
 /// Uploads the bundle and releases it on the track. Returns the edit id.
+#[cfg(test)]
 pub fn publish(
     account: &ServiceAccount,
     endpoints: &Endpoints,
     release: &Release,
     aab: &Path,
+) -> Result<String, String> {
+    publish_listed(account, endpoints, release, aab, &[])
+}
+
+/// [`publish`], and in the same edit the store listing: each locale's title and descriptions, and the screenshots of
+/// each device class in place of the ones Play has (listing.rs).
+pub fn publish_listed(
+    account: &ServiceAccount,
+    endpoints: &Endpoints,
+    release: &Release,
+    aab: &Path,
+    listing: &[super::listing::Locale],
 ) -> Result<String, String> {
     let http = agent(Duration::from_secs(60));
     let assertion = account.assertion(super::jwt::now(), &endpoints.token)?;
@@ -494,6 +507,55 @@ pub fn publish(
             .header("Content-Type", "application/json")
             .send(release.track_body().to_string()),
         )?;
+        for locale in listing {
+            let mut body = serde_json::json!({ "language": locale.tag });
+            for (file, field) in super::listing::PLAY_TEXTS {
+                if let Some(text) = locale.texts.get(file) {
+                    body[field] = serde_json::json!(text);
+                }
+            }
+            let tag = &locale.tag;
+            json(
+                "edits.listings.update",
+                http.put(format!("{}/{app}/edits/{id}/listings/{tag}", endpoints.api))
+                    .header("Authorization", &bearer)
+                    .header("Content-Type", "application/json")
+                    .send(body.to_string()),
+            )?;
+            for (class, _, image_type) in super::listing::SCREENSHOTS {
+                let Some(paths) = locale.screenshots.get(class) else {
+                    continue;
+                };
+                json(
+                    "edits.images.deleteall",
+                    http.delete(format!(
+                        "{}/{app}/edits/{id}/listings/{tag}/{image_type}",
+                        endpoints.api
+                    ))
+                    .header("Authorization", &bearer)
+                    .call(),
+                )?;
+                for path in paths {
+                    let bytes =
+                        std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+                    let kind = match path.extension().and_then(|e| e.to_str()) {
+                        Some("jpg" | "jpeg") => "image/jpeg",
+                        _ => "image/png",
+                    };
+                    json(
+                        "edits.images.upload",
+                        agent(Duration::from_secs(300))
+                            .post(format!(
+                                "{}/{app}/edits/{id}/listings/{tag}/{image_type}?uploadType=media",
+                                endpoints.upload
+                            ))
+                            .header("Authorization", &bearer)
+                            .header("Content-Type", kind)
+                            .send(bytes),
+                    )?;
+                }
+            }
+        }
         json(
             "edits.commit",
             http.post(format!("{}/{app}/edits/{id}:commit", endpoints.api))

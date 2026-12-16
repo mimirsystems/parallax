@@ -235,6 +235,7 @@ How the code works:
 | [cli-android-release-errors.md](cli-android-release-errors.md) | The errors an Android release build reports and the fix each one names |
 | [cli-desktop.md](cli-desktop.md) | cargo-parallax on the desktop: `run`/`build macos` (a real `.app`: Flutter's Info.plist template, `NSIsTouchNative` from `[macos] touch_native`, AppIcon.icns from `app.icon`, universal binaries, ad-hoc signing), `run linux`/`windows` as `cargo run`, the host pick |
 | [publishing.md](publishing.md) | `cargo parallax package` (installers) and `publish` (the stores, test tracks first) |
+| [publishing-listing.md](publishing-listing.md) | The `store/` folder: texts and screenshots per locale that `publish` writes to the App Store and Google Play |
 | [cli-macos-signing.md](cli-macos-signing.md) | cargo-parallax signing the macOS app: ad-hoc or Developer ID (`[macos] signing_identity`, hardened runtime, nested code inside out), `build macos --notarize <keychain profile>` (notarytool, staple, spctl), the dmg, `--dry-run`; names only, never credentials |
 | [cli-ios.md](cli-ios.md) | `cargo parallax run ios` / `build ios`: `[ios]` keys (team, min_ios), simulator and device picking, the Xcode project ported from Flutter's Runner template, signing, log streaming, requirements |
 | [docs-site.md](docs-site.md) | The docs site: docs-gen turning guide/ into static pages (nav from llms.txt, highlighting, SKILL.md hints), the live demos as islands, running it locally |

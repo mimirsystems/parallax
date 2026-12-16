@@ -1073,6 +1073,7 @@ dependencies = [
  "form_urlencoded",
  "icns",
  "libc",
+ "md5",
  "parallax-inlay-code-generator",
  "resvg 0.46.0",
  "ring",

@@ -7,7 +7,10 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::panic))]
 
 mod appstore;
+mod appstore_review;
+mod flathub;
 mod jwt;
+mod listing;
 mod microsoft_store;
 pub(crate) mod msix;
 mod play;
@@ -25,15 +28,22 @@ use crate::version;
 use appstore::{AscKey, Expected};
 
 /// Store → (what it takes). To add a store: a row, and its function in `run`.
-const STORES: [(&str, &str); 3] = [
+const STORES: [(&str, &str); 4] = [
     (
         "play",
         "Google Play: an Android App Bundle, to the internal test track",
     ),
-    ("app-store", "App Store Connect: an .ipa, to TestFlight"),
+    (
+        "app-store",
+        "App Store Connect: an .ipa, to TestFlight; with --public, then to App Review",
+    ),
     (
         "microsoft-store",
         "Microsoft Store: an .msix, as a submission for certification",
+    ),
+    (
+        "flathub",
+        "Flathub: the manifest for the .deb, to commit to flathub/<id> (nothing is sent)",
     ),
 ];
 
@@ -53,6 +63,8 @@ pub struct Flags {
     rollout: Option<f64>,
     notes: Option<String>,
     service_account: Option<String>,
+    url: Option<String>,
+    out: Option<PathBuf>,
 }
 
 /// `publish <store> [flags]` → `Some((store, flags))`; `None` when `args` is not `publish`.
@@ -67,7 +79,7 @@ pub fn parse(args: &[String]) -> Option<Result<(&'static str, Flags), CliError>>
     (verb == "publish").then(|| {
         let usage = || {
             CliError::Usage(format!(
-                "publish <{}> [--file <package>] [--track <name>] [--rollout <fraction>] [--draft] [--notes <text>] [--service-account <file>] [--product-id <id>] [--wait] [--public] [--dry-run]",
+                "publish <{}> [--file <package>] [--track <name>] [--rollout <fraction>] [--draft] [--notes <text>] [--service-account <file>] [--product-id <id>] [--url <https url>] [--out <dir>] [--wait] [--public] [--dry-run]",
                 STORES.map(|(name, _)| name).join("|")
             ))
         };
@@ -93,6 +105,8 @@ pub fn parse(args: &[String]) -> Option<Result<(&'static str, Flags), CliError>>
                         "--track" => parsed.track = Some(value),
                         "--notes" => parsed.notes = Some(value),
                         "--product-id" => parsed.product_id = Some(value),
+                        "--url" => parsed.url = Some(value),
+                        "--out" => parsed.out = Some(value.into()),
                         "--service-account" => parsed.service_account = Some(value),
                         "--rollout" => {
                             parsed.rollout = Some(value.parse().map_err(|_| {
@@ -116,11 +130,12 @@ pub fn command(
 ) -> Result<(), CliError> {
     let app = App::find(app_dir)?;
     let version = config.version(&app.package.version).to_string();
-    let result = match store {
-        "play" => google_play(&app, config, &version, flags),
+    let result = listing::read(&app_dir.join("store")).and_then(|listing| match store {
+        "play" => google_play(&app, config, &version, flags, &listing),
         "microsoft-store" => microsoft_store(config, flags),
-        _ => app_store(config, &version, flags),
-    };
+        "flathub" => flathub(&app, config, flags),
+        _ => app_store(config, &version, flags, &listing),
+    });
     result.map_err(CliError::Publish)
 }
 
@@ -185,7 +200,13 @@ fn built_bundle(app: &App) -> Option<PathBuf> {
         .find(|path| path.extension().is_some_and(|e| e == "aab"))
 }
 
-fn google_play(app: &App, config: &Config, version: &str, flags: &Flags) -> Result<(), String> {
+fn google_play(
+    app: &App,
+    config: &Config,
+    version: &str,
+    flags: &Flags,
+    listing: &[listing::Locale],
+) -> Result<(), String> {
     let aab = package(
         flags,
         built_bundle(app),
@@ -247,10 +268,13 @@ fn google_play(app: &App, config: &Config, version: &str, flags: &Flags) -> Resu
         for step in endpoints.plan(&release, size) {
             println!("    {step}");
         }
+        for line in listing::summary(listing) {
+            println!("    listing {line} (in the same edit)");
+        }
         println!("Everything checks out. Run without --dry-run to upload.");
         return Ok(());
     }
-    let edit = play::publish(&account, &endpoints, &release, &aab)?;
+    let edit = play::publish_listed(&account, &endpoints, &release, &aab, listing)?;
     println!(
         "Released {} ({}) on the {} track (edit {edit}).",
         release.version_name, release.version_code, release.track
@@ -283,11 +307,14 @@ fn asc_key() -> Result<AscKey, String> {
     Ok(key)
 }
 
-/// An .ipa goes to TestFlight; App Review and the public release are App Store Connect's own, so no flag reaches them.
-fn app_store(config: &Config, version: &str, flags: &Flags) -> Result<(), String> {
-    if flags.public {
-        return Err("--public: App Store Connect releases to the public after App Review, in its own pages; this command stops at TestFlight".into());
-    }
+/// An .ipa goes to TestFlight; with `--public`, its build is then put on the App Store version and submitted for App
+/// Review, and Apple releases it when it approves.
+fn app_store(
+    config: &Config,
+    version: &str,
+    flags: &Flags,
+    listing: &[listing::Locale],
+) -> Result<(), String> {
     let ipa = package(
         flags,
         None,
@@ -318,6 +345,12 @@ fn app_store(config: &Config, version: &str, flags: &Flags) -> Result<(), String
     let args = appstore::altool_upload(&ipa, &key);
     if flags.dry_run {
         println!("  would run: {}", xcrun_line(&args));
+        if flags.public {
+            println!("  would then submit {build_name} ({build}) for App Review");
+            for line in listing::summary(listing) {
+                println!("  listing  {line}");
+            }
+        }
         println!("Everything checks out. Run without --dry-run to upload.");
         return Ok(());
     }
@@ -330,6 +363,78 @@ fn app_store(config: &Config, version: &str, flags: &Flags) -> Result<(), String
     }
     println!(
         "Uploaded {build_name} ({build}). App Store Connect processes it, then it shows in TestFlight."
+    );
+    if flags.public {
+        review(&key, &config.id, &build_name, &build, listing)?;
+    }
+    Ok(())
+}
+
+/// `--public`: waits for Apple to process the build, then submits it for App Review.
+fn review(
+    key: &AscKey,
+    bundle_id: &str,
+    version: &str,
+    build: &str,
+    listing: &[listing::Locale],
+) -> Result<(), String> {
+    let mut transport = microsoft_store::http();
+    let mut asc = appstore_review::Asc {
+        transport: &mut transport,
+        key,
+        now: jwt::now,
+    };
+    let wait = appstore_review::Wait {
+        timeout: std::time::Duration::from_secs(30 * 60),
+        poll: std::time::Duration::from_secs(30),
+        sleep: std::thread::sleep,
+    };
+    appstore_review::submit_for_review(
+        &mut asc,
+        &wait,
+        bundle_id,
+        version,
+        build,
+        |asc, app, version_id, released_before| {
+            listing::write_app_store(asc, listing, app, version_id, released_before)
+        },
+    )
+    .map_err(|e| format!("{e:#}"))
+}
+
+// --- Flathub -------------------------------------------------------------------------
+
+/// Flathub takes no uploads: an app is a repository whose manifest names the release `.deb` by URL and SHA-256. This
+/// writes (or updates) that manifest; the pull request to `flathub/<id>` is the maintainer's.
+fn flathub(app: &App, config: &Config, flags: &Flags) -> Result<(), String> {
+    let release = app
+        .metadata
+        .target_directory
+        .join(crate::cargo::Profile::Release.row().dir);
+    let deb = flathub::deb(flags.file.as_deref(), &release)?;
+    let url = flags.url.clone().ok_or(
+        "pass --url, the https address the .deb will be downloaded from (a GitHub release's asset)",
+    )?;
+    let exe = app.package.bin().map_err(|e| e.to_string())?;
+    let out = flags
+        .out
+        .clone()
+        .unwrap_or_else(|| release.join("flathub").join(&config.id));
+    heading(flags.dry_run, &format!("Flathub: {}", deb.display()));
+    if flags.dry_run {
+        let arch = flathub::deb_arch(&deb).ok_or("the .deb's name has no amd64 or arm64")?;
+        println!(
+            "  would write {}/{}.yml for {arch}, from {url}",
+            out.display(),
+            config.id
+        );
+        return Ok(());
+    }
+    let manifest = flathub::write(&config.id, &exe, &deb, &url, &out)?;
+    println!(
+        "Commit {} to flathub/{} and open a pull request: Flathub builds and publishes it once merged.",
+        manifest.display(),
+        config.id
     );
     Ok(())
 }

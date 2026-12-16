@@ -48,7 +48,8 @@ upload. Wrong reasons and unknown data types stop the build with Apple's list.
 | Store | Sends | Goes to | Keys (environment, or a file it names) |
 |---|---|---|---|
 | `play` | the `.aab` of `build android --release --aab` | the `internal` test track | `PARALLAX_PLAY_SERVICE_ACCOUNT`: the service account's JSON (a path), or `--service-account <file>` |
-| `app-store` | an `.ipa` (`--file`) | TestFlight | `PARALLAX_ASC_KEY_ID`, `PARALLAX_ASC_ISSUER_ID`, `PARALLAX_ASC_KEY` (the `.p8` path) |
+| `app-store` | an `.ipa` (`--file`) | TestFlight; with `--public`, App Review | `PARALLAX_ASC_KEY_ID`, `PARALLAX_ASC_ISSUER_ID`, `PARALLAX_ASC_KEY` (the `.p8` path) |
+| `flathub` | the manifest for the `.deb` of `package linux` (`--url` where it will be downloaded) | a file to commit to `flathub/<id>` | none: nothing is sent |
 | `microsoft-store` | an `.msix` (`--file`) | a submission, certified then published | `PARALLAX_MS_TENANT_ID`, `PARALLAX_MS_CLIENT_ID`, `PARALLAX_MS_CLIENT_SECRET` (an Azure AD app of Partner Center) |
 
 - Keys are read at the moment of use and never printed or written anywhere; `--service-account` takes a path, because a
@@ -58,11 +59,19 @@ upload. Wrong reasons and unknown data types stop the build with Apple's list.
 - The Microsoft Store has no test track: its submission is published when certified, so it needs `--public` (`--wait`
   follows certification; `--notes <text>` sets every listing's release notes; `--dry-run` checks the credentials and
   the app).
-- Tracks other than the test ones need `--public` (`--track production`; `--rollout 0.1` staged, `--draft`). The App
-  Store has no such flag: App Review and the release happen in App Store Connect.
+- Tracks other than the test ones need `--public` (`--track production`; `--rollout 0.1` staged, `--draft`). For the
+  App Store, `--public` waits for Apple to process the build, puts it on the app's App Store version (made, or the
+  editable one reused), writes the [listing](publishing-listing.md) and submits it for App Review; Apple releases it
+  when it approves. The app must exist in App Store Connect already (found by its bundle id).
+- `publish flathub --url <https address of the .deb>` writes `<id>.yml` (the GNOME runtime, one module that unpacks the
+  `.deb` and installs it under the app id) to `target/release/flathub/<id>/`, or points an existing one at the new
+  release (its `# parallax: release package` source). Flathub takes no uploads: committing it to `flathub/<id>` and the
+  pull request are yours. `app.id` must be a Flathub id (three or more parts). The module's paths follow
+  cargo-packager's `.deb` and are not tried against flatpak-builder yet.
 - Play needs `bundletool` and `jarsigner` (`PARALLAX_BUNDLETOOL` names a `bundletool` program or `.jar`); the App
   Store needs Xcode's `xcrun altool`, so on a Mac.
-- Ported from [Prism](../third_party/prism/PORTED.md), not tried against a real store yet.
+- Ported from [Prism](../third_party/prism/PORTED.md) and [nsh](../third_party/nsh/PORTED.md), not tried against a real
+  store yet.
 
 
 ---

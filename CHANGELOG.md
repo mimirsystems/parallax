@@ -9,6 +9,10 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `cargo parallax publish app-store --public` submits the uploaded build for App Review (App Store Connect's API: waits
+  for processing, makes or reuses the App Store version, attaches the build); `publish flathub --url` writes the Flathub
+  manifest for the `.deb` of `package linux`; a `store/` folder of texts and screenshots is written to the App Store
+  and Google Play by `publish` ([publishing.md](docs/publishing.md), [publishing-listing.md](docs/publishing-listing.md)).
 - `cargo parallax doctor`: one table of the tools the targets need (Rust targets, Android SDK, NDK, JDK, Xcode, simulators,
   Metal Toolchain, wasm-bindgen at the locked version, wasm-opt, Linux packages), each with how it is found, the version
   wanted and the fixing command; `run` and `build` check the same rows first and list every problem

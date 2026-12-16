@@ -31,6 +31,8 @@ tempfile = "3"
 form_urlencoded = "1"
 flate2 = "1"
 sha2 = "0.10"
+# The App Store's screenshot checksums (publish/listing.rs).
+md5 = "0.7"
 resvg = { version = "0.46.0", default-features = false }
 # `cargo parallax inlays` (docs/cli-inlays.md).
 parallax-inlay-code-generator = { path = "../inlay-code-generator", version = "0.9.0" }
