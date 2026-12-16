@@ -517,9 +517,12 @@ files in each crate, third_party/expo/PORTED.md, third_party/exact/PORTED.md).
 
 parallax-inlay-video's Windows side (src/windows) ports Microsoft's Media Foundation samples
 (https://github.com/microsoft/media-foundation @ 3939189, samples/MediaEngineDCompWin32Sample), licensed under the MIT
-License (LICENSE-MEDIA-FOUNDATION, third_party/media-foundation/), Copyright (c) Microsoft Corporation; and souvlaki
-(https://github.com/Sinono3/souvlaki @ ba2b21e, src/platform/windows/mod.rs), licensed under the MIT License
-(LICENSE-SOUVLAKI, third_party/souvlaki/), Copyright (c) 2021 Aldo Acevedo.
+License (LICENSE-MEDIA-FOUNDATION, third_party/media-foundation/), Copyright (c) Microsoft Corporation. Its media keys
+are parallax-media-keys' (below).
+
+parallax-media-keys' Windows side ports souvlaki (https://github.com/Sinono3/souvlaki @ ba2b21e,
+src/platform/windows/mod.rs), licensed under the MIT License (LICENSE-SOUVLAKI in parallax-media-keys,
+third_party/souvlaki/), Copyright (c) 2021 Aldo Acevedo; the Mac, iPhone and Linux sides depend on souvlaki itself.
 
 parallax-inlay-video's and parallax-inlay's Linux sides port iced_video_player
 (https://github.com/jazzfool/iced_video_player @ a822ce0), licensed under the Apache License 2.0
@@ -558,3 +561,18 @@ v0.4.2), Copyright (c) 2023-present Peter Ferguson, and from react-native-passke
 (LICENSE-REACT-NATIVE-PASSKEYS, LICENSE-REACT-NATIVE-PASSKEY), and from Chromium's device/fido/win @ 159.0.8154.59,
 licensed under the BSD 3-Clause License (LICENSE-CHROMIUM), Copyright The Chromium Authors. See
 third_party/react-native-passkeys, third_party/react-native-passkey and third_party/chromium.
+
+parallax-desktop-app-lifecycle's single-instance and link-scheme code ports Tauri's plugins
+(https://github.com/tauri-apps/plugins-workspace @ e469f01: plugins/single-instance/src/platform_impl/macos.rs and
+windows.rs, plugins/deep-link/src/lib.rs and template.desktop), licensed under the Apache License 2.0 or the MIT License,
+used under the Apache License 2.0 (LICENSE-TAURI in parallax-desktop-app-lifecycle, third_party/tauri/PORTED.md).
+Copyright 2019-2023 Tauri Programme within The Commons Conservancy.
+
+parallax-app-storage's settings files and Android secrets port Prism (https://github.com/0xtlt/prismsdk @ d8dad48:
+crates/prism-core/src/storage.rs and crates/prism-cli/platform/android/java/dev/prism/PrismSecurity.java), licensed
+under the MIT License or the Apache License 2.0, used under the MIT License (LICENSE-PRISM in parallax-app-storage,
+third_party/prism/PORTED.md). Copyright (c) 2026 Prism contributors.
+
+parallax-device-and-network-info's Android network check ports Expo's packages/expo-network/android/.../NetworkUtils.kt
+@ e9e324c, licensed under the MIT License (LICENSE-EXPO in parallax-device-and-network-info, third_party/expo/PORTED.md).
+Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).

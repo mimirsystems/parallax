@@ -18,6 +18,20 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   app's Rust side from a Service, receiver or Worker; on iOS, GPUI's launch runs when the app finishes launching, so
   a background start runs it (fork patch 0223), and the window opens when a scene connects. `parallax::app` starts
   this way ([run-without-a-window.md](docs/run-without-a-window.md)).
+- `parallax-media-keys`: media keys, the lock screen and the media overlay on Windows, Mac, iPhone and Linux; Windows' is
+  the souvlaki port moved out of `parallax-inlay-video`, which uses it ([services-desktop.md](docs/services-desktop.md)).
+- `parallax-global-keyboard-shortcuts`: shortcuts that work while another app is in front, on Windows, macOS, X11 and
+  Wayland (the desktop portal) ([services-desktop.md](docs/services-desktop.md)).
+- `parallax-device-and-network-info`: device model, OS, version, languages and whether the device is online, on every
+  target; the Android network rule ports expo-network ([services-every-app.md](docs/services-every-app.md)).
+- `parallax-app-storage`: settings as files, the app's folders and secrets in the OS's keychain (the Android Keystore on
+  Android), on every target but browsers' secrets; ports Prism's file store and Keystore code ([services-every-app.md](docs/services-every-app.md)).
+- `parallax-desktop-app-updater`: check, download, verify and install an update on Mac, Windows and Linux, through
+  cargo-packager-updater ([services-desktop.md](docs/services-desktop.md)).
+- `parallax-desktop-app-lifecycle`: one running copy, start at login, windows where you left them and link schemes on
+  Mac, Windows and Linux; single-instance and deep-link code ported from Tauri's plugins ([services-desktop.md](docs/services-desktop.md)).
+- `parallax-tray-icon`: a tray icon with a menu and a small window beside it on Mac, Windows and Linux (StatusNotifier, no
+  GTK), through tray-icon; every other target answers `NotAvailable` ([services-desktop.md](docs/services-desktop.md)).
 - Android widgets follow the OS layout direction: the view reports the resolved direction (configuration
   changes included) and the facade sets `LayoutDirection` from it; `LayoutDirection::from_locales` reads a
   locale preference list.

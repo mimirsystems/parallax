@@ -1,0 +1,190 @@
+//! Windows, macOS and Linux, through tray-icon (Tauri, MIT OR Apache-2.0).
+
+use std::sync::{LazyLock, Mutex, Once, PoisonError};
+
+use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use futures_util::StreamExt;
+use futures_util::lock::Mutex as AsyncMutex;
+use parallax::gpui::{App, Task};
+use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+
+use crate::{Error, IconBounds, TrayButton, TrayConfig, TrayEvent, TrayImage, TrayMenuItem};
+
+/// tray-icon's two handlers are set once for the process and run on whichever thread the OS calls from; both send here,
+/// and the one pump task on the main thread reads.
+enum Raw {
+    Tray(TrayIconEvent),
+    Menu(MenuEvent),
+}
+
+static EVENTS: LazyLock<(UnboundedSender<Raw>, AsyncMutex<UnboundedReceiver<Raw>>)> =
+    LazyLock::new(|| {
+        let (sender, receiver) = unbounded();
+        (sender, AsyncMutex::new(receiver))
+    });
+static HANDLERS: Once = Once::new();
+/// Whether a [`Tray`] exists.
+static SHOWN: Mutex<bool> = Mutex::new(false);
+
+/// The icon in the tray; dropping it removes it.
+pub struct Tray {
+    icon: TrayIcon,
+    _pump: Task<()>,
+}
+
+impl Drop for Tray {
+    fn drop(&mut self) {
+        *SHOWN.lock().unwrap_or_else(PoisonError::into_inner) = false;
+    }
+}
+
+fn failed(error: impl std::fmt::Display) -> Error {
+    Error::Failed(error.to_string())
+}
+
+fn icon(image: &TrayImage) -> Result<Icon, Error> {
+    Icon::from_rgba(image.rgba.clone(), image.width, image.height)
+        .map_err(|error| Error::BadIcon(error.to_string()))
+}
+
+fn menu(items: &[TrayMenuItem]) -> Result<Menu, Error> {
+    let menu = Menu::new();
+    for row in items {
+        match row {
+            TrayMenuItem::Item { id, title, enabled } => {
+                menu.append(&MenuItem::with_id(id.as_str(), title, *enabled, None))
+            }
+            TrayMenuItem::Separator => menu.append(&PredefinedMenuItem::separator()),
+        }
+        .map_err(failed)?;
+    }
+    Ok(menu)
+}
+
+/// Only a Mac has template images; elsewhere the flag is ignored.
+#[cfg(target_os = "macos")]
+fn with_icon(builder: TrayIconBuilder, icon: Icon, is_template: bool) -> TrayIconBuilder {
+    match is_template {
+        true => builder.with_icon_templated(icon),
+        false => builder.with_icon(icon),
+    }
+}
+#[cfg(not(target_os = "macos"))]
+fn with_icon(builder: TrayIconBuilder, icon: Icon, _is_template: bool) -> TrayIconBuilder {
+    builder.with_icon(icon)
+}
+#[cfg(target_os = "macos")]
+fn set_icon(tray: &TrayIcon, icon: Option<Icon>, is_template: bool) -> tray_icon::Result<()> {
+    match is_template {
+        true => tray.set_icon_templated(icon),
+        false => tray.set_icon(icon),
+    }
+}
+#[cfg(not(target_os = "macos"))]
+fn set_icon(tray: &TrayIcon, icon: Option<Icon>, _is_template: bool) -> tray_icon::Result<()> {
+    tray.set_icon(icon)
+}
+
+/// tray-icon's button → ours. A table, so a new button is a row.
+const BUTTONS: [(MouseButton, TrayButton); 3] = [
+    (MouseButton::Left, TrayButton::Left),
+    (MouseButton::Right, TrayButton::Right),
+    (MouseButton::Middle, TrayButton::Middle),
+];
+
+fn button(from: MouseButton) -> TrayButton {
+    BUTTONS
+        .iter()
+        .find(|(theirs, _)| *theirs == from)
+        .map_or(TrayButton::Left, |(_, ours)| *ours)
+}
+
+/// `None` where the OS does not say (an empty rectangle).
+fn bounds(rect: tray_icon::Rect) -> Option<IconBounds> {
+    (rect.size.width > 0 && rect.size.height > 0).then_some(IconBounds {
+        x: rect.position.x,
+        y: rect.position.y,
+        width: f64::from(rect.size.width),
+        height: f64::from(rect.size.height),
+    })
+}
+
+fn event(raw: Raw) -> Option<TrayEvent> {
+    match raw {
+        Raw::Menu(menu) => Some(TrayEvent::MenuItemChosen { id: menu.id.0 }),
+        Raw::Tray(TrayIconEvent::Click {
+            button: from,
+            button_state: MouseButtonState::Up,
+            rect,
+            ..
+        }) => Some(TrayEvent::Clicked {
+            button: button(from),
+            icon: bounds(rect),
+        }),
+        Raw::Tray(TrayIconEvent::DoubleClick {
+            button: from, rect, ..
+        }) => Some(TrayEvent::DoubleClicked {
+            button: button(from),
+            icon: bounds(rect),
+        }),
+        Raw::Tray(_) => None,
+    }
+}
+
+impl Tray {
+    pub(crate) fn show(
+        config: TrayConfig,
+        mut on_event: impl FnMut(TrayEvent, &mut App) + 'static,
+        cx: &mut App,
+    ) -> Result<Self, Error> {
+        if *SHOWN.lock().unwrap_or_else(PoisonError::into_inner) {
+            return Err(Error::AlreadyShown);
+        }
+        HANDLERS.call_once(|| {
+            TrayIconEvent::set_event_handler(Some(|tray| {
+                EVENTS.0.unbounded_send(Raw::Tray(tray)).ok();
+            }));
+            MenuEvent::set_event_handler(Some(std::sync::Arc::new(|menu| {
+                EVENTS.0.unbounded_send(Raw::Menu(menu)).ok();
+            })));
+        });
+        let image = icon(&config.image)?;
+        let mut builder = TrayIconBuilder::new();
+        builder = with_icon(builder, image, config.image.is_template);
+        if let Some(tooltip) = &config.tooltip {
+            builder = builder.with_tooltip(tooltip);
+        }
+        if !config.menu.is_empty() {
+            builder = builder.with_menu(Box::new(menu(&config.menu)?));
+        }
+        let icon = builder.build().map_err(failed)?;
+        *SHOWN.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        let pump = cx.spawn(async move |cx| {
+            let mut receiver = EVENTS.1.lock().await;
+            while let Some(raw) = receiver.next().await {
+                if let Some(event) = event(raw) {
+                    cx.update(|cx| on_event(event, cx));
+                }
+            }
+        });
+        Ok(Tray { icon, _pump: pump })
+    }
+
+    /// Changes the icon.
+    pub fn set_image(&self, image: &TrayImage) -> Result<(), Error> {
+        let icon = Some(icon(image)?);
+        set_icon(&self.icon, icon, image.is_template).map_err(failed)
+    }
+
+    /// Changes the hover text.
+    pub fn set_tooltip(&self, tooltip: Option<&str>) -> Result<(), Error> {
+        self.icon.set_tooltip(tooltip).map_err(failed)
+    }
+
+    /// Changes the menu. Rows the OS refuses are left out.
+    pub fn set_menu(&self, items: &[TrayMenuItem]) {
+        self.icon
+            .set_menu(menu(items).ok().map(|menu| Box::new(menu) as _));
+    }
+}

@@ -240,6 +240,9 @@ jobs:
       # Apps and plugins depend on the facade only, never parallax-gpui* or an inner crate (docs/api-checks.md).
       - if: ${{ !cancelled() }}
         run: scripts/check-facade-deps.sh --test && scripts/check-facade-deps.sh
+      # No service crate drags in another that asks for more (docs/services-desktop.md).
+      - if: ${{ !cancelled() }}
+        run: scripts/check-service-arrows.sh --test && scripts/check-service-arrows.sh
       # The checked-in Rust, Swift and Kotlin of every crate with inlays match its specs (docs/cli-inlays.md).
       - if: ${{ !cancelled() }}
         run: |

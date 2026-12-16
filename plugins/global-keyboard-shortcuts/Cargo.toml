@@ -1,0 +1,29 @@
+[package]
+name = "parallax-global-keyboard-shortcuts"
+description = "Keyboard shortcuts that work while another app is in front, in a Parallax app."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "Apache-2.0"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "hotkey", "global-shortcut"]
+categories = ["gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+thiserror.workspace = true
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+
+# global-hotkey (Tauri's, MIT OR Apache-2.0) on Windows, macOS and Linux with X11. Wayland has no global keys of its own:
+# the desktop portal's GlobalShortcuts, through ashpd (the one ashpd in the build, as the other plugins).
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+global-hotkey = "0.11"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "global_shortcuts"] }
