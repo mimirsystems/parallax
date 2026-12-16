@@ -9,6 +9,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-live-activities`: Live Activities on the lock screen and in the Dynamic Island, described in Rust as
+  small trees of our own parts and drawn by a shipped SwiftUI renderer extension ported from Prism; start, update and
+  end, push tokens, and buttons that run an `AppAction` without opening the app ([README](plugins/live-activities/README.md)).
 - `cargo parallax`: plugins declare iPhone extensions (a widget, a notification service, a share extension) built
   from their own Swift, each a target of the generated Runner project embedded in the app
   ([ios-extensions.md](docs/ios-extensions.md)).
