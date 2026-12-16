@@ -29,6 +29,8 @@ impl Redirect {
 
 thread_local! {
     /// The sign-in that waits for its link: the scheme to look for, and where the answer goes.
+    // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
+    #[allow(clippy::missing_const_for_thread_local)]
     static PENDING: RefCell<Option<(String, oneshot::Sender<String>)>> = const { RefCell::new(None) };
 }
 

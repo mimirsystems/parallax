@@ -7,6 +7,8 @@ use parallax::gpui::{Boundary, Pixels, px};
 #[cfg(test)]
 thread_local! {
     /// Actual glyph-measurement passes distinguish cache reuse from visually identical recomputation.
+    // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
+    #[allow(clippy::missing_const_for_thread_local)]
     pub(super) static MEASURED_LINES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 

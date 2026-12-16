@@ -40,6 +40,8 @@ fn resolve_pointer_modifiers(
 
 #[cfg(test)]
 thread_local! {
+    // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
+    #[allow(clippy::missing_const_for_thread_local)]
     static TEST_CURRENT_MODIFIERS: std::cell::Cell<Option<Modifiers>> =
         const { std::cell::Cell::new(None) };
 }

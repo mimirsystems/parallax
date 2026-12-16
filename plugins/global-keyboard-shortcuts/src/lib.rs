@@ -50,6 +50,8 @@ thread_local! {
     /// Main thread only: what each shortcut does.
     static CALLBACKS: RefCell<HashMap<String, Callback>> = RefCell::new(HashMap::new());
     /// The pump, for the rest of the run once the first shortcut is made.
+    // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
+    #[allow(clippy::missing_const_for_thread_local)]
     static PUMP: RefCell<Option<Task<()>>> = const { RefCell::new(None) };
 }
 

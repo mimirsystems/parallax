@@ -513,6 +513,8 @@ const HAND_OVER_SHAPED_TEXT: bool = cfg!(feature = "gpui-fast");
 thread_local! {
     static RETAINED_LAYOUTS: RefCell<HashMap<usize, RetainedLayout>> = RefCell::new(HashMap::new());
     /// [`DROPPED_STATES`] when this thread's table was last swept.
+    // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
+    #[allow(clippy::missing_const_for_thread_local)]
     static SWEPT_AT_DROPS: Cell<usize> = const { Cell::new(0) };
     #[cfg(all(test, feature = "test-support"))]
     static RETAINED_LAYOUT_SWEEPS: Cell<usize> = const { Cell::new(0) };

@@ -86,6 +86,8 @@ type Appeared = Rc<RefCell<HashMap<GlobalElementId, u64>>>;
 thread_local! {
     /// The scopes being laid out or painted, innermost last. Only non-empty
     /// while a [`PlotAppearScope`] is drawing its child.
+    // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
+    #[allow(clippy::missing_const_for_thread_local)]
     static SCOPES: RefCell<Vec<Appeared>> = const { RefCell::new(Vec::new()) };
 }
 

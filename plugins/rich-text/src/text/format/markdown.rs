@@ -237,6 +237,8 @@ fn inline_groups(children: &[Node]) -> Vec<InlineGroup<'_>> {
 }
 
 thread_local! {
+    // Clippy flags even the `const` form on Android (a false positive on this toolchain, as in parallax-android).
+    #[allow(clippy::missing_const_for_thread_local)]
     static QUOTE_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
