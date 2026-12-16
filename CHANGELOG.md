@@ -208,6 +208,8 @@ Ready-made parts (charts, tables, a code editor, a diff viewer, rich text, docki
 
 ### Fixed
 
+- Debug builds on the Android emulator no longer crash when native views first show: the emulator's Vulkan driver
+  crashed on wgpu's debug labels, which are off there now (`WGPU_DEBUG=1` turns them back on).
 - Android's tab bar shows every tab: Material's Expressive `ShortNavigationBar` laid out only the first item in a GPUI
   row; the bar is Material 3's `NavigationBar` now.
 - A dialog's and a sheet's close button shows the icon set's "x" at the button's icon size: the font's "×" glyph sat

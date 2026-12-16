@@ -27,6 +27,17 @@ pub(crate) fn device() -> Device {
     Device::from_hardware(hardware)
 }
 
+/// wgpu's instance flags on `device`. The emulator's Vulkan (gfxstream's `vulkan.ranchu.so`) crashes in
+/// `vkSetDebugUtilsObjectNameEXT`, which wgpu calls only under `DEBUG` (on in debug builds), so the emulator gets no
+/// debug labels or validation; `WGPU_DEBUG` and `WGPU_VALIDATION` still turn them on.
+fn instance_flags(device: Device) -> wgpu::InstanceFlags {
+    match device {
+        Device::Emulator => wgpu::InstanceFlags::empty(),
+        Device::Real => wgpu::InstanceFlags::default(),
+    }
+    .with_env()
+}
+
 /// An `ANativeWindow` reference. Each clone holds its own reference; drop releases it.
 #[derive(Debug)]
 pub(crate) struct NativeWindow(NonNull<ndk_sys::ANativeWindow>);
@@ -167,7 +178,7 @@ fn seed(
             let attempt = || -> anyhow::Result<WgpuContext> {
                 let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
                     backends: backend.into(),
-                    flags: wgpu::InstanceFlags::default(),
+                    flags: instance_flags(device()),
                     backend_options: wgpu::BackendOptions::default(),
                     memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
                     display: Some(Box::new(AndroidDisplay)),
