@@ -18,6 +18,8 @@ cargo build, once per architecture, for iOS ([cli-ios.md](cli-ios.md)) and macOS
   Shaped after Prism's `BridgeFeatures::swift_flags`.
 - `entitlements` from every plugin and the app's own crate are merged as `info_plist` is (lists join, other values
   must agree) into `Runner/Runner.entitlements`, which `CODE_SIGN_ENTITLEMENTS` names; without any, none is written.
+- `extensions`: iPhone extensions built from the plugin's Swift by Xcode, as targets of their own
+  ([ios-extensions.md](ios-extensions.md)).
 - The deployment target is `ios.min_ios` or macOS 12.0. Newer APIs go behind `@available` and `if #available`.
 - The objects go to the app's link through `cargo rustc`, whole: an `@objc` class nothing references stays in debug
   and release binaries. Their names carry a hash of the sources, so an edited file relinks the app (an edited `.h`

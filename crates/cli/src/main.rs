@@ -10,6 +10,7 @@ mod error;
 mod icon;
 mod inlays;
 mod ios;
+mod ios_extensions;
 mod macos;
 mod macos_sign;
 mod new;

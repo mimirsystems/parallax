@@ -98,6 +98,45 @@ pub struct AppleDeclared {
     /// code behind `#if` (and the frameworks it links) is only in apps that ask for it.
     #[serde(default)]
     swift_conditions: BTreeMap<String, String>,
+    /// iPhone extensions (a widget, a notification service), each a second program in the app's bundle built from
+    /// Swift in this crate (docs/ios-extensions.md). iOS only.
+    #[serde(default)]
+    extensions: BTreeMap<String, ExtensionDeclared>,
+}
+
+/// `[package.metadata.parallax.ios.extensions.<name>]`: one iPhone extension. `<name>` is its target's name and the
+/// last part of its bundle id (`<app id>.<name>`).
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ExtensionDeclared {
+    /// Its row of `ios_extensions::KINDS` (`widget`, `notification-service`, `share`).
+    kind: String,
+    /// Directories of `.swift` files, subdirectories included, compiled into it (and only it: list a directory in
+    /// `sources` too for the app to have the same code).
+    sources: Vec<PathBuf>,
+    /// Its `NSExtensionAttributes` (a share extension's activation rule).
+    #[serde(default)]
+    attributes: BTreeMap<String, PlistValue>,
+    /// Other keys of its Info.plist.
+    #[serde(default)]
+    info_plist: BTreeMap<String, PlistValue>,
+    /// Its own entitlements (an App Group it shares with the app).
+    #[serde(default)]
+    entitlements: BTreeMap<String, PlistValue>,
+}
+
+/// One iPhone extension, resolved: what `ios_extensions` writes into the Xcode project.
+#[derive(Debug, PartialEq)]
+pub struct Extension {
+    pub name: String,
+    /// The plugin that declared it.
+    pub plugin: String,
+    pub kind: &'static crate::ios_extensions::Kind,
+    /// Its Swift files, sorted.
+    pub files: Vec<PathBuf>,
+    pub attributes: BTreeMap<String, PlistValue>,
+    pub info_plist: BTreeMap<String, PlistValue>,
+    pub entitlements: BTreeMap<String, PlistValue>,
 }
 
 /// An Info.plist value, from its TOML form. Integer before Real, so whole numbers stay integers.
@@ -204,6 +243,42 @@ fn plugin(
 }
 
 impl Plugin {
+    /// `declared` resolved: its kind's row and its Swift files.
+    fn extension(&self, name: &str, declared: &ExtensionDeclared) -> Result<Extension, CliError> {
+        let kind = crate::ios_extensions::KINDS
+            .iter()
+            .find(|kind| kind.name == declared.kind)
+            .ok_or_else(|| CliError::PluginExtensionKind {
+                plugin: self.name.clone(),
+                kind: declared.kind.clone(),
+            })?;
+        if !crate::ios_extensions::is_target_name(name) {
+            return Err(CliError::PluginExtensionName {
+                plugin: self.name.clone(),
+                name: name.to_string(),
+            });
+        }
+        let mut found = Vec::new();
+        for dir in &declared.sources {
+            source_files(&self.path("ios.extensions.sources", dir)?, &mut found)?;
+        }
+        let mut files: Vec<PathBuf> = found
+            .into_iter()
+            .filter(|(language, _)| *language == Language::Swift)
+            .map(|(_, file)| file)
+            .collect();
+        files.sort();
+        Ok(Extension {
+            name: name.to_string(),
+            plugin: self.name.clone(),
+            kind,
+            files,
+            attributes: declared.attributes.clone(),
+            info_plist: declared.info_plist.clone(),
+            entitlements: declared.entitlements.clone(),
+        })
+    }
+
     /// `relative` under the plugin's directory, which must exist: a typo fails here, not deep in Gradle or Xcode.
     fn path(&self, key: &'static str, relative: &Path) -> Result<PathBuf, CliError> {
         let path = self.dir.join(relative);
@@ -419,6 +494,8 @@ pub struct Apple {
     info_plist: BTreeMap<String, (String, PlistValue)>,
     /// iOS entitlements, the same way.
     entitlements: BTreeMap<String, (String, PlistValue)>,
+    /// iPhone extensions, in plugin order.
+    pub extensions: Vec<Extension>,
 }
 
 impl Apple {
@@ -468,6 +545,17 @@ pub fn apple(
             }
             for (key, value) in &part.entitlements {
                 merge_plist(&mut merged.entitlements, &plugin.name, key, value)?;
+            }
+            for (name, declared) in &part.extensions {
+                let extension = plugin.extension(name, declared)?;
+                if let Some(first) = merged.extensions.iter().find(|e| e.name == *name) {
+                    return Err(CliError::PluginExtensionClash {
+                        name: name.clone(),
+                        first: first.plugin.clone(),
+                        second: plugin.name.clone(),
+                    });
+                }
+                merged.extensions.push(extension);
             }
             conditions.extend(
                 part.swift_conditions
@@ -596,7 +684,7 @@ fn dict_entries(entries: &BTreeMap<String, (String, PlistValue)>) -> String {
         .collect()
 }
 
-fn plist_value(value: &PlistValue) -> String {
+pub fn plist_value(value: &PlistValue) -> String {
     match value {
         PlistValue::Bool(true) => "<true/>".into(),
         PlistValue::Bool(false) => "<false/>".into(),
@@ -1261,6 +1349,7 @@ mod tests {
             frameworks: BTreeSet::from(["UIKit".to_string(), "Foundation".to_string()]),
             info_plist: BTreeMap::new(),
             entitlements: BTreeMap::new(),
+            extensions: Vec::new(),
         };
         // (name, sources' languages, link arguments after the object and the Swift paths)
         let objcxx_file = |name: &str| (Language::Clang(&OBJCXX), PathBuf::from(name));

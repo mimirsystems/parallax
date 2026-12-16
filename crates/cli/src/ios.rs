@@ -20,7 +20,7 @@ use crate::config::Config;
 use crate::error::CliError;
 use crate::splash::Splash;
 use crate::template::{self, render, write, xml_escape};
-use crate::{Verb, icon, plugin, version};
+use crate::{Verb, icon, ios_extensions, plugin, version};
 
 /// Where the app runs, and how each step treats it (Flutter's `XcodeSdk`). To add one: add a row and put it in
 /// `DESTINATIONS`.
@@ -287,7 +287,7 @@ pub fn command(
 
     let runner = project.join("Runner");
     template::clear(&runner)?;
-    let vars = project_vars(config, plugin::plist_entries(&native));
+    let vars = project_vars(config, plugin::plist_entries(&native), &native.extensions);
     for (path, text) in &PROJECT_FILES {
         write(&project.join(path), render(text, &vars).as_bytes())?;
     }
@@ -301,6 +301,11 @@ pub fn command(
         write(&project.join(path), bytes)?;
     }
     template::copy_assets(app_dir, config, &project.join("assets"))?;
+    let extensions = project.join("Extensions");
+    template::clear(&extensions)?;
+    for (path, text) in ios_extensions::files(&native.extensions, &config.name) {
+        write(&project.join(path), text.as_bytes())?;
+    }
     let entitlements = plugin::entitlements_plist(&native);
     if let Some(text) = &entitlements {
         write(&project.join(ENTITLEMENTS), text.as_bytes())?;
@@ -582,15 +587,25 @@ fn is_bundle_id(id: &str) -> bool {
 }
 
 /// `{{key}}` values for the templates, escaped for the files they land in.
-/// `plugin_plist`: the plugins' Info.plist entries, already escaped.
-fn project_vars(config: &Config, plugin_plist: String) -> Vec<(&'static str, String)> {
-    vec![
+/// `plugin_plist`: the plugins' Info.plist entries, already escaped; `extensions`: the plugins' iPhone extensions.
+fn project_vars(
+    config: &Config,
+    plugin_plist: String,
+    extensions: &[plugin::Extension],
+) -> Vec<(&'static str, String)> {
+    let mut vars = vec![
         ("plugin_plist", plugin_plist),
         ("name", xml_escape(&config.name)),
         // A bundle id (checked by is_bundle_id) needs no quoting in project.pbxproj.
         ("id", config.id.clone()),
         ("min_ios", config.ios.min_ios.clone()),
-    ]
+    ];
+    vars.extend(ios_extensions::project_vars(
+        extensions,
+        &config.id,
+        &config.ios.min_ios,
+    ));
+    vars
 }
 
 #[derive(Deserialize)]
@@ -1396,7 +1411,7 @@ mod tests {
     fn templates_have_no_unfilled_placeholders() {
         let config = Config::parse("[app]\nname = \"Tom & Jerry\"\nid = \"a.b\"\n")
             .expect("test parallax.toml");
-        let vars = project_vars(&config, String::new());
+        let vars = project_vars(&config, String::new(), &[]);
         let texts = PROJECT_FILES
             .iter()
             .map(|(path, text)| (*path, render(text, &vars)));

@@ -558,3 +558,8 @@ v0.4.2), Copyright (c) 2023-present Peter Ferguson, and from react-native-passke
 (LICENSE-REACT-NATIVE-PASSKEYS, LICENSE-REACT-NATIVE-PASSKEY), and from Chromium's device/fido/win @ 159.0.8154.59,
 licensed under the BSD 3-Clause License (LICENSE-CHROMIUM), Copyright The Chromium Authors. See
 third_party/react-native-passkeys, third_party/react-native-passkey and third_party/chromium.
+
+cargo-parallax's iPhone extension targets (crates/cli/src/ios_extensions.rs) port the extension kinds and build
+settings of apple-targets (https://github.com/EvanBacon/expo-apple-targets @ 8aa4c95: packages/apple-targets/src/
+target.ts, configuration-list.ts), licensed under the MIT License (third_party/apple-targets/), Copyright (c) 2025 Evan
+Bacon.

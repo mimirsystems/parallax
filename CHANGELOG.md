@@ -9,6 +9,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `cargo parallax`: plugins declare iPhone extensions (a widget, a notification service, a share extension) built
+  from their own Swift, each a target of the generated Runner project embedded in the app
+  ([ios-extensions.md](docs/ios-extensions.md)).
 - `cargo parallax`: iOS entitlements from plugins and the app (`entitlements` in `[package.metadata.parallax.ios]`),
   merged and signed into the app; and Swift conditions per cargo feature (`swift_conditions`), so a plugin's optional
   Swift is only in apps that turn the feature on ([plugins-apple.md](docs/plugins-apple.md)).
