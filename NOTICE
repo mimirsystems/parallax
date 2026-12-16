@@ -557,3 +557,7 @@ parallax-app-storage's settings files and Android secrets port Prism (https://gi
 crates/prism-core/src/storage.rs and crates/prism-cli/platform/android/java/dev/prism/PrismSecurity.java), licensed
 under the MIT License or the Apache License 2.0, used under the MIT License (LICENSE-PRISM in parallax-app-storage,
 third_party/prism/PORTED.md). Copyright (c) 2026 Prism contributors.
+
+parallax-device-and-network-info's Android network check ports Expo's packages/expo-network/android/.../NetworkUtils.kt
+@ e9e324c, licensed under the MIT License (LICENSE-EXPO in parallax-device-and-network-info, third_party/expo/PORTED.md).
+Copyright (c) 2015-present 650 Industries, Inc. (aka Expo).

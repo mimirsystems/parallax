@@ -1,0 +1,40 @@
+[package]
+name = "parallax-device-and-network-info"
+description = "What device and OS a Parallax app runs on, the person's languages, and whether the device is online."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); Android's network check ports expo-network (MIT, LICENSE-EXPO). Ledger: third_party/expo/PORTED.md.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "device-info", "network", "connectivity"]
+categories = ["gui", "os"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+thiserror.workspace = true
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+libc = "0.2"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSLocale", "NSString"] }
+system-configuration = "0.6"
+
+# At the fork's windows (one windows in the build).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Networking_Connectivity", "Win32_Foundation", "Win32_Globalization", "Win32_System_WinRT"] }
+windows-registry = "0.6"
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Navigator", "Window"] }
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+java = "android/java"
+permissions = ["android.permission.ACCESS_NETWORK_STATE"]
+proguard = "android/proguard-rules.pro"
