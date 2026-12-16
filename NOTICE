@@ -577,3 +577,8 @@ and its Android Custom Tab follows CustomTabsActivitiesHelper.kt, both @ e9e324c
 (LICENSE-EXPO in parallax-web-sign-in, third_party/expo/PORTED.md). Copyright (c) 2015-present 650 Industries, Inc. (aka
 Expo). Its OAuth code (src/oauth.rs) ports Prism's crates/prism-http/src/oauth.rs @ d8dad48, licensed under the MIT License
 (LICENSE-PRISM, third_party/prism/PORTED.md). Copyright (c) 0xtlt.
+
+parallax-device-account-sign-in's Apple sheet ports Expo's packages/expo-apple-authentication/ios @ e9e324c, licensed under
+the MIT License (LICENSE-EXPO, third_party/expo/PORTED.md), Copyright (c) 2015-present 650 Industries, Inc. (aka Expo); its
+Android side ports Flutter's packages/google_sign_in/google_sign_in_android GoogleSignInPlugin.kt, licensed under the BSD
+3-Clause License (LICENSE-FLUTTER, third_party/flutter/PORTED.md), Copyright 2013 The Flutter Authors.

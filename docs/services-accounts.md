@@ -19,6 +19,14 @@ token's issuer, audience, expiry and subject checks. `refresh` swaps a refresh t
 - The OAuth code is Prism's `oauth.rs` ([ledger](../third_party/prism/PORTED.md), [expo](../third_party/expo/PORTED.md)),
   without discovery, registration and revocation. A browser answers `NotAvailable`.
 
+## Device account sign-in
+
+[parallax-device-account-sign-in](../plugins/device-account-sign-in/): `sign_in(Request, window, cx)` answers an
+`Account` (provider, id, email, name, `id_token` for the server) and `sign_out` forgets it. Apple's sheet on iPhone and
+Mac, ported from expo-apple-authentication (needs the Sign in with Apple entitlement); on Android Credential Manager's
+Google ID option, ported from Flutter's google_sign_in (needs the server's web client id). Other targets answer
+`NotAvailable`: use web sign-in. Ledgers: [expo](../third_party/expo/PORTED.md), [flutter](../third_party/flutter/PORTED.md).
+
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.9.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*
