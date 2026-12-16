@@ -10,6 +10,7 @@
 //! advanced by an explicit clock, so a harness can replay recorded input at any time, and its geometry is a pure
 //! function ([`split_parts`]) of that model, in the device pixels it is drawn on.
 
+use crate::i18n::{Text, text};
 use gpui::{
     App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
     Pixels, Point, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -506,7 +507,7 @@ impl RenderOnce for ElasticSplitButton {
             .child(node(MAIN).aria_label(label.clone()))
             .child(
                 node(MENU)
-                    .aria_label("More actions")
+                    .aria_label(text(Text::MoreActions))
                     .aria_expanded(open)
                     .aria_has_popup(gpui::accesskit::HasPopup::Menu),
             )

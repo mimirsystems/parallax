@@ -20,6 +20,7 @@
 //! Toasts and snack bars: short messages shown above the app, one at a time or stacked, that go by themselves.
 //! `Toasts::show(window, cx, Toast::new("Saved"))`. See docs/widgets-toast.md.
 
+use crate::i18n::{Text, text};
 use std::{cell::Cell, future::Future, rc::Rc, time::Duration};
 
 use gpui::{
@@ -380,8 +381,8 @@ impl Default for ToastConfig {
                 key: "f6".into(),
                 key_char: None,
             }),
-            label: "Notifications".into(),
-            close_label: "Close".into(),
+            label: text(Text::Notifications).into(),
+            close_label: text(Text::Close).into(),
             style: StyleRefinement::default(),
             parts: StyleSheet::default(),
             motion: None,

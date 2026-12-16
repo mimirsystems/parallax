@@ -4,6 +4,7 @@
 
 //! The generic card: a raised surface whose corner radius is concentric with its content's.
 
+use crate::i18n::{Text, text};
 use gpui::{
     AnyElement, App, BoxShadow, Entity, InteractiveElement as _, IntoElement, ParentElement,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -340,7 +341,7 @@ impl ElasticCard {
             state: state.clone(),
             width: crate::Width::Fill,
             max_w: None,
-            label: "Card".into(),
+            label: text(Text::Card).into(),
             pressable: false,
             metrics: None,
             tuning: None,

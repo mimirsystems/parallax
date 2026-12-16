@@ -16,6 +16,7 @@
 //! A date picker: a trigger showing the value (or typed date and time segments) and a popover or bottom sheet holding
 //! a [`Calendar`] and, with a time granularity, a [`TimeField`]. See docs/widgets-date-picker.md.
 
+use crate::i18n::{Text, text};
 use std::rc::Rc;
 
 use gpui::{
@@ -811,10 +812,10 @@ impl DatePicker {
         Self {
             id: id.into(),
             state: state.clone(),
-            placeholder: "Select a date".into(),
-            label: "Choose date".into(),
-            clear_label: "Clear".into(),
-            time_label: "Time".into(),
+            placeholder: text(Text::SelectDate).into(),
+            label: text(Text::ChooseDate).into(),
+            clear_label: text(Text::Clear).into(),
+            time_label: text(Text::Time).into(),
             disabled: false,
             cleanable: false,
             entry: DateEntry::Button,

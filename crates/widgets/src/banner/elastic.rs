@@ -6,6 +6,7 @@
 
 //! The generic banner: a full-width status strip with an icon, one line of message and a dismiss button.
 
+use crate::i18n::{Text, text};
 use gpui::{
     App, Bounds, ContentMask, Entity, FocusHandle, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Point, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
@@ -851,7 +852,7 @@ impl RenderOnce for ElasticBanner {
                     .id(("elastic-banner-dismiss", id))
                     .track_focus(&focus)
                     .role(Role::Button)
-                    .aria_label("Dismiss")
+                    .aria_label(text(Text::Dismiss))
                     .aria_disabled(disabled)
                     .absolute()
                     .top_0()

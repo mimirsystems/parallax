@@ -23,6 +23,12 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
   widgets and native views ([many-fingers.md](docs/many-fingers.md)). `MultitouchDragStrategy` says how several fingers
   move one scroll view; `Window::current_touch_id` and `Window::is_touch_down` name the finger behind an event.
 
+- Languages: the app's language is one global (`parallax::widgets::i18n::Language`) that follows the OS and changes
+  live, with `rust-i18n` for the app's own text. The widgets' own text (screen reader labels, calendar names) is a
+  table per language, and `i18n::number`, `date`, `unit` and more write numbers, dates and units as the language does
+  (from Native Shell). Only the languages an app lists ship (`language-de`, …, `all-languages` features). See
+  [docs/i18n.md](docs/i18n.md).
+
 ### Changed
 
 - GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its

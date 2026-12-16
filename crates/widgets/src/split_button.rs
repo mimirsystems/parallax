@@ -8,6 +8,7 @@
 //! A split button: a main action joined with a dropdown arrow that opens a menu of related actions. See
 //! docs/widgets-spin-split.md.
 
+use crate::i18n::{Text, text};
 use std::rc::Rc;
 
 use gpui::{
@@ -104,7 +105,7 @@ impl SplitButton {
             size: ControlSize::Medium,
             disabled: false,
             on_click: None,
-            dropdown_label: "More options".into(),
+            dropdown_label: text(Text::MoreOptions).into(),
         }
     }
 

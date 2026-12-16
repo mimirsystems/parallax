@@ -4,6 +4,7 @@
 
 //! The generic list: rows on the touch target, separated by space, with one highlight that travels.
 
+use crate::i18n::{Text, text};
 use gpui::{
     App, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -445,7 +446,7 @@ impl ElasticList {
             state: state.clone(),
             items,
             width: 320.,
-            label: "List".into(),
+            label: text(Text::List).into(),
             metrics: None,
             tuning: None,
             on_parts: None,

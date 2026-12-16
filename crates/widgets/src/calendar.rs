@@ -24,6 +24,7 @@ use jiff::{
 };
 use parallax_motion::{Motion, Transition};
 
+use crate::i18n;
 use crate::part_draw::ring_style;
 use crate::{
     ActiveTheme as _, Button, ButtonPart, ButtonVariant, ColorTokens, ControlSize, Customize,
@@ -1066,6 +1067,48 @@ fn english_label(kind: CalendarItemKind, value: i32) -> SharedString {
     }
 }
 
+/// The default day cell name in the app's language: English's ([`english_day_name`]) or the language's own full date.
+fn default_day_name(date: civil::Date) -> SharedString {
+    if i18n::is_english() {
+        english_day_name(date)
+    } else {
+        i18n::date(date, i18n::DateStyle::Full).into()
+    }
+}
+
+/// The default labels in the app's language: English's ([`english_label`]), or the widgets' text and the language's
+/// month and weekday names.
+fn default_label(kind: CalendarItemKind, value: i32) -> SharedString {
+    if i18n::is_english() {
+        return english_label(kind, value);
+    }
+    let index = |value: i32, count: i32| {
+        i8::try_from(value)
+            .ok()
+            .filter(|v| (0..count).contains(&i32::from(*v)))
+    };
+    match kind {
+        CalendarItemKind::Previous => i18n::text(i18n::Text::Previous).into(),
+        CalendarItemKind::Next => i18n::text(i18n::Text::Next).into(),
+        CalendarItemKind::Today => i18n::text(i18n::Text::Today).into(),
+        CalendarItemKind::MonthToggle | CalendarItemKind::Month => index(value - 1, 12)
+            .map_or_else(
+                || value.to_string(),
+                |m| i18n::month_name(m + 1, i18n::Width::Long),
+            )
+            .into(),
+        CalendarItemKind::Weekday => index(value, 7)
+            .map_or_else(
+                || value.to_string(),
+                |d| i18n::weekday_name(d, i18n::Width::Short),
+            )
+            .into(),
+        CalendarItemKind::YearToggle | CalendarItemKind::Year | CalendarItemKind::Day => {
+            value.to_string().into()
+        }
+    }
+}
+
 /// The previous and next chevrons, by direction: in right to left the previous month sits on the right.
 fn chevrons(direction: LayoutDirection) -> (&'static str, &'static str) {
     match direction {
@@ -1194,8 +1237,8 @@ impl Calendar {
             number_of_months: 1,
             first_day_of_week: Weekday::Sunday,
             style: StyleRefinement::default(),
-            label: Rc::new(english_label),
-            day_name: Rc::new(english_day_name),
+            label: Rc::new(default_label),
+            day_name: Rc::new(default_day_name),
             accessibility_id: None,
             parts: StyleSheet::default(),
             motion: None,

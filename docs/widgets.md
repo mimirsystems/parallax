@@ -9,6 +9,7 @@ mouse, screen readers read GPUI's AccessKit tree ([a11y-core.md](a11y-core.md)),
 
 | Module | What it is | Doc |
 |---|---|---|
+| [`i18n`](../crates/widgets/src/i18n.rs) | `Language` (the OS's, changeable live), the widgets' text per language, numbers, dates and units | [i18n.md](i18n.md) |
 | [`theme`](../crates/widgets/src/theme.rs), [`theme_tokens`](../crates/widgets/src/theme_tokens.rs) | `Theme`: colour, size, radius, shadow, motion and material tokens; the neutral preset | [widgets-theme.md](widgets-theme.md) |
 | [`root`](../crates/widgets/src/root.rs), [`popup`](../crates/widgets/src/popup.rs), [`positioner`](../crates/widgets/src/positioner.rs), [`focus_trap`](../crates/widgets/src/focus_trap.rs) | The overlay layer, anchored popups, placement, focus traps | [widgets-overlays.md](widgets-overlays.md) |
 | [`button`](../crates/widgets/src/button.rs) | `Button`: variants, sizes, touch target, hover motion | [widgets-button.md](widgets-button.md) |

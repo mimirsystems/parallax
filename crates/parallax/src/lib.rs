@@ -151,6 +151,8 @@ pub fn apply_platform_behaviour(cx: &mut gpui::App) {
         Err(error) => log::warn!("navigators keep Flutter's fallback page transitions: {error}"),
     }
     motion::navigator::bind_back_keys(cx);
+    // The app's language follows the OS's (docs/i18n.md); the platform tells `Language::set_system` when it changes.
+    widgets::i18n::Language::follow_system(cx);
     // The text field toolbar's Share: Android's share sheet (iOS's edit menu has its own).
     #[cfg(target_os = "android")]
     {

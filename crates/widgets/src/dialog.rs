@@ -32,6 +32,7 @@
 //! Modal dialogs, alert dialogs and sheets, mounted by [`crate::Root`] above the window's content. See
 //! docs/widgets-dialog.md.
 
+use crate::i18n::{Text, text};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -69,13 +70,6 @@ use crate::{
 };
 
 const CONTEXT: &str = "Dialog";
-
-/// The close button's accessible name.
-const CLOSE_LABEL: &str = "Close";
-/// The button of an alert that brings none of its own. One in the app's language is its `footer`.
-const OK_LABEL: &str = "OK";
-/// The bottom sheet grabber's accessible name (UIKit's).
-const GRABBER_LABEL: &str = "Sheet grabber";
 
 /// Deferred paint priority of the bottom dialog; each one above it adds one. Below popups and tooltips, so a menu
 /// or tooltip opened from a dialog shows over it.
@@ -2034,7 +2028,7 @@ impl LayerView {
                         .when_some(dialog.accessibility_id.clone(), |this, dialog_id| {
                             this.accessibility_id(SharedString::from(format!("{dialog_id}-close")))
                         })
-                        .accessibility_label(CLOSE_LABEL)
+                        .accessibility_label(text(Text::Close))
                         .variant(ButtonVariant::Ghost)
                         .size(ControlSize::Small)
                         // Last in Tab order, as Radix places `Dialog.Close`: focus opens on the content.
@@ -2152,8 +2146,8 @@ impl LayerView {
                     .when_some(dialog.accessibility_id.clone(), |this, dialog_id| {
                         this.accessibility_id(SharedString::from(format!("{dialog_id}-ok")))
                     })
-                    .accessibility_label(OK_LABEL)
-                    .child(OK_LABEL)
+                    .accessibility_label(text(Text::Ok))
+                    .child(text(Text::Ok))
                     .on_click(|_, window, cx| {
                         window.dispatch_action(Box::new(Confirm { secondary: false }), cx)
                     })
@@ -2459,7 +2453,7 @@ fn drag_handle(
         .id("sheet-handle")
         .debug_selector(move || format!("sheet-handle-{id}"))
         .role(Role::Slider)
-        .aria_label(GRABBER_LABEL)
+        .aria_label(text(Text::SheetGrabber))
         .when_some(dialog_id, |this, dialog_id| {
             this.accessibility_id(SharedString::from(format!("{dialog_id}-grabber")))
         })

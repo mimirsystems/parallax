@@ -4,6 +4,7 @@
 
 //! The generic virtual list: a scroll view of many fixed-height rows of which only the visible ones are built.
 
+use crate::i18n::{Text, text};
 use std::rc::Rc;
 
 use gpui::{
@@ -141,7 +142,7 @@ impl ElasticVirtualList {
             state: state.clone(),
             metrics,
             width: 320.,
-            label: "List".into(),
+            label: text(Text::List).into(),
             row: Rc::new(row),
             tuning: None,
             scrollbars: Scrollbars::Auto,

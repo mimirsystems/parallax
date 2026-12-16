@@ -11,6 +11,7 @@
 //! option is its accessibility active descendant; closing gives focus back to the trigger. See
 //! docs/widgets-select.md.
 
+use crate::i18n::{Text, text};
 use std::rc::Rc;
 
 use gpui::{
@@ -308,8 +309,8 @@ impl Select {
             menu_width: None,
             menu_max_height: None,
             render_item: None,
-            loading_label: "Loading…".into(),
-            clear_label: "Clear".into(),
+            loading_label: text(Text::Loading).into(),
+            clear_label: text(Text::Clear).into(),
             description: None,
             error: None,
             invalid: false,

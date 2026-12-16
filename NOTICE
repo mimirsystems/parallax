@@ -276,6 +276,11 @@ dialog, sheet, calendar, date picker, time field and their helpers; the text fie
 (crates/component @ 57db94a; avatars, list rows and the form's labelled fields, form/form.rs and form/field.rs), licensed under the Apache License 2.0 (LICENSE-GPUI-KIT in parallax-widgets,
 third_party/gpui-kit/LICENSE, third_party/gpui-kit/PORTED.md). Copyright 2024 - 2026 Longbridge.
 
+parallax-widgets includes code ported from Native Shell (https://github.com/longbridge/nsh @ e7587d9: the number, date,
+plural, relative time and list formatting and the language data files, in crates/widgets/src/i18n), licensed under the
+Apache License 2.0 (LICENSE-NSH in parallax-widgets, third_party/nsh/LICENSE, third_party/nsh/PORTED.md). Copyright
+2024 - 2026 Longbridge.
+
 parallax-widgets includes code ported from material-color-utilities
 (https://github.com/material-foundation/material-color-utilities @ fac5217: the L* conversions, the contrast tone
 solver and Material 3's surface container tones, in crates/widgets/src/surface.rs), licensed under the Apache License

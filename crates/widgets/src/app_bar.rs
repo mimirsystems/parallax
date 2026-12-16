@@ -4,6 +4,7 @@
 //! Written for Parallax: gpui-kit's toolbar.rs and title_bar.rs are a desktop toolbar and window title bar, not a
 //! scroll-linked navigation bar; the behaviour follows the sources above (docs/widgets-navigation.md).
 
+use crate::i18n::{Text, text};
 use gpui::{
     AnyElement, App, Div, Entity, Hsla, InteractiveElement, Interactivity, IntoElement,
     ParentElement, Pixels, RenderOnce, Role, ScrollHandle, SharedString, Stateful,
@@ -171,7 +172,7 @@ impl AppBar {
             heading_level: 1,
             leading: None,
             navigator: None,
-            back_label: "Back".into(),
+            back_label: text(Text::Back).into(),
             back_icon: None,
             actions: Vec::new(),
             scroll: ScrollSource::None,

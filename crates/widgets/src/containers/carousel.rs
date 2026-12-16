@@ -5,6 +5,7 @@
 //! The generic carousel: pages that follow the finger and snap with the finger's speed carried, with a travelling
 //! page marker.
 
+use crate::i18n::{Text, text};
 use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -507,7 +508,7 @@ impl ElasticCarousel {
     pub fn new(state: &Entity<ContainerState<CarouselModel>>) -> Self {
         Self {
             state: state.clone(),
-            label: "Carousel".into(),
+            label: text(Text::Carousel).into(),
             tuning: None,
             on_parts: None,
             children: Vec::new(),

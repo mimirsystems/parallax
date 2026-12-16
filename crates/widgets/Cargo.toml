@@ -4,7 +4,8 @@ description = "Stylable widgets for GPUI: select, combobox, popover, tooltip, me
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
-# Ports code from GPUI Kit's gpui-base (Apache-2.0, LICENSE-GPUI-KIT), React Aria (Apache-2.0, LICENSE-REACT-ARIA),
+# Ports code from GPUI Kit's gpui-base (Apache-2.0, LICENSE-GPUI-KIT), Native Shell's number, date and unit formatting and
+# language data (Apache-2.0, LICENSE-NSH), React Aria (Apache-2.0, LICENSE-REACT-ARIA),
 # AndroidX's graphics-shapes and Compose material3's button group, floating toolbar, wide rail and loading indicator
 # (Apache-2.0, LICENSE-ANDROIDX), material-color-utilities' tone and contrast maths and Material 3's surface tones
 # (Apache-2.0, LICENSE-MATERIAL-COLOR-UTILITIES),
@@ -39,14 +40,44 @@ log = "0.4"
 unicode-segmentation = "1"
 # Calendar dates (gpui-base's choice). MIT OR Unlicense.
 jiff = "1.0"
+# The app's language and its translations, as GPUI Kit and Native Shell have them (src/i18n.rs). MIT OR Apache-2.0.
+rust-i18n = "4.2.4"
+# The OS's preferred languages. MIT OR Apache-2.0.
+sys-locale = "0.3"
+# The language data (src/i18n/data/*.json), read when a language is first used. MIT OR Apache-2.0.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 # The Instant GPUI's clock returns (gpui_scheduler's `web_time::Instant`): select type-ahead, sheet drags.
 web-time = "1.1"
 
 # Today's date from the browser on the web, as gpui-base reads it.
 [target.'cfg(target_family = "wasm")'.dependencies]
 jiff = { version = "1.0", features = ["js"] }
+sys-locale = { version = "0.3", features = ["js"] }
 
 [features]
+# The languages an app lists (src/i18n.rs): the widgets' text and the number, date and unit data of each. English is
+# built in. `all-languages` is every one.
+language-de = []
+language-es = []
+language-fa = []
+language-fr = []
+language-hi = []
+language-id = []
+language-it = []
+language-ja = []
+language-ko = []
+language-nl = []
+language-pl = []
+language-pt = []
+language-ru = []
+language-sv = []
+language-th = []
+language-tr = []
+language-vi = []
+language-zh = []
+all-languages = ["language-de", "language-es", "language-fa", "language-fr", "language-hi", "language-id", "language-it", "language-ja", "language-ko", "language-nl", "language-pl", "language-pt", "language-ru", "language-sv", "language-th", "language-tr", "language-vi", "language-zh"]
+
 # The layout inspector (docs/inspector.md) in a release build: a debug tool, not app behaviour; debug builds always
 # have it, as GPUI's own inspector (whose feature this turns on).
 inspector = ["gpui/inspector"]

@@ -14,6 +14,7 @@
 //! active option's label in the field. Built on the ported `ComboboxRoot`, the [`TextField`] and the list in
 //! [`crate::select_list`]. See docs/widgets-select.md.
 
+use crate::i18n::{Text, text};
 use std::rc::Rc;
 
 use gpui::{
@@ -464,8 +465,8 @@ impl Combobox {
             menu_width: None,
             menu_max_height: None,
             render_item: None,
-            loading_label: "Loading…".into(),
-            clear_label: "Clear".into(),
+            loading_label: text(Text::Loading).into(),
+            clear_label: text(Text::Clear).into(),
             styles: StyleSheet::default(),
             motion: None,
             presentation: OverlayPresentation::Auto,

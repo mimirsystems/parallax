@@ -4,6 +4,7 @@
 
 //! The generic pull-to-refresh: an indicator that follows the pull, spins while work runs, and becomes a tick.
 
+use crate::i18n::{Text, text};
 use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, ParentElement, RenderOnce, Role,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -434,7 +435,7 @@ impl ElasticRefresh {
     pub fn new(state: &Entity<ContainerState<RefreshModel>>) -> Self {
         Self {
             state: state.clone(),
-            label: "Refresh".into(),
+            label: text(Text::Refresh).into(),
             tuning: None,
             on_parts: None,
             children: Vec::new(),

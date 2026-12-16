@@ -22,6 +22,7 @@
 //! A colour picker: a saturation × brightness area, a hue slider, an optional alpha slider, a hex field and a row of
 //! swatches, by keyboard, pointer, touch and screen reader. See docs/widgets-color-picker.md.
 
+use crate::i18n::{Text, text};
 use gpui::{
     AccessibleAction, App, AppContext as _, Bounds, Context, Div, Empty, Entity, EntityId,
     EventEmitter, FocusHandle, Hsla, InteractiveElement, IntoElement, KeyDownEvent, Keystroke,
@@ -435,7 +436,7 @@ impl ColorPickerState {
         });
         let hex = cx.new(|cx| {
             TextField::new(format!("{id}-hex"), cx)
-                .label("Hex")
+                .label(text(Text::Hex))
                 .max_length(9)
         });
         let subscriptions = [
@@ -1240,7 +1241,7 @@ impl RenderOnce for ColorPicker {
             .child(slider_parts(
                 Slider::new(&hue_state)
                     .accessibility_id(SharedString::from(format!("{id}-hue")))
-                    .accessibility_label("Hue")
+                    .accessibility_label(text(Text::Hue))
                     .value_text(|hue| format!("{hue}°").into())
                     .part(SliderPart::Track, |s| s.bg(transparent_black())),
                 Hsb::pure_hue(color.hue),
@@ -1249,7 +1250,7 @@ impl RenderOnce for ColorPicker {
             slider_parts(
                 Slider::new(&alpha_state)
                     .accessibility_id(SharedString::from(format!("{id}-alpha")))
-                    .accessibility_label("Alpha")
+                    .accessibility_label(text(Text::Alpha))
                     .value_text(|alpha| format!("{alpha}%").into())
                     .part(SliderPart::Track, |s| {
                         s.bg(linear_gradient(
@@ -1382,7 +1383,7 @@ impl RenderOnce for ColorPicker {
                 .id(SharedString::from(format!("{id}-swatches")))
                 .accessibility_id(SharedString::from(format!("{id}-swatches")))
                 .role(Role::ListBox)
-                .aria_label("Swatches")
+                .aria_label(text(Text::Swatches))
                 .aria_orientation(Orientation::Horizontal)
                 .flex()
                 .flex_wrap()

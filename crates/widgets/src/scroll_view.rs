@@ -6,6 +6,7 @@
 //! A vertical scroll view: GPUI's scroll container (with the fork's Flutter physics and overscroll, patches 0012 and
 //! 0017), focusable and scrolled by keys, with an optional pull to refresh. See docs/widgets-lists.md.
 
+use crate::i18n::{Text, text};
 use std::{f32::consts::TAU, rc::Rc};
 
 use gpui::{
@@ -533,7 +534,7 @@ impl ScrollView {
             refresh: None,
             indicator: None,
             label: None,
-            refresh_label: "Refresh".into(),
+            refresh_label: text(Text::Refresh).into(),
             handle: None,
             focus: None,
             accessibility_id: None,

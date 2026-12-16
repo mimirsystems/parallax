@@ -1018,7 +1018,7 @@ fn the_grabber_steps_between_detents(cx: &mut TestAppContext) {
     open(cx);
     let (_, grabber) = nodes(cx)
         .into_iter()
-        .find(|(_, node)| node.label() == Some(GRABBER_LABEL))
+        .find(|(_, node)| node.label() == Some(Text::SheetGrabber.english()))
         .expect("a grabber node");
     assert_eq!(grabber.role(), A11yRole::Slider);
     for (action, expected) in [
@@ -1026,7 +1026,7 @@ fn the_grabber_steps_between_detents(cx: &mut TestAppContext) {
         (Action::Increment, 1),
         (Action::Decrement, 0),
     ] {
-        act(cx, GRABBER_LABEL, action, None);
+        act(cx, Text::SheetGrabber.english(), action, None);
         settle(cx);
         assert_eq!(detent(cx), Some(expected), "{action:?}");
     }

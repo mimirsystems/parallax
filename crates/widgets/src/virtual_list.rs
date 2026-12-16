@@ -11,6 +11,7 @@
 //! A long list: rows in sections drawn only while visible, sticky section headers, single or multiple selection,
 //! the keyboard of a listbox, pull to refresh and swipe actions on its rows. See docs/widgets-lists.md.
 
+use crate::i18n::{Text, text};
 use std::{borrow::Cow, collections::BTreeSet, rc::Rc};
 
 use gpui::{
@@ -719,7 +720,7 @@ impl VirtualList {
             refresh: None,
             indicator: None,
             label: None,
-            refresh_label: "Refresh".into(),
+            refresh_label: text(Text::Refresh).into(),
             accessibility_id: None,
             track: None,
         }

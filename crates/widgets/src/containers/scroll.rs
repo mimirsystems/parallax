@@ -5,6 +5,7 @@
 
 //! The generic scroll view and scrollbar: content that follows the finger, an overlay thumb that grows on hover.
 
+use crate::i18n::{Text, text};
 use gpui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -530,7 +531,7 @@ impl ElasticScroll {
         Self {
             state: state.clone(),
             width: 320.,
-            label: "Scroll view".into(),
+            label: text(Text::ScrollView).into(),
             tuning: None,
             on_parts: None,
             scrolls_to_top: true,

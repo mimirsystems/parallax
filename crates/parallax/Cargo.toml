@@ -46,6 +46,27 @@ gpui = { workspace = true, features = ["test-support"] }
 [features]
 # GPUI's test platform (`TestAppContext`, `#[parallax::gpui::test]`): an app's [dev-dependencies] turns it on.
 test-support = ["gpui/test-support"]
+# The languages an app lists (docs/i18n.md): the widgets' text and the number, date and unit data of each. English is
+# built in; a language not listed shows in English. `all-languages` is every one.
+language-de = ["parallax-widgets/language-de"]
+language-es = ["parallax-widgets/language-es"]
+language-fa = ["parallax-widgets/language-fa"]
+language-fr = ["parallax-widgets/language-fr"]
+language-hi = ["parallax-widgets/language-hi"]
+language-id = ["parallax-widgets/language-id"]
+language-it = ["parallax-widgets/language-it"]
+language-ja = ["parallax-widgets/language-ja"]
+language-ko = ["parallax-widgets/language-ko"]
+language-nl = ["parallax-widgets/language-nl"]
+language-pl = ["parallax-widgets/language-pl"]
+language-pt = ["parallax-widgets/language-pt"]
+language-ru = ["parallax-widgets/language-ru"]
+language-sv = ["parallax-widgets/language-sv"]
+language-th = ["parallax-widgets/language-th"]
+language-tr = ["parallax-widgets/language-tr"]
+language-vi = ["parallax-widgets/language-vi"]
+language-zh = ["parallax-widgets/language-zh"]
+all-languages = ["parallax-widgets/all-languages"]
 # The layout inspector (docs/inspector.md) in a release build too; debug builds always have it.
 inspector = ["parallax-widgets/inspector"]
 # Upstream GPUI's hot reload (docs/hot-reload.md): run the app under `dx serve --hot-patch` and each saved edit to a

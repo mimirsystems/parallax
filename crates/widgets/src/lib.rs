@@ -21,6 +21,7 @@ pub mod fluid;
 pub mod focus_trap;
 pub mod geometry;
 mod global_state;
+pub mod i18n;
 pub mod icons;
 #[cfg(any(debug_assertions, feature = "inspector"))]
 pub mod inspector;

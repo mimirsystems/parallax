@@ -34,6 +34,7 @@ mod window_frame;
 pub use title_bar::{TitleBarFill, WindowChrome};
 pub use window_frame::window_corner_radii;
 
+use crate::i18n::{Text, text};
 use std::rc::Rc;
 
 use gpui::{
@@ -197,7 +198,7 @@ impl Scaffold {
             app_bar: None,
             bottom_bar: None,
             drawer: None,
-            drawer_label: "Open navigation menu".into(),
+            drawer_label: text(Text::OpenNavigationMenu).into(),
             drawer_width: None,
             body: Vec::new(),
             kind: Body::Scrolls(Scrollbars::Auto),
