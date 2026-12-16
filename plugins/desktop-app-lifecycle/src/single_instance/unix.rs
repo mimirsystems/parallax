@@ -12,6 +12,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use futures_channel::mpsc::UnboundedSender;
 
@@ -19,6 +20,11 @@ use crate::{Error, OtherLaunch};
 
 /// A socket path must stay under `sun_path`'s 104 bytes (macOS).
 const LONGEST_SOCKET_PATH: usize = 100;
+/// A launch is a working directory and arguments; a writer that sends more is not one.
+const MAX_LAUNCH_BYTES: u64 = 4 << 20;
+/// A real second copy writes and closes at once. This bounds how long a connection
+/// that sends nothing can hold the single listener thread (and every later launch behind it).
+const READ_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Owns the socket file; dropping it removes the file and ends the listening thread.
 pub(crate) struct Lock {
@@ -96,8 +102,13 @@ pub(crate) fn claim(app_id: &str, sender: UnboundedSender<OtherLaunch>) -> Resul
                     break;
                 }
                 let Ok(mut stream) = stream else { continue };
+                stream.set_read_timeout(Some(READ_TIMEOUT)).ok();
                 let mut text = String::new();
-                if stream.read_to_string(&mut text).is_err() {
+                if (&mut stream)
+                    .take(MAX_LAUNCH_BYTES)
+                    .read_to_string(&mut text)
+                    .is_err()
+                {
                     continue;
                 }
                 let (cwd, arguments) = text.split_once("\0\0").unwrap_or_default();
