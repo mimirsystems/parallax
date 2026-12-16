@@ -8564,6 +8564,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "services-demo"
+version = "0.9.0"
+dependencies = [
+ "env_logger",
+ "log",
+ "parallax",
+ "parallax-home-screen-widgets",
+ "parallax-live-activities",
+]
+
+[[package]]
 name = "sha1"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -146,9 +146,12 @@ impl Services {
     }
 }
 
+/// One button on the demo's screen: its id, its label and what it runs.
+type DemoButton = (&'static str, &'static str, fn(&mut Services, &mut Context<Services>));
+
 impl Render for Services {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let buttons: [(&str, &str, fn(&mut Self, &mut Context<Self>)); 4] = [
+        let buttons: [DemoButton; 4] = [
             ("start", "Start activity", Self::start),
             ("update", "Update activity", Self::update),
             ("end", "End activity", Self::end),
