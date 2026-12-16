@@ -25,13 +25,14 @@ pub(crate) fn call(
     let opened = parallax::android::with_activity(window, |env, activity| {
         framed(env, |env| {
             let class = class(env, activity)?;
-            // Kotlin's from here: it gives the pointer back to `native_answer` exactly once. Were the class to fail to
-            // load, the few bytes would leak.
-            let reply = Box::into_raw(Box::new(send)) as jlong;
             let (name, argument) = (
                 env.new_string(name)?,
                 env.new_string(argument.unwrap_or_default())?,
             );
+            // Kotlin's from here: it gives the pointer back to `native_answer` exactly once. Boxed last, so a failure
+            // before the call drops `send` and the task hears the cancel. A failed call leaks the few bytes: Kotlin may
+            // have answered before it threw, and freeing them here could free them twice.
+            let reply = Box::into_raw(Box::new(send)) as jlong;
             env.call_static_method(
                 &class,
                 "call",

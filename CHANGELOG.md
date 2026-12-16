@@ -7,6 +7,14 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+### Fixed
+
+- Android: `parallax-app-icon`, `parallax-background-location`, `parallax-background-tasks`,
+  `parallax-biometric-unlock`, `parallax-in-app-purchases`, `parallax-location`, `parallax-long-running-tasks`,
+  `parallax-notifications`, `parallax-permissions`, `parallax-print`, `parallax-push-notifications`,
+  `parallax-screen-control` and `parallax-store-review` no longer leak a call's answer when the class or its arguments
+  fail to load (the call already failed; the answer's few bytes stayed behind).
+
 ## [0.10.0] - 2026-12-16
 
 The app as part of the phone and the PC: services the OS offers, from the lock screen and home screen to the tray and Dock.

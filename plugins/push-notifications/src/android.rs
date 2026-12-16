@@ -34,9 +34,6 @@ pub(crate) fn call(
     send: Answer,
     window: Option<&Window>,
 ) -> Result<Open, Error> {
-    // Java's from here: it gives the pointer back to `native_answer` exactly once. Were the class to fail to load, the few
-    // bytes would leak.
-    let reply = Box::into_raw(Box::new(send)) as jlong;
     let opened = with_context(window, |env, context| {
         framed(env, |env| {
             let class = class(env, context)?;
@@ -44,6 +41,10 @@ pub(crate) fn call(
                 env.new_string(name)?,
                 env.new_string(argument.unwrap_or_default())?,
             );
+            // Java's from here: it gives the pointer back to `native_answer` exactly once. Boxed last, so a failure
+            // before the call drops `send` and the task hears the cancel. A failed call leaks the few bytes: Java may
+            // have answered before it threw, and freeing them here could free them twice.
+            let reply = Box::into_raw(Box::new(send)) as jlong;
             env.call_static_method(
                 &class,
                 "call",
