@@ -1,6 +1,7 @@
 //! Where a map draws on Linux: MapLibre renders with Vulkan into dmabufs, which the compositor shows without a copy.
 //! Where it cannot (another GPU than the compositor's, or one that shares nothing), its pixels are read back and drawn.
 
+use std::cell::Cell;
 use std::os::fd::BorrowedFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
@@ -29,10 +30,10 @@ pub struct Screen {
     /// The compositor refused a dmabuf.
     refused: Arc<AtomicBool>,
     held: Held,
-    shown: Shown,
+    shown: Cell<Shown>,
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 enum Shown {
     Nothing,
     Something,
@@ -62,7 +63,7 @@ impl Screen {
             ready,
             refused,
             held: Held::default(),
-            shown: Shown::Nothing,
+            shown: Cell::new(Shown::Nothing),
         }
     }
 
@@ -72,6 +73,10 @@ impl Screen {
         logical_size: LogicalSize,
         options: &RenderSessionAttachOptions,
     ) -> Result<RenderSessionHandle> {
+        // A recreated session has drawn nothing yet, whatever the last one showed:
+        // has_drawn must not demand frames before the style loads or misreport a
+        // first-frame failure as a lost GPU.
+        self.shown.set(Shown::Nothing);
         if !self.formats.is_empty() && !self.refused.load(Ordering::Relaxed) {
             let ring = DmaBufRingDescriptor {
                 logical_size,
@@ -106,7 +111,7 @@ impl Screen {
     }
 
     pub fn has_drawn(&self) -> bool {
-        self.shown == Shown::Something
+        self.shown.get() == Shown::Something
     }
 
     /// Shows the newest frame, when there is one.
@@ -124,7 +129,7 @@ impl Screen {
             self.wait();
             self.draw(&picture)?;
         }
-        self.shown = Shown::Something;
+        self.shown.set(Shown::Something);
         Ok(())
     }
 
