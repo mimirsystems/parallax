@@ -440,7 +440,8 @@ const PIXELS: [Channel<Pixels>; 28] = [
 fn scale_shadow(shadow: &BoxShadow, factor: f32) -> BoxShadow {
     BoxShadow {
         offset: shadow.offset * factor,
-        blur_radius: shadow.blur_radius * factor,
+        // Clamped as in `lerp_shadows`: a spring overshoot must not hand GPUI a negative blur.
+        blur_radius: (shadow.blur_radius * factor).max(Pixels::ZERO),
         spread_radius: shadow.spread_radius * factor,
         ..shadow.clone()
     }

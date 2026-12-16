@@ -1,6 +1,11 @@
 // Ported from longbridge/gpui-kit crates/base/src/auto_scroll.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
 // third_party/gpui-kit/LICENSE. Changed: names, theme and scrolling read through `kit_glue` (docs/code-editor.md); tests left out.
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+/// A poisoned lock holds no broken invariant here (a plain delta), so it is used as it is.
+fn lock(shared: &Mutex<Option<Pixels>>) -> MutexGuard<'_, Option<Pixels>> {
+    shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 use std::time::Duration;
 
 use parallax::gpui::{AsyncApp, Bounds, Context, Pixels, Point, Task, WeakEntity, px};
@@ -31,7 +36,7 @@ impl Default for AutoScroll {
 impl AutoScroll {
     /// Returns the current scroll delta.
     pub fn delta(&self) -> Option<Pixels> {
-        *self.shared.lock().unwrap()
+        *lock(&self.shared)
     }
 
     /// Computes the scroll delta for a pointer Y position within the viewport.
@@ -70,7 +75,7 @@ impl AutoScroll {
         F: Fn(Pixels, &mut T, &mut Context<T>) + Send + 'static,
     {
         let was_idle = self.task.is_none();
-        *self.shared.lock().unwrap() = delta;
+        *lock(&self.shared) = delta;
 
         if delta.is_none() {
             self.task = None;
@@ -96,7 +101,7 @@ impl AutoScroll {
                 cx.background_executor()
                     .timer(Duration::from_millis(16))
                     .await;
-                let Some(delta) = *shared.lock().unwrap() else {
+                let Some(delta) = *lock(&shared) else {
                     break;
                 };
                 let alive = this
@@ -119,7 +124,7 @@ impl AutoScroll {
 
     /// Stops automatic scrolling and clears the last drag position.
     pub fn stop(&mut self) {
-        *self.shared.lock().unwrap() = None;
+        *lock(&self.shared) = None;
         self.task = None;
         self.last_drag_position = None;
     }

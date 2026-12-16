@@ -151,6 +151,7 @@ impl ResizableState {
         }
 
         if let Some(ix) = ix {
+            let ix = ix.min(self.panels.len());
             self.panels.insert(ix, panel_state);
             self.sizes.insert(ix, size);
         } else {
@@ -389,6 +390,9 @@ impl ResizableState {
 
     /// Remove the panel at `panel_ix` and redistribute the remaining space.
     pub fn remove_panel(&mut self, panel_ix: usize, cx: &mut Context<Self>) {
+        if panel_ix >= self.panels.len() {
+            return;
+        }
         self.panels.remove(panel_ix);
         self.sizes.remove(panel_ix);
         if let Some(resizing_panel_ix) = self.resizing_panel_ix {
@@ -401,6 +405,9 @@ impl ResizableState {
 
     /// Reset the panel at `panel_ix` while preserving its current size.
     pub fn reset_panel(&mut self, panel_ix: usize, cx: &mut Context<Self>) {
+        if panel_ix >= self.panels.len() {
+            return;
+        }
         let panel = &mut self.panels[panel_ix];
         *panel = ResizablePanelState {
             hidden: panel.hidden,

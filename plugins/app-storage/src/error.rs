@@ -40,12 +40,12 @@ pub(crate) fn check_app_id(app_id: &str) -> Result<(), Error> {
     }
 }
 
-/// A key: not empty.
+/// A key: not empty, and not `.` or `..` (those name the settings directory itself, not a key in it).
 pub(crate) fn check_key(key: &str) -> Result<(), Error> {
-    match key.is_empty() {
+    match key.is_empty() || key == "." || key == ".." {
         true => Err(Error::BadName {
             what: "the key",
-            value: String::new(),
+            value: key.to_owned(),
         }),
         false => Ok(()),
     }

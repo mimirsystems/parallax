@@ -94,7 +94,9 @@ pub fn set_progress(
     window: &Window,
     cx: &mut App,
 ) -> Task<Result<(), Error>> {
-    let argument = fraction.map_or_else(String::new, |fraction| fraction.clamp(0., 1.).to_string());
+    // NaN would survive `clamp` and stringify downstream; it means no progress.
+    let argument =
+        fraction.filter(|f| !f.is_nan()).map_or_else(String::new, |fraction| fraction.clamp(0., 1.).to_string());
     let done = bridge::call("set_progress", Some(argument), Some(window), cx);
     cx.spawn(async move |_| done.await.map(drop))
 }
