@@ -7,4 +7,10 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 swiftc -parse "$root"/plugins/system/ios/*.swift
-"$root/scripts/java-test.sh" --project "$root/plugins/system/android/java-tests" "${@:-test}"
+# Maven Central answers 429 to some of Robolectric's android-all downloads (docs/known-flaky.md). Each jar that arrives
+# stays in ~/.m2, so a retry only fetches what is missing.
+for attempt in 1 2 3; do
+    "$root/scripts/java-test.sh" --project "$root/plugins/system/android/java-tests" "${@:-test}" && exit 0
+    sleep $((attempt * 30))
+done
+exit 1
