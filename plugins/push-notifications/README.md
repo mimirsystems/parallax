@@ -26,10 +26,10 @@ does not send.
 | Libraries | Android: `firebase-messaging`; Apple: none |
 | Setup | Apple: the Push Notifications capability and an APNs key; Android: a Firebase project, whose four ids go in `[android.firebase]` of `parallax.toml` (or you pass them as `Firebase`), or a UnifiedPush distributor installed on the phone |
 | Native code | Apple: `Push.swift`; Android: `Push.kt`, `FirebaseTapReader.kt` and `UnifiedPush.java`, compiled by `cargo parallax` |
-| Windows | WNS: the system's channel (`src/windows.rs`); the app must be packaged for the Store. Messages arrive while the app runs; a push for a closed app is not delivered. A channel lasts 30 days: `register` at each launch |
+| Windows | WNS through the Windows App SDK's `PushNotificationManager` (`src/windows.rs`, its projection in `src/windows_app_sdk.rs`); the app must be an MSIX (`cargo parallax package windows --format msix`) with `[windows] wns_app_id` and `wns_remote_id` (the Entra app registration's application and object ids). A push for a closed app starts it through the manifest's COM server: `started_by_push()` is true, so open no window, and the process ends once `listen`'s handler has the push. A channel lasts 30 days: `register` at each launch, and it renews itself a day before it expires (a `Token` event). Not run on a PC yet |
 | The web | Web Push with a VAPID key: serve `WEB_PUSH_WORKER` (`web/push-worker.js`, ported from Prism) from the app's origin and call `register_web_push(vapid_public_key, worker_url, cx)` from a click; the token is the browser's subscription as JSON |
 | Other targets | `Error::NotAvailable`: Linux |
-| Not here yet | a push that starts a closed app on Windows, the web's tap as an `AppOpened` |
+| Not here yet | the web's tap as an `AppOpened` |
 
 ## Compatibility
 

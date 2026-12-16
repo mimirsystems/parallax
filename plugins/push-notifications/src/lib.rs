@@ -214,11 +214,25 @@ pub fn listen(
     mut handler: impl FnMut(PushEvent, &mut App) + 'static,
 ) -> Result<(), Error> {
     parallax_notifications::listen(cx).map_err(|e| Error::Failed(e.to_string()))?;
+    // Windows starts the app for a push only while it is unregistered from the manager, which quitting does.
+    #[cfg(windows)]
+    cx.on_app_quit(|_| async { backend::quit() }).detach();
     events::listen(None, cx, move |name, json, cx| {
         if let Some(event) = event(name, json) {
             handler(event, cx);
         }
+        #[cfg(windows)]
+        backend::finish_launch(cx);
     })
+}
+
+/// Whether Windows started this process only to deliver a push (the app was closed): open no window, as
+/// docs/run-without-a-window.md says; the process ends once [`listen`]'s handler has the push. Always false elsewhere.
+pub fn started_by_push() -> bool {
+    #[cfg(windows)]
+    return backend::started_by_push();
+    #[cfg(not(windows))]
+    false
 }
 
 /// A push in Prism's payload shape (what the app's server sends to Web Push and WNS: `title`, `subtitle`, `body`, `link`, `id`,

@@ -222,6 +222,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - `parallax-print` on Windows prints the pages the dialog chose (all, or the page ranges typed) and opens the dialog on the
   window's own thread, not a worker.
 
@@ -407,6 +410,9 @@ in the app's lock file. The app also built with every inlay crate, and for Andro
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - iOS: flinging again while a list still moves makes it go faster, by Flutter's rule (GPUI fork, patch 0209:
   `ScrollPhysics::carried_momentum`, Flutter's `carriedMomentum`); UIKit's own lists build up more speed than that.
   Android's flings don't add up, as on Android.
@@ -511,6 +517,9 @@ Known issue: on CI's Android emulator, hello's Accessibility list no longer repo
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - `Motion`: a target that moves every frame (a dragged slider, a resize) advances each frame again instead of
   freezing; a non-finite target is ignored. `Presence` no longer re-adds an exiting child when exits are off.
 - Widgets: a sheet closes its own dialog, never one opened over it (select list, date picker, menu, overlays); a
@@ -563,6 +572,9 @@ explains the version and why it sorts below `0.3.16-parallax.8`).
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - `scripts/backdrop-demo.rs` (the Windows backdrop check) awaits the window task `open_window` returns since 0.7.
 - Docs: `material.md` split, its renderer layout now in [material-layout.md](docs/material-layout.md).
 
@@ -712,6 +724,9 @@ Fork `parallax-gpui*` revision 8 of 0.3.16 (`0.3.16-parallax.8`).
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - Text measured for min-content (a flex item's `min-width: auto`, a grid `min-content` track) is as wide as its widest
   word, as in CSS; GPUI measured it unwrapped, so text in a crowded row never shrank (fork patch 0173, revision 4).
 - parallax-widgets: `Text` in a narrow row wraps between words; it set `min_w_0` and broke inside words, one letter
@@ -780,6 +795,9 @@ Fork `parallax-gpui*` revision 8 of 0.3.16 (`0.3.16-parallax.8`).
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - `parallax-gpui-web`: a failed graphics start still runs the launch callback, so the app sees `GraphicsUnavailable`
   instead of never launching. `WebWindowError::AlreadyOpen` and `ReopeningUnsupported` are no longer returned (kept,
   documented as such). Native-view DOM ids name their window (`gpui-native-view-<window>-<n>`).
@@ -899,6 +917,9 @@ dependency.
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - `scripts/presets-checks.sh`: a crop one app draws empty fails as a row instead of crashing shot-diff.
 - `parallax-widgets`: a `Slider` whose look cuts the track with a gap (`parts.track.gap`) now paints the track pieces
   with the `SliderPart::Track` style's fill, as an uncut track does.
@@ -1106,6 +1127,9 @@ Fork `parallax-gpui*` revision 5 (`0.3.16-parallax.0.zed.20261203.5.g0ad6d70`).
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - `parallax-widgets`: a theme whose font family the text system lacks no longer panics. GPUI panics when neither the
   family nor any of its own last-resort families resolves, which is every family an app did not load on the web
   (`.SystemUIFont`, "Segoe UI Variable", the looks' own). `Root` now sets the first of the theme's fallbacks the text
@@ -1279,6 +1303,9 @@ through 0134 and 0140–0142); AccessKit forks unchanged. Gate check: docs/gate-
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - `parallax-native-ui`: a presentation always ends, so a lost answer no longer leaves every later call `Busy`
   until relaunch: its window closing cancels it (the caller's task resolves at once), a fallback the app closes
   (`Modals::close_all`, a replaced `Root`) cancels it, and the paths that never answered now do: an empty popup menu
@@ -1664,6 +1691,9 @@ nothing we patch); Rust stays 1.100.0.
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - A screen reader's Click on a control scrolled out of view now runs it: GPUI first scrolls it into view through
   every scroll view around it, then presses it (patch 0124, `parallax-gpui*`), inside a cached view too, and asks
   for the frame that shows it.
@@ -2077,6 +2107,9 @@ desktop fixes from an audit with AT-SPI and UI Automation dumps. Fork `parallax-
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - Review fixes before release (Wave 17): a focused native view's graft node is the tree's focus only once the
   adapter holds the grafted tree (AccessKit's consumer panicked, aborting inside JNI or `WM_GETOBJECT`), and a graft
   without its root is refused (`InvalidGraft`); Windows' UIA native-view calls and macOS's focus and hit testing
@@ -2297,6 +2330,9 @@ draws 0 frames/s on Wayland (NVIDIA and Mesa), Windows, iOS, Android and the web
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - Web: under scale emulation (DevTools' device mode, Playwright's `deviceScaleFactor`) GPUI sized its canvas for
   scale 1 and drew at the square of the scale (fork patch 0070).
 - Web: where a browser's WebGPU canvases show nothing (Chromium 158 with its Vulkan feature on NVIDIA's Linux driver
@@ -2423,6 +2459,9 @@ Migration: move the `cx.open_window(...)` call out of `launch` into `fn open_win
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - iOS: Select All in UIKit's edit menu selects the field's text; it left a caret at the end (patch 0036 tells the
   keyboard before an edit action moves the selection, not after).
 - Android 9–10 (API 28–29): `WindowInsets::ime` now reports the on-screen keyboard (it stayed 0), and the
@@ -2519,6 +2558,9 @@ press no longer right-clicks); macOS's `min_touch_target` is 36 (was 44); `paral
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - iOS touches keep their own `TouchId` (patch 0027): gpui_ios took the id from the `UITouch` address, which UIKit
   reuses, so a double tap's second touch had the first's id. Ids now count per touch, as Flutter's pointer
   identifiers do.
@@ -2626,6 +2668,9 @@ touch slop hook.
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - Flings from the web no longer fall short: GPUI timed touches when it received them, and least squares read the
   browser's jittered frame-rate delivery as a slowing finger (the recorded web fling replayed ~40 % shorter than
   iOS's; with time stamps the two agree within the replay's tolerance under every behaviour row).
@@ -2703,6 +2748,9 @@ Still built on the GPUI fork `parallax-gpui*` 0.3.14-parallax.7 (no patch change
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - macOS draws text: `parallax-platform` now turns on `gpui_platform`'s `font-kit` feature. 0.1.1 to 0.1.4 built
   without it, so `gpui_macos` used GPUI's `NoopTextSystem` and every macOS app drew no text (boxes only).
 - The `hello` example's desktop binary logs to stderr (`env_logger`, `warn,hello=info` by default, `RUST_LOG` to
@@ -2747,6 +2795,9 @@ API 35 emulator smoke test in CI.
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - `parallax-android`: mouse buttons pressed or released out of order (right up before left, say) send a `MouseDown`
   or `MouseUp` for the button that changed, not the wrong one.
 - `parallax-android`: autofill's anchor rect follows the field when it scrolls or resizes under the keyboard.
@@ -2797,6 +2848,9 @@ Verified on the Android emulator (no real-device testing yet).
 
 ### Fixed
 
+- `parallax-push-notifications` on Windows delivers a push sent while the app is closed: the MSIX names a COM server that
+  Windows starts the app with (`[windows] wns_app_id`, `wns_remote_id`), `started_by_push()` says to open no window, and the
+  WNS channel renews itself before its 30 days end ([services-phone.md](docs/services-phone.md)).
 - The back button can be claimed again right after typing (it was ignored until the next touch or mouse move).
 
 ### Known limits

@@ -43,9 +43,14 @@ sources = "apple"
 info_plist = { UIBackgroundModes = ["remote-notification"] }
 entitlements = { "aps-environment" = "development" }
 
-# Windows (src/windows.rs): a WNS channel, on the windows crate gpui_windows uses.
+# Windows (src/windows.rs): a WNS channel from the Windows App SDK's PushNotificationManager (the app is an MSIX with the
+# Windows App Runtime as a package dependency), on the windows crate gpui_windows uses.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Foundation", "Networking_PushNotifications"] }
+# `src/windows_app_sdk.rs` is the Windows App SDK's projection, kept in the source; it names windows-collections, windows-core and windows-future.
+windows = { version = "0.62", features = ["ApplicationModel", "ApplicationModel_Background", "ApplicationModel_Core", "Foundation"] }
+windows-collections = "0.3"
+windows-core = "0.62"
+windows-future = "0.3"
 
 # The web (src/web.rs): the Push API through a service worker.
 [target.'cfg(target_family = "wasm")'.dependencies]
