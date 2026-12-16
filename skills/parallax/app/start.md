@@ -2,7 +2,7 @@
 
 Up: [SKILL.md](../SKILL.md) · See also: [layout](layout.md), [state and widgets](state.md), [install](../../../guide/install.md), [platforms](../../../guide/platforms.md), [parallax.toml](../../../docs/cli.md)
 
-**Depend on `parallax` only** (`parallax = "0.9"`). Never add `gpui`, `parallax-gpui*`, `parallax-widgets`,
+**Depend on `parallax` only** (`parallax = "0.10"`). Never add `gpui`, `parallax-gpui*`, `parallax-widgets`,
 `parallax-motion` or `parallax-platform`. GPUI is `parallax::gpui`; most daily names are in `parallax::prelude`.
 `parallax-looks` (the OS looks) and the plugins (`parallax-inlay*`, `parallax-system`, `parallax-passkeys`,
 `parallax-style`, `parallax-3d`) are separate dependencies on the same line. Icons are built in as `parallax::icons`.

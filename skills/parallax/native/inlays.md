@@ -5,7 +5,7 @@ Up: [SKILL.md](../SKILL.md) · See also: [make your own](make-an-inlay.md), [whi
 **What it is:** a real OS view shown as an element, through a hole cut in GPUI's surface. Props go in, events come out.
 
 ```rust
-use parallax_inlay::Inlay;                                        // parallax-inlay = "0.9"
+use parallax_inlay::Inlay;                                        // parallax-inlay = "0.10"
 use parallax_inlay_controls::{Switch, SwitchInlayExt as _};       // each kind's `on_…` methods are in its trait
 
 Inlay::new("wifi", Switch::new(self.wifi))

@@ -38,7 +38,7 @@ edition = "2024"
 crate-type = ["cdylib", "rlib"]   # the Android .so and the web .wasm; rlib for main.rs
 
 [dependencies]
-parallax = "0.9"
+parallax = "0.10"
 log = "0.4"
 
 [target.'cfg(target_family = "wasm")'.dependencies]

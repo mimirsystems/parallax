@@ -3,7 +3,7 @@
 Up: [SKILL.md](../SKILL.md) · See also: [press, hover, toggle](recipes-state.md), [enter and exit](recipes-enter-exit.md), [scroll](recipes-scroll.md), [layout and shared elements](recipes-layout.md), [loops, numbers, keyframes](recipes-loops.md), [motion guide](../../../guide/motion.md)
 
 GPUI's `Styled` builder is Tailwind's vocabulary (`.flex().gap_4().p_4().rounded_lg().shadow_md()`), and the
-`parallax-style` plugin (own dependency, `parallax-style = "0.9"`) adds the motion half: write end states and they
+`parallax-style` plugin (own dependency, `parallax-style = "0.10"`) adds the motion half: write end states and they
 animate. Imports: `use parallax_style::{aliases::*, choreo::*, layout_id::LayoutIdExt, scroll::*,
 transition::{Props, TransitionExt}, variants::VariantsExt};`, plus `parallax::gpui::StyledTransform` (`.scale`,
 `.translate_y`, …), `parallax::motion::{Spring, Timing}` and `parallax::motion::chain::{Effects, Presence}`. Docs: [plugin-style.md](../../../docs/plugin-style.md),

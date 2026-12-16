@@ -6,7 +6,7 @@ description: Build, theme, animate and ship apps with Parallax, a Rust UI framew
 # Parallax
 
 A UI framework in Rust: one app on Android, iOS, the web, macOS, Windows and Linux. GPUI is the engine inside. Version
-line 0.9.
+line 0.10.
 
 It is made for *making* interface; it is not a box of finished widgets. The ready-made ones are built from the same
 public parts you have. When a design asks for something we don't ship, build it; don't settle for the nearest match.
@@ -36,7 +36,7 @@ on; with a long label; and it draws no frames at rest.
 
 ## Rules for every app
 
-1. **Depend on `parallax = "0.9"` only**, plus `parallax-looks` and the plugins you use. Never `gpui`, `parallax-gpui*`,
+1. **Depend on `parallax = "0.10"` only**, plus `parallax-looks` and the plugins you use. Never `gpui`, `parallax-gpui*`,
    `parallax-widgets` or `parallax-motion`: they are inside, as `parallax::gpui`, `parallax::widgets`, ….
 2. **Build with the CLI**: `cargo parallax run [android|ios|web]`, no target for this desktop. Plain `cargo run` builds no
    Swift or Kotlin.

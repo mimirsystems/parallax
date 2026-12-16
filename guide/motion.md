@@ -53,7 +53,7 @@ gestures.
 ## Styles that ease
 
 If you know CSS, this is `transition`. Write how the element looks now; when that changes, it eases. From the
-`parallax-style` crate (`parallax-style = "0.9"`):
+`parallax-style` crate (`parallax-style = "0.10"`):
 
 ```rust
 use parallax_style::transition::{Props, TransitionExt};

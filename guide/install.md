@@ -7,7 +7,7 @@ browser. Per-target SDKs are on [Platforms](platforms.md).
 
 ```sh
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-cargo install cargo-parallax --version "^0.9"
+cargo install cargo-parallax --version "^0.10"
 cargo new --lib myapp && cd myapp
 ```
 
@@ -28,7 +28,7 @@ targets = ["aarch64-linux-android", "x86_64-linux-android", "aarch64-apple-ios",
 crate-type = ["cdylib", "rlib"]   # the Android .so and the web .wasm; rlib for main.rs
 
 [dependencies]
-parallax = "0.9"
+parallax = "0.10"
 log = "0.4"
 ```
 

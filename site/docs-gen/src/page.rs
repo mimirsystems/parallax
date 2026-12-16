@@ -20,7 +20,7 @@ pub const AGENT_FILES: [(&str, &str); 3] = [
 ];
 
 /// The release line these docs describe, shown in the header.
-pub const LINE: &str = "0.9";
+pub const LINE: &str = "0.10";
 
 /// Crates with API docs on docs.rs, in nav order. Add a row per published crate.
 pub const CRATES: [&str; 20] = [

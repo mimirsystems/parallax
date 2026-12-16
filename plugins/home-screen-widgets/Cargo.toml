@@ -17,9 +17,9 @@ workspace = true
 
 [dependencies]
 # The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.9.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.0" }
 # The surfaces, their renderers (the iPhone extension draws the widgets) and their buttons.
-parallax-os-surfaces = { path = "../os-surfaces", version = "0.9.0" }
+parallax-os-surfaces = { path = "../os-surfaces", version = "0.10.0" }
 thiserror.workspace = true
 # The widgets' document (src/lib.rs).
 serde_json = "1"

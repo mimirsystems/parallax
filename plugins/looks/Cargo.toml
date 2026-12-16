@@ -18,7 +18,7 @@ workspace = true
 [dependencies]
 # The facade only: one version pins a tested set of GPUI and the Parallax crates (docs/plugins.md). Never
 # parallax-gpui*, gpui* or the inner parallax-* crates; scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.9.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.0" }
 
 # HCT tonal palettes and the M3 colour schemes from a seed: material-color-utilities' Rust port, MIT OR Apache-2.0,
 # no_std, no required dependencies (about 9k lines, 113 kB). Smaller than porting the HCT solver, CAM16 and the

@@ -36,8 +36,8 @@ my-app/
 ```toml
 # Cargo.toml
 [dependencies]
-parallax = "0.9"
-parallax-inlay = "0.9"
+parallax = "0.10"
+parallax-inlay = "0.10"
 
 [package.metadata.parallax.apple]
 sources = "apple"

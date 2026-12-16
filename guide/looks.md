@@ -22,7 +22,7 @@ use an [inlay](inlays.md).
 `parallax-looks` is a dependency of its own, not part of the facade:
 
 ```toml
-parallax-looks = "0.9"
+parallax-looks = "0.10"
 ```
 
 ```rust

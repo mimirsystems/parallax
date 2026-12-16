@@ -15,4 +15,4 @@ workspace = true
 
 [dependencies]
 # The real crate declares the native code (`[package.metadata.parallax.*]`); cargo-parallax reaches it through this dependency.
-parallax-system = { path = "../system", version = "0.9.0" }
+parallax-system = { path = "../system", version = "0.10.0" }

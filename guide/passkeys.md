@@ -30,7 +30,7 @@ SimpleWebAuthn, …). You never look inside them.
 ## Use it
 
 ```toml
-parallax-passkeys = "0.9"
+parallax-passkeys = "0.10"
 ```
 
 ```rust

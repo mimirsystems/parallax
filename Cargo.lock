@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "a11y-table"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax-gpui",
  "parallax-gpui-platform",
@@ -1106,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-parallax"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2085,7 +2085,7 @@ dependencies = [
 
 [[package]]
 name = "docs-gen"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "pulldown-cmark",
@@ -3059,7 +3059,7 @@ dependencies = [
 
 [[package]]
 name = "guide-demos"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "js-sys",
  "log",
@@ -3208,7 +3208,7 @@ dependencies = [
 
 [[package]]
 name = "hello"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "a11y-table",
  "env_logger",
@@ -3221,7 +3221,7 @@ dependencies = [
 
 [[package]]
 name = "hello-app"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "log",
  "parallax",
@@ -3854,7 +3854,7 @@ dependencies = [
 
 [[package]]
 name = "inlay-example"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "env_logger",
  "log",
@@ -3872,7 +3872,7 @@ dependencies = [
 
 [[package]]
 name = "inlay-wheel"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "log",
  "parallax",
@@ -4659,7 +4659,7 @@ dependencies = [
 
 [[package]]
 name = "motion"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "env_logger",
  "log",
@@ -4776,7 +4776,7 @@ dependencies = [
 
 [[package]]
 name = "native-islands-example"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "log",
  "parallax",
@@ -4804,7 +4804,7 @@ dependencies = [
 
 [[package]]
 name = "native-view"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "env_logger",
@@ -5618,7 +5618,7 @@ dependencies = [
 
 [[package]]
 name = "parallax"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "image",
  "log",
@@ -5638,7 +5638,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-3d"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-channel",
  "bytemuck",
@@ -5660,7 +5660,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-3d-example"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "env_logger",
  "log",
@@ -5725,7 +5725,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-android"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -5750,7 +5750,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-app-icon"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -5764,7 +5764,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-app-storage"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "dirs 6.0.0",
  "parallax",
@@ -5774,7 +5774,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-background-location"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -5787,7 +5787,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-background-tasks"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -5798,7 +5798,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-biometric-unlock"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "parallax",
@@ -5810,7 +5810,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-charts"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "itertools 0.14.0",
  "num-traits",
@@ -5819,7 +5819,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-code-editor"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -5853,7 +5853,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-command-palette"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "parallax-kit-base",
@@ -5862,7 +5862,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-data-table"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "parallax-kit-base",
@@ -5871,7 +5871,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-desktop-app-lifecycle"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "auto-launch",
  "dirs 6.0.0",
@@ -5886,7 +5886,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-desktop-app-updater"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "cargo-packager-updater",
  "futures-channel",
@@ -5897,7 +5897,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-device-account-sign-in"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "parallax",
@@ -5907,7 +5907,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-device-and-network-info"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "js-sys",
  "libc",
@@ -5922,7 +5922,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-diff-viewer"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "parallax-kit-base",
@@ -5938,7 +5938,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-dock-panels"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "parallax-kit-base",
@@ -5947,7 +5947,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-ext"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax-gpui",
  "parallax-platform",
@@ -5956,7 +5956,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-global-keyboard-shortcuts"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ashpd 0.13.13",
  "futures-channel",
@@ -6398,7 +6398,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-home-screen-widgets"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "parallax-os-surfaces",
@@ -6408,7 +6408,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-icons"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "log",
  "parallax-gpui",
@@ -6417,7 +6417,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-icons-gen"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "parallax-icons",
@@ -6426,7 +6426,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-in-app-purchases"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -6440,7 +6440,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-channel",
  "block2 0.6.2",
@@ -6466,7 +6466,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-app-bars"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "parallax-inlay",
@@ -6474,7 +6474,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-camera"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ashpd 0.13.13",
  "async-channel",
@@ -6492,7 +6492,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-code-generator"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "indexmap",
  "serde",
@@ -6502,7 +6502,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-controls"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "parallax-inlay",
@@ -6510,7 +6510,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-map"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ashpd 0.13.13",
  "async-channel",
@@ -6529,7 +6529,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-pay-button"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "parallax-inlay",
@@ -6537,7 +6537,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-pdf"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-channel",
  "js-sys",
@@ -6552,7 +6552,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-video"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-channel",
  "js-sys",
@@ -6569,7 +6569,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-inlay-web-view"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -6589,7 +6589,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-ios"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -6606,7 +6606,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-kit-base"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "parallax",
@@ -6619,7 +6619,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-live-activities"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "log",
  "parallax",
@@ -6630,7 +6630,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-location"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ashpd 0.13.13",
  "futures",
@@ -6645,7 +6645,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-long-running-tasks"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -6656,7 +6656,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-looks"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "material-colors",
  "parallax",
@@ -6664,7 +6664,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-media-keys"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -6676,7 +6676,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-motion"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "parallax-gpui",
@@ -6686,14 +6686,14 @@ dependencies = [
 
 [[package]]
 name = "parallax-native-ui"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax-system",
 ]
 
 [[package]]
 name = "parallax-notifications"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -6706,7 +6706,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-os-surfaces"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "log",
  "parallax",
@@ -6715,7 +6715,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-passkeys"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "ciborium",
@@ -6738,7 +6738,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-permissions"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -6748,7 +6748,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-platform"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ashpd 0.13.13",
  "block2 0.6.2",
@@ -6775,14 +6775,14 @@ dependencies = [
 
 [[package]]
 name = "parallax-presets"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax-looks",
 ]
 
 [[package]]
 name = "parallax-print"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ashpd 0.13.13",
  "futures",
@@ -6795,7 +6795,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-push-notifications"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "futures-channel",
@@ -6817,7 +6817,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-push-sender"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -6835,7 +6835,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-receive-shared-content"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
  "serde_json",
@@ -6844,7 +6844,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-rich-text"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-channel",
  "data-url",
@@ -6871,7 +6871,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-screen-control"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "parallax",
@@ -6882,7 +6882,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-store-review"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "parallax",
@@ -6891,14 +6891,14 @@ dependencies = [
 
 [[package]]
 name = "parallax-style"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
 ]
 
 [[package]]
 name = "parallax-syntax-highlighting"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "enum-iterator",
@@ -6957,7 +6957,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-system"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ashpd 0.13.13",
  "futures-channel",
@@ -6979,7 +6979,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-system-search"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -6990,7 +6990,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-tray-icon"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -7001,7 +7001,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-voice-assistant-actions"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -7012,7 +7012,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-web"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "accesskit_consumer",
  "js-sys",
@@ -7027,7 +7027,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-web-sign-in"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "futures-channel",
  "getrandom 0.3.4",
@@ -7040,7 +7040,7 @@ dependencies = [
 
 [[package]]
 name = "parallax-widgets"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "a11y-table",
  "jiff",
@@ -7061,7 +7061,7 @@ dependencies = [
 
 [[package]]
 name = "paraphrase"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "env_logger",
  "log",
@@ -7485,14 +7485,14 @@ dependencies = [
 
 [[package]]
 name = "plugin-hello"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "parallax",
 ]
 
 [[package]]
 name = "plugin-hello-example"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "env_logger",
  "log",
@@ -8887,7 +8887,7 @@ dependencies = [
 
 [[package]]
 name = "services-demo"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "env_logger",
  "log",
@@ -8943,7 +8943,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shot-diff"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "png 0.18.1",
  "thiserror 2.0.21",
@@ -9472,7 +9472,7 @@ dependencies = [
 
 [[package]]
 name = "system-example"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "a11y-table",
  "env_logger",
@@ -9923,7 +9923,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "touch-inject"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "windows",
 ]
@@ -11333,7 +11333,7 @@ dependencies = [
 
 [[package]]
 name = "widget-harness"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ab_glyph",
  "anyhow",
@@ -11351,7 +11351,7 @@ dependencies = [
 
 [[package]]
 name = "widgets"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "a11y-table",
  "env_logger",

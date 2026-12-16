@@ -24,8 +24,8 @@ the switch flips like every other switch on their phone, and the video has the c
 Add the engine and the family you need:
 
 ```toml
-parallax-inlay = "0.9"
-parallax-inlay-controls = "0.9"
+parallax-inlay = "0.10"
+parallax-inlay-controls = "0.10"
 ```
 
 ```rust

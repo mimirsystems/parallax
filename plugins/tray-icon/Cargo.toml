@@ -15,7 +15,7 @@ workspace = true
 
 [dependencies]
 # The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
-parallax = { path = "../../crates/parallax", version = "0.9.0" }
+parallax = { path = "../../crates/parallax", version = "0.10.0" }
 thiserror.workspace = true
 
 # tray-icon (Tauri's, MIT OR Apache-2.0) does the work on the three desktops: Windows and macOS through the OS, Linux

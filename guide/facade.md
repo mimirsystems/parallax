@@ -15,7 +15,7 @@ that is known to work. Things not every app needs stay outside, so a notes app d
 
 ```toml
 [dependencies]
-parallax = "0.9"
+parallax = "0.10"
 ```
 
 Never name `parallax-gpui*` or a crate behind the door yourself.

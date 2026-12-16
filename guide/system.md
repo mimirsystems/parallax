@@ -21,8 +21,8 @@ map or a switch, you want an [inlay](inlays.md): [Which way round?](which-way-ro
 ## Ask something
 
 ```toml
-parallax = "0.9"
-parallax-system = "0.9"
+parallax = "0.10"
+parallax-system = "0.10"
 ```
 
 ```rust
