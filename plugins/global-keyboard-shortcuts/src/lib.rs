@@ -104,13 +104,13 @@ fn ensure_pump(cx: &mut App) {
 }
 
 /// A shortcut that works while it lives. Dropping it lets the shortcut go. It stays on the main thread:
-/// `PhantomData<Rc<()>>` makes it `!Send` (`*const ()` would not), so it cannot be dropped on a
-/// background thread where its thread-locals belong to nobody.
+/// `PhantomData<*const ()>` makes it `!Send` and `!Sync`, so it cannot be dropped on a background
+/// thread where its thread-locals belong to nobody.
 pub struct GlobalShortcut {
     id: String,
     _handle: target::Handle,
     alive: Rc<Cell<bool>>,
-    main_thread: PhantomData<Rc<()>>,
+    main_thread: PhantomData<*const ()>,
 }
 
 impl Drop for GlobalShortcut {

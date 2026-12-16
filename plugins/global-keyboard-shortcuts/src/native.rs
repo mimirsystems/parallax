@@ -2,7 +2,6 @@
 
 use std::cell::OnceCell;
 use std::marker::PhantomData;
-use std::rc::Rc;
 use std::str::FromStr;
 use std::sync::Once;
 
@@ -19,11 +18,10 @@ thread_local! {
 }
 static HANDLER: Once = Once::new();
 
-/// The registration, undone on drop. It stays on the main thread (`PhantomData<Rc<()>>`,
-/// not `*const ()`, is what actually makes it `!Send`).
+/// The registration, undone on drop. It stays on the main thread.
 pub(crate) struct Handle {
     hotkey: HotKey,
-    main_thread: PhantomData<Rc<()>>,
+    main_thread: PhantomData<*const ()>,
 }
 
 impl Drop for Handle {

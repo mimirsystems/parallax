@@ -265,9 +265,9 @@ pub fn direct3d_device() -> Result<ID3D11Device> {
 }
 
 /// Media Foundation, started for this thread in a multithreaded apartment of its own, until dropped.
-/// `PhantomData<Rc<()>>` pins it to this thread (`*const ()` is `Send`, so it would not):
-/// moving it would run `MFShutdown`/`CoUninitialize` on the wrong thread.
-pub struct MediaFoundation(PhantomData<std::rc::Rc<()>>);
+/// `PhantomData<*const ()>` makes it `!Send`, pinning it to this thread: moving it would run
+/// `MFShutdown`/`CoUninitialize` on the wrong thread.
+pub struct MediaFoundation(PhantomData<*const ()>);
 
 impl MediaFoundation {
     /// # Errors
