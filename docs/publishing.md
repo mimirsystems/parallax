@@ -10,14 +10,18 @@ icon.
 
 | Target | Formats (first is the default) | Made by |
 |---|---|---|
-| `windows` | `nsis` (an `.exe` installer), `wix` (MSI) | [cargo-packager](https://github.com/crabnebula-dev/cargo-packager) 0.11 |
+| `windows` | `nsis` (an `.exe` installer), `wix` (MSI), `msix` (for the Microsoft Store) | [cargo-packager](https://github.com/crabnebula-dev/cargo-packager) 0.11 |
 | `linux` | `deb`, `appimage`, `pacman` | cargo-packager |
 | `macos` | `dmg` | `build macos --release --dmg` ([cli-macos-signing.md](cli-macos-signing.md)) |
 
 - The packages go to `target/release/packages`. The app's `assets` ride along.
 - The Mac is its own row because cargo-packager would make a second `.app` and drop the plugins' Info.plist and the
   signature `build macos` already writes.
-- Windows signing, the Microsoft Store's MSIX and Linux's other formats are not here yet: see [Publish](#publish).
+- `[windows]` in parallax.toml: `identity_name` (default: the app id), `publisher`, `publisher_display_name` (default: the
+  app name) and `store_product_id`. None is secret.
+- `msix` needs `[windows] publisher` (and `store_product_id` to publish) from Partner Center › Product identity, and
+  `app.icon` for the logos. It is unsigned, as the Store signs what it publishes; signing Windows packages from any OS
+  (Prism's `winsign.rs`, 1,000 lines and a PowerShell script) is not ported: use `signtool` or `osslsigncode`.
 - The updater ([services-desktop.md](services-desktop.md)) reads the release files and signatures cargo-packager writes.
 
 ## Publish
@@ -28,11 +32,15 @@ icon.
 |---|---|---|---|
 | `play` | the `.aab` of `build android --release --aab` | the `internal` test track | `PARALLAX_PLAY_SERVICE_ACCOUNT`: the service account's JSON (a path), or `--service-account <file>` |
 | `app-store` | an `.ipa` (`--file`) | TestFlight | `PARALLAX_ASC_KEY_ID`, `PARALLAX_ASC_ISSUER_ID`, `PARALLAX_ASC_KEY` (the `.p8` path) |
+| `microsoft-store` | an `.msix` (`--file`) | a submission, certified then published | `PARALLAX_MS_TENANT_ID`, `PARALLAX_MS_CLIENT_ID`, `PARALLAX_MS_CLIENT_SECRET` (an Azure AD app of Partner Center) |
 
 - Keys are read at the moment of use and never printed or written anywhere; `--service-account` takes a path, because a
   command line is visible to other users. `--dry-run` checks the package and the keys and prints what it would send.
 - Before sending, the package is checked against the store's rules (Play: package id, target API 36, 16 KB pages,
   not debuggable, upload-key signature; App Store: Info.plist, privacy manifest, profile, icon, signature).
+- The Microsoft Store has no test track: its submission is published when certified, so it needs `--public` (`--wait`
+  follows certification; `--notes <text>` sets every listing's release notes; `--dry-run` checks the credentials and
+  the app).
 - Tracks other than the test ones need `--public` (`--track production`; `--rollout 0.1` staged, `--draft`). The App
   Store has no such flag: App Review and the release happen in App Store Connect.
 - Play needs `bundletool` and `jarsigner` (`PARALLAX_BUNDLETOOL` names a `bundletool` program or `.jar`); the App

@@ -22,6 +22,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `cargo parallax package <windows|linux|macos>`: the release build as an installer: NSIS and MSI, `.deb`, AppImage and
   pacman through cargo-packager 0.11, configured from parallax.toml; the Mac's dmg is `build macos --dmg`
   ([publishing.md](docs/publishing.md)).
+- `cargo parallax package windows --format msix` writes an MSIX without the Windows SDK, and `publish
+  microsoft-store` submits it (`[windows]` in parallax.toml: identity name, publisher, Store ID; `--public` is
+  needed, as a certified submission is published).
 - `cargo parallax publish play|app-store`: checks a built bundle or `.ipa` against the store's rules and sends it to
   the test track (Google Play's internal, TestFlight); keys come from the environment and are never printed, `--public`
   is needed for a production track, `--dry-run` sends nothing ([publishing.md](docs/publishing.md)).

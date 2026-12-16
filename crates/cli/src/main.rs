@@ -137,8 +137,8 @@ const COMMANDS: [Command; 6] = [
 
 /// Usage lines that are no single command.
 const USAGE_NOTES: [&str; 8] = [
-    "  cargo parallax publish play|app-store [--file <package>] [--track <name>] [--public] [--dry-run] …   (the stores' test tracks, docs/publishing.md)",
-    "  cargo parallax package windows|linux|macos [--format nsis|wix|deb|appimage|pacman|dmg]…   (the installers, docs/cli.md)",
+    "  cargo parallax publish play|app-store|microsoft-store [--file <package>] [--track <name>] [--public] [--dry-run] …   (the stores' test tracks, docs/publishing.md)",
+    "  cargo parallax package windows|linux|macos [--format nsis|wix|msix|deb|appimage|pacman|dmg]…   (the installers, docs/cli.md)",
     "  cargo parallax run|build [--release]   (no target: this machine's desktop)",
     "  cargo parallax run <target> … -- <app args>   (the app's own arguments)",
     "  cargo parallax new --plugin <name>   (a plugin crate in ./<name>, docs/plugins.md)",

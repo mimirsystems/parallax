@@ -31,6 +31,9 @@ rules 3, 4, 10). Pinned commit: `d8dad480158b9d1a207f745b6b2db30dd6a69bdf`. Its 
 | `crates/prism-cli/src/play.rs` (the bundle's checks, `ServiceAccount`, `Release`, the edits.* calls) | `d8dad48` | `crates/cli/src/publish/play.rs` | port (Rust) | `PRISM_*` names → `PARALLAX_*`; bundletool is a program, not Prism's embedded script; hints name parallax.toml |
 | `crates/prism-cli/src/appstore.rs` (`AscKey`, `altool_upload`, `check_ipa`, the Info.plist, privacy, profile and icon checks) | `d8dad48` | `crates/cli/src/publish/appstore.rs` | port (Rust) | the Mac App Store package and Developer ID checks, and notarytool (`build macos --notarize` is ours); a test that needs a Mac's own apps; names |
 | `crates/prism-cli/src/publish.rs` (`android`, `app_store`, `service_account`) | `d8dad48` | `crates/cli/src/publish/mod.rs` | pattern | Prism's `Project` and `Options` (ours is `Config` and hand-parsed flags); `--public` before a production track; the Mac and notarization |
+| `crates/prism-cli/src/msix.rs` (`Packer`, `Manifest`, `package_name`, `check_publisher`, `check_path`) | `d8dad48` | `crates/cli/src/publish/msix.rs` | port (Rust) | the toast, push and Windows App SDK parts of the manifest; `resource_languages`, `class_id`, `is_guid`, `default_publisher`, `dn_value` and their tests; deflate returns its error |
+| `crates/prism-cli/src/zip.rs` | `d8dad48` | `crates/cli/src/publish/zip.rs` | port (Rust) | none |
+| `crates/prism-cli/src/windows.rs` (`build_msix`, `package_version`) | `d8dad48` | `crates/cli/src/package.rs` (`msix_package`, `msix_version`) | pattern | signing (`winsign.rs` is not ported), the staged files, `[permissions]` device capabilities |
 
 ---
 *Last updated: 2026-12-15 · Audited for Parallax 0.10.x*

@@ -28,6 +28,9 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 ring = "0.17"
 base64 = "0.22"
 tempfile = "3"
+form_urlencoded = "1"
+flate2 = "1"
+sha2 = "0.10"
 resvg = { version = "0.46.0", default-features = false }
 # `cargo parallax inlays` (docs/cli-inlays.md).
 parallax-inlay-code-generator = { path = "../inlay-code-generator", version = "0.9.0" }

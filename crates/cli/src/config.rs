@@ -113,6 +113,8 @@ struct ConfigToml {
     #[serde(default)]
     macos: MacosToml,
     #[serde(default)]
+    windows: WindowsToml,
+    #[serde(default)]
     shot: ShotToml,
     /// `[[widgets]]`: the app's home-screen widget kinds (home_screen_widgets.rs).
     #[serde(default)]
@@ -203,6 +205,16 @@ struct MacosToml {
     dmg: Option<bool>,
 }
 
+/// `[windows]`: what the Microsoft Store knows the app by (Partner Center › Product identity); none of it is secret.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct WindowsToml {
+    identity_name: Option<String>,
+    publisher: Option<String>,
+    publisher_display_name: Option<String>,
+    store_product_id: Option<String>,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct ShotToml {
@@ -239,6 +251,8 @@ pub struct Config {
     pub ios: Ios,
     pub web: Web,
     pub macos: Macos,
+    /// `[windows]`.
+    pub windows: Windows,
     pub shot: Shot,
     /// `[[widgets]]`; none → no home-screen widgets.
     pub widgets: Vec<HomeScreenWidget>,
@@ -333,6 +347,19 @@ pub struct Web {
     pub index: Option<PathBuf>,
     /// Files copied next to `index.html`, relative to `parallax.toml`; none by default.
     pub assets: Vec<PathBuf>,
+}
+
+/// `[windows]`, for the Microsoft Store (publish/microsoft_store.rs, `package windows --format msix`).
+#[derive(Debug, Default, PartialEq)]
+pub struct Windows {
+    /// The MSIX's `Identity Name`; default: the app's id.
+    pub identity_name: Option<String>,
+    /// The MSIX's `Identity Publisher`, a distinguished name (`CN=…`); the Store's, for a Store package.
+    pub publisher: Option<String>,
+    /// The publisher's name as the Store shows it; default: the app's name.
+    pub publisher_display_name: Option<String>,
+    /// The app's Store ID (`9NBLGGH4R315`).
+    pub store_product_id: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -628,6 +655,12 @@ impl Config {
                 notarize,
                 dmg: raw.macos.dmg.unwrap_or(MACOS_DEFAULTS.dmg),
             },
+            windows: Windows {
+                identity_name: raw.windows.identity_name,
+                publisher: raw.windows.publisher,
+                publisher_display_name: raw.windows.publisher_display_name,
+                store_product_id: raw.windows.store_product_id,
+            },
             shot,
             widgets,
             controls,
@@ -756,6 +789,7 @@ mod tests {
             },
             web: web("Hello", "#ffffff"),
             macos: macos(false, &[ARM64_MAC], true),
+            windows: Windows::default(),
             shot: Shot {
                 weston: None,
                 size: SHOT_DEFAULTS.size,

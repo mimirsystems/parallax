@@ -8,9 +8,12 @@
 
 mod appstore;
 mod jwt;
+mod microsoft_store;
+pub(crate) mod msix;
 mod play;
 #[cfg(test)]
 mod temp_dir;
+mod zip;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -22,12 +25,16 @@ use crate::version;
 use appstore::{AscKey, Expected};
 
 /// Store → (what it takes). To add a store: a row, and its function in `run`.
-const STORES: [(&str, &str); 2] = [
+const STORES: [(&str, &str); 3] = [
     (
         "play",
         "Google Play: an Android App Bundle, to the internal test track",
     ),
     ("app-store", "App Store Connect: an .ipa, to TestFlight"),
+    (
+        "microsoft-store",
+        "Microsoft Store: an .msix, as a submission for certification",
+    ),
 ];
 
 /// Tracks that reach the public: `--public` is needed for them.
@@ -39,6 +46,8 @@ pub struct Flags {
     dry_run: bool,
     public: bool,
     draft: bool,
+    wait: bool,
+    product_id: Option<String>,
     file: Option<PathBuf>,
     track: Option<String>,
     rollout: Option<f64>,
@@ -58,7 +67,7 @@ pub fn parse(args: &[String]) -> Option<Result<(&'static str, Flags), CliError>>
     (verb == "publish").then(|| {
         let usage = || {
             CliError::Usage(format!(
-                "publish <{}> [--file <package>] [--track <name>] [--rollout <fraction>] [--draft] [--notes <text>] [--service-account <file>] [--public] [--dry-run]",
+                "publish <{}> [--file <package>] [--track <name>] [--rollout <fraction>] [--draft] [--notes <text>] [--service-account <file>] [--product-id <id>] [--wait] [--public] [--dry-run]",
                 STORES.map(|(name, _)| name).join("|")
             ))
         };
@@ -76,12 +85,14 @@ pub fn parse(args: &[String]) -> Option<Result<(&'static str, Flags), CliError>>
                 "--dry-run" => parsed.dry_run = true,
                 "--public" => parsed.public = true,
                 "--draft" => parsed.draft = true,
+                "--wait" => parsed.wait = true,
                 other => {
                     let value = rest.next().ok_or_else(usage)?.clone();
                     match other {
                         "--file" => parsed.file = Some(value.into()),
                         "--track" => parsed.track = Some(value),
                         "--notes" => parsed.notes = Some(value),
+                        "--product-id" => parsed.product_id = Some(value),
                         "--service-account" => parsed.service_account = Some(value),
                         "--rollout" => {
                             parsed.rollout = Some(value.parse().map_err(|_| {
@@ -107,6 +118,7 @@ pub fn command(
     let version = config.version(&app.package.version).to_string();
     let result = match store {
         "play" => google_play(&app, config, &version, flags),
+        "microsoft-store" => microsoft_store(config, flags),
         _ => app_store(config, &version, flags),
     };
     result.map_err(CliError::Publish)
@@ -320,4 +332,49 @@ fn app_store(config: &Config, version: &str, flags: &Flags) -> Result<(), String
         "Uploaded {build_name} ({build}). App Store Connect processes it, then it shows in TestFlight."
     );
     Ok(())
+}
+
+// --- Microsoft Store -----------------------------------------------------------------
+
+/// An `.msix` goes in as a new submission, a copy of the last published one, and the Store certifies it. The Store
+/// signs what it publishes, so the package is unsigned. A submission is for the public once certified: `--public`
+/// says so, and without a `--dry-run` it is needed.
+fn microsoft_store(config: &Config, flags: &Flags) -> Result<(), String> {
+    let msix = package(
+        flags,
+        None,
+        "run cargo parallax package windows --format msix",
+    )?;
+    if msix.extension().is_none_or(|e| e != "msix") {
+        return Err(format!(
+            "{} is not an MSIX package: cargo parallax package windows --format msix makes one",
+            msix.display()
+        ));
+    }
+    let product_id = flags
+        .product_id
+        .clone()
+        .or_else(|| config.windows.store_product_id.clone())
+        .ok_or("set [windows] store_product_id in parallax.toml to the app's Store ID (Partner Center › Product identity), or pass --product-id")?;
+    heading(
+        flags.dry_run,
+        &format!("Microsoft Store: {}", msix.display()),
+    );
+    if flags.dry_run {
+        let name = microsoft_store::app_name(&product_id).map_err(|e| format!("{e:#}"))?;
+        println!("  app      {product_id}: {name}");
+        println!("Credentials and the app check out. Run without --dry-run to submit.");
+        return Ok(());
+    }
+    if !flags.public {
+        return Err("a Store submission is published when it passes certification: add --public to say so (--dry-run checks the credentials and the app first)".into());
+    }
+    let notes: Vec<_> = flags.notes.iter().map(|n| (None, n.clone())).collect();
+    microsoft_store::send(&microsoft_store::Send {
+        package: &msix,
+        product_id: &product_id,
+        notes: &notes,
+        wait: flags.wait,
+    })
+    .map_err(|e| format!("{e:#}"))
 }

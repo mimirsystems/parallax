@@ -660,3 +660,5 @@ parallax-app-icon's iPhone and Android long-press actions port Flutter's package
 
 cargo-parallax's `publish` (crates/cli/src/publish/) ports Prism's crates/prism-cli/src/{jwt,play,appstore,temp_dir}.rs @ d8dad48, licensed under the MIT License or the Apache License 2.0, used under the MIT License
 (LICENSE-MIT in third_party/prism, third_party/prism/PORTED.md), Copyright (c) 2026 Prism contributors.
+cargo-parallax's MSIX packages port Prism's crates/prism-cli/src/{msix,zip}.rs @ d8dad48 (MIT, LICENSE-MIT in third_party/prism), Copyright (c) 2026 Prism contributors; its `publish microsoft-store` ports nsh's
+crates/nsh-cli/src/publish_windows.rs @ e7587d98f, licensed under the Apache License 2.0 (third_party/nsh/LICENSE-APACHE, third_party/nsh/PORTED.md), Copyright 2026 Longbridge.
