@@ -149,13 +149,46 @@ fn parse_opened_link(link: &str) -> Option<AppOpened> {
     Some(opened)
 }
 
+/// Where the platform's own way in puts the page's data: a function that gives it when the app is opened by `by`.
+#[derive(Default)]
+struct PayloadReaders(Vec<(OpenedBy, PayloadReader)>);
+
+/// Reads what an extension left for the app.
+type PayloadReader = fn() -> Option<String>;
+
+impl Global for PayloadReaders {}
+
+/// For crates on Apple: what opens the app by `by` through a `<the app's scheme>://parallax-opened/<by>` link (an
+/// extension that cannot hand the app its data, a share or a file) leaves the data somewhere the app can read, and
+/// `reader` reads it, once: it becomes the [`AppOpened`]'s `payload`. A second reader for the same `by` replaces the first.
+pub fn set_payload_reader(cx: &mut App, by: OpenedBy, reader: PayloadReader) {
+    let readers = cx.default_global::<PayloadReaders>();
+    readers.0.retain(|(have, _)| *have != by);
+    readers.0.push((by, reader));
+}
+
+/// What `<scheme>://parallax-opened/<by>` says: opened by `by`, with what its reader finds.
+fn parse_scheme_link(cx: &mut App, link: &str) -> Option<AppOpened> {
+    let (_, name) = link.split_once("://parallax-opened/")?;
+    let (_, by) = OPENED_BY_NAME.iter().find(|(known, _)| *known == name)?;
+    let mut opened = AppOpened::new(*by);
+    let reader = cx
+        .default_global::<PayloadReaders>()
+        .0
+        .iter()
+        .find(|(have, _)| have == by)
+        .map(|(_, reader)| *reader);
+    opened.payload = reader.and_then(|reader| reader());
+    Some(opened)
+}
+
 /// Links that opened the app, from the platform (`Platform::on_open_urls`), each as an [`OpenedBy::Link`], or as the
 /// [`OPENED_BY_PREFIX`] row it starts with. What [`crate::run`] and [`crate::android_main!`] hand GPUI; public only for
 /// the macro.
 #[doc(hidden)]
 pub fn links_opened(cx: &mut App, links: Vec<String>) {
     for link in links {
-        if let Some(opened) = parse_opened_link(&link) {
+        if let Some(opened) = parse_opened_link(&link).or_else(|| parse_scheme_link(cx, &link)) {
             deliver_app_opened(cx, opened);
             continue;
         }

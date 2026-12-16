@@ -6274,6 +6274,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallax-receive-shared-content"
+version = "0.9.0"
+dependencies = [
+ "parallax",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "parallax-screen-control"
 version = "0.9.0"
 dependencies = [

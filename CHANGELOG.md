@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-receive-shared-content`: your app in the share sheet, on iPhone (a share extension) and Android (`SEND` intents); what is shared arrives as `AppOpened { by: SharedContent }`
+  ([services-opened.md](docs/services-opened.md)). `parallax::set_payload_reader`; `PARALLAX_APP_ID` in the iOS project's `Generated.xcconfig`.
 - `parallax-notifications` on Android: scheduled notifications are scheduled again after a restart. `parallax-push-notifications`: a tap on a notification Firebase drew itself while the app was closed arrives as `AppOpened { by: Notification }`.
 - Android plugins can read the intents that open the app: an `IntentReader` named in the plugin's `application.xml` ([app-opened.md](docs/app-opened.md)).
 - `cargo parallax`: `[android.firebase]` (project id, app id, api key, sender id) in `parallax.toml`; `parallax-push-notifications` starts Firebase from it, so an app needs no code, and uses `firebase-messaging` 26.0.3

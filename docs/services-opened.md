@@ -1,0 +1,24 @@
+# Opened from outside: shares, Siri, search and files
+
+The 0.10 crates that let the OS open the app with something: another app's share, a voice command, a search result, a file
+the person tapped. Each is a plugin on the facade ([plugins.md](plugins.md)); what they hear arrives through
+[`on_app_opened`](app-opened.md) as an `AppOpened` with its `OpenedBy`. A target without the thing never delivers it.
+Others: [services-phone.md](services-phone.md), [services-background.md](services-background.md).
+
+## Receive shared content
+
+[parallax-receive-shared-content](../plugins/receive-shared-content/): your app in the share sheet. `shared_items(&opened)` reads the
+`AppOpened { by: SharedContent }`: a `Vec<SharedItem>` (`kind`, `value`, `mime_type`, `name`, `size`); a text or link is its `value`, a
+picture, video, sound or file is the path of a copy the app owns (kept a day).
+
+- Android: two intent filters on an `<activity-alias>` of `ParallaxActivity` (`SEND`, `SEND_MULTIPLE`, any type). The Activity asks
+  the plugin's `ShareIntentReader` ([ShareIntentReader.kt](../plugins/receive-shared-content/android/kotlin/io/github/xuckless/parallax/share/ShareIntentReader.kt),
+  ported from expo-sharing's `ResolvingShareIntentDataParser.kt`) of the intent ([app-opened.md](app-opened.md)); it copies each stream
+  into the cache and answers JSON. A shared web link is a `url` item; its headers are not fetched.
+- iPhone: a share extension, declared as `kind = "share"` ([ios-extensions.md](ios-extensions.md)), ported from expo-sharing's
+  `ShareIntoViewController.swift` ([extension](../plugins/receive-shared-content/apple/extension/)). It copies what is shared into an App
+  Group (`group.<app id>`, `$(PARALLAX_APP_ID)`), writes the items as JSON, and opens the app at `<app id>://parallax-opened/shared_content`; the
+  app's id is also a link scheme of the app. `listen(cx)` at launch gives the facade the reader of that JSON (`set_payload_reader`), so the
+  link arrives as `AppOpened { by: SharedContent }` with the payload, like Android's. The extension opens the app through the responder chain
+  (`UIApplication.open`), which Apple discourages and apps use; the owner may want it reviewed.
+- The Mac, Windows, Linux and the web: nothing arrives. Ledger: [expo](../third_party/expo/PORTED.md).

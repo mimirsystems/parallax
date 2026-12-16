@@ -1,0 +1,44 @@
+[package]
+name = "parallax-receive-shared-content"
+description = "Your app in the share sheet: text, links, pictures and files other apps share arrive as AppOpened, on iPhone and Android."
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+# Apache-2.0 (LICENSE); the Android intent readers and the iPhone share extension port Expo's expo-sharing (MIT, LICENSE-EXPO). Ledger: third_party/expo.
+license = "Apache-2.0 AND MIT"
+repository.workspace = true
+readme = "README.md"
+keywords = ["parallax", "gpui", "share", "share-extension", "intent"]
+categories = ["gui"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The facade only (docs/plugins.md); scripts/check-facade-deps.sh checks it.
+parallax = { path = "../../crates/parallax", version = "0.9.0" }
+thiserror.workspace = true
+serde_json = "1"
+
+# Native code cargo-parallax compiles into every app that depends on this crate (docs/plugins.md).
+[package.metadata.parallax.android]
+kotlin = "android/kotlin"
+application = "android/application.xml"
+proguard = "android/proguard-rules.pro"
+
+[package.metadata.parallax.apple]
+sources = "apple"
+
+# iPhone: the share extension is a second program in the app's bundle (docs/ios-extensions.md). It leaves what is shared in an App Group
+# named after the app (`$(PARALLAX_APP_ID)`) and opens the app at `<the app's id>://parallax-opened/shared_content`, so the app's id is
+# also a link scheme of the app.
+[package.metadata.parallax.ios]
+info_plist = { ParallaxShareAppGroup = "group.$(PARALLAX_APP_ID)", CFBundleURLTypes = [{ CFBundleURLName = "$(PARALLAX_APP_ID)", CFBundleURLSchemes = ["$(PARALLAX_APP_ID)"] }] }
+entitlements = { "com.apple.security.application-groups" = ["group.$(PARALLAX_APP_ID)"] }
+
+[package.metadata.parallax.ios.extensions.ParallaxShare]
+kind = "share"
+sources = ["apple/extension"]
+attributes = { NSExtensionActivationRule = { NSExtensionActivationSupportsText = true, NSExtensionActivationSupportsWebURLWithMaxCount = 1, NSExtensionActivationSupportsImageWithMaxCount = 10, NSExtensionActivationSupportsMovieWithMaxCount = 10, NSExtensionActivationSupportsFileWithMaxCount = 10 } }
+info_plist = { ParallaxShareAppGroup = "group.$(PARALLAX_APP_ID)", ParallaxShareScheme = "$(PARALLAX_APP_ID)" }
+entitlements = { "com.apple.security.application-groups" = ["group.$(PARALLAX_APP_ID)"] }

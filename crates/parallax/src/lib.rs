@@ -118,7 +118,9 @@ pub use app::{AppBody, app, app_fixed};
 pub use app::{app_launch, open_app_window, open_app_window_as};
 #[doc(hidden)]
 pub use app_opened::links_opened;
-pub use app_opened::{AppAction, AppOpened, OpenedBy, deliver_app_opened, on_app_opened};
+pub use app_opened::{
+    AppAction, AppOpened, OpenedBy, deliver_app_opened, on_app_opened, set_payload_reader,
+};
 
 /// Who set the app's gesture tuning last: a GPUI global, so it lives in the app's own state. Unset until the
 /// platform row or the app sets the tuning.
