@@ -9,6 +9,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ### Added
 
+- `parallax-live-activities`: a pressed button reaches `on_app_opened` as `AppOpened { by: Widget, page: <action> }`
+  before its action is dispatched; presses that come before `init` wait for it.
 - `cargo parallax`: a plugin's App Intents (`app_intents = true`) get their metadata extracted into the iOS app's
   bundle (`Metadata.appintents`), so a Live Activity button runs with the app closed
   ([plugins-apple.md](docs/plugins-apple.md)).

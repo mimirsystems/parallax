@@ -22,8 +22,10 @@ let id = live::start("delivery", &content, false)?;
 ```
 
 - Parts: `column`, `row`, `text`, `symbol` (an SF Symbol), `timer` (a countdown the OS ticks), `progress`; any of them
-  is a button with `.button(AppAction)`, which dispatches the action in the app without opening it, and opens on a
-  URL with `.link(url)`. Their keys are Prism's compact JSON; content over ActivityKit's 4 KB is `Error::TooLarge`.
+  is a button with `.button(AppAction)`, which runs in the app without opening it, and opens on a URL with
+  `.link(url)`. A press reaches `on_app_opened` as `AppOpened { by: Widget, page: <the action's name> }`, then the
+  action is dispatched. A closed app starts without a window for it ([run-without-a-window.md](../../docs/run-without-a-window.md));
+  presses before `init` wait for it. Their keys are Prism's compact JSON; content over ActivityKit's 4 KB is `Error::TooLarge`.
 - `start`, `update` and `end` from the app; with `push_updates` the activity's push token reaches `init`'s handler,
   and from iOS 17.2 a push-to-start token too, so the app's server can start, update and end activities.
 - The crate declares its renderer as an iPhone extension (`ParallaxSurfaces`, [ios-extensions.md](../../docs/ios-extensions.md))

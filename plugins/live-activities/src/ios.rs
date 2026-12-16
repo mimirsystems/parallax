@@ -172,7 +172,7 @@ unsafe extern "C" fn parallax_live_activities_push_token(
     with_app(|on_push_token, cx| on_push_token(push_token, cx));
 }
 
-/// A surface button was pressed: its action, built by name, is dispatched in the app.
+/// A surface button was pressed (`crate::button_pressed`).
 ///
 /// # Safety
 /// The strings are NUL-terminated and live for the call.
@@ -180,14 +180,11 @@ unsafe extern "C" fn parallax_live_activities_push_token(
 unsafe extern "C" fn parallax_live_activities_action(
     _kind: *const c_char,
     action: *const c_char,
-    _payload: *const c_char,
+    payload: *const c_char,
 ) {
     // SAFETY: the function's contract.
-    let Some(name) = (unsafe { text(action) }) else {
+    let (Some(name), payload) = (unsafe { (text(action), text(payload)) }) else {
         return;
     };
-    with_app(|_, cx| match cx.build_action(&name, None) {
-        Ok(action) => cx.dispatch_action(action.as_ref()),
-        Err(error) => log::warn!("Live Activity button: no action {name}: {error}"),
-    });
+    with_app(|_, cx| crate::button_pressed(&name, payload.unwrap_or_default(), cx));
 }

@@ -14,6 +14,7 @@ mod ios;
 use std::time::SystemTime;
 
 use parallax::gpui::App;
+use parallax::{AppOpened, OpenedBy};
 use serde_json::{Map, Value, json};
 
 pub use surface::{
@@ -182,6 +183,23 @@ pub fn end(
     #[cfg(not(target_os = "ios"))]
     let _ = (id, json, immediately);
     Ok(())
+}
+
+/// A surface button named `action` was pressed, the app running with or without a window: the press comes in the one
+/// way in (`AppOpened { by: Widget, page: <action name> }`, `payload` when not empty), and the action, built by name,
+/// is dispatched.
+#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
+pub(crate) fn button_pressed(action: &str, payload: String, cx: &mut App) {
+    let opened = AppOpened::new(OpenedBy::Widget).page(action);
+    let opened = match payload.is_empty() {
+        true => opened,
+        false => opened.payload(payload),
+    };
+    parallax::deliver_app_opened(cx, opened);
+    match cx.build_action(action, None) {
+        Ok(built) => cx.dispatch_action(built.as_ref()),
+        Err(error) => log::warn!("surface button: no action {action}: {error}"),
+    }
 }
 
 /// `content`'s JSON, when it fits ActivityKit's limit.

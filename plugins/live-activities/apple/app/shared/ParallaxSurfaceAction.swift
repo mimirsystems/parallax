@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Prism contributors. MIT OR Apache-2.0, see third_party/prism/LICENSE-MIT. Ledger:
 // third_party/prism/PORTED.md. Parallax changes: names; dropped the App Group queue of actions the extension could not
 // run (a LiveActivityIntent's `perform()` runs in the app's process, which iOS launches in the background when it is
-// not running, so the extension never runs one).
+// not running, so the extension never runs one); added: presses held until the app's Rust side is ready.
 //
 // A surface button's App Intent (an `AppAction`): a Live Activity's `Button(intent:)` runs it. Compiled into the app
 // and into the extension: WidgetKit archives the intent in the extension, and because it is a LiveActivityIntent the
@@ -10,8 +10,13 @@
 import AppIntents
 import Foundation
 
-/// Set by the app's side (ParallaxLiveActivities.swift): hands an action to Rust. Nil in the extension.
+/// Set by the app's side (ParallaxLiveActivities.swift): hands an action to Rust. Nil in the extension, and in the app
+/// until its Rust side calls `init`.
 var parallaxSurfaceActionRunner: ((String, String, String) -> Void)?
+
+/// Presses that came before the runner was set (iOS may run the intent before the app's launch reaches `init`); the
+/// app's side runs them once it sets it. Main thread.
+var parallaxPendingSurfaceActions: [(String, String, String)] = []
 
 #if os(iOS)
 /// The intent of every surface button: which surface, which action, its payload. Not offered in Shortcuts or
@@ -34,7 +39,10 @@ struct ParallaxSurfaceActionIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        parallaxSurfaceActionRunner?(kind, action, payload)
+        switch parallaxSurfaceActionRunner {
+        case .some(let run): run(kind, action, payload)
+        case .none: parallaxPendingSurfaceActions.append((kind, action, payload))
+        }
         return .result()
     }
 }
