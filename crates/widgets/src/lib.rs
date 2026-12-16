@@ -36,6 +36,7 @@ pub mod stroke;
 pub mod styled;
 pub mod text_field;
 pub mod theme;
+mod theme_charts;
 mod theme_styles;
 mod theme_text;
 pub mod theme_tokens;
@@ -264,6 +265,7 @@ pub use switch::Switch;
 pub use tab_bar::{TabBar, TabBarItem, TabBarLayout, TabBarMotion, TabBarPart, TabStacks};
 pub use tabs::{Activation, TabItem, Tabs, TabsMotion, TabsPart};
 pub use theme::{ActiveTheme, Appearance, Theme};
+pub use theme_charts::ChartTokens;
 pub use theme_feedback::{
     BadgeTokens, FeedbackMotionTokens, FeedbackTokens, ProgressTokens, SkeletonEffect,
     SkeletonTokens, SpinnerLook, SpinnerTokens, Status, StatusColor, StatusColors, ToastTokens,

@@ -36,6 +36,9 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax_widgets::tree`: a virtualized tree view (`TreeState`, `TreeItem`, the themed `Tree`), ported from GPUI Kit.
   See [docs/tree.md](docs/tree.md).
 
+- `parallax-charts`: line, area, bar, pie, radar, candlestick and sankey charts (ported from GPUI Kit), and `Theme::charts`
+  for their colours and motion. See [docs/charts.md](docs/charts.md).
+
 ### Changed
 
 - GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `dbda355` (2026-12-14, was `322df1c`). Its

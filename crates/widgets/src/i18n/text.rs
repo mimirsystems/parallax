@@ -9,6 +9,12 @@
 pub enum Text {
     /// "Alpha".
     Alpha,
+    /// "Open", a candle's opening price.
+    Open,
+    /// "High", a candle's highest price.
+    High,
+    /// "Low", a candle's lowest price.
+    Low,
     /// "Back".
     Back,
     /// "Card".
@@ -62,8 +68,11 @@ pub enum Text {
 }
 
 impl Text {
-    const ALL: [Text; 26] = [
+    const ALL: [Text; 29] = [
         Text::Alpha,
+        Text::Open,
+        Text::High,
+        Text::Low,
         Text::Back,
         Text::Card,
         Text::Carousel,
@@ -95,6 +104,9 @@ impl Text {
     pub const fn english(self) -> &'static str {
         match self {
             Text::Alpha => "Alpha",
+            Text::Open => "Open",
+            Text::High => "High",
+            Text::Low => "Low",
             Text::Back => "Back",
             Text::Card => "Card",
             Text::Carousel => "Carousel",
@@ -135,12 +147,15 @@ impl Text {
 }
 
 /// One table per language, in the order of [`Text::ALL`].
-const TABLES: &[(&str, [&str; 26])] = &[
+const TABLES: &[(&str, [&str; 29])] = &[
     #[cfg(feature = "language-de")]
     (
         "de",
         [
             "Alpha",
+            "Eröffnung",
+            "Hoch",
+            "Tief",
             "Zurück",
             "Karte",
             "Karussell",
@@ -173,6 +188,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "es",
         [
             "Alfa",
+            "Apertura",
+            "Máximo",
+            "Mínimo",
             "Atrás",
             "Tarjeta",
             "Carrusel",
@@ -205,6 +223,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "fa",
         [
             "آلفا",
+            "بازگشایی",
+            "بالاترین",
+            "پایین‌ترین",
             "بازگشت",
             "کارت",
             "چرخ‌وفلک",
@@ -237,6 +258,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "fr",
         [
             "Alpha",
+            "Ouverture",
+            "Haut",
+            "Bas",
             "Retour",
             "Carte",
             "Carrousel",
@@ -269,6 +293,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "hi",
         [
             "अल्फ़ा",
+            "खुला",
+            "उच्च",
+            "निम्न",
             "वापस",
             "कार्ड",
             "कैरोसेल",
@@ -301,6 +328,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "id",
         [
             "Alfa",
+            "Buka",
+            "Tertinggi",
+            "Terendah",
             "Kembali",
             "Kartu",
             "Korsel",
@@ -333,6 +363,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "it",
         [
             "Alfa",
+            "Apertura",
+            "Massimo",
+            "Minimo",
             "Indietro",
             "Scheda",
             "Carosello",
@@ -365,6 +398,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "ja",
         [
             "アルファ",
+            "始値",
+            "高値",
+            "安値",
             "戻る",
             "カード",
             "カルーセル",
@@ -397,6 +433,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "ko",
         [
             "알파",
+            "시가",
+            "고가",
+            "저가",
             "뒤로",
             "카드",
             "캐러셀",
@@ -429,6 +468,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "nl",
         [
             "Alfa",
+            "Open",
+            "Hoog",
+            "Laag",
             "Terug",
             "Kaart",
             "Carrousel",
@@ -461,6 +503,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "pl",
         [
             "Alfa",
+            "Otwarcie",
+            "Maksimum",
+            "Minimum",
             "Wstecz",
             "Karta",
             "Karuzela",
@@ -493,6 +538,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "pt",
         [
             "Alfa",
+            "Abertura",
+            "Máxima",
+            "Mínima",
             "Voltar",
             "Cartão",
             "Carrossel",
@@ -525,6 +573,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "ru",
         [
             "Альфа",
+            "Открытие",
+            "Максимум",
+            "Минимум",
             "Назад",
             "Карточка",
             "Карусель",
@@ -557,6 +608,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "sv",
         [
             "Alfa",
+            "Öppning",
+            "Högsta",
+            "Lägsta",
             "Tillbaka",
             "Kort",
             "Karusell",
@@ -589,6 +643,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "th",
         [
             "แอลฟา",
+            "เปิด",
+            "สูงสุด",
+            "ต่ำสุด",
             "กลับ",
             "การ์ด",
             "สไลด์แนวนอน",
@@ -621,6 +678,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "tr",
         [
             "Alfa",
+            "Açılış",
+            "Yüksek",
+            "Düşük",
             "Geri",
             "Kart",
             "Döngü",
@@ -653,6 +713,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "vi",
         [
             "Alpha",
+            "Mở cửa",
+            "Cao nhất",
+            "Thấp nhất",
             "Quay lại",
             "Thẻ",
             "Băng chuyền",
@@ -685,6 +748,9 @@ const TABLES: &[(&str, [&str; 26])] = &[
         "zh",
         [
             "透明度",
+            "开盘",
+            "最高",
+            "最低",
             "返回",
             "卡片",
             "轮播",
