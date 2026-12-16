@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/highlighter/languages.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: theme, status colours and grammar cfg read through `kit_glue` (docs/code-editor.md); tests left out.
 use parallax::gpui::SharedString;
 
 use crate::highlighter::GrammarConfig;
@@ -678,4 +680,3 @@ impl Language {
         )
     }
 }
-

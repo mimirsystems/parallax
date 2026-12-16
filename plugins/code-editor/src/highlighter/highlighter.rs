@@ -1,10 +1,12 @@
+// Ported from longbridge/gpui-kit crates/component/src/highlighter/highlighter.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: theme, status colours and grammar cfg read through `kit_glue` (docs/code-editor.md); tests left out.
 #[cfg(test)]
 use crate::highlighter::HighlightTheme;
 use crate::highlighter::LanguageRegistry;
 
+use crate::input::RopeExt as _;
 use anyhow::{Context, Result, anyhow};
 use parallax::gpui::{HighlightStyle, SharedString};
-use crate::input::RopeExt as _;
 use ropey::{ChunkCursor, Rope};
 use smallvec::SmallVec;
 use std::cell::Cell;
@@ -3863,4 +3865,3 @@ fn merge_highlight_style(style: &mut HighlightStyle, other: &HighlightStyle) {
         style.fade_out = Some(fade_out);
     }
 }
-

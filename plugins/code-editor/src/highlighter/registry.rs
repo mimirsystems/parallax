@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/highlighter/registry.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: theme, status colours and grammar cfg read through `kit_glue` (docs/code-editor.md); tests left out.
 use parallax::gpui::{App, FontWeight, HighlightStyle, Hsla, SharedString};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -13,7 +15,8 @@ use std::{
 
 use anyhow::Result;
 
-use crate::{ActiveTheme, DEFAULT_THEME_COLORS, ThemeMode, highlighter::languages};
+use crate::ActiveTheme as _;
+use crate::{DEFAULT_THEME_COLORS, ThemeMode, highlighter::languages};
 
 pub(super) const HIGHLIGHT_NAMES: [&str; 41] = [
     "attribute",
@@ -358,12 +361,12 @@ pub struct StatusColors {
 impl StatusColors {
     #[inline]
     pub fn error(&self, cx: &App) -> Hsla {
-        self.error.unwrap_or(cx.theme().red)
+        self.error.unwrap_or(cx.theme().feedback.status.danger.fill)
     }
 
     #[inline]
     pub fn error_background(&self, cx: &App) -> Hsla {
-        let bg = cx.theme().background;
+        let bg = cx.theme().colors.background;
         self.error_background
             .unwrap_or(bg.blend(self.error(cx).alpha(0.2)))
     }
@@ -375,12 +378,13 @@ impl StatusColors {
 
     #[inline]
     pub fn warning(&self, cx: &App) -> Hsla {
-        self.warning.unwrap_or(cx.theme().yellow)
+        self.warning
+            .unwrap_or(cx.theme().feedback.status.warning.fill)
     }
 
     #[inline]
     pub fn warning_background(&self, cx: &App) -> Hsla {
-        let bg = cx.theme().background;
+        let bg = cx.theme().colors.background;
         self.warning_background
             .unwrap_or(bg.blend(self.warning(cx).alpha(0.2)))
     }
@@ -392,12 +396,12 @@ impl StatusColors {
 
     #[inline]
     pub fn info(&self, cx: &App) -> Hsla {
-        self.info.unwrap_or(cx.theme().blue)
+        self.info.unwrap_or(cx.theme().feedback.status.info.fill)
     }
 
     #[inline]
     pub fn info_background(&self, cx: &App) -> Hsla {
-        let bg = cx.theme().background;
+        let bg = cx.theme().colors.background;
         self.info_background
             .unwrap_or(bg.blend(self.info(cx).alpha(0.2)))
     }
@@ -409,12 +413,13 @@ impl StatusColors {
 
     #[inline]
     pub fn success(&self, cx: &App) -> Hsla {
-        self.success.unwrap_or(cx.theme().green)
+        self.success
+            .unwrap_or(cx.theme().feedback.status.success.fill)
     }
 
     #[inline]
     pub fn success_background(&self, cx: &App) -> Hsla {
-        let bg = cx.theme().background;
+        let bg = cx.theme().colors.background;
         self.success_background
             .unwrap_or(bg.blend(self.success(cx).alpha(0.2)))
     }
@@ -426,12 +431,12 @@ impl StatusColors {
 
     #[inline]
     pub fn hint(&self, cx: &App) -> Hsla {
-        self.hint.unwrap_or(cx.theme().cyan)
+        self.hint.unwrap_or(cx.theme().colors.muted_foreground)
     }
 
     #[inline]
     pub fn hint_background(&self, cx: &App) -> Hsla {
-        let bg = cx.theme().background;
+        let bg = cx.theme().colors.background;
         self.hint_background
             .unwrap_or(bg.blend(self.hint(cx).alpha(0.2)))
     }
@@ -675,4 +680,3 @@ impl LanguageRegistry {
         })
     }
 }
-

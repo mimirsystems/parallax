@@ -6177,7 +6177,7 @@ impl<M: InputModeKind> InputBaseState<M> {
     ) -> impl IntoElement {
         // Before anything reads it: the element resolves this style during
         // layout and paint, and both happen after this call in the same frame.
-        self.editor_style = self.projected_editor_style.resolved(&cx.theme().colors);
+        self.editor_style = self.projected_editor_style.resolved(cx.theme());
         let entity = cx.entity();
         let expose_full_text = self.exposes_full_accessibility_text();
         let exposed_text = self

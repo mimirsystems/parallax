@@ -6,7 +6,7 @@ use parallax::gpui::{AnyElement, Context, HighlightStyle, Hsla, SharedString, Wi
 use ropey::Rope;
 
 use super::{EditorState, FoldRange, InputEdit};
-use crate::ColorTokens;
+use crate::Theme;
 
 /// Resolves semantic highlight names into renderable GPUI styles.
 ///
@@ -14,6 +14,11 @@ use crate::ColorTokens;
 /// applications can provide any resolver, independently of their parser.
 pub trait HighlightStyleResolver: Send + Sync {
     fn style(&self, name: &str) -> Option<HighlightStyle>;
+
+    /// Whether this resolver says nothing, so [`InputEditorStyle::resolved`] fills in the theme's syntax styles.
+    fn is_unset(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Default)]
@@ -22,6 +27,10 @@ struct NoHighlightStyles;
 impl HighlightStyleResolver for NoHighlightStyles {
     fn style(&self, _: &str) -> Option<HighlightStyle> {
         None
+    }
+
+    fn is_unset(&self) -> bool {
+        true
     }
 }
 
@@ -141,7 +150,8 @@ impl InputEditorStyle {
     /// never reaches this; a consumer that projects once at construction gets
     /// the palette that is current now rather than the one that happened to be
     /// installed when the state was built.
-    pub fn resolved(&self, colors: &ColorTokens) -> Self {
+    pub fn resolved(&self, theme: &Theme) -> Self {
+        let colors = &theme.colors;
         let unset = |value: Hsla| value.a == 0.;
         let or = |value: Hsla, fallback: Hsla| if unset(value) { fallback } else { value };
 
@@ -150,6 +160,7 @@ impl InputEditorStyle {
         // selectable text paint with. Not the accent: that is a hover wash,
         // often the surface itself, so a selected range looked unselected.
         let selection = or(self.selection, colors.selection);
+        let status = &theme.feedback.status;
 
         Self {
             foreground,
@@ -159,11 +170,24 @@ impl InputEditorStyle {
             selection,
             caret: or(self.caret, foreground),
             // A theme without an error colour still marks errors and
-            // misspelled words, in its destructive colour.
+            // misspelled words, in its danger colour.
             diagnostics: DiagnosticColors {
-                error: or(self.diagnostics.error, colors.danger),
-                ..self.diagnostics
+                error: or(self.diagnostics.error, status.danger.fill),
+                warning: or(self.diagnostics.warning, status.warning.fill),
+                info: or(self.diagnostics.info, status.info.fill),
+                hint: or(self.diagnostics.hint, colors.muted_foreground),
             },
+            // Syntax styles, the active line and the gutter, from the theme's code colours unless the app set its own.
+            highlight_styles: if self.highlight_styles.is_unset() {
+                Arc::new(crate::kit_glue::ThemeSyntax::of(theme))
+            } else {
+                self.highlight_styles.clone()
+            },
+            editor_invisible: self.editor_invisible.or(Some(theme.code.invisible)),
+            editor_active_line: self.editor_active_line.or(Some(theme.code.active_line)),
+            editor_gutter_background: self
+                .editor_gutter_background
+                .or(Some(theme.code.gutter_background)),
             ..self.clone()
         }
     }

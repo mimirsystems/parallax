@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/highlighter/input_adapter.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: theme, status colours and grammar cfg read through `kit_glue` (docs/code-editor.md); tests left out.
 use std::{
     cell::{Cell, RefCell},
     ops::{Range, RangeInclusive},
@@ -9,11 +11,11 @@ use std::{
     time::Duration,
 };
 
-use parallax::gpui::{HighlightStyle, SharedString, Task};
 use crate::input::{
     EditorState, FoldRange, HighlightStyleResolver, InputEdit as BaseInputEdit, InputHighlighter,
     InputHighlighterFactory, RopeExt as _,
 };
+use parallax::gpui::{HighlightStyle, SharedString, Task};
 use ropey::{LineType, Rope};
 use tree_sitter::{InputEdit, ParseOptions, Point};
 
@@ -386,4 +388,3 @@ fn has_code_after(rest: &str) -> bool {
     let rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == ';' || c == ',');
     !(rest.is_empty() || rest.starts_with("--") || rest.starts_with("//") || rest.starts_with('#'))
 }
-

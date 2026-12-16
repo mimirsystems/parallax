@@ -36,6 +36,39 @@ pub(crate) mod state_style {
     }
 }
 
+/// The syntax styles of `Theme::code` as a highlight resolver: a capture with no row of its own falls back to the row of the
+/// part before its last dot (`string.escape` to `string`), as GPUI Kit's `SyntaxColors::style` does.
+pub struct ThemeSyntax {
+    styles: Vec<(&'static str, parallax::widgets::CodeStyle)>,
+}
+
+impl ThemeSyntax {
+    pub fn of(theme: &Theme) -> Self {
+        ThemeSyntax {
+            styles: theme.code.syntax.clone(),
+        }
+    }
+}
+
+impl crate::input::HighlightStyleResolver for ThemeSyntax {
+    fn style(&self, name: &str) -> Option<parallax::gpui::HighlightStyle> {
+        if name.is_empty() {
+            return None;
+        }
+        let row = self.styles.iter().find(|(row, _)| *row == name);
+        match (row, name.rsplit_once('.')) {
+            (Some((_, style)), _) => Some(parallax::gpui::HighlightStyle {
+                color: Some(style.color),
+                font_weight: style.bold.then_some(parallax::gpui::FontWeight::BOLD),
+                font_style: style.italic.then_some(parallax::gpui::FontStyle::Italic),
+                ..Default::default()
+            }),
+            (None, Some((parent, _))) => crate::input::HighlightStyleResolver::style(self, parent),
+            (None, None) => None,
+        }
+    }
+}
+
 /// A enum for defining the side of the element (GPUI Kit's `Side`, crates/base/src/geometry.rs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Side {
@@ -327,3 +360,80 @@ pub(crate) mod scroll_bounce {
         }
     }
 }
+
+/// Whether a highlight theme is for a light or a dark window (GPUI Kit's `ThemeMode`).
+#[derive(
+    Debug,
+    Default,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    schemars::JsonSchema,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    Light,
+    Dark,
+}
+
+/// GPUI Kit's `DEFAULT_THEME_COLORS`: the highlight theme of each mode, from `Theme::code` of the neutral palettes. The first
+/// of each pair is GPUI Kit's theme colour record, which has no counterpart here.
+pub static DEFAULT_THEME_COLORS: std::sync::LazyLock<
+    std::collections::HashMap<ThemeMode, ((), std::sync::Arc<crate::highlighter::HighlightTheme>)>,
+> = std::sync::LazyLock::new(|| {
+    [
+        (
+            ThemeMode::Light,
+            "Default Light",
+            ColorTokens::NEUTRAL_LIGHT,
+        ),
+        (ThemeMode::Dark, "Default Dark", ColorTokens::NEUTRAL_DARK),
+    ]
+    .into_iter()
+    .map(|(mode, name, colors)| {
+        let code = parallax::widgets::CodeTokens::derive(&colors);
+        // The styles go through the schema's own serde, so the theme types stay as GPUI Kit wrote them.
+        let syntax = serde_json::Value::Object(
+            code.syntax
+                .iter()
+                .map(|(name, style)| {
+                    let mut row = serde_json::Map::new();
+                    row.insert("color".into(), serde_json::json!(style.color));
+                    if style.italic {
+                        row.insert("font_style".into(), "italic".into());
+                    }
+                    if style.bold {
+                        row.insert("font_weight".into(), 700.into());
+                    }
+                    (name.to_string(), serde_json::Value::Object(row))
+                })
+                .collect(),
+        );
+        let theme = crate::highlighter::HighlightTheme {
+            name: name.into(),
+            appearance: mode,
+            style: crate::highlighter::HighlightThemeStyle {
+                editor_background: Some(colors.background),
+                editor_foreground: Some(colors.foreground),
+                editor_active_line: Some(code.active_line),
+                editor_line_number: Some(code.line_number),
+                editor_active_line_number: Some(code.active_line_number),
+                editor_invisible: Some(code.invisible),
+                editor_gutter_background: Some(code.gutter_background),
+                syntax: serde_json::from_value(syntax).unwrap_or_default(),
+                ..Default::default()
+            },
+        };
+        (mode, ((), std::sync::Arc::new(theme)))
+    })
+    .collect()
+});
+
+/// The syntax tree a grammar builds, which a build without grammars has none of (GPUI Kit's `input::Tree` stand-in).
+#[cfg(not(grammars))]
+pub struct Tree;

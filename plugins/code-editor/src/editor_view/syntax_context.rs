@@ -1,12 +1,12 @@
 use std::rc::Rc;
 
-#[cfg(feature = "tree-sitter")]
+#[cfg(grammars)]
 use crate::input::Rope;
 use crate::input::SyntaxContextProvider;
 
 /// A syntax-context provider for `language`, or `None` when no grammar is
 /// compiled in (unknown language, plain text, or feature disabled).
-#[cfg(feature = "tree-sitter")]
+#[cfg(grammars)]
 pub(crate) fn syntax_context_provider(language: &str) -> Option<Rc<dyn SyntaxContextProvider>> {
     use crate::highlighter::LanguageRegistry;
 
@@ -16,7 +16,7 @@ pub(crate) fn syntax_context_provider(language: &str) -> Option<Rc<dyn SyntaxCon
 }
 
 /// No tree-sitter support: no provider, engine falls back to heuristics.
-#[cfg(not(feature = "tree-sitter"))]
+#[cfg(not(grammars))]
 pub(crate) fn syntax_context_provider(_language: &str) -> Option<Rc<dyn SyntaxContextProvider>> {
     None
 }
@@ -27,7 +27,7 @@ pub(crate) fn syntax_context_provider(_language: &str) -> Option<Rc<dyn SyntaxCo
 /// walking the named node and its ancestors for `string` / `comment` kinds.
 /// Generic across grammars: no per-language queries needed for this coarse
 /// classification.
-#[cfg(feature = "tree-sitter")]
+#[cfg(grammars)]
 struct TreeSitterSyntaxContext {
     parser: std::cell::RefCell<tree_sitter::Parser>,
     /// The last queried text and its tree, or `None` when that text's parse
@@ -36,7 +36,7 @@ struct TreeSitterSyntaxContext {
     tree: std::cell::RefCell<Option<(Rope, Option<tree_sitter::Tree>)>>,
 }
 
-#[cfg(feature = "tree-sitter")]
+#[cfg(grammars)]
 impl TreeSitterSyntaxContext {
     /// Synchronous parse budget per query; mirrors the highlighter's sync path.
     const PARSE_BUDGET: std::time::Duration = std::time::Duration::from_millis(5);
@@ -73,7 +73,7 @@ impl TreeSitterSyntaxContext {
     }
 }
 
-#[cfg(feature = "tree-sitter")]
+#[cfg(grammars)]
 impl SyntaxContextProvider for TreeSitterSyntaxContext {
     fn context_at(&self, text: &Rope, offset: usize) -> crate::input::SyntaxContext {
         use std::ops::ControlFlow;
@@ -168,7 +168,7 @@ impl SyntaxContextProvider for TreeSitterSyntaxContext {
     }
 }
 
-#[cfg(all(test, feature = "tree-sitter"))]
+#[cfg(all(test, grammars))]
 mod tests {
     use super::*;
 

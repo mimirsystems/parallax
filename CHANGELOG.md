@@ -70,7 +70,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 - `parallax-dock-panels`: dockable panels with tab groups, side and bottom docks, zoom and drag to rearrange (the skin over `parallax-kit-base`'s dock, ported from GPUI Kit), `Theme::dock`; six new `Text` strings. See [docs/dock-panels.md](docs/dock-panels.md).
 
-- `parallax-code-editor`: GPUI Kit's code editor engine (rope buffer, wrapping, folding, selections, undo, search, completions, diagnostics, touch selection); `StateStyle::into_refinement` public. See [docs/code-editor.md](docs/code-editor.md).
+- `parallax-code-editor`: GPUI Kit's code editor engine (rope buffer, wrapping, folding, selections, undo, search, completions, diagnostics, touch selection) with syntax highlighting (one feature per language grammar, off by default; `syntect`; plain text on wasm32), `Theme::code`; `StateStyle::into_refinement` public. See [docs/code-editor.md](docs/code-editor.md).
 
 ### Changed
 

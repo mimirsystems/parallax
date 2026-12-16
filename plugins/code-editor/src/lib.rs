@@ -27,6 +27,7 @@
     clippy::manual_map,
     clippy::single_match,
     clippy::default_constructed_unit_structs,
+    clippy::should_implement_trait,
     reason = "GPUI Kit's code kept as written, so its fixes diff in"
 )]
 
@@ -34,6 +35,7 @@
 pub(crate) mod actions;
 #[path = "support/auto_scroll.rs"]
 mod auto_scroll;
+pub mod highlighter;
 pub mod input;
 mod kit_glue;
 #[path = "support/text_boundary.rs"]
@@ -46,3 +48,14 @@ pub(crate) use auto_scroll::AutoScroll;
 pub(crate) use kit_glue::*;
 pub use kit_glue::{NumberStep, ScrollbarPlacement, Side, StepAction};
 pub(crate) use kit_glue::{overscroll, scroll_bounce, state_style};
+
+/// Binds the editor's keys: call once at start-up, with the rest of the widgets' `init`.
+pub fn init(cx: &mut parallax::gpui::App) {
+    input::init(cx);
+}
+
+/// The highlighter an editor takes with [`input::InputState::ensure_highlighter_factory`]: tree-sitter for the languages
+/// whose grammar feature is on, `syntect` with that feature, else plain text.
+pub fn highlighter_factory() -> input::InputHighlighterFactory {
+    highlighter::input_highlighter_factory()
+}

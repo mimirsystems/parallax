@@ -11,6 +11,15 @@ overview-ruler decorations, and touch selection with handles.
 - `src/input/` is GPUI Kit's base input; `src/support/` the four base files it stands on (text boundaries, touch selection,
   auto scroll, select actions); `src/kit_glue.rs` the rest of its base crate mapped to ours: our `Scrollbar`, `StateStyle`,
   `RoleOverride`, `LayoutDirection` and the colour roles.
+- Highlighting (`src/highlighter/`): off by default. `tree-sitter` plus one feature per language (`tree-sitter-rust`, ...;
+  `tree-sitter-languages` for all) builds the grammars, each a C library; `syntect` is the portable, regex-based one. With
+  neither, and always on wasm32 (where `build.rs` leaves the grammars out), text is drawn plain. The syntax colours are
+  `Theme::code`, derived from the colour roles; diagnostics read `Theme::feedback`'s status colours. Call `init(cx)` at start-up and
+  give each editor `highlighter_factory()`.
+- Not ported yet: the styled layer over the engine (`crates/component/src/input`: `Editor` with its border and sizes, the
+  completion menu, hover popover, code-action menu, search and replace panel, the list popup). It stands on GPUI Kit's
+  list, searchable list and beyond-window popups, about 5k lines more, so the engine's own unstyled `input::Editor` is what an
+  app draws today; it fills any colour left unset from the theme ([known gaps](known-gaps.md)).
 - Left out: the editor's own overscroll bounce and its wheel claiming among nested scrollers (the fork bounces every scroll area,
   patch 0017), the scrollbar placement (the theme's scrollbar sits right and bottom), the cursor blink policy of the theme.
 - Tests: GPUI Kit's are in `third_party/gpui-kit/tests/code-editor/`, unbuilt and not run.

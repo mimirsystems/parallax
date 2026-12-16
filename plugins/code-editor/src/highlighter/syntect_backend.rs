@@ -1,3 +1,5 @@
+// Ported from longbridge/gpui-kit crates/component/src/highlighter/syntect_backend.rs @ e226cb2. Copyright 2024 - 2026 Longbridge. Apache-2.0, see
+// third_party/gpui-kit/LICENSE. Changed: theme, status colours and grammar cfg read through `kit_glue` (docs/code-editor.md); tests left out.
 //! Syntax highlighting from syntect and bat's syntax collection.
 //!
 //! The lighter of the two highlighters: about two hundred languages for a few
@@ -15,11 +17,11 @@ use std::{
     cell::RefCell, collections::HashMap, ops::Range, rc::Rc, sync::LazyLock, time::Duration,
 };
 
-use parallax::gpui::{HighlightStyle, SharedString, Task};
 use crate::input::{
     EditorState, FoldRange, HighlightStyleResolver, InputEdit, InputHighlighter,
     InputHighlighterFactory,
 };
+use parallax::gpui::{HighlightStyle, SharedString, Task};
 use ropey::Rope;
 use syntect::{
     parsing::{ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet},
@@ -456,4 +458,3 @@ fn brace_fold_ranges(text: &str) -> Vec<FoldRange> {
     ranges.dedup_by_key(|range| range.start_line);
     ranges
 }
-
