@@ -5,7 +5,7 @@ use std::rc::Rc;
 use parallax::gpui::{
     AnyElement, App, Global, HitboxBehavior, IntoElement, LongPressEvent, Menu, MenuItem,
     MouseButton, OwnedMenu, OwnedMenuItem, ParentElement, Pixels, Point, RenderOnce, SharedString,
-    Task, TouchPhase, Window, canvas, div, prelude::*,
+    StyleRefinement, Task, TouchPhase, Window, canvas, div, prelude::*,
 };
 use parallax::widgets::{NativeOverlayRow, set_native_overlay_presenter};
 
@@ -294,6 +294,7 @@ pub trait NativeContextMenuExt: IntoElement + Sized {
             child: self.into_any_element(),
             items: Rc::new(items),
             on_select: Rc::new(on_select),
+            style: StyleRefinement::default(),
         }
     }
 }
@@ -301,23 +302,38 @@ pub trait NativeContextMenuExt: IntoElement + Sized {
 impl<E: IntoElement> NativeContextMenuExt for E {}
 
 /// An element with a context menu ([`NativeContextMenuExt::native_context_menu`]).
+///
+/// Its `Styled` calls size and place the box the element sits in (`.flex_1()`, `.size_full()`, a margin), so a
+/// flex-sized element keeps its size inside the menu's wrapper.
 #[derive(IntoElement)]
 pub struct NativeContextMenu {
     pub(crate) id: SharedString,
     pub(crate) child: AnyElement,
     pub(crate) items: Rows,
     pub(crate) on_select: OnSelect,
+    style: StyleRefinement,
+}
+
+impl Styled for NativeContextMenu {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
 }
 
 impl RenderOnce for NativeContextMenu {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        match route(Item::ContextMenu) {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let style = std::mem::take(&mut self.style);
+        let inner = match route(Item::ContextMenu) {
             Route::Native => native::context_menu(self),
             Route::Fallback => {
                 fallback::context_menu(self.id, self.child, self.items, self.on_select, window, cx)
             }
             Route::Unsupported => self.child,
-        }
+        };
+        // One outer box on every route, so the app's size reaches the element whichever menu is under it.
+        let mut outer = div();
+        outer.style().refine(&style);
+        outer.child(inner)
     }
 }
 

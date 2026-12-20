@@ -262,6 +262,8 @@ pub fn parallax_system::NativeContextMenu::into_any_element(self) -> gpui::eleme
 pub fn parallax_system::NativeContextMenu::into_element(self) -> Self::Element
 impl gpui::element::RenderOnce for parallax_system::NativeContextMenu
 pub fn parallax_system::NativeContextMenu::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+impl gpui::styled::Styled for parallax_system::NativeContextMenu
+pub fn parallax_system::NativeContextMenu::style(&mut self) -> &mut gpui::style::StyleRefinement
 pub struct parallax_system::NativeMenuItem
 impl parallax_system::NativeMenuItem
 pub fn parallax_system::NativeMenuItem::checked(self, bool) -> Self

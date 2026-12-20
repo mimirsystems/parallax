@@ -237,6 +237,7 @@ pub(crate) fn context_menu(menu: NativeContextMenu) -> AnyElement {
         child,
         items,
         on_select,
+        ..
     } = menu;
     let region_id = id.clone();
     div()

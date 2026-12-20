@@ -24,7 +24,7 @@ cx.spawn(async move |_| if let Ok(Some(1)) = answer.await { /* delete */ }).deta
 | `alert(window, cx, Alert)` | `Option<usize>`: the button | Escape and back choose the `Cancel` button |
 | `action_sheet(window, cx, ActionSheet)` | `Option<usize>` | the `Cancel` action, else `None` |
 | `popup_menu(window, cx, point, Vec<NativeMenuItem>)` | `Option<MenuItemId>` | `None` |
-| `el.native_context_menu(id, items, on_select)` | `on_select(&MenuItemId)` | nothing |
+| `el.native_context_menu(id, items, on_select)` (`Styled`: the calls size its wrapper, `.flex_1()`) | `on_select(&MenuItemId)` | nothing |
 | `set_app_menus(cx, Vec<Menu>)` + `AppMenuBar::new()` | menu actions dispatch as GPUI's | — |
 | `pick_date(window, cx, DatePick)` (Date, Time, DateTime; min, max, minute interval) | `Option<jiff DateTime>` | `None` |
 | `share(window, cx, Share)` (text, link, files) | `ShareOutcome` (`Shared { target }`: iOS's activity type, Android's component, Windows' app name; `Copied`, `Dismissed`) | `Dismissed` |
