@@ -1,11 +1,11 @@
 {
 "files": {
-"Cargo.lock": "0708f3d009b405f39284270b5b3c368c0edc9394e7dbbc3ee2c8ba1c98a54049",
-"Cargo.toml": "cd032b441bf18cde050609e88e4a4c021e27a886a8afa246e18b64a36e3350df",
-"Cargo.toml.orig": "e46c515374723e434ff8f59f277a299f2982b9748176dd1c7234e007f2e9b9e9",
+"Cargo.lock": "6b551a8fc1c07ff738a915aea820983d3bf8d2e5904fb72a9e56aab30eaeb0a7",
+"Cargo.toml": "ab3498bc3c4449f1bc5673c363c85ebeee5cf97fb9e6e08676150de5291dd526",
+"Cargo.toml.orig": "47c9a7ba48b05d0f2d9704d4bd31dc86b49bcfb0f273a1f7a769a0184abf20bb",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
-"src/refineable.rs": "a09bd2dbf305208fdf698d24789764eb0154b17ded853fa5a29aff5ff02ee184"
+"README.md": "471149daa757e0614d0301728eacd46a65b1e919bfed92ee58f777600e5c4eef",
+"src/refineable.rs": "6dfa4f3051e9f8eb7fabd3ea3a6f6e872fd1f3e97d7a7a2a3cac43e12b99429d"
 },
-"package": "4c2acafb69ce7f13863a66095ff170b8714e30ee09544509770cc47018fee5a8"
+"package": "58f1b35fcdbeceecf14d049e3dcb2981c8c219ce087d79a18293b3f6b369fb0b"
 }

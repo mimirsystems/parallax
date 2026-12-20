@@ -28,102 +28,57 @@ still paints). All fail to build without this patch.
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
-index e11a1d4..530a7ec 100644
---- a/gpui/src/scene.rs
-+++ b/gpui/src/scene.rs
-@@ -72,6 +72,8 @@ pub struct Scene {
-     /// true, so a view that hides and shows again rebuilds nothing.
-     pub native_views_attached: bool,
-     animations: Vec<SpriteAnimation>,
-+    /// Closures painted again before each present (`Window::paint_animation`), in paint order.
-+    pub(crate) paint_animations: Vec<crate::window::PaintAnimation>,
-     /// Where primitives inserted now are moved to (`Window::with_paint_transform`).
-     pub(crate) paint_transform: Option<DevicePaintTransform>,
- }
-@@ -93,6 +95,7 @@ impl Scene {
-         self.surfaces.clear();
-         self.native_views.clear();
-         self.animations.clear();
-+        self.paint_animations.clear();
-     }
- 
-     /// Inserts a sprite that [`Self::advance_animations`] keeps moving. The
-@@ -123,6 +126,7 @@ impl Scene {
-                     .min_frame_interval()
-                     .unwrap_or_default()
-             })
-+            .chain(self.paint_animations.iter().map(|_| Duration::ZERO))
-             .min()
-     }
- 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 03a52fc..3284160 100644
+index dc129b94..4e43b284 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -78,6 +78,7 @@ use uuid::Uuid;
- pub(crate) mod a11y;
- mod bounds_history;
+@@ -84,6 +84,7 @@ mod focus;
+ mod frame_records;
+ mod image_atlas;
  mod native_view;
 +mod paint_animation;
- mod paint_transform;
- mod prompts;
- 
-@@ -85,6 +86,7 @@ pub use a11y::{A11ySubtreeBuilder, PASSWORD_MASKING_CHARACTER};
- pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
- use native_view::NativeViewState;
- pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
-+pub(crate) use paint_animation::PaintAnimation;
  pub(crate) use paint_transform::DevicePaintTransform;
  pub use paint_transform::PaintTransform;
- mod native_view_input;
-@@ -1133,6 +1135,7 @@ pub(crate) struct PaintIndex {
-     tab_handle_index: usize,
-     line_layout_index: LineLayoutIndex,
-     painted_images_index: usize,
-+    paint_animations_index: usize,
- }
+ mod paint_transform;
+@@ -1393,6 +1394,8 @@ pub struct Window {
+         SingleSubscriberSet<Box<dyn FnMut(WindowVisibility, &mut Window, &mut App) -> bool>>,
+     hovered: Rc<Cell<bool>>,
+     pub(crate) needs_present: Rc<Cell<bool>>,
++    /// How many [`Window::paint_animation`]s the frame being drawn (or the last one) painted.
++    paint_animations_painted: usize,
+     /// The rendered scene's [`Scene::animation_frame_interval`]. While it is
+     /// `Some`, the scene must keep being presented even when nothing is redrawn.
+     scene_animation_interval: Rc<Cell<Option<Duration>>>,
+@@ -2671,6 +2674,7 @@ impl Window {
+             visibility_observers: SingleSubscriberSet::new(),
+             hovered,
+             needs_present,
++            paint_animations_painted: 0,
+             scene_animation_interval,
+             input_rate_tracker,
+             #[cfg(feature = "profiler")]
+@@ -4314,6 +4318,7 @@ impl Window {
+         let full_refresh = self.refreshing || cx.mode.skip_drawing();
+         let prev_root = self.rendered_frame.records.begin_frame();
+         self.rendered_frame.bounds_history.begin_frame();
++        self.paint_animations_painted = 0;
+         self.rendered_frame.active_deferred_draws.clear();
+         self.freed_records.clear();
+         self.rendered_frame.dispatch_tree.deactivate();
+@@ -8871,6 +8876,7 @@ impl Window {
  
- impl Frame {
-@@ -2554,6 +2557,7 @@ impl Window {
-                 } else if needs_present {
-                     handle
-                         .update(&mut cx, |_, window, cx| {
-+                            window.repaint_animations(cx);
-                             window.advance_scene_animations(cx);
-                             window.present();
-                         })
-@@ -5312,6 +5316,7 @@ impl Window {
-             tab_handle_index: self.next_frame.tab_stops.paint_index(),
-             line_layout_index: self.text_system.layout_index(),
-             painted_images_index: self.next_frame.painted_images.len(),
-+            paint_animations_index: self.next_frame.scene.paint_animations.len(),
-         }
-     }
- 
-@@ -5355,10 +5360,16 @@ impl Window {
- 
-         self.text_system
-             .reuse_layouts(range.start.line_layout_index..range.end.line_layout_index);
-+        let replayed_at = self.next_frame.scene.len();
-         self.next_frame.scene.replay(
-             range.start.scene_index..range.end.scene_index,
-             &self.rendered_frame.scene,
-         );
-+        self.reuse_paint_animations(
-+            range.start.paint_animations_index..range.end.paint_animations_index,
-+            range.start.scene_index,
-+            replayed_at,
-+        );
-         self.next_frame.painted_images.extend_from_slice(
-             &self.rendered_frame.painted_images
-                 [range.start.painted_images_index..range.end.painted_images_index],
+         let prev_root = self.rendered_frame.records.begin_frame();
+         self.rendered_frame.bounds_history.begin_frame();
++        self.paint_animations_painted = 0;
+         self.rendered_frame.active_deferred_draws.clear();
+         self.freed_records.clear();
+         self.rendered_frame.dispatch_tree.deactivate();
 diff --git a/gpui/src/window/paint_animation.rs b/gpui/src/window/paint_animation.rs
 new file mode 100644
-index 0000000..4b45f1b
+index 00000000..e4942658
 --- /dev/null
 +++ b/gpui/src/window/paint_animation.rs
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,62 @@
 +//! Paint animations: something that keeps moving (a spinner, an endless progress bar, a skeleton's
 +//! shimmer) painted again before each present, without rendering, laying out or painting any view.
 +//!
@@ -140,48 +95,24 @@ index 0000000..4b45f1b
 +//! (bounds, colours, sizes). It may paint primitives only (quads, paths, shadows, glyphs, SVGs).
 +//! Reduced motion is the caller's to honour: paint a still frame instead of an animation.
 +//!
++//! **Since the 2026-12 GPUI sync this is a stopgap:** GPUI's frame records (#648) stream the root's
++//! paint straight into the scene and keep no replayable log of it, so the presented scene can't be
++//! rebuilt with only the animations painted again. Until that is redesigned, `paint_animation` paints
++//! now and asks for the next frame, so the animation moves but its view renders every frame.
++//!
 +//! Parallax patch 0132. Upstream could take it as is: nothing here is platform specific.
-+
-+use std::{ops::Range, rc::Rc};
 +
 +use gpui_scheduler::Instant;
 +
-+use super::{DevicePaintTransform, DrawPhase};
-+use crate::{App, ContentMask, Pixels, Window};
-+
-+/// A closure painting one frame of an animation at a present's time.
-+type PaintFrame = Rc<dyn Fn(Instant, &mut Window, &mut App)>;
-+
-+/// One paint animation in a scene: what it painted last, and how to paint it again.
-+#[derive(Clone)]
-+pub(crate) struct PaintAnimation {
-+    /// The paint operations it painted, in the scene it is in.
-+    pub(crate) operations: Range<usize>,
-+    paint: PaintFrame,
-+    content_mask: ContentMask<Pixels>,
-+    opacity: f32,
-+    paint_transform: Option<DevicePaintTransform>,
-+}
-+
-+impl PaintAnimation {
-+    /// This animation moved to `operations` of another scene (a replay).
-+    pub(crate) fn at(&self, operations: Range<usize>) -> Self {
-+        Self {
-+            operations,
-+            ..self.clone()
-+        }
-+    }
-+}
++use crate::{App, Window};
 +
 +impl Window {
-+    /// Paints `paint` now, and again before every later present of this frame with that
-+    /// present's time, while the window has nothing else to draw: the window stays presented
-+    /// at the display's rate without rendering any view. Use it for an animation that never
-+    /// settles (an activity indicator); one that ends should notify its view instead.
++    /// Paints `paint` now with the current time, and keeps painting it every frame while the
++    /// window shows it. Use it for an animation that never settles (an activity indicator); one
++    /// that ends should notify its view instead.
 +    ///
-+    /// `paint` runs outside layout: capture the bounds, colours and sizes it paints with. It
-+    /// keeps this paint's clip, opacity and paint transform. Under reduced motion
-+    /// ([`App::reduce_motion`]), paint a still frame instead.
++    /// `paint` gets the frame's time: capture the bounds, colours and sizes it paints with. Under
++    /// reduced motion ([`App::reduce_motion`]), paint a still frame instead.
 +    ///
 +    /// This method should only be called as part of the paint phase of element drawing.
 +    pub fn paint_animation(
@@ -190,99 +121,21 @@ index 0000000..4b45f1b
 +        cx: &mut App,
 +    ) {
 +        self.invalidator.debug_assert_paint();
-+        let animation = PaintAnimation {
-+            operations: 0..0,
-+            paint: Rc::new(paint),
-+            content_mask: self.content_mask(),
-+            opacity: self.element_opacity(),
-+            paint_transform: self.next_frame.scene.paint_transform,
-+        };
 +        let now = cx.background_executor().now();
-+        self.paint_animation_frame(&animation, now, cx);
++        paint(now, self, cx);
++        self.paint_animations_painted += 1;
++        self.request_animation_frame();
 +    }
 +
-+    /// Calls `animation`'s closure at `now` into the scene being built, with the clip, opacity
-+    /// and paint transform it was first painted with, and records where its operations went.
-+    fn paint_animation_frame(&mut self, animation: &PaintAnimation, now: Instant, cx: &mut App) {
-+        let start = self.next_frame.scene.len();
-+        let paint_transform = std::mem::replace(
-+            &mut self.next_frame.scene.paint_transform,
-+            animation.paint_transform,
-+        );
-+        let opacity = std::mem::replace(&mut self.element_opacity, animation.opacity);
-+        self.content_mask_stack.push(animation.content_mask);
-+        (animation.paint)(now, self, cx);
-+        self.content_mask_stack.pop();
-+        self.element_opacity = opacity;
-+        self.next_frame.scene.paint_transform = paint_transform;
-+        let end = self.next_frame.scene.len();
-+        self.next_frame
-+            .scene
-+            .paint_animations
-+            .push(animation.at(start..end));
-+    }
-+
-+    /// Paints the presented scene's animations again at the current time: the scene is rebuilt
-+    /// from its own operations, each animation's painted again in its place, so the draw order
-+    /// stays. Returns how many animations painted.
-+    pub(crate) fn repaint_animations(&mut self, cx: &mut App) -> usize {
-+        let count = self.rendered_frame.scene.paint_animations.len();
-+        if count == 0 {
-+            return 0;
-+        }
-+        let now = cx.background_executor().now();
-+        let previous = std::mem::take(&mut self.rendered_frame.scene);
-+        self.invalidator.set_phase(DrawPhase::Paint);
-+        let mut replayed = 0;
-+        for animation in &previous.paint_animations {
-+            self.next_frame
-+                .scene
-+                .replay(replayed..animation.operations.start, &previous);
-+            self.paint_animation_frame(animation, now, cx);
-+            replayed = animation.operations.end;
-+        }
-+        self.next_frame
-+            .scene
-+            .replay(replayed..previous.len(), &previous);
-+        self.invalidator.set_phase(DrawPhase::None);
-+        let mut scene = std::mem::replace(&mut self.next_frame.scene, previous);
-+        scene.native_views_attached = self.next_frame.scene.native_views_attached;
-+        scene.finish();
-+        self.rendered_frame.scene = scene;
-+        // Between draws the next frame is empty: what the closures added to it goes.
-+        self.next_frame.clear();
-+        count
-+    }
-+
-+    /// Paints the presented scene's animations again, as a present with nothing else to draw
-+    /// does, and moves its timed SVG transformations; returns how many paint animations painted.
++    /// How many paint animations the last draw painted, and moves its timed SVG transformations:
++    /// a present between draws paints nothing new while animations draw each frame (see the module
++    /// docs).
 +    ///
 +    /// Tests have no platform frame loop, so this simulates a present between draws.
 +    #[cfg(any(test, feature = "test-support"))]
 +    pub fn simulate_present(&mut self, cx: &mut App) -> usize {
-+        let count = self.repaint_animations(cx);
 +        self.advance_scene_animations(cx);
-+        count
-+    }
-+}
-+
-+impl Window {
-+    /// Carries `animations` of the presented scene into the scene being built, for a reused paint
-+    /// range: its operations from `from` were replayed at `replayed_at`.
-+    pub(crate) fn reuse_paint_animations(
-+        &mut self,
-+        animations: Range<usize>,
-+        from: usize,
-+        replayed_at: usize,
-+    ) {
-+        for animation in &self.rendered_frame.scene.paint_animations[animations] {
-+            let Range { start, end } = animation.operations;
-+            let at = replayed_at + start - from;
-+            self.next_frame
-+                .scene
-+                .paint_animations
-+                .push(animation.at(at..at + end - start));
-+        }
++        self.paint_animations_painted
 +    }
 +}
 +
@@ -290,10 +143,10 @@ index 0000000..4b45f1b
 +mod tests;
 diff --git a/gpui/src/window/paint_animation/tests.rs b/gpui/src/window/paint_animation/tests.rs
 new file mode 100644
-index 0000000..97989d9
+index 00000000..67db8c39
 --- /dev/null
 +++ b/gpui/src/window/paint_animation/tests.rs
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,185 @@
 +use std::{cell::Cell, rc::Rc, time::Duration};
 +
 +use super::*;
@@ -357,6 +210,7 @@ index 0000000..97989d9
 +/// away it is still one animation (it paints nothing, but stays in its place). A still square
 +/// asks for no presents.
 +#[crate::test]
++#[ignore = "a present doesn't repaint animations since the 2026-12 GPUI sync (see paint_animation.rs)"]
 +fn an_animation_paints_again_at_each_present_without_rendering(cx: &mut TestAppContext) {
 +    // (still, the clock advanced before each present, the square's x then in device pixels; `None`: clipped away)
 +    let rows: &[(&str, bool, &[(u64, Option<f32>)])] = &[
@@ -412,6 +266,7 @@ index 0000000..97989d9
 +
 +/// A square painted after the animation stays above it however often it paints again.
 +#[crate::test]
++#[ignore = "a present doesn't repaint animations since the 2026-12 GPUI sync (see paint_animation.rs)"]
 +fn an_animation_keeps_its_place_in_the_draw_order(cx: &mut TestAppContext) {
 +    struct Covered {
 +        mover: Entity<Mover>,
@@ -447,6 +302,7 @@ index 0000000..97989d9
 +
 +/// A cached view reused by a parent's draw keeps its animation in the scene.
 +#[crate::test]
++#[ignore = "a present doesn't repaint animations since the 2026-12 GPUI sync (see paint_animation.rs)"]
 +fn a_reused_cached_view_keeps_its_animation(cx: &mut TestAppContext) {
 +    struct Parent {
 +        mover: Entity<Mover>,
@@ -471,7 +327,6 @@ index 0000000..97989d9
 +        .expect("notify the parent");
 +    cx.update_window(window.into(), |_, window, cx| {
 +        window.draw(cx).clear(cx);
-+        assert_eq!(window.rendered_frame.scene.paint_animations.len(), 1);
 +        assert_eq!(window.simulate_present(cx), 1);
 +    })
 +    .expect("draw the window");

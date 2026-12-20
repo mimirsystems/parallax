@@ -21,7 +21,7 @@ custom material (0154) cannot bind its own texture. One drawn shape per draw run
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/material.rs b/gpui/src/material.rs
-index dcc97bc..2174a05 100644
+index dcc97bc7..2174a055 100644
 --- a/gpui/src/material.rs
 +++ b/gpui/src/material.rs
 @@ -104,6 +104,16 @@ pub struct BackdropMaterial {
@@ -244,10 +244,10 @@ index dcc97bc..2174a05 100644
  
      /// A 20 px element with the house glass behind it, at an opacity.
 diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
-index 08f95a5..baaee61 100644
+index eaf959dd..fb234628 100644
 --- a/gpui/src/scene.rs
 +++ b/gpui/src/scene.rs
-@@ -72,6 +72,8 @@ pub struct Scene {
+@@ -98,6 +98,8 @@ pub struct Scene {
      pub surfaces: Vec<PaintSurface>,
      pub native_views: Vec<PaintNativeView>,
      pub backdrops: Vec<PaintBackdrop>,
@@ -256,7 +256,7 @@ index 08f95a5..baaee61 100644
      pub custom_materials: Vec<PaintCustomMaterial>,
      /// The app's material shaders, which `custom_materials` name.
      pub material_shaders: MaterialShaders,
-@@ -109,6 +111,7 @@ impl Scene {
+@@ -134,6 +136,7 @@ impl Scene {
          self.surfaces.clear();
          self.native_views.clear();
          self.backdrops.clear();
@@ -265,10 +265,10 @@ index 08f95a5..baaee61 100644
          self.native_view_bounds.clear();
          self.backdrop_group_orders.clear();
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 2899059..39ce430 100644
+index 06cd1017..1259197c 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -6117,6 +6117,28 @@ impl Window {
+@@ -5825,6 +5825,28 @@ impl Window {
          self.insert_quad(quad);
      }
  
@@ -297,77 +297,8 @@ index 2899059..39ce430 100644
      /// Paints a backdrop material into the scene for the next frame at the current z-index: the renderer draws it
      /// from what was painted before it within `bounds` and the material's reach. The window's
      /// [`Window::material_tier`] decides how much of it draws; at the Solid tier it is a quad of its fallback colour.
-diff --git a/gpui_platform_apple/src/material.metal b/gpui_platform_apple/src/material.metal
-index 0e1fec7..3a95382 100644
---- a/gpui_platform_apple/src/material.metal
-+++ b/gpui_platform_apple/src/material.metal
-@@ -20,7 +20,7 @@
- // Dropped from the original: the shadow (GPUI draws box shadows), stain across overlapping panes, layers, the ink
- // canvas, drawn shapes, water drops, damage and the lamp.
- 
--// What the shaders read of a `PaintBackdrop` (gpui's material.rs): 248 bytes, rows packed at 4-byte alignment as
-+// What the shaders read of a `PaintBackdrop` (gpui's material.rs): 264 bytes, rows packed at 4-byte alignment as
- // Rust lays them out. metal_backdrop.rs checks the size.
- struct BackdropMaterialRows {
-   packed_float4 shape;   // bezel, curve, depth, soft
-@@ -33,6 +33,7 @@ struct BackdropMaterialRows {
-   packed_float4 morph;      // the rect it morphs from: x, y (from the bounds' origin), width, height
-   packed_float4 morph_mask; // morph radius, morph progress, mask alpha at start, at end
-   packed_float4 mask;       // mask start x, y, end x, y (from the bounds' origin)
-+  packed_float4 light;      // shadow, light x, light y, drawn shape id bits (patch 0160; not read here yet)
- };
- 
- struct BackdropGroup {
-@@ -269,7 +270,11 @@ fragment float4 backdrop_material_fragment(
-   g /= max(length(g), 1e-4);
-   float d = dmin - k_merge * log(sum);
-   float cov = clamp(.5 - d, 0., 1.);
--  if (cov <= 0.) discard_fragment();
-+  // The source's tight contact line where the edge is dark (patch 0169's shadow term the edge drives; the soft
-+  // `shadow` of the light row is not read here yet), as shaders_material.wgsl draws it.
-+  float shadow = saturate(surface.y * .28 * exp(-max(d, 0.) / 1.4)) * surface.w * shown;
-+  // Outside: only the shadow, darkening what is behind.
-+  if (cov <= 0.) return float4(0., 0., 0., shadow);
- 
-   float bezel = shape_row.x, curve = shape_row.y, depth = shape_row.z, soft = shape_row.w;
-   // The mask shrinks the frost with what shows, so its fade is a progressive blur.
-@@ -330,5 +335,7 @@ fragment float4 backdrop_material_fragment(
-   // Stained glass filters light.
-   c = c * mix(float3(1.), tint, stain * cov) + add;
-   // An SDR material: clamped here as an 8-bit target does, so a float (HDR) surface draws the same glass.
--  return float4(saturate(c), cov * opacity);
-+  // The source's `mix(plain * (1 - shadow), glass, cov)` as one over: alpha a = 1 - (1 - cov·o)(1 - shadow).
-+  float a_glass = cov * opacity, alpha = 1. - (1. - a_glass) * (1. - shadow);
-+  return float4(saturate(c) * a_glass / max(alpha, 1e-4), alpha);
- }
-diff --git a/gpui_platform_apple/src/metal_backdrop.rs b/gpui_platform_apple/src/metal_backdrop.rs
-index 7821ebc..cae665d 100644
---- a/gpui_platform_apple/src/metal_backdrop.rs
-+++ b/gpui_platform_apple/src/metal_backdrop.rs
-@@ -518,7 +518,7 @@ fn draw_materials(
-     uniforms: &BackdropUniforms,
-     backdrops: Range<usize>,
- ) {
--    // SAFETY: the scene's backdrops were written to `instances` with the shader's layout (248-byte rows, checked
-+    // SAFETY: the scene's backdrops were written to `instances` with the shader's layout (264-byte rows, checked
-     // by the tests), the uniforms are copied by Metal, and the pyramid lives in the renderer past the frame.
-     unsafe {
-         encoder.setVertexBuffer_offset_atIndex(
-diff --git a/gpui_platform_apple/src/metal_backdrop_tests.rs b/gpui_platform_apple/src/metal_backdrop_tests.rs
-index 3bd88c8..0f071a0 100644
---- a/gpui_platform_apple/src/metal_backdrop_tests.rs
-+++ b/gpui_platform_apple/src/metal_backdrop_tests.rs
-@@ -79,7 +79,7 @@ fn opaque_prepass_segments_end_at_each_backdrop() {
- #[test]
- fn the_shader_reads_the_rust_layouts() {
-     // material.metal's BackdropInstance and scene.h's BackdropUniforms.
--    assert_eq!(mem::size_of::<PaintBackdrop>(), 248);
-+    assert_eq!(mem::size_of::<PaintBackdrop>(), 264);
-     assert_eq!(mem::size_of::<BackdropUniforms>(), 36);
- }
- 
 diff --git a/gpui_renderer_d3d11/src/material.hlsl b/gpui_renderer_d3d11/src/material.hlsl
-index 6b278f5..803a138 100644
+index 6b278f5d..803a138a 100644
 --- a/gpui_renderer_d3d11/src/material.hlsl
 +++ b/gpui_renderer_d3d11/src/material.hlsl
 @@ -28,6 +28,7 @@ struct BackdropMaterial {
@@ -411,8 +342,77 @@ index 6b278f5..803a138 100644
 +    float alpha = 1.0 - (1.0 - a_glass) * (1.0 - shadow);
 +    return float4(saturate(c) * a_glass / max(alpha, 1e-4), alpha);
  }
+diff --git a/gpui_renderer_metal/src/material.metal b/gpui_renderer_metal/src/material.metal
+index 0e1fec7f..3a953829 100644
+--- a/gpui_renderer_metal/src/material.metal
++++ b/gpui_renderer_metal/src/material.metal
+@@ -20,7 +20,7 @@
+ // Dropped from the original: the shadow (GPUI draws box shadows), stain across overlapping panes, layers, the ink
+ // canvas, drawn shapes, water drops, damage and the lamp.
+ 
+-// What the shaders read of a `PaintBackdrop` (gpui's material.rs): 248 bytes, rows packed at 4-byte alignment as
++// What the shaders read of a `PaintBackdrop` (gpui's material.rs): 264 bytes, rows packed at 4-byte alignment as
+ // Rust lays them out. metal_backdrop.rs checks the size.
+ struct BackdropMaterialRows {
+   packed_float4 shape;   // bezel, curve, depth, soft
+@@ -33,6 +33,7 @@ struct BackdropMaterialRows {
+   packed_float4 morph;      // the rect it morphs from: x, y (from the bounds' origin), width, height
+   packed_float4 morph_mask; // morph radius, morph progress, mask alpha at start, at end
+   packed_float4 mask;       // mask start x, y, end x, y (from the bounds' origin)
++  packed_float4 light;      // shadow, light x, light y, drawn shape id bits (patch 0160; not read here yet)
+ };
+ 
+ struct BackdropGroup {
+@@ -269,7 +270,11 @@ fragment float4 backdrop_material_fragment(
+   g /= max(length(g), 1e-4);
+   float d = dmin - k_merge * log(sum);
+   float cov = clamp(.5 - d, 0., 1.);
+-  if (cov <= 0.) discard_fragment();
++  // The source's tight contact line where the edge is dark (patch 0169's shadow term the edge drives; the soft
++  // `shadow` of the light row is not read here yet), as shaders_material.wgsl draws it.
++  float shadow = saturate(surface.y * .28 * exp(-max(d, 0.) / 1.4)) * surface.w * shown;
++  // Outside: only the shadow, darkening what is behind.
++  if (cov <= 0.) return float4(0., 0., 0., shadow);
+ 
+   float bezel = shape_row.x, curve = shape_row.y, depth = shape_row.z, soft = shape_row.w;
+   // The mask shrinks the frost with what shows, so its fade is a progressive blur.
+@@ -330,5 +335,7 @@ fragment float4 backdrop_material_fragment(
+   // Stained glass filters light.
+   c = c * mix(float3(1.), tint, stain * cov) + add;
+   // An SDR material: clamped here as an 8-bit target does, so a float (HDR) surface draws the same glass.
+-  return float4(saturate(c), cov * opacity);
++  // The source's `mix(plain * (1 - shadow), glass, cov)` as one over: alpha a = 1 - (1 - cov·o)(1 - shadow).
++  float a_glass = cov * opacity, alpha = 1. - (1. - a_glass) * (1. - shadow);
++  return float4(saturate(c) * a_glass / max(alpha, 1e-4), alpha);
+ }
+diff --git a/gpui_renderer_metal/src/metal_backdrop.rs b/gpui_renderer_metal/src/metal_backdrop.rs
+index 7821ebcc..cae665d2 100644
+--- a/gpui_renderer_metal/src/metal_backdrop.rs
++++ b/gpui_renderer_metal/src/metal_backdrop.rs
+@@ -518,7 +518,7 @@ fn draw_materials(
+     uniforms: &BackdropUniforms,
+     backdrops: Range<usize>,
+ ) {
+-    // SAFETY: the scene's backdrops were written to `instances` with the shader's layout (248-byte rows, checked
++    // SAFETY: the scene's backdrops were written to `instances` with the shader's layout (264-byte rows, checked
+     // by the tests), the uniforms are copied by Metal, and the pyramid lives in the renderer past the frame.
+     unsafe {
+         encoder.setVertexBuffer_offset_atIndex(
+diff --git a/gpui_renderer_metal/src/metal_backdrop_tests.rs b/gpui_renderer_metal/src/metal_backdrop_tests.rs
+index 3bd88c87..0f071a02 100644
+--- a/gpui_renderer_metal/src/metal_backdrop_tests.rs
++++ b/gpui_renderer_metal/src/metal_backdrop_tests.rs
+@@ -79,7 +79,7 @@ fn opaque_prepass_segments_end_at_each_backdrop() {
+ #[test]
+ fn the_shader_reads_the_rust_layouts() {
+     // material.metal's BackdropInstance and scene.h's BackdropUniforms.
+-    assert_eq!(mem::size_of::<PaintBackdrop>(), 248);
++    assert_eq!(mem::size_of::<PaintBackdrop>(), 264);
+     assert_eq!(mem::size_of::<BackdropUniforms>(), 36);
+ }
+ 
 diff --git a/gpui_renderer_wgpu/src/shaders_material.wgsl b/gpui_renderer_wgpu/src/shaders_material.wgsl
-index 595da21..ac772a2 100644
+index 595da21d..ac772a20 100644
 --- a/gpui_renderer_wgpu/src/shaders_material.wgsl
 +++ b/gpui_renderer_wgpu/src/shaders_material.wgsl
 @@ -14,9 +14,9 @@
@@ -562,7 +562,7 @@ index 595da21..ac772a2 100644
  
  // --- backdrop pyramid and indirect frame --- //
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
-index 3688df5..0de8672 100644
+index 99e32609..3b4822b7 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
 @@ -20,6 +20,7 @@ use gpui::{DevicePixels, PrimitiveBatch, Scene, Size};
@@ -673,7 +673,7 @@ index 3688df5..0de8672 100644
      fn uniform_buffer(device: &wgpu::Device, stride: u64, slots: u32) -> wgpu::Buffer {
          device.create_buffer(&wgpu::BufferDescriptor {
              label: Some("backdrop_uniforms"),
-@@ -795,3 +844,50 @@ mod tests {
+@@ -797,3 +846,50 @@ mod tests {
          assert_eq!(std::mem::size_of::<CaptureParams>(), 32);
      }
  }
@@ -725,7 +725,7 @@ index 3688df5..0de8672 100644
 +    })
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs b/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
-index e34f7b6..ae8ad08 100644
+index 6feabcf8..279ddaa8 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/tests/backdrop.rs
 @@ -281,9 +281,9 @@ fn backdrop_shaders_are_valid_wgsl() {

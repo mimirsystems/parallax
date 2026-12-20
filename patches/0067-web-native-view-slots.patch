@@ -32,10 +32,10 @@ private to gpui_web.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index b2d109c..ac2b47c 100644
+index 5763dcd5..a99ea091 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
-@@ -42,9 +42,9 @@ impl NativeViewId {
+@@ -30,9 +30,9 @@ pub(crate) enum KeyOrder {
  /// A view owned by the platform's UI toolkit, shown inside a GPUI window.
  ///
  /// macOS shows an `NSView`, iOS a `UIView`, Windows DirectComposition
@@ -48,7 +48,7 @@ index b2d109c..ac2b47c 100644
  ///
  /// On a platform whose native views take no input of their own
  /// ([`crate::NativeViewInput::Window`]: iOS, Windows, Wayland), pointer input
-@@ -137,7 +137,9 @@ impl NativeView {
+@@ -122,7 +122,9 @@ impl NativeView {
      /// and places it, and the app commits every buffer through
      /// `gpui_platform_linux::NativeViewBuffers`, from a thread it stops and joins before
      /// GPUI's connection closes (in `cx.on_app_quit`, or when the window
@@ -60,10 +60,10 @@ index b2d109c..ac2b47c 100644
      /// GPUI retains the view and puts it inside a view of its own, until the
      /// last clone of the returned handle is dropped. Until then GPUI decides the
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 0699c0b..6b45e54 100644
+index 55374bce..a4f7b90d 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -28,6 +28,10 @@ mod keyboard_inset;
+@@ -32,6 +32,10 @@ mod keyboard_inset;
  #[cfg(target_family = "wasm")]
  mod logging;
  #[cfg(target_family = "wasm")]
@@ -76,7 +76,7 @@ index 0699c0b..6b45e54 100644
  mod platform;
 diff --git a/gpui_platform_web/src/native_view_layout.rs b/gpui_platform_web/src/native_view_layout.rs
 new file mode 100644
-index 0000000..6c8828e
+index 00000000..6c8828e8
 --- /dev/null
 +++ b/gpui_platform_web/src/native_view_layout.rs
 @@ -0,0 +1,85 @@
@@ -167,7 +167,7 @@ index 0000000..6c8828e
 +}
 diff --git a/gpui_platform_web/src/native_views.rs b/gpui_platform_web/src/native_views.rs
 new file mode 100644
-index 0000000..9b48c13
+index 00000000..9b48c138
 --- /dev/null
 +++ b/gpui_platform_web/src/native_views.rs
 @@ -0,0 +1,317 @@
@@ -489,18 +489,18 @@ index 0000000..9b48c13
 +    }
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 30f5113..e201e80 100644
+index 6c67947d..afd600a3 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -1,6 +1,7 @@
- use crate::display::WebDisplay;
- use crate::events::{ClickState, EventListenerHandle, TouchIds, WebEventListeners};
+@@ -2,6 +2,7 @@ use crate::display::WebDisplay;
+ use crate::event_translation::TouchIds;
+ use crate::events::{ClickState, EventListenerHandle, WebEventListeners, is_mac_platform};
  use crate::ime_mirror::ImeMirror;
 +use crate::native_views::NativeViews;
  use crate::platform::WebWindowLifecycle;
  use crate::viewport::WebViewport;
- use std::sync::Arc;
-@@ -93,6 +94,8 @@ pub(crate) struct WebWindowInner {
+ use std::{cell::Cell, cell::RefCell, rc::Rc};
+@@ -91,6 +92,8 @@ pub(crate) struct WebWindowInner {
      /// so the shadow above clears exactly when gpui's recognizer stops treating
      /// the touch as a tap.
      pub(crate) touch_slop: Cell<Pixels>,
@@ -509,7 +509,7 @@ index 30f5113..e201e80 100644
      mql_handle: RefCell<Option<MqlHandle>>,
      pending_physical_size: Cell<Option<(u32, u32)>>,
      raf_id: Cell<Option<i32>>,
-@@ -239,6 +242,7 @@ impl WebWindow {
+@@ -236,6 +239,7 @@ impl WebWindow {
              gesture_start_visual_viewport_height: Cell::new(0.0),
              touch_tap_candidate: Cell::new(None),
              touch_slop: Cell::new(params.gesture_tuning.touch_slop),
@@ -517,12 +517,13 @@ index 30f5113..e201e80 100644
              mql_handle: RefCell::new(None),
              pending_physical_size: Cell::new(None),
              raf_id: Cell::new(None),
-@@ -1104,9 +1108,20 @@ impl PlatformWindow for WebWindow {
+@@ -1108,10 +1112,21 @@ impl PlatformWindow for WebWindow {
              drop(state);
          }
  
 +        self.inner.place_native_views(scene);
          self.inner.state.borrow_mut().renderer.draw(scene);
+         gpui::DrawOutcome::Presented
      }
  
 +    unsafe fn attach_native_view(
@@ -535,6 +536,6 @@ index 30f5113..e201e80 100644
 +        self.inner.attach_native_view(id, content)
 +    }
 +
-     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+     fn sprite_atlas(&self) -> Rc<dyn PlatformAtlas> {
          self.inner.state.borrow().renderer.sprite_atlas().clone()
      }

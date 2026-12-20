@@ -13,7 +13,7 @@ Tests: none, AppKit's direct touches cannot be synthesized; the rules are the SD
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
-index 919e01d..4cc6dbf 100644
+index d57ae9c8..26fb0bc0 100644
 --- a/gpui_platform_macos/src/window/touch_recognizer.rs
 +++ b/gpui_platform_macos/src/window/touch_recognizer.rs
 @@ -8,8 +8,9 @@
@@ -28,7 +28,7 @@ index 919e01d..4cc6dbf 100644
  
  use super::{
      MacWindowState, is_macos_version_at_least, native_views,
-@@ -77,6 +78,13 @@ pub(super) unsafe fn register_touch_recognizer_class() {
+@@ -79,6 +80,13 @@ pub(super) unsafe fn register_touch_recognizer_class() {
              can_be_prevented as extern "C" fn(_, _, *mut AnyObject) -> Bool,
          )
      };
@@ -42,7 +42,7 @@ index 919e01d..4cc6dbf 100644
      decl.register();
  }
  
-@@ -85,6 +93,16 @@ extern "C" fn can_be_prevented(_: &AnyObject, _: Sel, _: *mut AnyObject) -> Bool
+@@ -87,6 +95,16 @@ extern "C" fn can_be_prevented(_: &AnyObject, _: Sel, _: *mut AnyObject) -> Bool
      Bool::NO
  }
  
@@ -59,7 +59,7 @@ index 919e01d..4cc6dbf 100644
  /// Gives `view`, a GPUI window's content view, its direct-touch recognizer, on macOS 27 and later.
  pub(super) unsafe fn add_touch_recognizer(view: *mut AnyObject) {
      if !is_macos_version_at_least(DIRECT_TOUCH_MACOS) {
-@@ -103,29 +121,32 @@ pub(super) unsafe fn add_touch_recognizer(view: *mut AnyObject) {
+@@ -105,29 +123,32 @@ pub(super) unsafe fn add_touch_recognizer(view: *mut AnyObject) {
          ];
          let _: () = msg_send![recognizer, setAllowedTouchTypes: TOUCH_TYPE_MASK_DIRECT];
          let _: () = msg_send![view, addGestureRecognizer: recognizer];
@@ -98,7 +98,7 @@ index 919e01d..4cc6dbf 100644
      }
      window_state.lock().event_callback = Some(callback);
      won
-@@ -217,8 +238,8 @@ extern "C" fn handle_touches<const CALLBACK: NSUInteger>(
+@@ -219,8 +240,8 @@ extern "C" fn handle_touches<const CALLBACK: NSUInteger>(
              let native_view = native_view_of(&window_state, touch, in_window);
              let event = touch_event(touch, timestamp).with_also_given_to_native_view(native_view);
              let won = dispatch_touch(&window_state, event);

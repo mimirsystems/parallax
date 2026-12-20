@@ -47,7 +47,7 @@ const POSTER_BLURHASH: &str = include_str!("../../assets/video/poster.blurhash")
 /// The clip's poster frame as a picture (decoded by GPUI when first drawn).
 pub fn poster() -> Picture {
     Picture::upload(
-        Arc::new(Image::from_bytes(ImageFormat::Png, POSTER.to_vec())),
+        Arc::new(Image::from_bytes(ImageFormat::PNG, POSTER.to_vec())),
         4. / 5.,
     )
 }

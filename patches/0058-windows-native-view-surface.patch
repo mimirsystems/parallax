@@ -26,10 +26,10 @@ any of 100 screenshots while the view slides, nor after a resize; one surface co
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 3199c09..9382cdd 100644
+index cb3a65d3..dc047a15 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
-@@ -69,6 +69,7 @@ use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
+@@ -71,6 +71,7 @@ use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
  use crate::directx_renderer::native_view_tree::{NativeViewHole, NativeViewTree, NativeViews};
  use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shader_bytes};
  
@@ -39,7 +39,7 @@ index 3199c09..9382cdd 100644
  const RENDER_TARGET_FORMAT: DXGI_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/native_view_surface.rs b/gpui_renderer_d3d11/src/directx_renderer/native_view_surface.rs
 new file mode 100644
-index 0000000..1774649
+index 00000000..1774649d
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/native_view_surface.rs
 @@ -0,0 +1,147 @@
@@ -191,7 +191,7 @@ index 0000000..1774649
 +    Ok(())
 +}
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
-index 48727f5..cdbf9ce 100644
+index 48727f5e..cdbf9ce2 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 @@ -28,7 +28,8 @@ use super::{
@@ -267,7 +267,7 @@ index 48727f5..cdbf9ce 100644
              unsafe { composition.comp_device.Commit() }?;
          }
 diff --git a/gpui_renderer_d3d11/src/native_views.rs b/gpui_renderer_d3d11/src/native_views.rs
-index 5c1ac59..1455dbf 100644
+index 5c1ac59e..1455dbf4 100644
 --- a/gpui_renderer_d3d11/src/native_views.rs
 +++ b/gpui_renderer_d3d11/src/native_views.rs
 @@ -31,6 +31,48 @@ impl Placement {

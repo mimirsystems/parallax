@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui_http_client"
-version = "0.3.1-gpui.20261214.gdbda355"
+version = "0.3.1-gpui.20261219.gb3503fc"
 build = false
 publish = true
 autolib = false
@@ -20,8 +20,15 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "A HTTP client library for Zed and GPUI"
+description = "HTTP client abstractions for GPUI"
+homepage = "https://gpui.rs"
 readme = "README.md"
+keywords = [
+    "gpui",
+    "http",
+    "client",
+]
+categories = ["web-programming::http-client"]
 license = "Apache-2.0"
 repository = "https://github.com/zed-industries/gpui"
 resolver = "2"
@@ -57,7 +64,7 @@ optional = true
 default-features = false
 
 [dependencies.parking_lot]
-version = "0.12.1"
+version = "0.13.0"
 
 [dependencies.serde]
 version = "1.0"
@@ -69,9 +76,6 @@ features = [
     "preserve_order",
     "raw_value",
 ]
-
-[dependencies.serde_urlencoded]
-version = "0.7"
 
 [dependencies.url]
 version = "2.2"

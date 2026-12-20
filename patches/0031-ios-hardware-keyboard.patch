@@ -40,10 +40,10 @@ an extension trait can add them. cfg: the crate's own (iOS).
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 12fd558..258cf22 100644
+index bb00e98e..5c355e15 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -107,6 +107,7 @@ features = [
+@@ -117,6 +117,7 @@ features = [
      "objc2-core-foundation",
      "std",
      "NSThread",
@@ -51,7 +51,7 @@ index 12fd558..258cf22 100644
      "NSOperation",
      "NSUserActivity",
      "block2",
-@@ -146,8 +147,12 @@ features = [
+@@ -155,8 +156,12 @@ features = [
      "UIPanGestureRecognizer",
      "UIScreenEdgePanGestureRecognizer",
      "UIInterface",
@@ -65,7 +65,7 @@ index 12fd558..258cf22 100644
      "UIScene",
      "UISceneConfiguration",
 diff --git a/gpui_platform_ios/src/ios.rs b/gpui_platform_ios/src/ios.rs
-index 350a36d..7de9471 100644
+index 350a36db..7de94711 100644
 --- a/gpui_platform_ios/src/ios.rs
 +++ b/gpui_platform_ios/src/ios.rs
 @@ -3,6 +3,7 @@
@@ -78,7 +78,7 @@ index 350a36d..7de9471 100644
  mod window;
 diff --git a/gpui_platform_ios/src/ios/keyboard.rs b/gpui_platform_ios/src/ios/keyboard.rs
 new file mode 100644
-index 0000000..84ea87f
+index 00000000..84ea87fc
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/keyboard.rs
 @@ -0,0 +1,1069 @@
@@ -1152,7 +1152,7 @@ index 0000000..84ea87f
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index bb69216..4ebd54a 100644
+index 04b43ccc..8bd5d5fa 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -10,6 +10,7 @@
@@ -1163,7 +1163,7 @@ index bb69216..4ebd54a 100644
  use super::text_input::TextInputView;
  use super::{CallbackSlot, IosDisplay, platform::IosPlatformState};
  use gpui::{
-@@ -41,10 +42,10 @@ use objc2_ui_kit::{
+@@ -38,10 +39,10 @@ use objc2_ui_kit::{
  };
  use objc2_ui_kit::{
      UICornerConfiguration, UICornerRadius, UIEvent, UIGestureRecognizer,
@@ -1178,7 +1178,7 @@ index bb69216..4ebd54a 100644
  };
  use parking_lot::Mutex;
  use raw_window_handle::{HasDisplayHandle, HasWindowHandle, UiKitDisplayHandle, UiKitWindowHandle};
-@@ -115,6 +116,46 @@ define_class!(
+@@ -111,6 +112,46 @@ define_class!(
              }
              self.ivars().with_window(IosWindowState::handle_layout_change);
          }
@@ -1225,7 +1225,7 @@ index bb69216..4ebd54a 100644
      }
  );
  
-@@ -123,6 +164,21 @@ impl ViewController {
+@@ -119,6 +160,21 @@ impl ViewController {
          let this = Self::alloc(main_thread).set_ivars(WindowReference::default());
          unsafe { msg_send![super(this), init] }
      }
@@ -1247,7 +1247,7 @@ index bb69216..4ebd54a 100644
  }
  
  /// Set the iOS status bar content style (light or dark text/icons).
-@@ -300,6 +356,10 @@ pub(crate) struct IosWindowState {
+@@ -295,6 +351,10 @@ pub(crate) struct IosWindowState {
      mouse_position: Cell<Point<Pixels>>,
      /// Current modifiers
      modifiers: Cell<Modifiers>,
@@ -1258,7 +1258,7 @@ index bb69216..4ebd54a 100644
      renderer: Mutex<MetalRenderer>,
  }
  
-@@ -459,6 +519,8 @@ impl IosWindow {
+@@ -453,6 +513,8 @@ impl IosWindow {
              keyboard_height: Cell::new(0.),
              mouse_position: Cell::new(Point::default()),
              modifiers: Cell::new(Modifiers::default()),
@@ -1267,7 +1267,7 @@ index bb69216..4ebd54a 100644
              renderer: Mutex::new(renderer),
          };
  
-@@ -562,6 +624,95 @@ impl IosWindowState {
+@@ -556,6 +618,95 @@ impl IosWindowState {
          }
      }
  
@@ -1363,7 +1363,7 @@ index bb69216..4ebd54a 100644
      /// Delivers one step of a trackpad or mouse-wheel scroll gesture.
      fn handle_scroll(&self, recognizer: &UIPanGestureRecognizer) {
          let Some(event) = scroll_event(recognizer, &self.view) else {
-@@ -747,6 +898,11 @@ impl IosWindowState {
+@@ -741,6 +892,11 @@ impl IosWindowState {
      pub(super) fn notify_active_status_change(&self, is_active: bool) {
          log::info!("GPUI iOS: Window active status changed to: {}", is_active);
  
@@ -1375,7 +1375,7 @@ index bb69216..4ebd54a 100644
          self.active_status_callback
              .with(|callback| callback(is_active));
      }
-@@ -810,6 +966,19 @@ impl IosWindowState {
+@@ -804,6 +960,19 @@ impl IosWindowState {
      }
  }
  
@@ -1395,7 +1395,7 @@ index bb69216..4ebd54a 100644
  /// Whether UIKit can resolve corner configurations, which arrived in iOS 26.
  fn reports_corner_radii(view: &UIView) -> bool {
      view.respondsToSelector(sel!(effectiveRadiusForCorner:))
-@@ -903,8 +1072,7 @@ impl PlatformWindow for IosWindow {
+@@ -897,8 +1066,7 @@ impl PlatformWindow for IosWindow {
      }
  
      fn capslock(&self) -> Capslock {

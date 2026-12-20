@@ -20,18 +20,18 @@ Chromium, turns semantics on through the placeholder and checks Chromium's acces
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 21a85d5..a88fcf2 100644
+index d83d30c3..b78bced2 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -89,7 +89,6 @@ pub use native_view_input::NativeViewInput;
- use native_view_input::Occlusion;
+@@ -109,7 +109,6 @@ pub use style::DebugBelow;
+ use tab_stop::TabStopMap;
  
  use self::a11y::A11y;
 -#[cfg(not(target_family = "wasm"))]
  use self::a11y::ROOT_NODE_ID;
  use crate::util::{
-     atomic_incr_if_not_zero, ceil_to_device_pixel, floor_to_device_pixel, round_half_toward_zero,
-@@ -2178,7 +2177,8 @@ impl Window {
+     ceil_to_device_pixel, floor_to_device_pixel, round_half_toward_zero,
+@@ -1904,7 +1903,8 @@ impl Window {
          let can_use_subpixel_rendering = can_use_subpixel_rendering(platform_window.as_ref());
          let a11y_active_flag = Arc::new(AtomicBool::new(false));
  
@@ -39,9 +39,9 @@ index 21a85d5..a88fcf2 100644
 +        // The web's adapter is the host gpui_web hands the tree to (parallax-web's semantics DOM), so the tree is
 +        // built there too; `try_send` because wasm has no `send_blocking` (the channels are unbounded).
          if !accessibility_force_disabled {
-             let mut initial_root_node = accesskit::Node::new(accesskit::Role::Window);
-             if let Some(title) = &initial_window_title {
-@@ -2202,7 +2202,8 @@ impl Window {
+             use std::sync::atomic::Ordering::SeqCst;
+ 
+@@ -1930,7 +1930,8 @@ impl Window {
                          log::info!("Accessibility activated");
                          active_flag.store(true, SeqCst);
                          activation_sender
@@ -51,7 +51,7 @@ index 21a85d5..a88fcf2 100644
                              .with_context(|| {
                                  format!(
                                      "queuing accessibility activation for window {:?}",
-@@ -2215,7 +2216,8 @@ impl Window {
+@@ -1943,7 +1944,8 @@ impl Window {
                  },
                  action: Box::new(move |request| {
                      action_sender
@@ -61,7 +61,7 @@ index 21a85d5..a88fcf2 100644
                          .with_context(|| {
                              format!(
                                  "queuing accessibility action for window {:?}",
-@@ -2230,7 +2232,8 @@ impl Window {
+@@ -1958,7 +1960,8 @@ impl Window {
                          log::info!("Accessibility deactivated");
                          active_flag.store(false, SeqCst);
                          deactivation_sender
@@ -71,8 +71,8 @@ index 21a85d5..a88fcf2 100644
                              .with_context(|| {
                                  format!(
                                      "queuing accessibility deactivation for window {:?}",
-@@ -8691,7 +8694,6 @@ impl Window {
-             .push((action, Box::new(listener)));
+@@ -8361,7 +8364,6 @@ impl Window {
+             .add_action_listener(node_id, action, Box::new(listener));
      }
  
 -    #[cfg(not(target_family = "wasm"))]
@@ -81,7 +81,7 @@ index 21a85d5..a88fcf2 100644
              return;
 diff --git a/gpui_platform_web/src/a11y_host.rs b/gpui_platform_web/src/a11y_host.rs
 new file mode 100644
-index 0000000..b382b62
+index 00000000..b382b624
 --- /dev/null
 +++ b/gpui_platform_web/src/a11y_host.rs
 @@ -0,0 +1,29 @@
@@ -115,7 +115,7 @@ index 0000000..b382b62
 +/// Makes the host for each window the platform opens.
 +pub type A11yHostFactory = Rc<dyn Fn(A11yHostWindow) -> Box<dyn A11yHost>>;
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 3b1c11a..4cc0f4b 100644
+index c23bebc6..3b6f6cc0 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -3,6 +3,8 @@
@@ -127,7 +127,7 @@ index 3b1c11a..4cc0f4b 100644
  pub mod canvas_fallback;
  
  pub use canvas_fallback::CanvasFontFallback;
-@@ -48,6 +50,8 @@ mod webgpu_canvas_probe;
+@@ -52,6 +54,8 @@ mod webgpu_canvas_probe;
  #[cfg(target_family = "wasm")]
  mod window;
  
@@ -137,10 +137,10 @@ index 3b1c11a..4cc0f4b 100644
  pub use dispatcher::WebDispatcher;
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index 8d01752..3b7a3df 100644
+index 9c4a5c24..da45441e 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -52,6 +52,8 @@ pub struct WebPlatform {
+@@ -51,6 +51,8 @@ pub struct WebPlatform {
      _lifecycle_listeners: Vec<EventListenerHandle>,
      /// `change` on each of [`ACCESSIBILITY_DISPLAY_QUERIES`], once the app asks.
      accessibility_display_listeners: RefCell<Vec<EventListenerHandle>>,
@@ -149,7 +149,7 @@ index 8d01752..3b7a3df 100644
  }
  
  /// The CSS media queries that carry the OS's settings: (reduce motion, reduce transparency). Browsers without
-@@ -245,9 +247,16 @@ impl WebPlatform {
+@@ -241,9 +243,16 @@ impl WebPlatform {
              lifecycle,
              _lifecycle_listeners: lifecycle_listeners,
              accessibility_display_listeners: RefCell::new(Vec::new()),
@@ -166,7 +166,7 @@ index 8d01752..3b7a3df 100644
      /// Returns an HTTP client that runs browser Fetch operations on this platform's main thread.
      pub fn fetch_http_client(&self) -> FetchHttpClient {
          FetchHttpClient::new(self.foreground_executor.to_send())
-@@ -475,6 +484,7 @@ impl Platform for WebPlatform {
+@@ -465,6 +474,7 @@ impl Platform for WebPlatform {
              self.browser_window.clone(),
              self.window_lifecycle.clone(),
              self.active_window.clone(),
@@ -175,10 +175,10 @@ index 8d01752..3b7a3df 100644
          match window {
              Ok(window) => {
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index acfa42e..fd2c9aa 100644
+index 6a33eba1..c57ff20d 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -113,6 +113,7 @@ pub struct WebWindow {
+@@ -111,6 +111,7 @@ pub struct WebWindow {
      _safe_area_observer: Option<web_sys::ResizeObserver>,
      _safe_area_observer_closure: Closure<dyn FnMut(js_sys::Array)>,
      _event_listeners: WebEventListeners,
@@ -186,7 +186,7 @@ index acfa42e..fd2c9aa 100644
  }
  
  impl WebWindow {
-@@ -162,6 +163,7 @@ impl WebWindow {
+@@ -160,6 +161,7 @@ impl WebWindow {
          browser_window: web_sys::Window,
          lifecycle: Rc<Cell<WebWindowLifecycle>>,
          active_window: Rc<RefCell<Option<AnyWindowHandle>>>,
@@ -194,7 +194,7 @@ index acfa42e..fd2c9aa 100644
      ) -> anyhow::Result<Self> {
          let document = browser_window
              .document()
-@@ -283,6 +285,14 @@ impl WebWindow {
+@@ -280,6 +282,14 @@ impl WebWindow {
                  }
              };
  
@@ -206,10 +206,10 @@ index acfa42e..fd2c9aa 100644
 +            })
 +        });
 +
-         Ok(Self {
-             inner,
-             display,
-@@ -294,6 +304,7 @@ impl WebWindow {
+         if let Some(title) = params.titlebar.and_then(|titlebar| titlebar.title) {
+             document.set_title(&title);
+         }
+@@ -295,6 +305,7 @@ impl WebWindow {
              _event_listeners: event_listeners,
              _safe_area_observer: safe_area_observer,
              _safe_area_observer_closure: safe_area_observer_closure,
@@ -217,7 +217,7 @@ index acfa42e..fd2c9aa 100644
          })
      }
  
-@@ -1168,6 +1179,24 @@ impl PlatformWindow for WebWindow {
+@@ -1173,6 +1184,24 @@ impl PlatformWindow for WebWindow {
              .supports_dual_source_blending()
      }
  

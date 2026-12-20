@@ -13,10 +13,10 @@ CosmicTextSystem's private font list, so without this the wrapper cannot map a r
 Upstream PR: not filed yet.
 
 diff --git a/gpui_renderer_wgpu/src/cosmic_text_system.rs b/gpui_renderer_wgpu/src/cosmic_text_system.rs
-index 6614879..61029e6 100644
+index 91b0753d..bbe03f0f 100644
 --- a/gpui_renderer_wgpu/src/cosmic_text_system.rs
 +++ b/gpui_renderer_wgpu/src/cosmic_text_system.rs
-@@ -200,6 +200,16 @@ impl CosmicTextSystem {
+@@ -224,6 +224,16 @@ impl CosmicTextSystem {
          Ok((gpui::FontWeight(font.weight.0 as f32), style))
      }
  

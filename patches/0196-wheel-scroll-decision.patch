@@ -13,7 +13,7 @@ scrollers once per gesture, also for a wheel that reports no phases. One rule fo
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index af443ab..8b56277 100644
+index 9f115f29..44f98133 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
 @@ -31,6 +31,7 @@ pub mod colors;
@@ -26,7 +26,7 @@ index af443ab..8b56277 100644
  mod action;
 diff --git a/gpui/src/wheel_scroll_decision.rs b/gpui/src/wheel_scroll_decision.rs
 new file mode 100644
-index 0000000..4f1e019
+index 00000000..4f1e0195
 --- /dev/null
 +++ b/gpui/src/wheel_scroll_decision.rs
 @@ -0,0 +1,313 @@

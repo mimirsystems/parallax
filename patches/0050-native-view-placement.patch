@@ -15,20 +15,20 @@ Test: `native_view_placement::tests` (one table per function).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index f436ae0..953a432 100644
+index 29fc6861..292209f8 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -83,6 +83,7 @@ pub use a11y::A11ySubtreeBuilder;
- use native_view::NativeViewState;
- pub use native_view::{NativeView, NativeViewId};
+@@ -84,6 +84,7 @@ mod frame_records;
+ mod image_atlas;
+ mod native_view;
  mod native_view_input;
 +pub mod native_view_placement;
  use native_view_input::Occlusion;
  pub use native_view_input::NativeViewInput;
- 
+ mod prompts;
 diff --git a/gpui/src/window/native_view_placement.rs b/gpui/src/window/native_view_placement.rs
 new file mode 100644
-index 0000000..ff53d78
+index 00000000..ff53d780
 --- /dev/null
 +++ b/gpui/src/window/native_view_placement.rs
 @@ -0,0 +1,217 @@

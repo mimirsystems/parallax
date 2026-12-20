@@ -113,6 +113,8 @@ pub(crate) fn backdrop(
     };
     let inset = tokens.window_inset;
     window.set_client_inset(inset);
+    // Only Wayland's compositor shapes its effects (blur, shadow) to the window's corners.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     window.set_client_corner_radii(match tiling.is_tiled() {
         true => Corners::default(),
         false => Corners::all(tokens.window_radius),

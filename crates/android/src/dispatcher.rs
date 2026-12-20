@@ -12,6 +12,7 @@ use std::{
 
 use gpui::{
     PlatformDispatcher, Priority, PriorityQueueReceiver, PriorityQueueSender, RunnableVariant,
+    ThreadPriority,
 };
 
 use crate::Error;
@@ -235,13 +236,14 @@ impl PlatformDispatcher for AndroidDispatcher {
         }
     }
 
-    fn spawn_realtime(&self, f: Box<dyn FnOnce() + Send>) {
-        // Not yet on Android: a plain thread, without a realtime scheduling priority.
-        if let Err(error) = thread::Builder::new()
-            .name("parallax-realtime".into())
-            .spawn(f)
-        {
-            log::error!("parallax: cannot spawn a realtime thread: {error}");
-        }
+    fn spawn_dedicated_thread(
+        &self,
+        name: String,
+        _priority: ThreadPriority,
+        body: Box<dyn FnOnce() + Send>,
+    ) -> anyhow::Result<()> {
+        // Not yet on Android: a plain thread, at the default priority whatever `_priority` asks.
+        thread::Builder::new().name(name).spawn(body)?;
+        Ok(())
     }
 }

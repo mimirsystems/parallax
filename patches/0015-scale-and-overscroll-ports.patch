@@ -26,11 +26,11 @@ Copyright 2014 The Flutter Authors, BSD-3-Clause; each file names its source at 
 Upstream PR: not filed yet.
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 2ef68c7..b718805 100644
+index dc4b7d9b..b3e298b0 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -36,6 +36,8 @@ use crate::{
-     ScrollEvent, ScrollSource, TouchEvent, TouchId, TouchPhase, point, px, seal::Sealed,
+     point, px,
  };
  
 +pub mod scale;
@@ -40,7 +40,7 @@ index 2ef68c7..b718805 100644
  fn dominant_axis(delta: Point<Pixels>) -> Axis {
 diff --git a/gpui/src/gestures/scale.rs b/gpui/src/gestures/scale.rs
 new file mode 100644
-index 0000000..1e90c63
+index 00000000..0ddd6b5b
 --- /dev/null
 +++ b/gpui/src/gestures/scale.rs
 @@ -0,0 +1,670 @@
@@ -716,7 +716,7 @@ index 0000000..1e90c63
 +mod tests;
 diff --git a/gpui/src/gestures/scale_tests.rs b/gpui/src/gestures/scale_tests.rs
 new file mode 100644
-index 0000000..3d55b17
+index 00000000..3d55b170
 --- /dev/null
 +++ b/gpui/src/gestures/scale_tests.rs
 @@ -0,0 +1,782 @@
@@ -1503,7 +1503,7 @@ index 0000000..3d55b17
 +    );
 +}
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index 1291395..faaf0ae 100644
+index 3769d69b..f74d1d30 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
 @@ -28,6 +28,7 @@ pub extern crate subsecond;
@@ -1516,7 +1516,7 @@ index 1291395..faaf0ae 100644
  
 diff --git a/gpui/src/overscroll.rs b/gpui/src/overscroll.rs
 new file mode 100644
-index 0000000..35fc492
+index 00000000..35fc4922
 --- /dev/null
 +++ b/gpui/src/overscroll.rs
 @@ -0,0 +1,7 @@
@@ -1529,7 +1529,7 @@ index 0000000..35fc492
 +pub use overscroll_indicator::*;
 diff --git a/gpui/src/overscroll/overscroll_indicator.rs b/gpui/src/overscroll/overscroll_indicator.rs
 new file mode 100644
-index 0000000..5e3f586
+index 00000000..5e3f586c
 --- /dev/null
 +++ b/gpui/src/overscroll/overscroll_indicator.rs
 @@ -0,0 +1,843 @@
@@ -2378,7 +2378,7 @@ index 0000000..5e3f586
 +mod tests;
 diff --git a/gpui/src/overscroll/overscroll_indicator_tests.rs b/gpui/src/overscroll/overscroll_indicator_tests.rs
 new file mode 100644
-index 0000000..c497bc2
+index 00000000..c497bc2c
 --- /dev/null
 +++ b/gpui/src/overscroll/overscroll_indicator_tests.rs
 @@ -0,0 +1,539 @@

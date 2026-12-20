@@ -27,19 +27,10 @@ Test: `path_filter_builds_and_globs`, `dropdowns_get_all_supported_first` (core)
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/app.rs b/gpui/src/app.rs
-index 33f1cdf..0e47375 100644
+index 3212bd05..ef05ca5b 100644
 --- a/gpui/src/app.rs
 +++ b/gpui/src/app.rs
-@@ -55,7 +55,7 @@ use crate::{
-     Asset, AssetSource, BackgroundExecutor, Bounds, ClipboardItem, ClipboardReadError, CursorStyle,
-     DispatchPhase, DisplayChanges, DisplayEvent, DisplayId, EventEmitter, ExternalDragPayload,
-     FocusHandle, FocusMap, ForegroundExecutor, GestureTuning, Global, KeyBinding, KeyContext,
--    Keymap, Keystroke, LayoutId, Menu, MenuItem, MissingGlyph, OwnedMenu, PathPromptOptions,
-+    Keymap, Keystroke, LayoutId, Menu, MenuItem, MissingGlyph, OwnedMenu, PathFilter, PathPromptOptions,
-     Pixels, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper, Point,
-     PowerMode, Priority, PromptBuilder, PromptButton, PromptHandle, PromptLevel, Render,
-     RenderImage, RenderablePromptHandle, Reservation, SharedString, SubscriberSet, Subscription,
-@@ -2423,6 +2423,29 @@ impl App {
+@@ -2457,6 +2457,29 @@ impl App {
          self.platform.prompt_for_new_path(directory, suggested_name)
      }
  
@@ -70,10 +61,10 @@ index 33f1cdf..0e47375 100644
      pub fn reveal_path(&self, path: &Path) {
          self.platform.reveal_path(path)
 diff --git a/gpui/src/app/test_context.rs b/gpui/src/app/test_context.rs
-index 2825d6b..08adc45 100644
+index e52181bf..07d543ac 100644
 --- a/gpui/src/app/test_context.rs
 +++ b/gpui/src/app/test_context.rs
-@@ -404,6 +404,11 @@ impl TestAppContext {
+@@ -415,6 +415,11 @@ impl TestAppContext {
              .simulate_path_prompt_response(select_paths);
      }
  
@@ -85,7 +76,7 @@ index 2825d6b..08adc45 100644
      /// Returns true if there's a path selection dialog pending.
      pub fn did_prompt_for_paths(&self) -> bool {
          self.test_platform.did_prompt_for_paths()
-@@ -1336,7 +1341,7 @@ mod tests {
+@@ -1338,7 +1343,7 @@ mod tests {
      };
      use std::cell::{Cell, RefCell};
      use std::mem::DropGuard;
@@ -94,7 +85,7 @@ index 2825d6b..08adc45 100644
      use std::rc::Rc;
  
      fn expect_shutdown(app: &App, check_cleanup: impl Fn() + 'static) {
-@@ -1758,4 +1763,53 @@ mod tests {
+@@ -1797,4 +1802,53 @@ mod tests {
          let response = receiver.await.unwrap().unwrap();
          assert_eq!(response, None);
      }
@@ -149,18 +140,18 @@ index 2825d6b..08adc45 100644
 +    }
  }
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index f241208..d3c93fc 100644
+index 287849bd..c6cbfc06 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1,6 +1,7 @@
- mod app_menu;
+@@ -2,6 +2,7 @@ mod app_menu;
+ mod deprecated;
  mod keyboard;
  mod keystroke;
 +mod path_filter;
  mod platform_info;
  
- #[cfg(all(any(target_os = "linux", target_os = "freebsd"), feature = "wayland"))]
-@@ -68,6 +69,7 @@ use uuid::Uuid;
+ cfg_select! {
+@@ -100,6 +101,7 @@ use uuid::Uuid;
  pub use app_menu::*;
  pub use keyboard::*;
  pub use keystroke::*;
@@ -168,7 +159,7 @@ index f241208..d3c93fc 100644
  
  /// Whether the platform is presenting a window's frames.
  ///
-@@ -442,6 +444,25 @@ pub trait Platform: 'static {
+@@ -485,6 +487,25 @@ pub trait Platform: 'static {
          directory: &Path,
          suggested_name: Option<&str>,
      ) -> oneshot::Receiver<Result<Option<PathBuf>>>;
@@ -191,12 +182,12 @@ index f241208..d3c93fc 100644
 +    ) -> oneshot::Receiver<Result<Option<PathBuf>>> {
 +        self.prompt_for_new_path(directory, suggested_name)
 +    }
-     fn can_select_mixed_files_and_dirs(&self) -> bool;
-     fn reveal_path(&self, path: &Path);
-     fn open_with_system(&self, path: &Path);
+     /// Whether a single path prompt can select both files and directories.
+     fn can_select_mixed_files_and_dirs(&self) -> bool {
+         false
 diff --git a/gpui/src/platform/path_filter.rs b/gpui/src/platform/path_filter.rs
 new file mode 100644
-index 0000000..27b4cce
+index 00000000..27b4cce0
 --- /dev/null
 +++ b/gpui/src/platform/path_filter.rs
 @@ -0,0 +1,144 @@
@@ -345,10 +336,10 @@ index 0000000..27b4cce
 +    }
 +}
 diff --git a/gpui/src/platform/test/platform.rs b/gpui/src/platform/test/platform.rs
-index 95b7a00..cf47cb0 100644
+index 40bf9a31..9612a40e 100644
 --- a/gpui/src/platform/test/platform.rs
 +++ b/gpui/src/platform/test/platform.rs
-@@ -84,6 +84,8 @@ pub(crate) struct TestPrompts {
+@@ -88,6 +88,8 @@ pub(crate) struct TestPrompts {
          PathPromptOptions,
          oneshot::Sender<Result<Option<Vec<PathBuf>>>>,
      )>,
@@ -357,7 +348,7 @@ index 95b7a00..cf47cb0 100644
  }
  
  impl TestPlatform {
-@@ -263,6 +265,11 @@ impl TestPlatform {
+@@ -272,6 +274,11 @@ impl TestPlatform {
          tx.send(Ok(selection)).ok();
      }
  
@@ -369,7 +360,7 @@ index 95b7a00..cf47cb0 100644
      #[cfg(any(test, feature = "test-support"))]
      pub(crate) fn did_prompt_for_paths(&self) -> bool {
          !self.prompts.borrow().paths.is_empty()
-@@ -574,7 +581,22 @@ impl Platform for TestPlatform {
+@@ -600,7 +607,22 @@ impl Platform for TestPlatform {
          options: crate::PathPromptOptions,
      ) -> oneshot::Receiver<Result<Option<Vec<std::path::PathBuf>>>> {
          let (tx, rx) = oneshot::channel();
@@ -393,7 +384,7 @@ index 95b7a00..cf47cb0 100644
          rx
      }
  
-@@ -599,10 +621,23 @@ impl Platform for TestPlatform {
+@@ -625,10 +647,23 @@ impl Platform for TestPlatform {
          _suggested_name: Option<&str>,
      ) -> oneshot::Receiver<Result<Option<std::path::PathBuf>>> {
          let (tx, rx) = oneshot::channel();
@@ -422,10 +413,10 @@ index 95b7a00..cf47cb0 100644
      }
  
 diff --git a/gpui_platform_apple/Cargo.toml b/gpui_platform_apple/Cargo.toml
-index 8c0315f..a143874 100644
+index b7f94ef0..a423eb1c 100644
 --- a/gpui_platform_apple/Cargo.toml
 +++ b/gpui_platform_apple/Cargo.toml
-@@ -270,6 +270,14 @@ features = [
+@@ -194,6 +194,14 @@ features = [
  ]
  default-features = false
  
@@ -438,15 +429,15 @@ index 8c0315f..a143874 100644
 +default-features = false
 +
  [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.parking_lot]
- version = "0.12.1"
+ version = "0.13.0"
  
 diff --git a/gpui_platform_apple/src/gpui_platform_apple.rs b/gpui_platform_apple/src/gpui_platform_apple.rs
-index 2191538..55cf6b8 100644
+index 844e6743..70520115 100644
 --- a/gpui_platform_apple/src/gpui_platform_apple.rs
 +++ b/gpui_platform_apple/src/gpui_platform_apple.rs
-@@ -11,6 +11,7 @@ pub mod keychain;
- mod metal_atlas;
- pub mod metal_renderer;
+@@ -5,6 +5,7 @@ mod dispatcher;
+ pub mod display_link;
+ pub mod keychain;
  pub mod native_view_placement;
 +pub mod path_filter_types;
  pub mod process_info;
@@ -454,7 +445,7 @@ index 2191538..55cf6b8 100644
  #[cfg(feature = "font-kit")]
 diff --git a/gpui_platform_apple/src/path_filter_types.rs b/gpui_platform_apple/src/path_filter_types.rs
 new file mode 100644
-index 0000000..038fd48
+index 00000000..038fd486
 --- /dev/null
 +++ b/gpui_platform_apple/src/path_filter_types.rs
 @@ -0,0 +1,126 @@

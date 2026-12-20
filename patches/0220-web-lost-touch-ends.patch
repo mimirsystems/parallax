@@ -11,24 +11,25 @@ Tests: `browser_pointer_id_reuse_gets_a_new_touch_id`, its calls given the posit
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index c412945..1a40554 100644
---- a/gpui_platform_web/src/events.rs
-+++ b/gpui_platform_web/src/events.rs
-@@ -126,28 +126,75 @@ pub(crate) struct ClickState {
-     current_count: usize,
- }
+diff --git a/gpui_platform_web/src/event_translation.rs b/gpui_platform_web/src/event_translation.rs
+index 8c2829be..2cae4292 100644
+--- a/gpui_platform_web/src/event_translation.rs
++++ b/gpui_platform_web/src/event_translation.rs
+@@ -1,28 +1,75 @@
+-use gpui::{Modifiers, TouchId};
++use gpui::{Modifiers, Pixels, Point, TouchId};
+ use gpui_util::collections::FxHashMap;
  
 +/// A finger that is down.
 +#[derive(Clone, Copy, Debug)]
 +pub(crate) struct ActiveTouch {
 +    pub(crate) id: TouchId,
 +    start: Point<Pixels>,
-+    position: Point<Pixels>,
++    pub(crate) position: Point<Pixels>,
 +    /// Whether it may still resolve into a tap: until it travels beyond touch slop. Virtual keyboard and IME focus may
 +    /// only change when a touch release completes a tap; pans must leave them untouched, or scrolling over editable
 +    /// content flickers the keyboard and drags the caret around.
-+    may_tap: bool,
++    pub(crate) may_tap: bool,
 +}
 +
  #[derive(Default)]
@@ -84,7 +85,7 @@ index c412945..1a40554 100644
 +
 +    /// Takes the touches whose end the browser never sent, as `pointer_id` goes down: that one, if it is still here, and
 +    /// all of them if it is the first finger down (a primary pointer: no other touch is active).
-+    fn take_lost(&mut self, pointer_id: i32, first: bool) -> Vec<ActiveTouch> {
++    pub(crate) fn take_lost(&mut self, pointer_id: i32, first: bool) -> Vec<ActiveTouch> {
 +        let ids = match first {
 +            true => self.active.keys().copied().collect(),
 +            false => vec![pointer_id],
@@ -95,8 +96,32 @@ index c412945..1a40554 100644
 +    }
  }
  
- impl Default for ClickState {
-@@ -270,6 +317,18 @@ impl WebWindowInner {
+ /// Drops Shift from symbol keystrokes, as GPUI's Linux platform does.
+@@ -44,15 +91,15 @@ mod tests {
+     #[test]
+     fn browser_pointer_id_reuse_gets_a_new_touch_id() {
+         let mut touch_ids = TouchIds::default();
+-        let first = touch_ids.start(7).expect("first touch id");
+-        let concurrent = touch_ids.start(8).expect("concurrent touch id");
++        let first = touch_ids.start(7, Point::default()).expect("first touch id");
++        let concurrent = touch_ids.start(8, Point::default()).expect("concurrent touch id");
+ 
+         assert_ne!(first, concurrent);
+         assert_eq!(touch_ids.active(7), Some(first));
+-        assert_eq!(touch_ids.end(7), Some(first));
++        assert_eq!(touch_ids.end(7).map(|touch| touch.id), Some(first));
+         assert_eq!(touch_ids.active(7), None);
+ 
+-        let reused = touch_ids.start(7).expect("reused pointer touch id");
++        let reused = (touch_ids.start(7, Point::default())).expect("reused pointer touch id");
+         assert_ne!(reused, first);
+         assert_ne!(reused, concurrent);
+     }
+diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
+index 92207089..0d1ba5c6 100644
+--- a/gpui_platform_web/src/events.rs
++++ b/gpui_platform_web/src/events.rs
+@@ -246,6 +246,18 @@ impl WebWindowInner {
          changed
      }
  
@@ -115,7 +140,7 @@ index c412945..1a40554 100644
      fn register_pointer_down(self: &Rc<Self>) -> EventListenerHandle {
          let this = Rc::clone(self);
          self.listen("pointerdown", move |event: JsValue| {
-@@ -295,15 +354,13 @@ impl WebWindowInner {
+@@ -271,15 +283,13 @@ impl WebWindowInner {
                  if this.keyboard_likely_dismissed() {
                      this.set_virtual_keyboard_enabled(false);
                  }
@@ -134,7 +159,7 @@ index c412945..1a40554 100644
                  this.dispatch_input(PlatformInput::Touch(
                      TouchEvent::new(touch_id, TouchPhase::Started, position)
                          .with_timestamp(event_sampled_at(&event)),
-@@ -312,7 +369,7 @@ impl WebWindowInner {
+@@ -288,7 +298,7 @@ impl WebWindowInner {
                  // Keyboard and IME focus intentionally do not change here:
                  // whether this touch is a tap or a pan is only known at
                  // release, and only a tap may affect them (see
@@ -143,7 +168,7 @@ index c412945..1a40554 100644
                  // within a user gesture, as keyboard summoning requires.
                  return;
              }
-@@ -361,22 +418,15 @@ impl WebWindowInner {
+@@ -337,22 +347,15 @@ impl WebWindowInner {
              let position = pointer_position_in_element(&event);
  
              if event.pointer_type() == "touch" {
@@ -168,7 +193,7 @@ index c412945..1a40554 100644
                          .with_timestamp(event_sampled_at(&event)),
                  ));
  
-@@ -389,7 +439,7 @@ impl WebWindowInner {
+@@ -365,7 +368,7 @@ impl WebWindowInner {
                  // A consumed tap may navigate to an editor under this same
                  // coordinate. Do not reinterpret that navigation as editing.
                  // Controls that intend typing can explicitly request a keyboard.
@@ -177,7 +202,7 @@ index c412945..1a40554 100644
                      && viewport_stable
                      && dispatch_result.is_some_and(|result| !result.default_prevented)
                      && this.pointer_targets_text_input(position)
-@@ -480,17 +530,12 @@ impl WebWindowInner {
+@@ -456,17 +459,12 @@ impl WebWindowInner {
          self.listen("pointercancel", move |event: JsValue| {
              let event: web_sys::PointerEvent = event.unchecked_into();
              if event.pointer_type() == "touch" {
@@ -197,7 +222,7 @@ index c412945..1a40554 100644
                          TouchPhase::Cancelled,
                          pointer_position_in_element(&event),
                      )
-@@ -605,22 +650,12 @@ impl WebWindowInner {
+@@ -581,22 +579,12 @@ impl WebWindowInner {
              let position = pointer_position_in_element(&event);
  
              if event.pointer_type() == "touch" {
@@ -223,28 +248,8 @@ index c412945..1a40554 100644
                  this.dispatch_input(PlatformInput::Touch(
                      TouchEvent::new(touch_id, TouchPhase::Moved, position)
                          .with_predicted_position(predicted_pointer_position(&event, position))
-@@ -1510,15 +1545,15 @@ mod tests {
-     #[test]
-     fn browser_pointer_id_reuse_gets_a_new_touch_id() {
-         let mut touch_ids = TouchIds::default();
--        let first = touch_ids.start(7).expect("first touch id");
--        let concurrent = touch_ids.start(8).expect("concurrent touch id");
-+        let first = touch_ids.start(7, Point::default()).expect("first touch id");
-+        let concurrent = touch_ids.start(8, Point::default()).expect("concurrent touch id");
- 
-         assert_ne!(first, concurrent);
-         assert_eq!(touch_ids.active(7), Some(first));
--        assert_eq!(touch_ids.end(7), Some(first));
-+        assert_eq!(touch_ids.end(7).map(|touch| touch.id), Some(first));
-         assert_eq!(touch_ids.active(7), None);
- 
--        let reused = touch_ids.start(7).expect("reused pointer touch id");
-+        let reused = (touch_ids.start(7, Point::default())).expect("reused pointer touch id");
-         assert_ne!(reused, first);
-         assert_ne!(reused, concurrent);
-     }
 diff --git a/gpui_platform_web/src/native_views/shared_input.rs b/gpui_platform_web/src/native_views/shared_input.rs
-index 3dbf139..452aae0 100644
+index 3dbf139b..452aae08 100644
 --- a/gpui_platform_web/src/native_views/shared_input.rs
 +++ b/gpui_platform_web/src/native_views/shared_input.rs
 @@ -65,6 +65,7 @@ impl WebWindowInner {
@@ -280,10 +285,10 @@ index 3dbf139..452aae0 100644
          let Some(touch) = touch else {
              return;
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 36ff74b..ff91b2d 100644
+index 529fee3b..293f8acb 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -87,12 +87,6 @@ pub(crate) struct WebWindowInner {
+@@ -85,12 +85,6 @@ pub(crate) struct WebWindowInner {
      /// reflowed the layout, so the release position no longer refers to what
      /// the user aimed at.
      pub(crate) gesture_start_visual_viewport_height: Cell<f64>,
@@ -296,7 +301,7 @@ index 36ff74b..ff91b2d 100644
      /// The gesture recognizer's touch slop for this window
      /// (`WindowParams::gesture_tuning`, then `PlatformWindow::set_gesture_tuning`),
      /// so the shadow above clears exactly when gpui's recognizer stops treating
-@@ -276,7 +270,6 @@ impl WebWindow {
+@@ -273,7 +267,6 @@ impl WebWindow {
              is_composing: Cell::new(false),
              suppress_focus_status_events: Cell::new(false),
              gesture_start_visual_viewport_height: Cell::new(0.0),

@@ -29,10 +29,10 @@ button's index (docs/os-dialogs.md).
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index e09dec5..ee9986e 100644
+index 23250a3b..30028919 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -136,6 +136,7 @@ features = [
+@@ -145,6 +145,7 @@ features = [
      "objc2-core-foundation",
      "NSText",
      "UIAccessibility",
@@ -41,7 +41,7 @@ index e09dec5..ee9986e 100644
      "UICommand",
      "UIContentSizeCategory",
 diff --git a/gpui_platform_ios/src/ios.rs b/gpui_platform_ios/src/ios.rs
-index 41761aa..a4d6bb5 100644
+index 41761aac..a4d6bb52 100644
 --- a/gpui_platform_ios/src/ios.rs
 +++ b/gpui_platform_ios/src/ios.rs
 @@ -1,6 +1,7 @@
@@ -54,7 +54,7 @@ index 41761aa..a4d6bb5 100644
  mod events;
 diff --git a/gpui_platform_ios/src/ios/alert.rs b/gpui_platform_ios/src/ios/alert.rs
 new file mode 100644
-index 0000000..727f5dd
+index 00000000..727f5dd3
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/alert.rs
 @@ -0,0 +1,237 @@
@@ -296,10 +296,10 @@ index 0000000..727f5dd
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 9452e7e..aae6f54 100644
+index d949c7bd..7497e644 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -1307,11 +1307,11 @@ impl PlatformWindow for IosWindow {
+@@ -1301,11 +1301,11 @@ impl PlatformWindow for IosWindow {
      fn prompt(
          &self,
          _level: PromptLevel,

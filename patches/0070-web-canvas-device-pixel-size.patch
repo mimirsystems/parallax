@@ -15,10 +15,10 @@ private to gpui_web's window (no extension point).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 3667b01..acfa42e 100644
+index 160c09ea..6a33eba1 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -309,19 +309,32 @@ impl WebWindow {
+@@ -310,19 +310,32 @@ impl WebWindow {
              let dpr = inner.browser_window.device_pixel_ratio();
              let dpr_f32 = dpr as f32;
  

@@ -35,6 +35,7 @@ gpui_platform_web       parallax-gpui-web
 gpui_platform_windows   parallax-gpui-windows
 gpui_refineable         parallax-gpui-refineable
 gpui_renderer_d3d11     parallax-gpui-d3d11
+gpui_renderer_metal     parallax-gpui-metal
 gpui_renderer_wgpu      parallax-gpui-wgpu
 gpui_scheduler          parallax-gpui-scheduler
 gpui_shared_string      parallax-gpui-shared-string

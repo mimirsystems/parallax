@@ -18,17 +18,17 @@ button in it after, and a screen reader's `Click` reaches the button's `on_a11y_
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/platform/test.rs b/gpui/src/platform/test.rs
-index cffff5b..d829099 100644
+index 322930c4..698752e3 100644
 --- a/gpui/src/platform/test.rs
 +++ b/gpui/src/platform/test.rs
 @@ -1,3 +1,4 @@
 +mod a11y;
- mod dispatcher;
+ #[cfg(any(test, feature = "test-support"))]
+ pub(super) mod dispatcher;
  mod display;
- mod platform;
 diff --git a/gpui/src/platform/test/a11y.rs b/gpui/src/platform/test/a11y.rs
 new file mode 100644
-index 0000000..cc214b0
+index 00000000..cc214b0a
 --- /dev/null
 +++ b/gpui/src/platform/test/a11y.rs
 @@ -0,0 +1,138 @@
@@ -171,7 +171,7 @@ index 0000000..cc214b0
 +    }
 +}
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index de9c539..8da9b7b 100644
+index ea73541a..6b06599a 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
 @@ -19,7 +19,6 @@ use std::{
@@ -182,7 +182,7 @@ index de9c539..8da9b7b 100644
      pub(crate) bounds: Bounds<Pixels>,
      pub(crate) handle: AnyWindowHandle,
      display: Rc<dyn PlatformDisplay>,
-@@ -71,6 +70,7 @@ pub(crate) struct TestWindowState {
+@@ -75,6 +74,7 @@ pub(crate) struct TestWindowState {
      decorations: Decorations,
      external_drag_files: Vec<(PathBuf, bool)>,
      start_external_drag_result: bool,
@@ -190,7 +190,7 @@ index de9c539..8da9b7b 100644
  }
  
  #[derive(Clone)]
-@@ -105,11 +105,8 @@ impl TestWindow {
+@@ -109,11 +109,8 @@ impl TestWindow {
  
      #[cfg(any(test, feature = "test-support"))]
      pub(crate) fn simulate_accessibility_activation(&self) {
@@ -204,15 +204,15 @@ index de9c539..8da9b7b 100644
      }
  
      pub(crate) fn new(
-@@ -124,7 +121,6 @@ impl TestWindow {
-             None => Arc::new(HeadlessAtlas::default()),
+@@ -128,7 +125,6 @@ impl TestWindow {
+             None => Rc::new(HeadlessAtlas::default()),
          };
          Self(Rc::new(Mutex::new(TestWindowState {
 -            a11y_callbacks: None,
              bounds: params.window_bounds.get_bounds(),
              display,
              platform,
-@@ -176,6 +172,7 @@ impl TestWindow {
+@@ -188,6 +184,7 @@ impl TestWindow {
              decorations: Decorations::default(),
              external_drag_files: Vec::new(),
              start_external_drag_result: false,
@@ -220,7 +220,7 @@ index de9c539..8da9b7b 100644
          })))
      }
      pub fn simulate_close(&self) {
-@@ -436,7 +433,11 @@ impl TestWindow {
+@@ -484,7 +481,11 @@ impl TestWindow {
  
  impl PlatformWindow for TestWindow {
      fn a11y_init(&self, callbacks: crate::A11yCallbacks) {

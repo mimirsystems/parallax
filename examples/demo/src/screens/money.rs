@@ -183,7 +183,7 @@ impl Money {
             card_bounds: Rc::new(Cell::new(Bounds::default())),
             card_art: Art::sized(Style::Mesh, CARD_SEED, CARD_ASPECT, 680.),
             card_mark: Arc::new(Image::from_bytes(
-                ImageFormat::Svg,
+                ImageFormat::SVG,
                 CARD_MARK_FILLS
                     .iter()
                     .fold(

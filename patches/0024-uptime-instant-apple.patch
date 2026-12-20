@@ -19,7 +19,7 @@ the clock maths serves both, instead of macOS copying iOS's. No cfg beyond the c
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_apple/src/process_info.rs b/gpui_platform_apple/src/process_info.rs
-index a988581..e0763ca 100644
+index a9885811..e0763ca4 100644
 --- a/gpui_platform_apple/src/process_info.rs
 +++ b/gpui_platform_apple/src/process_info.rs
 @@ -7,6 +7,25 @@ use objc2_foundation::{
@@ -48,15 +48,3 @@ index a988581..e0763ca 100644
  
  pub fn thermal_state() -> ThermalState {
      match NSProcessInfo::processInfo().thermalState() {
-diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index e923142..4ae62c1 100644
---- a/gpui_platform_ios/src/ios/window.rs
-+++ b/gpui_platform_ios/src/ios/window.rs
-@@ -24,6 +24,7 @@ use gpui::{
- use gpui_platform_apple::{
-     main_thread_marker,
-     metal_renderer::{Context as MetalContext, MetalRenderer},
-+    process_info,
- };
- use objc2::rc::Retained;
- use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};

@@ -41,10 +41,10 @@ highlight recoloured, one caret and one highlight show (the smoke test checks th
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 1c04305..3dca175 100644
+index c5c3e319..fc278da1 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -149,6 +149,7 @@ features = [
+@@ -158,6 +158,7 @@ features = [
      "UIGestureRecognizer",
      "UIPanGestureRecognizer",
      "UIScreenEdgePanGestureRecognizer",
@@ -52,7 +52,7 @@ index 1c04305..3dca175 100644
      "UIInterface",
      "UIKey",
      "UIKeyConstants",
-@@ -165,6 +166,9 @@ features = [
+@@ -174,6 +175,9 @@ features = [
      "UIScreen",
      "UITextInput",
      "UITextInputTraits",
@@ -63,7 +63,7 @@ index 1c04305..3dca175 100644
      "UITraitCollection",
      "UIView",
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index 982b07f..74af80e 100644
+index fc707874..9484d807 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -9,7 +9,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_clas
@@ -75,7 +75,7 @@ index 982b07f..74af80e 100644
  };
  use objc2_ui_kit::*;
  use std::{
-@@ -131,6 +131,28 @@ define_class!(
+@@ -132,6 +132,28 @@ define_class!(
      }
  );
  
@@ -104,7 +104,7 @@ index 982b07f..74af80e 100644
  pub(super) struct TextInputIvars {
      window: WindowReference,
      input_field: Cell<Option<gpui::FocusId>>,
-@@ -147,6 +169,8 @@ pub(super) struct TextInputIvars {
+@@ -148,6 +170,8 @@ pub(super) struct TextInputIvars {
      content_changed: Cell<bool>,
      native_edit: Cell<bool>,
      temporarily_deleted_composed_character: RefCell<Option<Retained<NSString>>>,
@@ -113,7 +113,7 @@ index 982b07f..74af80e 100644
  }
  
  define_class!(
-@@ -165,6 +189,16 @@ define_class!(
+@@ -166,6 +190,16 @@ define_class!(
                  && self.ivars().keyboard_eligible.get()
          }
  
@@ -130,7 +130,7 @@ index 982b07f..74af80e 100644
          #[unsafe(method(resignFirstResponder))]
          fn resign_first_responder(&self) -> bool {
              let was_first_responder = self.isFirstResponder();
-@@ -175,9 +209,60 @@ define_class!(
+@@ -176,9 +210,60 @@ define_class!(
                  self.ivars().keyboard_desired.set(false);
                  self.ivars().keyboard_eligible.set(false);
              }
@@ -191,7 +191,7 @@ index 982b07f..74af80e 100644
          #[unsafe(method(reconcileTextInput))]
          fn reconcile_text_input(&self) {
              self.ivars().update_pending.set(false);
-@@ -196,6 +281,7 @@ define_class!(
+@@ -197,6 +282,7 @@ define_class!(
                  self.resignFirstResponder();
                  self.ivars().reconciling_responder.set(previous);
              }
@@ -199,7 +199,7 @@ index 982b07f..74af80e 100644
              if self.ivars().configuration_changed.replace(false) && self.isFirstResponder() {
                  self.reloadInputViews();
              }
-@@ -410,9 +496,10 @@ define_class!(
+@@ -412,9 +498,10 @@ define_class!(
  
      unsafe impl UITextInput for TextInputView {
          #[unsafe(method_id(textInRange:))]
@@ -212,7 +212,7 @@ index 982b07f..74af80e 100644
              self.with_handler(|handler| {
                  // Sanitize the range to prevent going out of bounds: UIKit keeps ranges across app edits.
                  let document = document_range(handler)?;
-@@ -588,7 +675,10 @@ define_class!(
+@@ -591,7 +678,10 @@ define_class!(
              let Some(range) = self.validated_range(range) else { return NSArray::new(); };
              let bounds = self.with_handler(|handler| {
                  if !allowed_range(handler, &range) { return Vec::new(); }
@@ -224,7 +224,7 @@ index 982b07f..74af80e 100644
              }).unwrap_or_default();
              let count = bounds.len();
              let rectangles = bounds.into_iter().enumerate().map(|(index, bounds)| {
-@@ -635,9 +725,8 @@ define_class!(
+@@ -638,9 +728,8 @@ define_class!(
          }
          #[unsafe(method_id(textInputView))]
          fn text_input_view(&self) -> Retained<UIView> {
@@ -236,7 +236,7 @@ index 982b07f..74af80e 100644
          }
      }
  
-@@ -661,6 +750,7 @@ impl TextInputView {
+@@ -664,6 +753,7 @@ impl TextInputView {
              content_changed: Cell::new(false),
              native_edit: Cell::new(false),
              temporarily_deleted_composed_character: RefCell::new(None),
@@ -244,7 +244,7 @@ index 982b07f..74af80e 100644
          });
          unsafe { msg_send![super(this), initWithFrame: frame] }
      }
-@@ -722,6 +812,60 @@ impl TextInputView {
+@@ -725,6 +815,60 @@ impl TextInputView {
          self.with_handler(document_range).flatten()
      }
  
@@ -305,7 +305,7 @@ index 982b07f..74af80e 100644
      /// An edit action is UIKit's call but not the keyboard's edit, so the input delegate hears of it around the
      /// change, as `UITextInput` asks: `selectionWillChange:` before (UIKit's keyboard accepts its autocorrection and
      /// collapses the selection it knows), `selectionDidChange:` after (UIKit's handles follow a paste or cut). Told
-@@ -900,6 +1044,12 @@ fn native_rect(bounds: gpui::Bounds<gpui::Pixels>) -> CGRect {
+@@ -903,6 +1047,12 @@ fn native_rect(bounds: gpui::Bounds<gpui::Pixels>) -> CGRect {
      )
  }
  
@@ -318,7 +318,7 @@ index 982b07f..74af80e 100644
  fn nonempty_caret_rect(mut rect: CGRect) -> CGRect {
      // GPUI can report a zero-width insertion location; UIKit needs a visible caret.
      rect.size.width = rect.size.width.max(1.);
-@@ -1202,8 +1352,23 @@ pub(super) mod tests {
+@@ -1205,8 +1355,23 @@ pub(super) mod tests {
          view.ivars().keyboard_eligible.set(true);
          assert!(view.becomeFirstResponder());
          assert!(view.isFirstResponder());
@@ -343,10 +343,10 @@ index 982b07f..74af80e 100644
              !view.ivars().keyboard_desired.get(),
              "native resignation must cancel the outstanding keyboard request"
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index d7ea8e5..d5736a9 100644
+index 5ff64dc6..1f5ba0b6 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -492,12 +492,14 @@ impl IosWindow {
+@@ -487,12 +487,14 @@ impl IosWindow {
          // Make the window visible
          window.makeKeyAndVisible();
  

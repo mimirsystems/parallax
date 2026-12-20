@@ -12,16 +12,27 @@
 [package]
 edition = "2024"
 name = "gpui_platform_apple"
-version = "0.3.1-gpui.20261214.gdbda355"
-build = "build.rs"
+version = "0.3.1-gpui.20261219.gb3503fc"
+build = false
 publish = true
 autolib = false
 autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "Metal rendering, task dispatch and system services shared by GPUI's Apple backends"
+description = "Text rendering, task dispatch and system services shared by GPUI's Apple backends"
+homepage = "https://gpui.rs"
 readme = "README.md"
+keywords = [
+    "gpui",
+    "apple",
+    "macos",
+    "ios",
+]
+categories = [
+    "gui",
+    "os::macos-apis",
+]
 license = "Apache-2.0"
 repository = "https://github.com/zed-industries/gpui"
 resolver = "2"
@@ -33,22 +44,12 @@ targets = [
 ]
 
 [features]
-bench-support = [
-    "gpui/bench-support",
-    "headless-renderer",
-]
 default = []
 font-kit = [
     "dep:font-kit",
     "dep:core-text",
     "dep:objc2-core-text",
     "dep:pathfinder_geometry",
-]
-headless-renderer = ["gpui/headless-renderer"]
-runtime_shaders = []
-test-support = [
-    "gpui/test-support",
-    "headless-renderer",
 ]
 
 [lib]
@@ -57,7 +58,7 @@ path = "src/gpui_platform_apple.rs"
 doctest = false
 
 [dependencies.gpui]
-version = "=0.3.1-gpui.20261214.gdbda355"
+version = "=0.3.1-gpui.20261219.gb3503fc"
 default-features = false
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.anyhow]
@@ -90,9 +91,6 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.etagere]
-version = "0.3"
-
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.font-kit]
 version = "0.14.1-zed"
 features = ["source"]
@@ -104,28 +102,7 @@ package = "zed-font-kit"
 version = "0.3.34"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.gpui_util]
-version = "=0.3.1-gpui.20261214.gdbda355"
-
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.image]
-version = "0.25.1"
-features = [
-    "bmp",
-    "dds",
-    "exr",
-    "ff",
-    "gif",
-    "hdr",
-    "ico",
-    "jpeg",
-    "png",
-    "pnm",
-    "qoi",
-    "rayon",
-    "tga",
-    "tiff",
-    "webp",
-]
-default-features = false
+version = "=0.3.1-gpui.20261219.gb3503fc"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.libc]
 version = "0.2"
@@ -154,14 +131,6 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.objc2-core-graphics]
-version = "=0.3.2"
-features = [
-    "CGDirectDisplay",
-    "CGColorSpace",
-]
-default-features = false
-
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.objc2-core-text]
 version = "0.3.2"
 features = [
@@ -171,20 +140,6 @@ features = [
     "CTParagraphStyle",
 ]
 optional = true
-default-features = false
-
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.objc2-core-video]
-version = "=0.3.2"
-features = [
-    "CVBuffer",
-    "CVImageBuffer",
-    "CVPixelBuffer",
-    "CVMetalTexture",
-    "CVMetalTextureCache",
-    "CVReturn",
-    "objc2",
-    "objc2-metal",
-]
 default-features = false
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.objc2-foundation]
@@ -220,44 +175,13 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.objc2-metal]
-version = "0.3.2"
-features = [
-    "std",
-    "block2",
-    "dispatch2",
-    "objc2-core-foundation",
-    "MTLAllocation",
-    "MTLBlitCommandEncoder",
-    "MTLBuffer",
-    "MTLCommandBuffer",
-    "MTLCommandEncoder",
-    "MTLCommandQueue",
-    "MTLDepthStencil",
-    "MTLDevice",
-    "MTLDrawable",
-    "MTLLibrary",
-    "MTLPixelFormat",
-    "MTLRenderCommandEncoder",
-    "MTLRenderPass",
-    "MTLRenderPipeline",
-    "MTLResource",
-    "MTLTexture",
-    "MTLTypes",
-]
-default-features = false
-
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.objc2-quartz-core]
 version = "=0.3.2"
 features = [
     "std",
     "CALayer",
-    "CAMetalLayer",
-    "objc2-metal",
     "CADisplayLink",
     "objc2-core-foundation",
-    "objc2-core-graphics",
-    "objc2-metal",
 ]
 default-features = false
 
@@ -271,7 +195,7 @@ features = [
 default-features = false
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.parking_lot]
-version = "0.12.1"
+version = "0.13.0"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.pathfinder_geometry]
 version = "0.5"
@@ -286,10 +210,6 @@ features = [
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies.thiserror]
 version = "2.0.12"
-
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.build-dependencies.cbindgen]
-version = "0.29.4"
-default-features = false
 
 [lints.cargo]
 unused_dependencies = "allow"

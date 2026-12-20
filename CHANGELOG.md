@@ -7,6 +7,14 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+### Changed
+
+- GPUI is [zed-industries/gpui](https://github.com/zed-industries/gpui) `b3503fc` (2026-12-19, was `dbda355`). An
+  app that uses these APIs changes with it: `capture_screenshot` and `render_scene_to_image` return `BgraImage`
+  (straight-alpha BGRA, was `RgbaImage`); `Menu` owns its items (`OwnedMenu` and `OwnedMenuItem` are deprecated
+  aliases, `Menu::owned` does nothing); `ImageFormat`'s values are upper case (`PNG`, `SVG`, `PNM`); scroll offsets
+  are `PrecisePixels`; `set_client_corner_radii` exists on Wayland only.
+
 ### Fixed
 
 - `parallax-style`: a `layout_id` / `morph_layout` morph at fractional positions (scale 1.25) no longer stays stuck at an old size: the painted size is compared to the layout's within 0.01 px. A window resize jumps the morphs to their new layout instead of trailing it (Framer's `updateBlockedByResize`).
@@ -17,6 +25,11 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-widgets`: a `DropdownMenu`'s rows take their trigger's control size, and `MenuBuilder::row_size` picks another; `size.min_touch_target` holds only while the last input is a touch.
 - `parallax-system`: `NativeContextMenu` implements `Styled` (on its wrapper), so `.flex_1()` or `.size_full()` reaches the element.
 - `parallax-icons`: `IconSet::with_grid` puts an app's own icons on a grid other than 24 (`paint_paths_on_grid`, `parse_svg_on_grid`).
+
+### Known issues
+
+- A paint animation (spinner, skeleton, endless progress) renders its view every frame again, as before 0.10: GPUI
+  `b3503fc` keeps no paint to replay at a present ([upstream-notes-2.md](docs/upstream-notes-2.md)).
 
 ## [0.10.1] - 2026-12-16
 

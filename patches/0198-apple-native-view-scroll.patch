@@ -17,12 +17,12 @@ Why a patch: the window's event methods, the containers and the hit test are the
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_apple/src/gpui_platform_apple.rs b/gpui_platform_apple/src/gpui_platform_apple.rs
-index 6966124..1374744 100644
+index 74881778..d6e616df 100644
 --- a/gpui_platform_apple/src/gpui_platform_apple.rs
 +++ b/gpui_platform_apple/src/gpui_platform_apple.rs
-@@ -11,6 +11,7 @@ pub mod keychain;
- mod metal_atlas;
- pub mod metal_renderer;
+@@ -5,6 +5,7 @@ mod dispatcher;
+ pub mod display_link;
+ pub mod keychain;
  pub mod native_view_layer;
 +pub mod native_view_scroll;
  pub mod native_view_placement;
@@ -30,7 +30,7 @@ index 6966124..1374744 100644
  pub mod process_info;
 diff --git a/gpui_platform_apple/src/native_view_scroll.rs b/gpui_platform_apple/src/native_view_scroll.rs
 new file mode 100644
-index 0000000..0e664a5
+index 00000000..0e664a58
 --- /dev/null
 +++ b/gpui_platform_apple/src/native_view_scroll.rs
 @@ -0,0 +1,46 @@
@@ -81,11 +81,11 @@ index 0000000..0e664a5
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 65bf865..21bba85 100644
+index c61e89df..9bf1bd5d 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -1500,6 +1500,15 @@ impl PlatformWindow for IosWindow {
-         self.hit_test_callback.set(callback);
+@@ -1491,6 +1491,15 @@ impl PlatformWindow for IosWindow {
+         self.should_close_callback.set(callback);
      }
  
 +    fn native_view_can_scroll_towards(
@@ -101,7 +101,7 @@ index 65bf865..21bba85 100644
          &self,
          callback: Box<dyn FnMut(Point<Pixels>) -> Option<gpui::NativeViewId>>,
 diff --git a/gpui_platform_ios/src/ios/window/native_views.rs b/gpui_platform_ios/src/ios/window/native_views.rs
-index f88a4e9..2999cfe 100644
+index c0e1eca7..0c9e62fe 100644
 --- a/gpui_platform_ios/src/ios/window/native_views.rs
 +++ b/gpui_platform_ios/src/ios/window/native_views.rs
 @@ -18,13 +18,13 @@
@@ -231,10 +231,10 @@ index f88a4e9..2999cfe 100644
      }
  }
 diff --git a/gpui_platform_macos/Cargo.toml b/gpui_platform_macos/Cargo.toml
-index 3cb74db..66c1316 100644
+index 8ec24fd2..3f38d371 100644
 --- a/gpui_platform_macos/Cargo.toml
 +++ b/gpui_platform_macos/Cargo.toml
-@@ -148,6 +148,7 @@ features = [
+@@ -142,6 +142,7 @@ features = [
      "NSApplication",
      "NSButton",
      "NSCell",
@@ -242,7 +242,7 @@ index 3cb74db..66c1316 100644
      "NSColor",
      "NSControl",
      "NSCursor",
-@@ -166,6 +167,7 @@ features = [
+@@ -160,6 +161,7 @@ features = [
      "NSRunningApplication",
      "NSSavePanel",
      "NSScreen",
@@ -251,7 +251,7 @@ index 3cb74db..66c1316 100644
      "NSTrackingArea",
      "NSView",
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index ea6f084..6ee843c 100644
+index d045108e..2e17ad2d 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
 @@ -75,6 +75,7 @@ use std::{
@@ -262,7 +262,7 @@ index ea6f084..6ee843c 100644
  mod native_views;
  mod prompt_buttons;
  mod touch;
-@@ -2350,6 +2351,19 @@ impl PlatformWindow for MacWindow {
+@@ -2453,6 +2454,19 @@ impl PlatformWindow for MacWindow {
          self.0.lock().native_views.hit_test_callback = Some(callback);
      }
  
@@ -284,7 +284,7 @@ index ea6f084..6ee843c 100644
      }
 diff --git a/gpui_platform_macos/src/window/native_view_scroll.rs b/gpui_platform_macos/src/window/native_view_scroll.rs
 new file mode 100644
-index 0000000..ce02162
+index 00000000..ce02162b
 --- /dev/null
 +++ b/gpui_platform_macos/src/window/native_view_scroll.rs
 @@ -0,0 +1,173 @@
@@ -462,7 +462,7 @@ index 0000000..ce02162
 +    has_room(along(shown), along(content), towards)
 +}
 diff --git a/gpui_platform_macos/src/window/native_views.rs b/gpui_platform_macos/src/window/native_views.rs
-index 9823bf4..0460e35 100644
+index 9823bf43..0460e357 100644
 --- a/gpui_platform_macos/src/window/native_views.rs
 +++ b/gpui_platform_macos/src/window/native_views.rs
 @@ -11,13 +11,13 @@

@@ -1,0 +1,950 @@
+gpui: export every item of the modules Parallax's patches extend, as before upstream listed its exports by name.
+
+What: gpui.rs gains `pub use <module>::*;` for the modules its glob exports covered before the 2026-12 sync (window,
+platform, interactive, gestures, scene, elements, style, …) and for Parallax's own (material, material_shader, hdr,
+live_image, style_transform), with `hdr_image`'s four items and `half::f16` by name. Upstream's own lists stay; an item
+both name is the same item.
+
+Why: upstream b3503fc replaced gpui.rs's `pub use <module>::*;` with lists of names, so every public item a patch adds
+(`NativeView`, `GestureTuning`, `MaterialTier`, …) stopped being exported, and every patch's `crate::Name` path to one
+broke. Naming them in each patch's own hunk of gpui.rs would put ~50 patches on the same lines; one patch keeps the API
+Parallax 0.10 published (docs/api-stability.md) in one place.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/src/app.rs b/gpui/src/app.rs
+index efb1c84c..b7218541 100644
+--- a/gpui/src/app.rs
++++ b/gpui/src/app.rs
+@@ -1,3 +1,4 @@
++use crate::{AccessibilityDisplaySettings, GestureTuning, MaterialTier, PathFilter};
+ use gpui_scheduler::Instant;
+ use std::{
+     any::{Any, TypeId, type_name},
+diff --git a/gpui/src/app/test_context.rs b/gpui/src/app/test_context.rs
+index 72ef131d..da5fe21e 100644
+--- a/gpui/src/app/test_context.rs
++++ b/gpui/src/app/test_context.rs
+@@ -1,3 +1,4 @@
++use crate::{WindowAppearance, WindowInsets};
+ use crate::{
+     Action, AnyView, AnyWindowHandle, App, AppCell, AppContext, AsyncApp, AvailableSpace,
+     BackgroundExecutor, BorrowAppContext, Bounds, Capslock, ClipboardItem, Decorations, DisplayId,
+diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
+index 3a5c5bf0..59575315 100644
+--- a/gpui/src/elements/div.rs
++++ b/gpui/src/elements/div.rs
+@@ -15,6 +15,7 @@
+ //! and Tailwind-like styling that you can use to build your own custom elements. Div is
+ //! constructed by combining these two systems into an all-in-one element.
+ 
++use crate::{PrecisePixels, overscroll::stretch_displacement, px};
+ use crate::{
+     AnyElement, App, Bounds, Display, Element, ElementId, GlobalElementId, Hitbox,
+     ImageCacheProvider, InspectorElementId, InteractiveElement, Interactivity, LayoutId,
+diff --git a/gpui/src/elements/img.rs b/gpui/src/elements/img.rs
+index 107b3e65..07a62273 100644
+--- a/gpui/src/elements/img.rs
++++ b/gpui/src/elements/img.rs
+@@ -1,3 +1,4 @@
++use crate::{Size, Style};
+ use crate::{
+     AnyElement, AnyImageCache, App, Bounds, DefiniteLength, Element, ElementId, Entity,
+     GlobalElementId, Hitbox, ImageCache, ImageSource, InspectorElementId, InteractiveElement,
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index 53ace9f9..c5ca0355 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -1,3 +1,6 @@
++use crate::overscroll::{AxisDirection, AxisExtents, DragStep, Overscroll, OverscrollPosition, ScrollInput};
++use crate::elements::tooltip::TooltipLongPress;
++use crate::{Along as _, Axis, PointerSource, ScrollerId, TouchClickEvent, TouchEvent, TouchPhase};
+ use crate::elements::interactivity::tooltip::{
+     ActiveTooltip, register_tooltip_mouse_handlers, set_tooltip_on_window,
+ };
+@@ -2185,6 +2188,11 @@ pub struct Interactivity {
+ }
+ 
+ impl Interactivity {
++    /// Whether `aria_modal` made this element a modal (patch 0110).
++    fn is_modal(&self) -> bool {
++        self.aria.as_ref().is_some_and(|aria| aria.form.modal)
++    }
++
+     fn aria_mut(&mut self) -> &mut AriaProperties {
+         self.aria
+             .get_or_insert_with(|| ElementBox::new_with(AriaProperties::default))
+@@ -4537,7 +4545,8 @@ mod tests {
+     use super::*;
+     use crate::{
+         AnyWindowHandle, AppContext as _, Context, Div, GestureTuning, InputEvent, IntoElement,
+-        Keystroke, Modifiers, MouseMoveEvent, ScrollDelta, TestAppContext, TouchEvent, TouchId,
++        Keystroke, Modifiers, MouseMoveEvent, PointerDevice, ScrollDelta, TestAppContext,
++        TouchEvent, TouchId,
+         TouchPhase, UniformListScrollHandle, VisualTestContext, canvas, div,
+         elements::interactivity::tooltip::DEFAULT_TOOLTIP_SHOW_DELAY, px, uniform_list,
+         util::FluentBuilder as _,
+diff --git a/gpui/src/elements/interactivity/tooltip.rs b/gpui/src/elements/interactivity/tooltip.rs
+index aefc829f..9afcc8f2 100644
+--- a/gpui/src/elements/interactivity/tooltip.rs
++++ b/gpui/src/elements/interactivity/tooltip.rs
+@@ -1,3 +1,4 @@
++use crate::TouchId;
+ use crate::{
+     AnyTooltip, AnyView, App, Bounds, DispatchPhase, EntityId, LongPressEvent, MouseDownEvent,
+     MouseMoveEvent, Pixels, ScrollEvent, Task, TooltipId, TouchPhase, Window,
+diff --git a/gpui/src/elements/text.rs b/gpui/src/elements/text.rs
+index feb75390..3df0c396 100644
+--- a/gpui/src/elements/text.rs
++++ b/gpui/src/elements/text.rs
+@@ -1,3 +1,4 @@
++use crate::elements::tooltip::TooltipLongPress;
+ use crate::elements::interactivity::tooltip::{
+     ActiveTooltip, register_tooltip_mouse_handlers, set_tooltip_on_window,
+ };
+diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
+index c9847708..b6b1326e 100644
+--- a/gpui/src/gestures.rs
++++ b/gpui/src/gestures.rs
+@@ -16,6 +16,7 @@ mod velocity_tracker_data;
+ #[cfg(test)]
+ mod velocity_tracker_test;
+ 
++use crate::{PanAxes, TouchDragKind, TouchDragStart};
+ use constants::{
+     kDoubleTapMinTime, kDoubleTapSlop, kDoubleTapTimeout, kLongPressTimeout, kPanSlop,
+     kPrecisePointerHitSlop, kPrecisePointerPanSlop, kPrecisePointerScaleSlop, kScaleSlop,
+@@ -57,7 +58,7 @@ pub use pinch::TouchPinch;
+ 
+ const SCROLL_EVENT_SEPARATION: Duration = Duration::from_millis(28);
+ 
+-fn dominant_axis(delta: Point<Pixels>) -> Axis {
++pub(crate) fn dominant_axis(delta: Point<Pixels>) -> Axis {
+     if delta.x.abs() <= delta.y.abs() {
+         Axis::Vertical
+     } else {
+diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
+index ac6d9bb5..13e4298e 100644
+--- a/gpui/src/gpui.rs
++++ b/gpui/src/gpui.rs
+@@ -117,6 +117,9 @@ pub mod test;
+ pub use test::{
+     Observation, apply_seed_to_proptest_config, observe, run_test, run_test_once, seed_strategy,
+ };
++// Parallax (patch 0229): what patches add to `test`.
++#[cfg(any(test, feature = "test-support"))]
++pub use test::{TraceStep, play_trace};
+ 
+ /// Do not touch, here be dragons for use by gpui_macros and such.
+ #[doc(hidden)]
+@@ -380,6 +383,24 @@ pub use window::{
+     outline, quad,
+ };
+ 
++// Parallax (patch 0229): every item of these modules, as before upstream listed its exports one by one, so the items
++// Parallax's patches add, and the paths `crate::Name` they use, stay where they were.
++pub use elements::*;
++pub(crate) use geometry::*;
++pub use gestures::*;
++pub use hdr::*;
++pub use interactive::*;
++pub use live_image::*;
++pub use material::*;
++pub use material_shader::*;
++pub use platform::*;
++pub use profiler::*;
++pub use scene::*;
++pub use style_transform::*;
++pub use window::*;
++pub use hdr_image::{HdrImage, HdrImageError, HeadroomStep, tone_map};
++pub use half::f16;
++
+ #[cfg(not(target_family = "wasm"))]
+ pub use pollster::block_on;
+ 
+diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
+index bd354da5..4cea3776 100644
+--- a/gpui/src/interactive.rs
++++ b/gpui/src/interactive.rs
+@@ -1,3 +1,5 @@
++use crate::gestures::dominant_axis;
++use crate::{Axis, Slops, px};
+ use crate::{Bounds, Capslock, Instant, Keystroke, Modifiers, Pixels, Point, point, seal::Sealed};
+ use smallvec::SmallVec;
+ use std::{any::Any, fmt::Debug, ops::Deref, path::PathBuf};
+diff --git a/gpui/src/path.rs b/gpui/src/path.rs
+index b9bda28a..1ff8dccf 100644
+--- a/gpui/src/path.rs
++++ b/gpui/src/path.rs
+@@ -1,5 +1,6 @@
+ mod winding;
+ 
++use crate::TransformationMatrix;
+ use anyhow::{Error, bail};
+ use etagere::euclid::{Point2D, Vector2D};
+ use lyon_path::geom::{Angle, CubicBezierSegment, QuadraticBezierSegment};
+diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
+index 9772c33d..d7cb566f 100644
+--- a/gpui/src/platform.rs
++++ b/gpui/src/platform.rs
+@@ -57,6 +57,7 @@ mod test;
+ #[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
+ mod visual_test;
+ 
++use crate::GestureTuning;
+ use crate::{
+     Action, AnyWindowHandle, App, AsyncWindowContext, AtlasTextureId, AtlasTextureKind, AtlasTile,
+     BackgroundExecutor, Bounds, Corners, DEFAULT_WINDOW_SIZE, DevicePixels, DispatchEventResult,
+diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
+index fe7ba8a4..48a823e1 100644
+--- a/gpui/src/platform/test/window.rs
++++ b/gpui/src/platform/test/window.rs
+@@ -1,3 +1,4 @@
++use crate::NativeViewInputSupport;
+ #[cfg(any(target_os = "windows", test, feature = "test-support"))]
+ use crate::WindowControlArea;
+ use crate::{
+diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
+index cbed8eea..c107d4b6 100644
+--- a/gpui/src/scene.rs
++++ b/gpui/src/scene.rs
+@@ -3,6 +3,7 @@
+ 
+ mod bounds_tree;
+ 
++use crate::DevicePaintTransform;
+ use bounds_tree::BoundsTree;
+ use schemars::JsonSchema;
+ use serde::{Deserialize, Serialize};
+@@ -577,6 +578,12 @@ impl Scene {
+ 
+     pub fn finish(&mut self) {
+         debug_assert!(self.layer_stack.is_empty(), "unbalanced scene layers");
++        self.native_views
++            .sort_by_key(|native_view| native_view.order);
++        self.keep_first_painted_native_views();
++        let shown = &self.native_views;
++        self.native_view_pictures
++            .retain(|id, _| shown.iter().any(|view| view.id == *id));
+         let keys = &mut self.sort_keys;
+         sort_in_place(&mut self.shadows, keys, |shadow| (shadow.order, 0));
+         sort_in_place(&mut self.quads, keys, |quad| (quad.order, 0));
+@@ -2027,6 +2034,7 @@ mod tests {
+             bounds: square(0.),
+             content_mask: ContentMask { bounds: square(0.) },
+             background: Hsla::default(),
++            style: Default::default(),
+         };
+ 
+         let mut direct = Scene::default();
+@@ -2124,4 +2132,359 @@ mod tests {
+         assert_eq!(nested.underlines.len(), direct.underlines.len());
+         assert_eq!(nested.native_views.len(), direct.native_views.len());
+     }
++
++    /// One paint call in a scene row: what is painted, at which x (10 px squares).
++    #[derive(Clone, Copy)]
++    enum Paint {
++        Quad(f32),
++        Underline(f32),
++        NativeView(f32),
++        /// A backdrop at the Full tier with this frost radius (its reach).
++        Backdrop(f32, f32),
++        /// A backdrop the window draws at the Solid tier.
++        SolidBackdrop(f32),
++        /// A frost 8 backdrop in the group over x 0 to 60.
++        Grouped(f32),
++        PushLayer,
++        PopLayer,
++    }
++
++    fn backdrop(x: f32, frost: f32, tier: MaterialTier) -> PaintBackdrop {
++        PaintBackdrop {
++            order: 0,
++            tier,
++            corner_shape: CornerShape::Circular,
++            bounds: square(x),
++            content_mask: ContentMask { bounds: square(x) },
++            corner_radii: Corners::default(),
++            material: crate::BackdropMaterial::frosted(frost),
++            group: crate::BackdropGroup::NONE,
++        }
++    }
++
++    fn paint(scene: &mut Scene, paint: Paint) {
++        match paint {
++            Paint::Quad(x) => scene.insert_primitive(quad(x)),
++            Paint::Underline(x) => scene.insert_primitive(underline(x)),
++            Paint::NativeView(x) => scene.insert_primitive(PaintNativeView {
++                order: 0,
++                id: NativeViewId::for_test(1),
++                hitbox_id: HitboxId::placeholder(),
++                bounds: square(x),
++                content_mask: ContentMask { bounds: square(x) },
++                background: Hsla::default(),
++                style: Default::default(),
++            }),
++            Paint::Backdrop(x, frost) => {
++                scene.insert_primitive(backdrop(x, frost, MaterialTier::Full))
++            }
++            Paint::SolidBackdrop(x) => scene.insert_primitive(backdrop(x, 0., MaterialTier::Solid)),
++            Paint::Grouped(x) => scene.insert_primitive(PaintBackdrop {
++                group: crate::BackdropGroup::new(
++                    Bounds::new(
++                        point(ScaledPixels(0.), ScaledPixels(0.)),
++                        size(ScaledPixels(60.), ScaledPixels(10.)),
++                    ),
++                    ScaledPixels(1.),
++                ),
++                ..backdrop(x, 8., MaterialTier::Full)
++            }),
++            Paint::PushLayer => scene.push_layer(),
++            Paint::PopLayer => scene.pop_layer(),
++        }
++    }
++
++    #[test]
++    fn backdrops_are_drawn_where_they_were_painted() {
++        use Paint::*;
++        // (name, paint calls, batches drawn). A backdrop reads what is drawn before it, so everything painted
++        // before it within its reach comes first and everything painted after it there covers it.
++        let rows: &[(&str, &[Paint], &[&str])] = &[
++            (
++                "a backdrop is drawn over what was painted before it, of any kind",
++                &[Underline(0.), Quad(0.), Backdrop(0., 2.)],
++                &["underlines (1)", "quads (1)", "backdrops (1)"],
++            ),
++            (
++                "what is painted after a backdrop covers it, of any kind",
++                &[Backdrop(0., 2.), Underline(0.), Quad(0.)],
++                &["backdrops (1)", "underlines (1)", "quads (1)"],
++            ),
++            (
++                "a backdrop reads what was painted beside it within its reach",
++                &[Quad(15.), Backdrop(0., 8.)],
++                &["quads (1)", "backdrops (1)"],
++            ),
++            (
++                "what is painted after a backdrop within its reach covers it",
++                &[Backdrop(0., 8.), Quad(15.)],
++                &["backdrops (1)", "quads (1)"],
++            ),
++            (
++                "what is painted after a backdrop beyond its reach is drawn with the rest",
++                &[Quad(30.), Backdrop(0., 2.), Quad(15.)],
++                &["quads (2)", "backdrops (1)"],
++            ),
++            (
++                "a backdrop splits the layer it is painted in",
++                &[
++                    PushLayer,
++                    Quad(0.),
++                    Backdrop(0., 2.),
++                    Quad(0.),
++                    Quad(20.),
++                    PopLayer,
++                ],
++                &["quads (1)", "backdrops (1)", "quads (2)"],
++            ),
++            (
++                "a layer with a backdrop and a native view splits around both",
++                &[
++                    PushLayer,
++                    Quad(0.),
++                    Backdrop(0., 2.),
++                    Quad(0.),
++                    NativeView(0.),
++                    Quad(0.),
++                    PopLayer,
++                ],
++                &[
++                    "quads (1)",
++                    "backdrops (1)",
++                    "quads (1)",
++                    "native views (1)",
++                    "quads (1)",
++                ],
++            ),
++            (
++                "backdrops side by side are drawn in one batch",
++                &[Backdrop(0., 2.), Backdrop(40., 2.)],
++                &["backdrops (2)"],
++            ),
++            (
++                "a backdrop under a native view painted after it stays a backdrop",
++                &[Backdrop(0., 2.), NativeView(0.)],
++                &["backdrops (1)", "native views (1)"],
++            ),
++            (
++                "a backdrop over a native view painted before it draws its fallback quad",
++                &[NativeView(0.), Backdrop(0., 2.)],
++                &["native views (1)", "quads (1)"],
++            ),
++            (
++                "a native view within a backdrop's reach makes it a quad, drawn beside the view",
++                &[NativeView(15.), Backdrop(0., 8.)],
++                &["quads (1)", "native views (1)"],
++            ),
++            (
++                "a solid backdrop is its fallback quad, ordered as a quad",
++                &[Underline(0.), SolidBackdrop(0.), Underline(0.)],
++                &["underlines (1)", "quads (1)", "underlines (1)"],
++            ),
++            (
++                "without a group, a label on one pane splits it from the next",
++                &[Backdrop(0., 8.), Quad(12.), Backdrop(20., 8.)],
++                &["backdrops (1)", "quads (1)", "backdrops (1)"],
++            ),
++            (
++                "a group's members are one batch beneath what is painted after the first",
++                &[Grouped(0.), Quad(12.), Grouped(20.)],
++                &["backdrops (2)", "quads (1)"],
++            ),
++            (
++                "what is painted before a group's first member is beneath the group",
++                &[Quad(30.), Grouped(0.), Grouped(20.)],
++                &["quads (1)", "backdrops (2)"],
++            ),
++            (
++                "a group painted in a layer",
++                &[PushLayer, Grouped(0.), Quad(12.), Grouped(20.), PopLayer],
++                &["backdrops (2)", "quads (1)"],
++            ),
++        ];
++        for (name, paints, expected) in rows {
++            let mut scene = Scene::default();
++            for paint_call in *paints {
++                paint(&mut scene, *paint_call);
++            }
++            assert_eq!(batch_labels(&mut scene), *expected, "{name}");
++        }
++    }
++
++    /// A custom material 10 px square at `x`, drawn by shader `shader` at `tier`, reaching `reach` around it.
++    fn custom(x: f32, shader: u64, reach: f32, tier: MaterialTier) -> PaintCustomMaterial {
++        PaintCustomMaterial {
++            order: 0,
++            tier,
++            corner_shape: CornerShape::Circular,
++            bounds: square(x),
++            content_mask: ContentMask { bounds: square(x) },
++            corner_radii: Corners::default(),
++            material: crate::CustomMaterial::new(ShaderId(shader), Hsla::default()).reach(reach),
++            time: 0.,
++            scale: 1.,
++        }
++    }
++
++    #[test]
++    fn custom_materials_are_drawn_where_they_were_painted() {
++        use MaterialTier::*;
++        enum Paint {
++            Quad(f32),
++            NativeView(f32),
++            Custom(f32, u64, f32, MaterialTier),
++            PushLayer,
++            PopLayer,
++        }
++        use Paint::*;
++        // (name, paint calls, batches drawn). A custom material keeps paint order as a backdrop does: it may read
++        // what is drawn before it within its reach.
++        let rows: &[(&str, &[Paint], &[&str])] = &[
++            (
++                "a custom material is drawn over what was painted before it",
++                &[Quad(0.), Custom(0., 0xa, 0., Full)],
++                &["quads (1)", "custom materials (1) of shader a"],
++            ),
++            (
++                "what is painted after a custom material covers it",
++                &[Custom(0., 0xa, 0., Full), Quad(0.)],
++                &["custom materials (1) of shader a", "quads (1)"],
++            ),
++            (
++                "a custom material reads what was painted beside it within its reach",
++                &[Quad(15.), Custom(0., 0xa, 8., Blur)],
++                &["quads (1)", "custom materials (1) of shader a"],
++            ),
++            (
++                "custom materials of one shader side by side are drawn in one batch",
++                &[Custom(0., 0xa, 0., Full), Custom(40., 0xa, 0., Full)],
++                &["custom materials (2) of shader a"],
++            ),
++            (
++                "each shader is drawn in its own batch",
++                &[Custom(0., 0xa, 0., Full), Custom(40., 0xb, 0., Full)],
++                &[
++                    "custom materials (1) of shader a",
++                    "custom materials (1) of shader b",
++                ],
++            ),
++            (
++                "a custom material splits the layer it is painted in",
++                &[
++                    PushLayer,
++                    Quad(0.),
++                    Custom(0., 0xa, 0., Full),
++                    Quad(0.),
++                    PopLayer,
++                ],
++                &["quads (1)", "custom materials (1) of shader a", "quads (1)"],
++            ),
++            (
++                "a solid custom material is its fallback quad",
++                &[Custom(0., 0xa, 0., Solid)],
++                &["quads (1)"],
++            ),
++            (
++                "a custom material over a native view painted before it is its fallback quad",
++                &[NativeView(0.), Custom(0., 0xa, 0., Full)],
++                &["native views (1)", "quads (1)"],
++            ),
++        ];
++        for (name, paints, expected) in rows {
++            let mut scene = Scene::default();
++            for paint_call in *paints {
++                match *paint_call {
++                    Quad(x) => scene.insert_primitive(quad(x)),
++                    NativeView(x) => scene.insert_primitive(PaintNativeView {
++                        order: 0,
++                        id: NativeViewId::for_test(1),
++                        hitbox_id: HitboxId::placeholder(),
++                        bounds: square(x),
++                        content_mask: ContentMask { bounds: square(x) },
++                        background: Hsla::default(),
++                        style: Default::default(),
++                    }),
++                    Custom(x, shader, reach, tier) => {
++                        scene.insert_primitive(custom(x, shader, reach, tier))
++                    }
++                    PushLayer => scene.push_layer(),
++                    PopLayer => scene.pop_layer(),
++                }
++            }
++            assert_eq!(batch_labels(&mut scene), *expected, "{name}");
++        }
++    }
++
++    #[test]
++    fn a_solid_backdrop_draws_its_fallback_colour_in_its_shape() {
++        let mut solid = backdrop(0., 0., MaterialTier::Solid);
++        solid.corner_radii = Corners::all(ScaledPixels(3.));
++        solid.material = solid
++            .material
++            .fallback(crate::hsla(0.5, 0.5, 0.5, 0.8))
++            .opacity(0.5);
++        let mut scene = Scene::default();
++        scene.insert_primitive(solid);
++        scene.finish();
++        assert!(scene.backdrops.is_empty());
++        let quad = scene.quads[0];
++        assert_eq!(quad.bounds, solid.bounds);
++        assert_eq!(quad.corner_radii, solid.corner_radii);
++        assert_eq!(
++            quad.background,
++            crate::hsla(0.5, 0.5, 0.5, 0.4).into(),
++            "the fallback at the material's opacity"
++        );
++    }
++
++    #[test]
++    fn primitive_kinds_keep_paint_order() {
++        use PrimitiveKind::*;
++        // Kinds that split a layer: what one erases or reads must be drawn exactly before it.
++        let rows = [
++            (Shadow, false),
++            (Quad, false),
++            (Path, false),
++            (Underline, false),
++            (MonochromeSprite, false),
++            (SubpixelSprite, false),
++            (PolychromeSprite, false),
++            (Surface, false),
++            (NativeView, true),
++            (Backdrop, true),
++            (CustomMaterial, true),
++        ];
++        for (kind, keeps) in rows {
++            assert_eq!(kind.keeps_paint_order(), keeps, "{kind:?}");
++        }
++        assert_eq!(
++            [
++                Shadow,
++                Quad,
++                Path,
++                Underline,
++                MonochromeSprite,
++                SubpixelSprite
++            ]
++            .into_iter()
++            .chain([PolychromeSprite, Surface, NativeView])
++            .max(),
++            Some(NativeView)
++        );
++        assert!(
++            Backdrop > NativeView,
++            "a backdrop is drawn last in its draw order"
++        );
++    }
++
++    #[test]
++    fn the_new_corner_shape_leaves_instance_layouts_unchanged() {
++        // Shaders read a quad's second word as its border style and a shadow's last as padding.
++        // Patch 0176 appends a 24-byte `transformation` to each (and pads a quad to 8 bytes): 160 → 192 and
++        // 112 → 136, matched by every shader's record.
++        assert_eq!(std::mem::size_of::<Quad>(), 48 * 4);
++        assert_eq!(std::mem::offset_of!(Quad, corner_shape), 6);
++        assert_eq!(std::mem::offset_of!(Quad, bounds), 8);
++        assert_eq!(std::mem::size_of::<Shadow>(), 34 * 4);
++    }
+ }
+diff --git a/gpui/src/window.rs b/gpui/src/window.rs
+index 63bfbb82..e2bf1b8e 100644
+--- a/gpui/src/window.rs
++++ b/gpui/src/window.rs
+@@ -1,3 +1,4 @@
++use crate::{BackGestureSource, GestureId, NativeViewTouches, PanAxes, PinchArenas, PinchChange, PinchEvent, ScrollersUnderTouch, TouchPress, TouchSource};
+ #[cfg(feature = "profiler")]
+ use crate::DebugFrameOverlayMode;
+ #[cfg(any(feature = "inspector", debug_assertions))]
+@@ -128,7 +129,7 @@ use frame_records::{
+ use image_atlas::{
+     HdrToneMaps, ImageTileKey, MAX_INACTIVE_IMAGE_ATLAS_BYTES, ToneMap, WindowImageAtlasCache,
+ };
+-pub use native_view::NativeView;
++pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode};
+ use native_view::NativeViewState;
+ #[cfg(debug_assertions)]
+ pub use style::DebugBelow;
+@@ -4964,6 +4965,10 @@ impl Window {
+         #[cfg(feature = "profiler")]
+         let paint_start = self.window_profiler.now();
+         self.invalidator.set_phase(DrawPhase::Paint);
++        let inert_native_views: SmallVec<[NativeViewId; 2]> = (self.rendered_frame.scene.native_views.iter())
++            .filter(|view| view.style.inert)
++            .map(|view| view.id)
++            .collect();
+         self.rendered_frame.scene.clear();
+         root_element.paint(self, cx);
+ 
+@@ -7458,6 +7463,7 @@ impl Window {
+             }
+             PlatformInput::MousePressure(_)
+             | PlatformInput::Touch(_)
++            | PlatformInput::StatusBarTap(_)
+             | PlatformInput::KeyDown(_)
+             | PlatformInput::KeyUp(_) => event,
+         };
+@@ -7473,6 +7479,7 @@ impl Window {
+             | PlatformInput::LongPress(_)
+             | PlatformInput::TouchDrag(_)
+             | PlatformInput::BackGesture(_)
++            | PlatformInput::StatusBarTap(_)
+             | PlatformInput::KeyDown(_) => true,
+             PlatformInput::MouseExited(_)
+             | PlatformInput::FileDrop(_)
+@@ -9917,7 +9924,8 @@ mod tests {
+ 
+     use crate::executor::TaskExt as _;
+     use crate::{
+-        AnyWindowHandle, AppContext as _, BackGestureEvent, BackGesturePhase, Bounds, ContentMask,
++        AnyWindowHandle, AppContext as _, BackGestureEvent, BackGesturePhase, BackGestureSource,
++        Bounds, ContentMask, GestureTuning, PointerDevice, PointerSource, ScrollEvent,
+         Context, Corners, CursorStyle, DispatchPhase, DragMoveEvent, Empty, Entity,
+         ExternalDragPayload, ExternalPaths, FileDragPaths, FileDropEvent, FocusHandle,
+         InputEvent as _, InteractiveElement as _, IntoElement, KeyDownEvent, Keystroke,
+diff --git a/gpui/src/window/focus.rs b/gpui/src/window/focus.rs
+index ea1a6799..cbd1fad8 100644
+--- a/gpui/src/window/focus.rs
++++ b/gpui/src/window/focus.rs
+@@ -1,3 +1,5 @@
++use super::tab_stop::TabStopMap;
++use crate::NativeViewFocusEntry;
+ use crate::{
+     Action, App, Entity, FocusHandle, FocusId, Subscription, WeakFocusHandle, Window,
+     window::AnyObserver,
+diff --git a/gpui/src/window/frame_records.rs b/gpui/src/window/frame_records.rs
+index 19b7b339..88e35cdb 100644
+--- a/gpui/src/window/frame_records.rs
++++ b/gpui/src/window/frame_records.rs
+@@ -1376,7 +1376,6 @@ impl FrameRecords {
+         }
+     }
+ 
+-    #[cfg(test)]
+     pub(crate) fn hitboxes(&self) -> Vec<Hitbox> {
+         let mut hitboxes = Vec::new();
+         self.hitboxes_rev(|hitbox| {
+diff --git a/gpui/src/window/image_atlas.rs b/gpui/src/window/image_atlas.rs
+index 67383372..aeb5d922 100644
+--- a/gpui/src/window/image_atlas.rs
++++ b/gpui/src/window/image_atlas.rs
+@@ -545,6 +545,7 @@ mod tests {
+             let params = crate::RenderImageParams {
+                 image_id: image.id,
+                 frame_index: 0,
++                headroom: crate::HeadroomStep::SDR,
+             };
+             let tile = window
+                 .sprite_atlas
+@@ -1226,6 +1227,7 @@ mod tests {
+         let params = crate::RenderImageParams {
+             image_id: image.id,
+             frame_index: 0,
++            headroom: crate::HeadroomStep::SDR,
+         };
+         let atlas = Rc::new(FixedTextureBytesAtlas::new(0));
+         let window = cx.add_empty_window();
+@@ -1258,10 +1260,12 @@ mod tests {
+         let params_a = crate::RenderImageParams {
+             image_id: image_a.id,
+             frame_index: 0,
++            headroom: crate::HeadroomStep::SDR,
+         };
+         let params_b = crate::RenderImageParams {
+             image_id: image_b.id,
+             frame_index: 0,
++            headroom: crate::HeadroomStep::SDR,
+         };
+ 
+         let tile_a = atlas
+@@ -1298,6 +1302,7 @@ mod tests {
+         let params = crate::RenderImageParams {
+             image_id: image.id,
+             frame_index: 0,
++            headroom: crate::HeadroomStep::SDR,
+         };
+         let mut tile = atlas
+             .insert_image_on_texture(params, 0)
+diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
+index 74807bbb..6bc847cc 100644
+--- a/gpui/src/window/native_view.rs
++++ b/gpui/src/window/native_view.rs
+@@ -1,3 +1,4 @@
++use crate::{NativeViewStyle, NativeViewTabStops, ScrollTowards};
+ use crate::{Action, KeyBinding, KeyDownEvent, Keystroke, PlatformInput};
+ use crate::{Corners, NativeViewInputSupport, NativeViewPointerInput};
+ use crate::{
+diff --git a/gpui/src/window/native_view_focus.rs b/gpui/src/window/native_view_focus.rs
+index 7d84b9a1..3dd8a129 100644
+--- a/gpui/src/window/native_view_focus.rs
++++ b/gpui/src/window/native_view_focus.rs
+@@ -6,7 +6,8 @@
+ //! past one ([`NativeViewFocusExit`]).
+ 
+ use super::{NativeView, NativeViewId, NativeViewInputSupport, NativeViewPointerInput, Window};
+-use crate::{App, FocusHandle, FocusId, KeyDownEvent, Keystroke, Modifiers, PlatformInput, TabStopMap};
++use crate::{App, FocusHandle, FocusId, KeyDownEvent, Keystroke, Modifiers, PlatformInput};
++use super::tab_stop::TabStopMap;
+ use std::{
+     fmt,
+     rc::{Rc, Weak},
+diff --git a/gpui/src/window/native_view_input.rs b/gpui/src/window/native_view_input.rs
+index 23b3d180..4f372d8c 100644
+--- a/gpui/src/window/native_view_input.rs
++++ b/gpui/src/window/native_view_input.rs
+@@ -1,7 +1,8 @@
+ //! What a platform does with pointer input over a native view (`PlatformWindow::native_view_input_support`),
+ //! and how a view occludes what is behind it, by who its input is for ([`NativeViewPointerInput`]).
+ 
+-use crate::{DispatchNodeId, DispatchTree, Hitbox, HitboxBehavior, NativeViewPointerInput};
++use crate::key_dispatch::{DispatchNodeId, DispatchTree};
++use crate::{Hitbox, HitboxBehavior, NativeViewPointerInput};
+ use smallvec::SmallVec;
+ 
+ /// Where a platform can deliver pointer input over a shown native view, and where it delivers a focused one's keys.
+diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
+index cc7420e0..92e8e85e 100644
+--- a/gpui_platform_ios/src/ios/platform.rs
++++ b/gpui_platform_ios/src/ios/platform.rs
+@@ -8,6 +8,7 @@
+ //! - Touch-based input instead of mouse
+ //! - System keyboard handling differs significantly
+ 
++use gpui::{AccessibilityDisplaySettings, Action, Keymap, Menu, PathFilter};
+ use super::{CallbackSlot, application::IosApplicationState};
+ use super::{IosDisplay, IosWindow};
+ use anyhow::anyhow;
+diff --git a/gpui_platform_linux/src/linux/platform.rs b/gpui_platform_linux/src/linux/platform.rs
+index 55f3ac64..2a614f66 100644
+--- a/gpui_platform_linux/src/linux/platform.rs
++++ b/gpui_platform_linux/src/linux/platform.rs
+@@ -1,3 +1,4 @@
++use gpui::AccessibilityDisplaySettings;
+ use std::{
+     cell::RefCell,
+     env,
+diff --git a/gpui_platform_linux/src/linux/xdg_desktop_portal.rs b/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
+index a6473701..107fb4ef 100644
+--- a/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
++++ b/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
+@@ -2,6 +2,7 @@
+ //!
+ //! This module uses the [ashpd] crate
+ 
++use crate::linux::{MotionReport, MotionSetting, PortalMotion};
+ use ashpd::desktop::settings::{ColorScheme, Settings};
+ use calloop::channel::{Channel, Sender};
+ use calloop::{EventSource, Poll, PostAction, Readiness, Token, TokenFactory};
+diff --git a/gpui_platform_macos/src/platform.rs b/gpui_platform_macos/src/platform.rs
+index d73ba5ca..07c0d211 100644
+--- a/gpui_platform_macos/src/platform.rs
++++ b/gpui_platform_macos/src/platform.rs
+@@ -1,3 +1,6 @@
++use gpui::{AccessibilityDisplaySettings, PathFilter};
++use gpui_platform_apple::path_filter_types;
++use objc2_app_kit::NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;
+ use crate::{
+     AppleActivity, AppleDispatcher, BoolExt, MacDisplay, MacKeyboardLayout, MacWindow, NSStringExt,
+     events::key_to_menu_equivalent, main_thread_marker, ns_string, pasteboard::Pasteboard,
+diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
+index b13891c3..91255c93 100644
+--- a/gpui_platform_macos/src/window.rs
++++ b/gpui_platform_macos/src/window.rs
+@@ -2,7 +2,7 @@ use crate::{
+     BoolExt, MacDisplay, NSRange, NSStringExt, TISCopyCurrentKeyboardInputSource,
+     TISGetInputSourceProperty, WindowFrameSource,
+     drawable_request::{Acquired, DrawableRequest},
+-    events::platform_input_from_native,
++    events::{MOUSE_CANCELLED, platform_input_from_native},
+     kTISPropertyInputSourceIsASCIICapable, kTISPropertyInputSourceType, kTISTypeKeyboardInputMode,
+     main_thread_marker, ns_string, renderer,
+ };
+diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
+index 0d1ba5c6..7f4a5c98 100644
+--- a/gpui_platform_web/src/events.rs
++++ b/gpui_platform_web/src/events.rs
+@@ -1,7 +1,7 @@
+ use std::{rc::Rc, time::Duration};
+ 
+ use gpui::{
+-    Capslock, ClipboardEntry, ClipboardItem, ClipboardString, DispatchEventResult, GestureTuning,
++    Capslock, ClipboardEntry, ClipboardItem, ClipboardString, DispatchEventResult,
+     Image, ImageFormat, Instant, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers,
+     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
+     MouseUpEvent, NavigationDirection, Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent,
+diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
+index efd0ba78..c994bc37 100644
+--- a/gpui_platform_web/src/platform.rs
++++ b/gpui_platform_web/src/platform.rs
+@@ -1,3 +1,5 @@
++use crate::page_lifecycle::{Document, PageEvent, PageState};
++use gpui::{AccessibilityDisplaySettings, AppLifecyclePhase};
+ use crate::CanvasFontFallback;
+ use crate::clipboard_image::{ClipboardImageType, read_preferred_image};
+ use crate::dispatcher::WebDispatcher;
+diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
+index f1ca8dbc..26f46bff 100644
+--- a/gpui_platform_windows/src/window.rs
++++ b/gpui_platform_windows/src/window.rs
+@@ -151,7 +151,7 @@ impl std::ops::Deref for WindowsWindow {
+     }
+ }
+ 
+-struct WindowsWindowState {
++pub(crate) struct WindowsWindowState {
+     frame: Cell<Bounds<DevicePixels>>,
+     client_size: Cell<Size<DevicePixels>>,
+     min_size: Option<Size<Pixels>>,
+@@ -178,7 +178,7 @@ struct WindowsWindowState {
+     last_visibility: Cell<Option<WindowVisibility>>,
+     direct_manipulation: DirectManipulationHandler,
+ 
+-    renderer: RefCell<GraphicsRenderer>,
++    pub(crate) renderer: RefCell<GraphicsRenderer>,
+     /// Set when the next `draw_window` call must be treated as a forced
+     /// render. Used after a GPU device-lost recovery, where the next frame
+     /// must both re-enable drawing (via `mark_drawable`) and bypass the GPUI
+@@ -200,7 +200,7 @@ struct WindowsWindowState {
+     pending_dpi_change_frame: Cell<Option<Bounds<DevicePixels>>>,
+     pending_show: Cell<Option<SHOW_WINDOW_CMD>>,
+     hwnd: HWND,
+-    a11y: A11yState,
++    pub(crate) a11y: A11yState,
+     /// Native views' own UI Automation providers (a11y_native_views.rs).
+     pub(crate) native_view_providers: RefCell<crate::a11y_native_views::NativeViewProviders>,
+     mouse_position: Cell<Point<Pixels>>,
+@@ -223,7 +223,7 @@ pub(crate) struct WindowsWindowInner {
+     resources: Rc<WindowResources>,
+     destroyed: Cell<bool>,
+     pub(crate) dialog_owner: Rc<crate::dialog::DialogOwner>,
+-    state: WindowsWindowState,
++    pub(crate) state: WindowsWindowState,
+     system_settings: WindowsSystemSettings,
+     pub(crate) handle: AnyWindowHandle,
+     hide_title_bar: bool,
+@@ -1776,8 +1776,8 @@ impl PlatformWindow for WindowsWindow {
+ }
+ 
+ #[derive(Default)]
+-struct A11yState {
+-    adapter: RefCell<Option<A11yAdapter>>,
++pub(crate) struct A11yState {
++    pub(crate) adapter: RefCell<Option<A11yAdapter>>,
+     pending_focus: Cell<Option<bool>>,
+ }
+ 
+@@ -1811,8 +1811,8 @@ impl A11yState {
+     }
+ }
+ 
+-struct A11yAdapter {
+-    adapter: accesskit_windows::Adapter,
++pub(crate) struct A11yAdapter {
++    pub(crate) adapter: accesskit_windows::Adapter,
+     activation_handler: A11yActivationHandler,
+ }
+ 
+@@ -2403,6 +2403,28 @@ unsafe extern "system" fn window_procedure(
+     result
+ }
+ 
++/// The GPUI window `hwnd` is, for code that has only a window handle (native_view_host.rs); `None` once it is
++/// destroyed, or for a window GPUI didn't make.
++pub(crate) fn window_from_hwnd(hwnd: HWND) -> Option<Rc<WindowsWindowInner>> {
++    if hwnd.is_invalid() || !is_gpui_window(hwnd) {
++        return None;
++    }
++    let ptr = get_window_long(hwnd, GWLP_USERDATA) as *mut Weak<WindowsWindowInner>;
++    // SAFETY: a GPUI window's user data is null or the `Weak` its window procedure set at WM_NCCREATE and frees at
++    // WM_NCDESTROY, on this (the UI) thread.
++    unsafe { ptr.as_ref() }?.upgrade()
++}
++
++/// Whether `hwnd` is of GPUI's window class, so its user data is GPUI's.
++fn is_gpui_window(hwnd: HWND) -> bool {
++    let mut name = [0u16; 32];
++    // SAFETY: `name` is a writable buffer, and the call writes at most its length.
++    let len = unsafe { windows::Win32::UI::WindowsAndMessaging::GetClassNameW(hwnd, &mut name) };
++    // SAFETY: a `w!` literal is a valid, NUL-terminated UTF-16 string.
++    let class = unsafe { WINDOW_CLASS_NAME.as_wide() };
++    usize::try_from(len).is_ok_and(|len| name.get(..len) == Some(class))
++}
++
+ fn get_module_handle() -> HMODULE {
+     unsafe {
+         let mut h_module = std::mem::zeroed();
+diff --git a/gpui_renderer_wgpu/src/wgpu_atlas.rs b/gpui_renderer_wgpu/src/wgpu_atlas.rs
+index 36940cdc..249c063d 100644
+--- a/gpui_renderer_wgpu/src/wgpu_atlas.rs
++++ b/gpui_renderer_wgpu/src/wgpu_atlas.rs
+@@ -765,6 +765,7 @@ mod tests {
+         let key = AtlasKey::Image(RenderImageParams {
+             image_id: ImageId(1),
+             frame_index: 0,
++            headroom: gpui::HeadroomStep::SDR,
+         });
+         let size = Size {
+             width: DevicePixels(1025),
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+index de69b3fc..545760e5 100644
+--- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+@@ -3547,6 +3547,8 @@ mod tests {
+     };
+     #[cfg(target_os = "linux")]
+     use gpui::{DevicePixels, PlatformHeadlessRenderer, Scene};
++    #[cfg(target_os = "linux")]
++    use gpui::material_goldens::{RgbaImage, rgba};
+ 
+     #[cfg(target_os = "linux")]
+     fn device_size(width: i32, height: i32) -> Size<DevicePixels> {

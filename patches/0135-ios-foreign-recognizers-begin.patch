@@ -17,10 +17,10 @@ questions only for their own recognizers (`gestureRecognizer == _continuousScrol
 Upstream PR: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index aae6f54..98e01eb 100644
+index 7497e644..4ef6b386 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -310,9 +310,22 @@ define_class!(
+@@ -306,9 +306,22 @@ define_class!(
      }
  
      unsafe impl UIGestureRecognizerDelegate for MetalView {

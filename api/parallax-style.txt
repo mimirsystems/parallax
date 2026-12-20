@@ -191,9 +191,9 @@ pub type parallax_style::layout_id::LayoutMorph<E>::Element = parallax_style::la
 pub fn parallax_style::layout_id::LayoutMorph<E>::into_element(self) -> parallax_style::layout_id::MorphElement
 impl<E: gpui::element::ParentElement> gpui::element::ParentElement for parallax_style::layout_id::LayoutMorph<E>
 pub fn parallax_style::layout_id::LayoutMorph<E>::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
-impl<E: gpui::elements::div::InteractiveElement> gpui::elements::div::InteractiveElement for parallax_style::layout_id::LayoutMorph<E>
-pub fn parallax_style::layout_id::LayoutMorph<E>::interactivity(&mut self) -> &mut gpui::elements::div::Interactivity
-impl<E: gpui::elements::div::StatefulInteractiveElement> gpui::elements::div::StatefulInteractiveElement for parallax_style::layout_id::LayoutMorph<E>
+impl<E: gpui::elements::interactivity::InteractiveElement> gpui::elements::interactivity::InteractiveElement for parallax_style::layout_id::LayoutMorph<E>
+pub fn parallax_style::layout_id::LayoutMorph<E>::interactivity(&mut self) -> &mut gpui::elements::interactivity::Interactivity
+impl<E: gpui::elements::interactivity::StatefulInteractiveElement> gpui::elements::interactivity::StatefulInteractiveElement for parallax_style::layout_id::LayoutMorph<E>
 impl<E: gpui::styled::Styled> gpui::styled::Styled for parallax_style::layout_id::LayoutMorph<E>
 pub fn parallax_style::layout_id::LayoutMorph<E>::style(&mut self) -> &mut gpui::style::StyleRefinement
 pub struct parallax_style::layout_id::MorphElement
@@ -221,7 +221,7 @@ pub parallax_style::scroll::Timeline::View::axis: gpui::geometry::Axis
 pub parallax_style::scroll::Timeline::View::item: usize
 pub parallax_style::scroll::Timeline::View::range: parallax_style::scroll::ViewRange
 impl parallax_style::scroll::Timeline
-pub fn parallax_style::scroll::Timeline::progress(&self, &gpui::elements::div::ScrollHandle) -> f32
+pub fn parallax_style::scroll::Timeline::progress(&self, &gpui::elements::interactivity::ScrollHandle) -> f32
 impl core::clone::Clone for parallax_style::scroll::Timeline
 pub fn parallax_style::scroll::Timeline::clone(&self) -> Self
 impl core::cmp::PartialEq for parallax_style::scroll::Timeline
@@ -245,11 +245,11 @@ pub fn parallax_style::scroll::ViewRange::fmt(&self, &mut core::fmt::Formatter<'
 impl core::marker::Copy for parallax_style::scroll::ViewRange
 impl core::marker::StructuralPartialEq for parallax_style::scroll::ViewRange
 pub trait parallax_style::scroll::ScrollTimelineExt: parallax_motion::chain::animate::Controlled
-pub fn parallax_style::scroll::ScrollTimelineExt::scroll_timeline(self, &gpui::elements::div::ScrollHandle, parallax_style::scroll::Timeline) -> Self
+pub fn parallax_style::scroll::ScrollTimelineExt::scroll_timeline(self, &gpui::elements::interactivity::ScrollHandle, parallax_style::scroll::Timeline) -> Self
 impl<C: parallax_motion::chain::animate::Controlled> parallax_style::scroll::ScrollTimelineExt for C
-pub fn C::scroll_timeline(self, &gpui::elements::div::ScrollHandle, parallax_style::scroll::Timeline) -> Self
+pub fn C::scroll_timeline(self, &gpui::elements::interactivity::ScrollHandle, parallax_style::scroll::Timeline) -> Self
 pub fn parallax_style::scroll::scroll() -> parallax_style::scroll::Timeline
-pub fn parallax_style::scroll::scroll_value<T: parallax_motion::curves::lerp::Lerp>(&gpui::elements::div::ScrollHandle, [f32; 2], [T; 2]) -> T
+pub fn parallax_style::scroll::scroll_value<T: parallax_motion::curves::lerp::Lerp>(&gpui::elements::interactivity::ScrollHandle, [f32; 2], [T; 2]) -> T
 pub fn parallax_style::scroll::view(usize, parallax_style::scroll::ViewRange) -> parallax_style::scroll::Timeline
 pub mod parallax_style::transition
 pub struct parallax_style::transition::Props(_)
@@ -297,20 +297,20 @@ pub struct parallax_style::transition::Transitioned<E>
 impl<E> parallax_style::transition::Transitioned<E>
 pub fn parallax_style::transition::Transitioned<E>::starting_style(self, impl core::ops::function::FnOnce(parallax_style::transition::StartingStyle) -> parallax_style::transition::StartingStyle) -> Self
 pub fn parallax_style::transition::Transitioned<E>::transition_delay(self, core::time::Duration) -> Self
-impl<E: gpui::element::Element + gpui::styled::Styled> gpui::element::Element for parallax_style::transition::Transitioned<gpui::elements::div::Stateful<E>>
-pub type parallax_style::transition::Transitioned<gpui::elements::div::Stateful<E>>::PrepaintState = ()
-pub type parallax_style::transition::Transitioned<gpui::elements::div::Stateful<E>>::RequestLayoutState = gpui::element::AnyElement
-pub fn parallax_style::transition::Transitioned<gpui::elements::div::Stateful<E>>::id(&self) -> core::option::Option<gpui::window::ElementId>
-pub fn parallax_style::transition::Transitioned<gpui::elements::div::Stateful<E>>::paint(&mut self, core::option::Option<&gpui::element::GlobalElementId>, core::option::Option<&gpui::inspector::InspectorElementId>, gpui::geometry::Bounds<gpui::geometry::Pixels>, &mut gpui::element::AnyElement, &mut (), &mut gpui::window::Window, &mut gpui::app::App)
-pub fn parallax_style::transition::Transitioned<gpui::elements::div::Stateful<E>>::prepaint(&mut self, core::option::Option<&gpui::element::GlobalElementId>, core::option::Option<&gpui::inspector::InspectorElementId>, gpui::geometry::Bounds<gpui::geometry::Pixels>, &mut gpui::element::AnyElement, &mut gpui::window::Window, &mut gpui::app::App)
-pub fn parallax_style::transition::Transitioned<gpui::elements::div::Stateful<E>>::request_layout(&mut self, core::option::Option<&gpui::element::GlobalElementId>, core::option::Option<&gpui::inspector::InspectorElementId>, &mut gpui::window::Window, &mut gpui::app::App) -> (gpui::taffy::LayoutId, gpui::element::AnyElement)
-pub fn parallax_style::transition::Transitioned<gpui::elements::div::Stateful<E>>::source_location(&self) -> core::option::Option<&'static core::panic::location::Location<'static>>
+impl<E: gpui::element::Element + gpui::styled::Styled> gpui::element::Element for parallax_style::transition::Transitioned<gpui::elements::interactivity::Stateful<E>>
+pub type parallax_style::transition::Transitioned<gpui::elements::interactivity::Stateful<E>>::PrepaintState = ()
+pub type parallax_style::transition::Transitioned<gpui::elements::interactivity::Stateful<E>>::RequestLayoutState = gpui::element::AnyElement
+pub fn parallax_style::transition::Transitioned<gpui::elements::interactivity::Stateful<E>>::id(&self) -> core::option::Option<gpui::window::ElementId>
+pub fn parallax_style::transition::Transitioned<gpui::elements::interactivity::Stateful<E>>::paint(&mut self, core::option::Option<&gpui::element::GlobalElementId>, core::option::Option<&gpui::inspector::InspectorElementId>, gpui::geometry::Bounds<gpui::geometry::Pixels>, &mut gpui::element::AnyElement, &mut (), &mut gpui::window::Window, &mut gpui::app::App)
+pub fn parallax_style::transition::Transitioned<gpui::elements::interactivity::Stateful<E>>::prepaint(&mut self, core::option::Option<&gpui::element::GlobalElementId>, core::option::Option<&gpui::inspector::InspectorElementId>, gpui::geometry::Bounds<gpui::geometry::Pixels>, &mut gpui::element::AnyElement, &mut gpui::window::Window, &mut gpui::app::App)
+pub fn parallax_style::transition::Transitioned<gpui::elements::interactivity::Stateful<E>>::request_layout(&mut self, core::option::Option<&gpui::element::GlobalElementId>, core::option::Option<&gpui::inspector::InspectorElementId>, &mut gpui::window::Window, &mut gpui::app::App) -> (gpui::taffy::LayoutId, gpui::element::AnyElement)
+pub fn parallax_style::transition::Transitioned<gpui::elements::interactivity::Stateful<E>>::source_location(&self) -> core::option::Option<&'static core::panic::location::Location<'static>>
 pub trait parallax_style::transition::TransitionExt: core::marker::Sized
 pub fn parallax_style::transition::TransitionExt::transition(self, parallax_style::transition::Props, impl core::convert::Into<parallax_motion::motion::driver::Transition>) -> parallax_style::transition::Transitioned<Self>
 pub fn parallax_style::transition::TransitionExt::transition_all(self, impl core::convert::Into<parallax_motion::motion::driver::Transition>) -> parallax_style::transition::Transitioned<Self>
-impl<E: gpui::element::Element + gpui::styled::Styled> parallax_style::transition::TransitionExt for gpui::elements::div::Stateful<E>
-pub fn gpui::elements::div::Stateful<E>::transition(self, parallax_style::transition::Props, impl core::convert::Into<parallax_motion::motion::driver::Transition>) -> parallax_style::transition::Transitioned<Self>
-pub fn gpui::elements::div::Stateful<E>::transition_all(self, impl core::convert::Into<parallax_motion::motion::driver::Transition>) -> parallax_style::transition::Transitioned<Self>
+impl<E: gpui::element::Element + gpui::styled::Styled> parallax_style::transition::TransitionExt for gpui::elements::interactivity::Stateful<E>
+pub fn gpui::elements::interactivity::Stateful<E>::transition(self, parallax_style::transition::Props, impl core::convert::Into<parallax_motion::motion::driver::Transition>) -> parallax_style::transition::Transitioned<Self>
+pub fn gpui::elements::interactivity::Stateful<E>::transition_all(self, impl core::convert::Into<parallax_motion::motion::driver::Transition>) -> parallax_style::transition::Transitioned<Self>
 pub mod parallax_style::variants
 pub trait parallax_style::variants::VariantsExt: gpui::util::FluentBuilder + core::marker::Sized
 pub fn parallax_style::variants::VariantsExt::at(self, parallax_widgets::adaptive::SizeClass, &gpui::window::Window, impl core::ops::function::FnOnce(Self) -> Self) -> Self

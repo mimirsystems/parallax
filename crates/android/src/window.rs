@@ -1,16 +1,16 @@
 //! GPUI's `PlatformWindow` on Android: one Activity's window, filling it. State lives in its [`ActivityWindow`] (and
 //! the Activity's stage in the app's [`Shell`]); this type answers GPUI from them. Stubs are marked "Not yet on Android" and listed in `docs/android-stubs.md`.
 
-use std::{any::Any, ffi::c_void, ptr::NonNull, rc::Rc, sync::Arc};
+use std::{any::Any, ffi::c_void, ptr::NonNull, rc::Rc};
 
 use futures::channel::oneshot;
 use gpui::{
-    A11yCallbacks, Bounds, Capslock, DispatchEventResult, GpuSpecs, Haptic, Modifiers,
+    A11yCallbacks, Bounds, Capslock, DispatchEventResult, DrawOutcome, GpuSpecs, Haptic, Modifiers,
     NativeViewFocusAnswer, NativeViewFocusEntry, NativeViewFocusExit, NativeViewId,
     NativeViewInputSupport, Pixels, PlatformAtlas, PlatformDisplay, PlatformInput,
     PlatformInputHandler, PlatformWindow, Point, PromptButton, PromptLevel, RequestFrameOptions,
     Scene, ScrollTowards, Size, TextInputConfiguration, TextInputStateChange, WindowAppearance,
-    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowInsets, WindowVisibility,
+    WindowBackgroundAppearance, WindowBounds, WindowInsets, WindowVisibility,
     wheel_scroll_decision::WheelScrollStep,
 };
 use raw_window_handle as rwh;
@@ -26,7 +26,7 @@ pub(crate) struct AndroidWindow {
     pub(crate) shell: Rc<Shell>,
     pub(crate) window: Rc<ActivityWindow>,
     /// The renderer's atlas. GPUI keeps the one it got at open; device recovery refills this same atlas.
-    pub(crate) atlas: Arc<dyn PlatformAtlas>,
+    pub(crate) atlas: Rc<dyn PlatformAtlas>,
 }
 
 /// GPUI drops a window it closed, and dropping a platform window closes the native one, as upstream's macOS and iOS
@@ -261,10 +261,6 @@ impl PlatformWindow for AndroidWindow {
         // Not yet on Android: back and finish() (Full Android, keys and lifecycle).
     }
 
-    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
-        // Android draws no window controls.
-    }
-
     // Called when the Activity is destroyed (`Shell::lifecycle`).
     fn on_close(&self, callback: Box<dyn FnOnce()>) {
         *self.window.callbacks.close.borrow_mut() = Some(callback);
@@ -339,7 +335,7 @@ impl PlatformWindow for AndroidWindow {
         self.window.callbacks.native_view_focus_left.set(callback);
     }
 
-    fn draw(&self, scene: &Scene) {
+    fn draw(&self, scene: &Scene) -> DrawOutcome {
         // Placed before the frame that cuts their holes is drawn, so both reach the screen with this vsync.
         self.window.native_views.place(scene);
         if !scene.native_views.is_empty() {
@@ -369,9 +365,13 @@ impl PlatformWindow for AndroidWindow {
                 self.window.activity.0
             );
         }
+        match drawn {
+            true => DrawOutcome::Presented,
+            false => DrawOutcome::Deferred,
+        }
     }
 
-    fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+    fn sprite_atlas(&self) -> Rc<dyn PlatformAtlas> {
         self.atlas.clone()
     }
 

@@ -20,21 +20,20 @@ rows fail with the old rule), run by `scripts/patch-test.sh` (web-pure).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 6663dbf..4ffb419 100644
+index fc1ce3a5..93bd3a0f 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -907,24 +907,17 @@ impl WebWindowInner {
+@@ -881,23 +881,17 @@ impl WebWindowInner {
+             let edit = crate::text_editing::infer_edit(&old_value, &new_value, post_edit_caret);
+ 
              // The edit's shape relative to the element's pre-edit selection.
-             // The element is private to the IME and these syncs, so the
-             // stored selection is exact.
--            let (element_selection_start, element_selection_end) =
--                this.ime_mirror.stored_selection();
+-            let (selection_start, selection_end) = this.ime_mirror.stored_selection();
 -            let removed_before_selection =
--                (element_selection_start as usize).saturating_sub(edit.replaced.start);
+-                (selection_start as usize).saturating_sub(edit.replaced.start);
 -            let removed_after_selection = edit
 -                .replaced
 -                .end
--                .saturating_sub(element_selection_end as usize);
+-                .saturating_sub(selection_end as usize);
 +            let element_selection = this.ime_mirror.stored_selection();
  
              let applied = this.with_input_handler(|handler| {
@@ -55,10 +54,10 @@ index 6663dbf..4ffb419 100644
                  true
              });
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 2e34a0a..93760d1 100644
+index e0a21f57..e84c7244 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -25,6 +25,8 @@ mod glyph_cache;
+@@ -29,6 +29,8 @@ mod glyph_cache;
  mod http_client;
  #[cfg(target_family = "wasm")]
  mod ime_mirror;
@@ -69,7 +68,7 @@ index 2e34a0a..93760d1 100644
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/ime_edit_range.rs b/gpui_platform_web/src/ime_edit_range.rs
 new file mode 100644
-index 0000000..346a8eb
+index 00000000..346a8ebc
 --- /dev/null
 +++ b/gpui_platform_web/src/ime_edit_range.rs
 @@ -0,0 +1,85 @@

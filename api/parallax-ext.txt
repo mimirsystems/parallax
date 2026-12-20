@@ -34,9 +34,9 @@ pub fn parallax_ext::text_field_a11y::FieldText::eq(&self, &Self) -> bool
 impl core::fmt::Debug for parallax_ext::text_field_a11y::FieldText
 pub fn parallax_ext::text_field_a11y::FieldText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for parallax_ext::text_field_a11y::FieldText
-pub trait parallax_ext::text_field_a11y::TextFieldA11yExt: gpui::elements::div::StatefulInteractiveElement + core::marker::Sized
+pub trait parallax_ext::text_field_a11y::TextFieldA11yExt: gpui::elements::interactivity::StatefulInteractiveElement + core::marker::Sized
 pub fn parallax_ext::text_field_a11y::TextFieldA11yExt::text_field_a11y<V: gpui::input::EntityInputHandler>(self, &mut V, parallax_ext::text_selection::Lines, parallax_ext::text_field_a11y::Editing, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, V>) -> Self
-impl<E: gpui::elements::div::StatefulInteractiveElement> parallax_ext::text_field_a11y::TextFieldA11yExt for E
+impl<E: gpui::elements::interactivity::StatefulInteractiveElement> parallax_ext::text_field_a11y::TextFieldA11yExt for E
 pub fn E::text_field_a11y<V: gpui::input::EntityInputHandler>(self, &mut V, parallax_ext::text_selection::Lines, parallax_ext::text_field_a11y::Editing, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, V>) -> Self
 pub mod parallax_ext::text_formatter
 pub struct parallax_ext::text_formatter::TextEditingValue
@@ -298,7 +298,7 @@ pub fn parallax_ext::text_selection::TextSelection::for_behaviour(&parallax_plat
 pub fn parallax_ext::text_selection::TextSelection::handle(&mut self, parallax_ext::text_selection::Input, &parallax_ext::text_selection::Field, &impl parallax_ext::text_selection::TextLayout) -> parallax_ext::text_selection::Effects
 pub fn parallax_ext::text_selection::TextSelection::overlay(&self, &parallax_ext::text_selection::Field, &impl parallax_ext::text_selection::TextLayout) -> parallax_ext::text_selection::Overlay
 pub fn parallax_ext::text_selection::TextSelection::toolbar_buttons(&self, &parallax_ext::text_selection::Field, &impl parallax_ext::text_selection::TextLayout, parallax_ext::text_selection::Clipboard, parallax_ext::text_selection::Share) -> alloc::vec::Vec<parallax_ext::text_selection::ToolbarButton>
-pub fn parallax_ext::text_selection::TextSelection::touch_drag_kind(&self) -> gpui::gestures::TouchDragKind
+pub fn parallax_ext::text_selection::TextSelection::touch_drag_kind(&self) -> gpui::interactive::TouchDragKind
 impl core::clone::Clone for parallax_ext::text_selection::TextSelection
 pub fn parallax_ext::text_selection::TextSelection::clone(&self) -> Self
 impl core::cmp::PartialEq for parallax_ext::text_selection::TextSelection

@@ -20,10 +20,10 @@ Since dbda355 the MinContent width goes through upstream's own `wrap_width` logi
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/elements/text.rs b/gpui/src/elements/text.rs
-index 6c0c0a5..2ec536e 100644
+index b73e223c..ce6af94f 100644
 --- a/gpui/src/elements/text.rs
 +++ b/gpui/src/elements/text.rs
-@@ -683,7 +683,15 @@ impl TextMeasure {
+@@ -686,7 +686,15 @@ impl TextMeasure {
          };
          let width = known_dimensions.width.or(available_width);
          let wrap_width = match text_style.white_space {
@@ -41,7 +41,7 @@ index 6c0c0a5..2ec536e 100644
          };
  
 diff --git a/gpui/src/text_system.rs b/gpui/src/text_system.rs
-index 50425b2..89d610f 100644
+index 4da56af8..3c139f33 100644
 --- a/gpui/src/text_system.rs
 +++ b/gpui/src/text_system.rs
 @@ -4,6 +4,7 @@ mod font_features;
@@ -54,7 +54,7 @@ index 50425b2..89d610f 100644
  pub use font_fallbacks::*;
 diff --git a/gpui/src/text_system/min_content.rs b/gpui/src/text_system/min_content.rs
 new file mode 100644
-index 0000000..0c64857
+index 00000000..0c648576
 --- /dev/null
 +++ b/gpui/src/text_system/min_content.rs
 @@ -0,0 +1,46 @@

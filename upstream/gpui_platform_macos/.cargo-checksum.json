@@ -1,22 +1,29 @@
 {
 "files": {
-"Cargo.lock": "ccb1b50f96e433c6646f995adf572dc535c2bb06cd3eb88fab0e4a3f73e7892b",
-"Cargo.toml": "74115fc9883fd503b850d2c808bc8ea0bc00d519e671d4c25fd4ee74b9f36c2d",
-"Cargo.toml.orig": "546f9c176cb3044fca51e39f3b6e30569ca3e892bd0a0bdc3ef926d419145628",
+"Cargo.lock": "c533561547f7ae0a03f10e7db41f05e2df77d640af4cea725424d21a32234c5f",
+"Cargo.toml": "d7fd0b77e327a2bd009892a90e3c858d65103ea645f7eb28384f5d8b54f48b96",
+"Cargo.toml.orig": "a312cf369b1dae048563a1ff2f413cf42d8a4eb1ae4e9550750f5f4b2df30598",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
+"README.md": "624e4143ea45d7da1cec01a0f96a2e71fad84508e7c7b81042cd469b3d7f6eb9",
 "src/display.rs": "2a28534a62363a45fd01cb96cfbd353fc3d76817863bd4f755ae68ba398325e5",
 "src/display_link.rs": "b5992b3d82b727482d7b9e9a6d7af7f959e5ed9b8abd3033bbd187800a12ffca",
-"src/events.rs": "db8f21b3b53f89deeee75cc4728561c5e448d93beb42c2094190979ede98c1d7",
-"src/gpui_platform_macos.rs": "071c4002d486cb2ff50995c982988a1ce9715f1e829a5c0b5fc7098ea9e7c6d9",
-"src/keyboard.rs": "50a9dcc8a9a7641980bba4f799e3c51c77d5ed1d06b0ee8f8e7f2fbf5e6208ae",
-"src/pasteboard.rs": "11bbc9882b097227170ed0f2be027d736a19671563b1f8cee2cf1ae9d6f4e36f",
-"src/platform.rs": "4c3651ee4c6ecef1f2edc9e339d6751c68cef91930a62b18f60af2a69611972d",
+"src/drawable_request.rs": "97ab1c7bc81f58f96331f3220c6541a1835798ddbe8143fb166ad555c10c96c2",
+"src/events.rs": "70b9784a7b32861e746e26523c9b3184e65af13778b8ff0eca9d1e13302d6821",
+"src/gpui_platform_macos.rs": "3d9940046b4a5969ed333b0029fcaf612a7ce1fd569f2b48e6b80eadcf719172",
+"src/keyboard.rs": "5801a05b100ccd5b59342c2af791e9e63110231bb34d0d155f0763e55f803d36",
+"src/pasteboard.rs": "f6e420eac8c3893b230a516dfe335197935d19a2eecb582a58cc68cb7505a529",
+"src/platform.rs": "e0ac0cf46ed18de3f1b66ca156f3928974847fab6f3d136ff64c9c4e72948192",
 "src/quick_look.rs": "5ee4e832d4b9a0635248d6e49b826a8c2f64051c51db248a00fefee629770c03",
 "src/system_notifications.rs": "492c28371f3c30faf62f107043a37b21dd596cea5b1bcb1b6048dbfdbc1626ff",
-"src/window.rs": "3e7e7d4ea54d618b3e05e116c1fa358a09184dd248fc1fc6173cd4fb37cd5f1f",
+"src/window.rs": "3b0cf97b0d42cc257fffb4675909facef4d56296e5d232da631b46cc99c8b5f9",
 "src/window/native_views.rs": "7e92bb0cb734683ba24538e924a2c037ff6c1a550c5c88194fa40ca972d27816",
-"src/window_appearance.rs": "63257f66c874f8d66c42f07b99377807d286c8710a04b491e79c22e3806a5f56"
+"src/window_appearance.rs": "63257f66c874f8d66c42f07b99377807d286c8710a04b491e79c22e3806a5f56",
+"tests/native/driver.rs": "690cf598b5da0197580c48ff588bea4396b4d28a6b04535e607f7d9f37493f1c",
+"tests/native/input.rs": "879e064b9d4fb57a382f0a577a0567bb667b68cdfedcd1c8585cb2b2ecf4c862",
+"tests/native/input/capture.rs": "38c4799837d4eaabc075bda22d0e79c5ffe4459fd3cdd56750c2c33ce7ead6ba",
+"tests/native/input/ime.rs": "1a9b77393502ec054e6c08920e19609ed319fbcfe88f4b117d462527a7470d5d",
+"tests/native/macos.rs": "6378f5b6c90486702f4197cef23564da42a075ee109473a4f15b0d0eeffbf13c",
+"tests/native/main.rs": "b0f67b5c8a447d91637a572877eaa3d9274dac95c5aa1137e90506326f69c0f9"
 },
-"package": "ae7a24a243c389a2cb663ba17cacfba59d17cba92af9c4c2617d89d980de5d8b"
+"package": "c23c7d8e54b7584520055c9a1ff968e1f1f09b755511e0c2aa5201f5116e4d3d"
 }

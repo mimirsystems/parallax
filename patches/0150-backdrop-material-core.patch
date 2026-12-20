@@ -33,27 +33,19 @@ ordered by the scene among the other primitives, which no crate outside GPUI can
 Upstream: not filed (patch rule 14). Docs: docs/material.md.
 
 diff --git a/gpui/src/app.rs b/gpui/src/app.rs
-index 0e47375..1aa0824 100644
+index ef05ca5b..649acc1b 100644
 --- a/gpui/src/app.rs
 +++ b/gpui/src/app.rs
-@@ -49,6 +49,7 @@ pub use visual_test_context::*;
- use crate::InspectorElementRegistry;
- use crate::asset_cache::CachedLoad;
- use crate::subscription::SingleSubscriberSet;
-+use crate::MaterialTier;
- use crate::{
-     AccessibilityDisplaySettings, Action, ActionBuildError, ActionRegistry, ActivationPolicy,
-     ActivityGuard, Any, AnyView, AnyWindowHandle, AppContext, AppLifecyclePhase, Arena, ArenaBox,
-@@ -1059,6 +1060,8 @@ pub struct App {
+@@ -1094,6 +1094,8 @@ pub struct App {
      pub(crate) cursor_hide_mode: CursorHideMode,
-     pub(crate) reduce_motion: bool,
+     reduce_motion: bool,
      reduce_transparency: bool,
 +    /// The highest material tier the app's windows draw ([`App::set_material_tier_cap`]).
 +    material_tier_cap: MaterialTier,
      /// What the app follows of the OS's display settings ([`App::follow_os_display`]).
      os_display: OsDisplay,
      /// The app's override of the platform's gesture tuning, set by [`App::set_gesture_tuning`].
-@@ -1217,6 +1220,7 @@ impl App {
+@@ -1254,6 +1256,7 @@ impl App {
                  cursor_hide_mode: CursorHideMode::default(),
                  reduce_motion: startup_display.reduce_motion,
                  reduce_transparency: startup_display.reduce_transparency,
@@ -61,7 +53,7 @@ index 0e47375..1aa0824 100644
                  os_display: OsDisplay {
                      last: accessibility_display,
                      motion: SetBy::Os,
-@@ -1619,6 +1623,20 @@ impl App {
+@@ -1657,6 +1660,20 @@ impl App {
          }
      }
  
@@ -83,7 +75,7 @@ index 0e47375..1aa0824 100644
      /// takes the OS's value, and is the OS's again.
      fn follow_os_display(&mut self, report: AccessibilityDisplaySettings) {
 diff --git a/gpui/src/debug_overlay.rs b/gpui/src/debug_overlay.rs
-index 0cca543..cf3d8c9 100644
+index 0cca543e..cf3d8c92 100644
 --- a/gpui/src/debug_overlay.rs
 +++ b/gpui/src/debug_overlay.rs
 @@ -219,6 +219,7 @@ fn solid_quad(
@@ -95,28 +87,20 @@ index 0cca543..cf3d8c9 100644
          content_mask: *content_mask,
          background: color.into(),
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index faaf0ae..2e97bbd 100644
+index f74d1d30..a74978cf 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -51,6 +51,7 @@ mod inspector;
+@@ -55,6 +55,7 @@ mod inspector;
  mod interactive;
  mod key_dispatch;
  mod keymap;
 +mod material;
- mod path_builder;
- mod path_winding;
+ mod path;
  mod platform;
-@@ -130,6 +131,7 @@ pub use input::*;
- pub use inspector::*;
- pub use interactive::*;
- pub use keymap::*;
-+pub use material::*;
- pub use path_builder::*;
- pub(crate) use path_winding::*;
- pub use platform::*;
+ mod platform_scheduler;
 diff --git a/gpui/src/material.rs b/gpui/src/material.rs
 new file mode 100644
-index 0000000..89e9bad
+index 00000000..89e9bad4
 --- /dev/null
 +++ b/gpui/src/material.rs
 @@ -0,0 +1,542 @@
@@ -663,19 +647,19 @@ index 0000000..89e9bad
 +    }
 +}
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index d3c93fc..814e957 100644
+index c6cbfc06..5a75f475 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -29,6 +29,7 @@ use crate::{
-     RenderSvgParams, Scene, ShapedGlyph, ShapedRun, SharedString, Size, SvgRenderer,
-     SystemWindowTab, Task, Window, WindowControlArea, hash, point, px, size,
- };
+@@ -68,6 +68,7 @@ use crate::{
+ #[cfg(test)]
+ use anyhow::Context as _;
+ use anyhow::Result;
 +use crate::GpuTier;
  #[cfg(any(target_os = "linux", target_os = "freebsd"))]
  use anyhow::bail;
- use anyhow::{Context as _, Result};
-@@ -1482,6 +1483,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
-     fn set_client_corner_radii(&self, _radii: Corners<Pixels>) {}
+ use async_task::Runnable;
+@@ -1511,6 +1512,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+     fn is_subpixel_rendering_supported(&self) -> bool;
      fn gpu_specs(&self) -> Option<GpuSpecs>;
  
 +    /// What the window's renderer draws of a backdrop material ([`crate::tier`]). A renderer that draws backdrops
@@ -684,22 +668,22 @@ index d3c93fc..814e957 100644
 +        GpuTier::None
 +    }
 +
-     fn update_ime_position(&self, _bounds: Bounds<Pixels>);
- 
-     // Mobile platform methods.
+     fn show_window_menu(&self, _position: Point<Pixels>) {}
+     fn window_controls(&self) -> WindowControls {
+         WindowControls::default()
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index de7d455..1ba0e06 100644
+index 01c789a8..0080c5f4 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
-@@ -6,6 +6,7 @@ use crate::{
-     TextInputConfiguration, TextInputStateChange, WindowAppearance, WindowBackgroundAppearance,
-     WindowBounds, WindowControlArea, WindowInsets, WindowParams, WindowVisibility,
+@@ -9,6 +9,7 @@ use crate::{
+     WindowParams, WindowVisibility,
+     platform::test::{TestDisplay, TestPlatform},
  };
 +use crate::{GpuTier, PaintBackdrop};
  use gpui_util::ResultExt as _;
- #[cfg(any(test, feature = "test-support"))]
- use image::RgbaImage;
-@@ -71,6 +72,8 @@ pub(crate) struct TestWindowState {
+ use parking_lot::Mutex;
+ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+@@ -75,6 +76,8 @@ pub(crate) struct TestWindowState {
      external_drag_files: Vec<(PathBuf, bool)>,
      start_external_drag_result: bool,
      pub(crate) a11y: super::a11y::TestA11y,
@@ -708,7 +692,7 @@ index de7d455..1ba0e06 100644
  }
  
  #[derive(Clone)]
-@@ -146,6 +149,8 @@ impl TestWindow {
+@@ -156,6 +159,8 @@ impl TestWindow {
              insets_callback: None,
              virtual_keyboard_requests: 0,
              haptics: Vec::new(),
@@ -717,7 +701,7 @@ index de7d455..1ba0e06 100644
              virtual_keyboard_dismissals: 0,
              composition_ends: 0,
              moved_callback: None,
-@@ -262,6 +267,16 @@ impl TestWindow {
+@@ -274,6 +279,16 @@ impl TestWindow {
          self.0.lock().virtual_keyboard_dismissals
      }
  
@@ -734,15 +718,15 @@ index de7d455..1ba0e06 100644
      /// The haptics GPUI played on this window, oldest first.
      pub fn haptics(&self) -> Vec<crate::Haptic> {
          self.0.lock().haptics.clone()
-@@ -770,6 +785,7 @@ impl PlatformWindow for TestWindow {
-         let mut state = self.0.lock();
+@@ -955,6 +970,7 @@ impl PlatformWindow for TestWindow {
+         }
          state.frame_callback_pending = true;
          state.frame_scheduled = true;
 +        state.backdrops.clone_from(&scene.backdrops);
          let device_size: Size<DevicePixels> = state.bounds.size.to_device_pixels(scale_factor);
          if let Some(renderer) = &mut state.renderer {
              renderer.render_scene(scene, device_size).warn_on_err();
-@@ -830,6 +846,10 @@ impl PlatformWindow for TestWindow {
+@@ -1016,6 +1032,10 @@ impl PlatformWindow for TestWindow {
          None
      }
  
@@ -754,18 +738,10 @@ index de7d455..1ba0e06 100644
          self.0.lock().decorations
      }
 diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
-index 530a7ec..1465436 100644
+index b38e90db..a0824b51 100644
 --- a/gpui/src/scene.rs
 +++ b/gpui/src/scene.rs
-@@ -9,6 +9,7 @@ use crate::{
-     NativeViewId, Path, PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
-     bounds_tree::BoundsTree, window::DevicePaintTransform,
- };
-+use crate::{CornerShape, MaterialTier, PaintBackdrop};
- use gpui_util::canonical_float_bits;
- use smallvec::SmallVec;
- use std::{
-@@ -46,9 +47,10 @@ struct Layer {
+@@ -71,9 +71,10 @@ struct Layer {
      bounds: Bounds<ScaledPixels>,
      max_kind: PrimitiveKind,
      max_shared_kind: PrimitiveKind,
@@ -779,7 +755,7 @@ index 530a7ec..1465436 100644
  }
  
  #[derive(Default)]
-@@ -67,6 +69,10 @@ pub struct Scene {
+@@ -96,6 +97,10 @@ pub struct Scene {
      pub polychrome_sprites: Vec<PolychromeSprite>,
      pub surfaces: Vec<PaintSurface>,
      pub native_views: Vec<PaintNativeView>,
@@ -790,16 +766,16 @@ index 530a7ec..1465436 100644
      /// Whether the window has native views attached, shown or not. A renderer keeps
      /// what showing one needs (a blending alpha mode, its hole pipeline) while this is
      /// true, so a view that hides and shows again rebuilds nothing.
-@@ -94,6 +100,8 @@ impl Scene {
+@@ -122,6 +127,8 @@ impl Scene {
          self.polychrome_sprites.clear();
          self.surfaces.clear();
          self.native_views.clear();
 +        self.backdrops.clear();
 +        self.native_view_bounds.clear();
          self.animations.clear();
-         self.paint_animations.clear();
      }
-@@ -157,8 +165,8 @@ impl Scene {
+ 
+@@ -174,8 +181,8 @@ impl Scene {
              primitives: SmallVec::new(),
              bounds: Bounds::default(),
              max_kind: PrimitiveKind::Shadow,
@@ -808,29 +784,20 @@ index 530a7ec..1465436 100644
 +            max_shared_kind: PrimitiveKind::Backdrop,
 +            keeps_paint_order: false,
          });
-         self.paint_operations.push(PaintOperation::StartLayer(None));
      }
-@@ -168,7 +176,7 @@ impl Scene {
-         // A layer whose primitives fill everything after its start has no
-         // nested layers, so replaying it can insert them all with these bounds.
-         if let Some(layer) = layer
--            && !layer.has_native_view
-+            && !layer.keeps_paint_order
-             && layer.primitives.as_slice() == [layer.start + 1..self.paint_operations.len()]
-         {
-             self.paint_operations[layer.start] = PaintOperation::StartLayer(Some(LayerBounds {
-@@ -191,8 +199,8 @@ impl Scene {
+ 
+@@ -195,8 +202,8 @@ impl Scene {
          if layer.primitives.is_empty() {
              return;
          }
 -        if layer.has_native_view {
--            self.insert_layer_around_native_views(layer, paint_operations);
+-            self.insert_layer_around_native_views(layer, layer_primitives);
 +        if layer.keeps_paint_order {
-+            self.insert_layer_in_paint_order(layer, paint_operations);
++            self.insert_layer_in_paint_order(layer, layer_primitives);
              return;
          }
          let order =
-@@ -207,23 +215,20 @@ impl Scene {
+@@ -209,17 +216,18 @@ impl Scene {
          }
      }
  
@@ -841,26 +808,20 @@ index 530a7ec..1465436 100644
      /// are drawn by kind and not in the order they were painted. A native
 -    /// view erases what is drawn before it, so the layer is inserted in parts:
 -    /// what was painted before each view, the view, and what was painted after.
--    fn insert_layer_around_native_views(
--        &mut self,
--        layer: Layer,
--        paint_operations: &[PaintOperation],
--    ) {
+-    fn insert_layer_around_native_views(&mut self, layer: Layer, layer_primitives: &[Primitive]) {
 +    /// view erases what is drawn before it and a backdrop reads it, so the
 +    /// layer is inserted in parts: what was painted before each of them, the
 +    /// view or backdrop, and what was painted after.
-+    fn insert_layer_in_paint_order(&mut self, layer: Layer, paint_operations: &[PaintOperation]) {
++    fn insert_layer_in_paint_order(&mut self, layer: Layer, layer_primitives: &[Primitive]) {
          let mut part = Vec::new();
          for index in layer.primitives.into_iter().flatten() {
-             let PaintOperation::Primitive(primitive) = &paint_operations[index] else {
-                 continue;
-             };
+             let primitive = &layer_primitives[index];
 -            if primitive.kind() == PrimitiveKind::NativeView {
 +            if primitive.kind().keeps_paint_order() {
                  self.insert_layer_part(&part);
                  part.clear();
                  self.insert_layer_part(&[primitive]);
-@@ -238,12 +243,12 @@ impl Scene {
+@@ -234,12 +242,12 @@ impl Scene {
          let Some(first) = primitives.first() else {
              return;
          };
@@ -876,7 +837,7 @@ index 530a7ec..1465436 100644
              max_kind = max_kind.max(kind);
              max_shared_kind = max_shared_kind.min(kind.max_shared_kind());
          }
-@@ -271,14 +276,28 @@ impl Scene {
+@@ -261,8 +269,22 @@ impl Scene {
          if clipped_bounds.is_empty() {
              return false;
          }
@@ -896,6 +857,11 @@ index 530a7ec..1465436 100644
  
          let kind = primitive.kind();
 +        let order_bounds = primitive.order_bounds();
+         if let Primitive::NativeView(native_view) = primitive.as_ref()
+             && !self
+                 .native_view_paint_order
+@@ -274,10 +296,10 @@ impl Scene {
+         }
          if let Some(&layer) = self.layer_stack.last() {
              let layer = &mut self.layers[layer];
 -            layer.bounds = layer.bounds.join(&clipped_bounds);
@@ -904,10 +870,10 @@ index 530a7ec..1465436 100644
              layer.max_shared_kind = layer.max_shared_kind.min(kind.max_shared_kind());
 -            layer.has_native_view |= kind == PrimitiveKind::NativeView;
 +            layer.keeps_paint_order |= kind.keeps_paint_order();
-             let index = self.paint_operations.len();
+             let index = self.layer_primitives.len();
+             self.layer_primitives.push(primitive.into_owned());
              match layer.primitives.last_mut() {
-                 Some(range) if range.end == index => range.end += 1,
-@@ -287,7 +306,7 @@ impl Scene {
+@@ -287,7 +309,7 @@ impl Scene {
          } else {
              let order = self
                  .primitive_bounds
@@ -915,8 +881,8 @@ index 530a7ec..1465436 100644
 +                .insert(order_bounds, kind, kind.max_shared_kind());
              self.push_primitive(&primitive, order);
          }
-         self.paint_operations
-@@ -327,6 +346,9 @@ impl Scene {
+         true
+@@ -325,6 +347,9 @@ impl Scene {
                  order,
                  ..*native_view
              }),
@@ -926,7 +892,7 @@ index 530a7ec..1465436 100644
          }
      }
  
-@@ -431,6 +453,7 @@ impl Scene {
+@@ -413,6 +438,7 @@ impl Scene {
          self.native_views
              .sort_by_key(|native_view| native_view.order);
          self.keep_first_painted_native_views();
@@ -934,7 +900,7 @@ index 530a7ec..1465436 100644
  
          // Sorting moved the sprites, so animations learn where theirs ended up.
          if !self.animations.is_empty() {
-@@ -497,6 +520,8 @@ impl Scene {
+@@ -472,6 +498,8 @@ impl Scene {
              surfaces_iter: self.surfaces.iter().peekable(),
              native_views_start: 0,
              native_views_iter: self.native_views.iter().peekable(),
@@ -943,7 +909,7 @@ index 530a7ec..1465436 100644
          }
      }
  }
-@@ -571,6 +596,9 @@ pub(crate) enum PrimitiveKind {
+@@ -546,6 +574,9 @@ enum PrimitiveKind {
      PolychromeSprite,
      Surface,
      NativeView,
@@ -953,7 +919,7 @@ index 530a7ec..1465436 100644
  }
  
  impl PrimitiveKind {
-@@ -590,7 +618,25 @@ impl PrimitiveKind {
+@@ -565,7 +596,25 @@ impl PrimitiveKind {
              | Self::Path
              | Self::Underline
              | Self::Surface
@@ -980,7 +946,16 @@ index 530a7ec..1465436 100644
          }
      }
  }
-@@ -611,6 +657,7 @@ pub(crate) struct LayerBounds {
+@@ -631,7 +680,7 @@ impl OpenLayer {
+             return;
+         }
+         let kind = primitive.kind();
+-        if kind == PrimitiveKind::NativeView {
++        if kind.keeps_paint_order() {
+             self.flat = false;
+             return;
+         }
+@@ -663,6 +712,7 @@ impl OpenLayer {
  }
  
  #[derive(Clone)]
@@ -988,7 +963,7 @@ index 530a7ec..1465436 100644
  #[expect(missing_docs)]
  pub enum Primitive {
      Shadow(Shadow),
-@@ -622,6 +669,7 @@ pub enum Primitive {
+@@ -674,6 +724,7 @@ pub enum Primitive {
      PolychromeSprite(PolychromeSprite),
      Surface(PaintSurface),
      NativeView(PaintNativeView),
@@ -996,7 +971,7 @@ index 530a7ec..1465436 100644
  }
  
  #[expect(missing_docs)]
-@@ -637,6 +685,7 @@ impl Primitive {
+@@ -689,6 +740,7 @@ impl Primitive {
              Primitive::PolychromeSprite(_) => PrimitiveKind::PolychromeSprite,
              Primitive::Surface(_) => PrimitiveKind::Surface,
              Primitive::NativeView(_) => PrimitiveKind::NativeView,
@@ -1004,7 +979,7 @@ index 530a7ec..1465436 100644
          }
      }
  
-@@ -651,6 +700,7 @@ impl Primitive {
+@@ -703,6 +755,7 @@ impl Primitive {
              Primitive::PolychromeSprite(sprite) => &sprite.bounds,
              Primitive::Surface(surface) => &surface.bounds,
              Primitive::NativeView(native_view) => &native_view.bounds,
@@ -1012,7 +987,7 @@ index 530a7ec..1465436 100644
          }
      }
  
-@@ -664,7 +714,8 @@ impl Primitive {
+@@ -716,7 +769,8 @@ impl Primitive {
              | Primitive::Underline(_)
              | Primitive::PolychromeSprite(_)
              | Primitive::Surface(_)
@@ -1022,7 +997,7 @@ index 530a7ec..1465436 100644
          }
      }
  
-@@ -685,6 +736,16 @@ impl Primitive {
+@@ -737,6 +791,16 @@ impl Primitive {
              Primitive::PolychromeSprite(sprite) => &sprite.content_mask,
              Primitive::Surface(surface) => &surface.content_mask,
              Primitive::NativeView(native_view) => &native_view.content_mask,
@@ -1039,7 +1014,7 @@ index 530a7ec..1465436 100644
          }
      }
  }
-@@ -715,6 +776,8 @@ struct BatchIterator<'a> {
+@@ -767,6 +831,8 @@ struct BatchIterator<'a> {
      surfaces_iter: Peekable<slice::Iter<'a, PaintSurface>>,
      native_views_start: usize,
      native_views_iter: Peekable<slice::Iter<'a, PaintNativeView>>,
@@ -1048,7 +1023,7 @@ index 530a7ec..1465436 100644
  }
  
  impl<'a> Iterator for BatchIterator<'a> {
-@@ -757,6 +820,10 @@ impl<'a> Iterator for BatchIterator<'a> {
+@@ -809,6 +875,10 @@ impl<'a> Iterator for BatchIterator<'a> {
                      .map(|native_view| native_view.order),
                  PrimitiveKind::NativeView,
              ),
@@ -1059,7 +1034,7 @@ index 530a7ec..1465436 100644
          ];
          orders_and_kinds.sort_by_key(|(order, kind)| (order.unwrap_or(u32::MAX), *kind));
  
-@@ -918,6 +985,20 @@ impl<'a> Iterator for BatchIterator<'a> {
+@@ -970,6 +1040,20 @@ impl<'a> Iterator for BatchIterator<'a> {
                      native_views_start..native_views_end,
                  ))
              }
@@ -1080,7 +1055,7 @@ index 530a7ec..1465436 100644
          }
      }
  }
-@@ -931,6 +1012,7 @@ impl<'a> Iterator for BatchIterator<'a> {
+@@ -983,6 +1067,7 @@ impl<'a> Iterator for BatchIterator<'a> {
      allow(dead_code)
  )]
  #[allow(missing_docs)]
@@ -1088,7 +1063,7 @@ index 530a7ec..1465436 100644
  pub enum PrimitiveBatch {
      Shadows(Range<usize>),
      Quads(Range<usize>),
-@@ -951,6 +1033,8 @@ pub enum PrimitiveBatch {
+@@ -1003,6 +1088,8 @@ pub enum PrimitiveBatch {
      },
      Surfaces(Range<usize>),
      NativeViews(Range<usize>),
@@ -1097,7 +1072,7 @@ index 530a7ec..1465436 100644
  }
  
  impl PrimitiveBatch {
-@@ -984,6 +1068,7 @@ impl PrimitiveBatch {
+@@ -1036,6 +1123,7 @@ impl PrimitiveBatch {
              }
              Self::Surfaces(range) => format!("surfaces ({})", range.len()),
              Self::NativeViews(range) => format!("native views ({})", range.len()),
@@ -1105,7 +1080,7 @@ index 530a7ec..1465436 100644
          }
      }
  }
-@@ -994,6 +1079,9 @@ impl PrimitiveBatch {
+@@ -1047,6 +1135,9 @@ impl PrimitiveBatch {
  pub struct Quad {
      pub order: DrawOrder,
      pub border_style: BorderStyle,
@@ -1115,7 +1090,7 @@ index 530a7ec..1465436 100644
      pub bounds: Bounds<ScaledPixels>,
      pub content_mask: ContentMask<ScaledPixels>,
      pub background: Background,
-@@ -1043,7 +1131,9 @@ pub struct Shadow {
+@@ -1098,7 +1189,9 @@ pub struct Shadow {
      pub shape_bounds: Bounds<ScaledPixels>,
      pub shape_corner_radii: Corners<ScaledPixels>,
      pub inset: PaddedBool32,
@@ -1126,7 +1101,7 @@ index 530a7ec..1465436 100644
  }
  
  impl From<Shadow> for Primitive {
-@@ -1054,7 +1144,7 @@ impl From<Shadow> for Primitive {
+@@ -1109,7 +1202,7 @@ impl From<Shadow> for Primitive {
  
  /// The style of a border.
  #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -1135,238 +1110,19 @@ index 530a7ec..1465436 100644
  pub enum BorderStyle {
      /// A solid border.
      #[default]
-@@ -1708,4 +1798,218 @@ mod tests {
-         assert_eq!(nested.underlines.len(), first.underlines.len());
-         assert_eq!(nested.native_views.len(), first.native_views.len());
-     }
-+
-+    /// One paint call in a scene row: what is painted, at which x (10 px squares).
-+    #[derive(Clone, Copy)]
-+    enum Paint {
-+        Quad(f32),
-+        Underline(f32),
-+        NativeView(f32),
-+        /// A backdrop at the Full tier with this frost radius (its reach).
-+        Backdrop(f32, f32),
-+        /// A backdrop the window draws at the Solid tier.
-+        SolidBackdrop(f32),
-+        PushLayer,
-+        PopLayer,
-+    }
-+
-+    fn backdrop(x: f32, frost: f32, tier: MaterialTier) -> PaintBackdrop {
-+        PaintBackdrop {
-+            order: 0,
-+            tier,
-+            corner_shape: CornerShape::Circular,
-+            bounds: square(x),
-+            content_mask: ContentMask { bounds: square(x) },
-+            corner_radii: Corners::default(),
-+            material: crate::BackdropMaterial::frosted(frost),
-+        }
-+    }
-+
-+    fn paint(scene: &mut Scene, paint: Paint) {
-+        match paint {
-+            Paint::Quad(x) => scene.insert_primitive(quad(x)),
-+            Paint::Underline(x) => scene.insert_primitive(underline(x)),
-+            Paint::NativeView(x) => scene.insert_primitive(PaintNativeView {
-+                order: 0,
-+                id: NativeViewId::for_test(1),
-+                hitbox_id: HitboxId::placeholder(),
-+                bounds: square(x),
-+                content_mask: ContentMask { bounds: square(x) },
-+                background: Hsla::default(),
-+            }),
-+            Paint::Backdrop(x, frost) => {
-+                scene.insert_primitive(backdrop(x, frost, MaterialTier::Full))
-+            }
-+            Paint::SolidBackdrop(x) => scene.insert_primitive(backdrop(x, 0., MaterialTier::Solid)),
-+            Paint::PushLayer => scene.push_layer(),
-+            Paint::PopLayer => scene.pop_layer(),
-+        }
-+    }
-+
-+    #[test]
-+    fn backdrops_are_drawn_where_they_were_painted() {
-+        use Paint::*;
-+        // (name, paint calls, batches drawn). A backdrop reads what is drawn before it, so everything painted
-+        // before it within its reach comes first and everything painted after it there covers it.
-+        let rows: &[(&str, &[Paint], &[&str])] = &[
-+            (
-+                "a backdrop is drawn over what was painted before it, of any kind",
-+                &[Underline(0.), Quad(0.), Backdrop(0., 2.)],
-+                &["underlines (1)", "quads (1)", "backdrops (1)"],
-+            ),
-+            (
-+                "what is painted after a backdrop covers it, of any kind",
-+                &[Backdrop(0., 2.), Underline(0.), Quad(0.)],
-+                &["backdrops (1)", "underlines (1)", "quads (1)"],
-+            ),
-+            (
-+                "a backdrop reads what was painted beside it within its reach",
-+                &[Quad(15.), Backdrop(0., 8.)],
-+                &["quads (1)", "backdrops (1)"],
-+            ),
-+            (
-+                "what is painted after a backdrop within its reach covers it",
-+                &[Backdrop(0., 8.), Quad(15.)],
-+                &["backdrops (1)", "quads (1)"],
-+            ),
-+            (
-+                "what is painted after a backdrop beyond its reach is drawn with the rest",
-+                &[Quad(30.), Backdrop(0., 2.), Quad(15.)],
-+                &["quads (2)", "backdrops (1)"],
-+            ),
-+            (
-+                "a backdrop splits the layer it is painted in",
-+                &[
-+                    PushLayer,
-+                    Quad(0.),
-+                    Backdrop(0., 2.),
-+                    Quad(0.),
-+                    Quad(20.),
-+                    PopLayer,
-+                ],
-+                &["quads (1)", "backdrops (1)", "quads (2)"],
-+            ),
-+            (
-+                "a layer with a backdrop and a native view splits around both",
-+                &[
-+                    PushLayer,
-+                    Quad(0.),
-+                    Backdrop(0., 2.),
-+                    Quad(0.),
-+                    NativeView(0.),
-+                    Quad(0.),
-+                    PopLayer,
-+                ],
-+                &[
-+                    "quads (1)",
-+                    "backdrops (1)",
-+                    "quads (1)",
-+                    "native views (1)",
-+                    "quads (1)",
-+                ],
-+            ),
-+            (
-+                "backdrops side by side are drawn in one batch",
-+                &[Backdrop(0., 2.), Backdrop(40., 2.)],
-+                &["backdrops (2)"],
-+            ),
-+            (
-+                "a backdrop under a native view painted after it stays a backdrop",
-+                &[Backdrop(0., 2.), NativeView(0.)],
-+                &["backdrops (1)", "native views (1)"],
-+            ),
-+            (
-+                "a backdrop over a native view painted before it draws its fallback quad",
-+                &[NativeView(0.), Backdrop(0., 2.)],
-+                &["native views (1)", "quads (1)"],
-+            ),
-+            (
-+                "a native view within a backdrop's reach makes it a quad, drawn beside the view",
-+                &[NativeView(15.), Backdrop(0., 8.)],
-+                &["quads (1)", "native views (1)"],
-+            ),
-+            (
-+                "a solid backdrop is its fallback quad, ordered as a quad",
-+                &[Underline(0.), SolidBackdrop(0.), Underline(0.)],
-+                &["underlines (1)", "quads (1)", "underlines (1)"],
-+            ),
-+        ];
-+        for (name, paints, expected) in rows {
-+            let mut scene = Scene::default();
-+            for paint_call in *paints {
-+                paint(&mut scene, *paint_call);
-+            }
-+            assert_eq!(batch_labels(&mut scene), *expected, "{name}");
-+        }
-+    }
-+
-+    #[test]
-+    fn a_solid_backdrop_draws_its_fallback_colour_in_its_shape() {
-+        let mut solid = backdrop(0., 0., MaterialTier::Solid);
-+        solid.corner_radii = Corners::all(ScaledPixels(3.));
-+        solid.material = solid
-+            .material
-+            .fallback(crate::hsla(0.5, 0.5, 0.5, 0.8))
-+            .opacity(0.5);
-+        let mut scene = Scene::default();
-+        scene.insert_primitive(solid);
-+        scene.finish();
-+        assert!(scene.backdrops.is_empty());
-+        let quad = scene.quads[0];
-+        assert_eq!(quad.bounds, solid.bounds);
-+        assert_eq!(quad.corner_radii, solid.corner_radii);
-+        assert_eq!(
-+            quad.background,
-+            crate::hsla(0.5, 0.5, 0.5, 0.4).into(),
-+            "the fallback at the material's opacity"
-+        );
-+    }
-+
-+    #[test]
-+    fn primitive_kinds_keep_paint_order() {
-+        use PrimitiveKind::*;
-+        // Kinds that split a layer: what one erases or reads must be drawn exactly before it.
-+        let rows = [
-+            (Shadow, false),
-+            (Quad, false),
-+            (Path, false),
-+            (Underline, false),
-+            (MonochromeSprite, false),
-+            (SubpixelSprite, false),
-+            (PolychromeSprite, false),
-+            (Surface, false),
-+            (NativeView, true),
-+            (Backdrop, true),
-+        ];
-+        for (kind, keeps) in rows {
-+            assert_eq!(kind.keeps_paint_order(), keeps, "{kind:?}");
-+        }
-+        assert_eq!(
-+            [
-+                Shadow,
-+                Quad,
-+                Path,
-+                Underline,
-+                MonochromeSprite,
-+                SubpixelSprite
-+            ]
-+            .into_iter()
-+            .chain([PolychromeSprite, Surface, NativeView])
-+            .max(),
-+            Some(NativeView)
-+        );
-+        assert!(
-+            Backdrop > NativeView,
-+            "a backdrop is drawn last in its draw order"
-+        );
-+    }
-+
-+    #[test]
-+    fn the_new_corner_shape_leaves_instance_layouts_unchanged() {
-+        // Shaders read a quad's second word as its border style and a shadow's last as padding.
-+        assert_eq!(std::mem::size_of::<Quad>(), 40 * 4);
-+        assert_eq!(std::mem::offset_of!(Quad, corner_shape), 6);
-+        assert_eq!(std::mem::offset_of!(Quad, bounds), 8);
-+        assert_eq!(std::mem::size_of::<Shadow>(), 28 * 4);
-+    }
- }
 diff --git a/gpui/src/style.rs b/gpui/src/style.rs
-index fda7d48..d30665d 100644
+index 7e7d36c8..c577cd0e 100644
 --- a/gpui/src/style.rs
 +++ b/gpui/src/style.rs
 @@ -11,6 +11,7 @@ use crate::{
-     PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun, Window, black, phi,
-     point, px, quad, rems, size,
+     PointRefinement, Rgba, SharedString, Size, SizeRefinement, StrikethroughStyle, TextAlign,
+     TextRun, UnderlineStyle, black, phi, point, px, rems, size,
  };
 +use crate::{Backdrop, CornerShape};
  use gpui_util::{canonical_float_bits, collections::FxHashSet};
  use refineable::Refineable;
  use schemars::JsonSchema;
-@@ -288,6 +289,12 @@ pub struct Style {
+@@ -279,6 +280,12 @@ pub struct Style {
      #[refineable]
      pub corner_radii: Corners<AbsoluteLength>,
  
@@ -1379,70 +1135,7 @@ index fda7d48..d30665d 100644
      /// Box shadow of the element
      pub box_shadow: Vec<BoxShadow>,
  
-@@ -731,6 +738,10 @@ impl Style {
- 
-         window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow);
- 
-+        if let Some(backdrop) = self.backdrop {
-+            window.paint_backdrop(bounds, corner_radii, self.corner_shape, backdrop);
-+        }
-+
-         let background_color = self.background.as_ref().and_then(Fill::color);
-         if background_color.is_some_and(|color| !color.is_transparent()) {
-             let mut border_color = match background_color {
-@@ -748,14 +759,17 @@ impl Style {
-                 None => Hsla::default(),
-             };
-             border_color.a = 0.;
--            window.paint_quad(quad(
--                bounds,
--                corner_radii,
--                background_color.unwrap_or_default(),
--                Edges::default(),
--                border_color,
--                self.border_style,
--            ));
-+            window.paint_quad(
-+                quad(
-+                    bounds,
-+                    corner_radii,
-+                    background_color.unwrap_or_default(),
-+                    Edges::default(),
-+                    border_color,
-+                    self.border_style,
-+                )
-+                .corner_shape(self.corner_shape),
-+            );
-         }
- 
-         window.paint_inset_shadows(bounds, corner_radii, &self.box_shadow);
-@@ -766,14 +780,17 @@ impl Style {
-             let border_widths = self.border_widths.to_pixels(rem_size);
-             let mut background = self.border_color.unwrap_or_default();
-             background.a = 0.;
--            window.paint_quad(quad(
--                bounds,
--                corner_radii,
--                background,
--                border_widths,
--                self.border_color.unwrap_or_default(),
--                self.border_style,
--            ));
-+            window.paint_quad(
-+                quad(
-+                    bounds,
-+                    corner_radii,
-+                    background,
-+                    border_widths,
-+                    self.border_color.unwrap_or_default(),
-+                    self.border_style,
-+                )
-+                .corner_shape(self.corner_shape),
-+            );
-         }
- 
-         #[cfg(debug_assertions)]
-@@ -826,6 +843,8 @@ impl Default for Style {
+@@ -714,6 +721,8 @@ impl Default for Style {
              border_color: None,
              border_style: BorderStyle::default(),
              corner_radii: Corners::default(),
@@ -1452,7 +1145,7 @@ index fda7d48..d30665d 100644
              text: TextStyleRefinement::default(),
              mouse_cursor: None,
 diff --git a/gpui/src/styled.rs b/gpui/src/styled.rs
-index b9c7cc8..d2f94f7 100644
+index f90bbd34..047f9264 100644
 --- a/gpui/src/styled.rs
 +++ b/gpui/src/styled.rs
 @@ -5,6 +5,7 @@ use crate::{
@@ -1463,7 +1156,7 @@ index b9c7cc8..d2f94f7 100644
  pub use gpui_macros::{
      border_style_methods, box_shadow_style_methods, cursor_style_methods, margin_style_methods,
      overflow_style_methods, padding_style_methods, position_style_methods,
-@@ -502,6 +503,19 @@ pub trait Styled: Sized {
+@@ -526,6 +527,19 @@ pub trait Styled: Sized {
          self
      }
  
@@ -1484,36 +1177,36 @@ index b9c7cc8..d2f94f7 100644
      fn text_style(&mut self) -> &mut TextStyleRefinement {
          let style: &mut StyleRefinement = self.style();
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 3284160..eb77b66 100644
+index 4e43b284..d108a51f 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -28,6 +28,7 @@ use crate::{
-     WindowVisibility, point, prelude::*, px, rems, size, transparent_black,
- };
- 
+@@ -8,6 +8,7 @@ use crate::WindowDecorations;
+ use crate::profiler;
+ use crate::subscription::SingleSubscriberSet;
+ use crate::taffy::{LeafMeasurement, TaffyLayoutEngine};
 +use crate::{Backdrop, CornerShape, MaterialTier, PaintBackdrop};
- use crate::gestures::{
-     BackGestureSource, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
-     TouchGestureRecognizer,
-@@ -1629,6 +1630,8 @@ pub struct Window {
-     pub(crate) image_cache_stack: Vec<AnyImageCache>,
+ use crate::{
+     Action, AnyElement, AnyImageCache, AnyTooltip, AnyView, App, AppContext, Asset,
+     AsyncWindowContext, AtlasKey, AtlasTile, AvailableSpace, Background, BorderStyle, Bounds,
+@@ -1366,6 +1367,8 @@ pub struct Window {
+     image_cache_stack: Vec<AnyImageCache>,
      pub(crate) rendered_frame: Frame,
-     pub(crate) next_frame: Frame,
+     freed_records: FreedRecords,
 +    /// See [`Window::material_tier`].
 +    material_tier: MaterialTier,
      next_hitbox_id: HitboxId,
      native_views: Vec<std::rc::Weak<NativeViewState>>,
-     next_native_view_id: u64,
-@@ -2936,6 +2939,8 @@ impl Window {
+     next_native_view_id: NativeViewId,
+@@ -2648,6 +2651,8 @@ impl Window {
              focused_text_input: None,
              rendered_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
-             next_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
+             freed_records: FreedRecords::default(),
 +            // Set from the renderer and the app at the start of every draw, before anything paints.
 +            material_tier: MaterialTier::Solid,
              next_frame_callbacks,
-             next_hitbox_id: HitboxId(0),
+             next_hitbox_id: HitboxId::FIRST,
              native_views: Vec::new(),
-@@ -4632,6 +4637,11 @@ impl Window {
+@@ -4287,6 +4292,11 @@ impl Window {
          {
              self.platform_window.end_composition();
          }
@@ -1523,9 +1216,9 @@ index 3284160..eb77b66 100644
 +            cx.material_tier_cap(),
 +        );
          self.invalidate_entities();
-         cx.entities.clear_accessed();
+         cx.clear_accessed_entities();
          debug_assert!(self.rendered_entity_stack.is_empty());
-@@ -5862,6 +5872,7 @@ impl Window {
+@@ -5604,6 +5614,7 @@ impl Window {
                  shape_bounds,
                  shape_corner_radii: corner_radii.scale(scale_factor),
                  inset: false.into(),
@@ -1533,7 +1226,7 @@ index 3284160..eb77b66 100644
                  pad: 0,
              });
          }
-@@ -5907,6 +5918,7 @@ impl Window {
+@@ -5649,6 +5660,7 @@ impl Window {
                  shape_bounds: self.cover_bounds(hole),
                  shape_corner_radii: hole_corner_radii.scale(scale_factor),
                  inset: true.into(),
@@ -1541,7 +1234,7 @@ index 3284160..eb77b66 100644
                  pad: 0,
              });
          }
-@@ -5982,10 +5994,50 @@ impl Window {
+@@ -5724,10 +5736,50 @@ impl Window {
              corner_radii,
              border_widths: snapped_border_widths,
              border_style: quad.border_style,
@@ -1572,7 +1265,7 @@ index 3284160..eb77b66 100644
 +        let material = material
 +            .opacity(material.opacity * opacity)
 +            .scale(scale_factor);
-+        self.next_frame.scene.insert_primitive(PaintBackdrop {
++        self.rendered_frame.insert_primitive(PaintBackdrop {
 +            order: 0,
 +            tier: self.material_tier,
 +            corner_shape,
@@ -1592,7 +1285,7 @@ index 3284160..eb77b66 100644
      fn insert_quad(&mut self, quad: Quad) {
          let has_background = !quad.background.is_transparent();
          let has_border =
-@@ -9555,9 +9607,19 @@ pub struct PaintQuad {
+@@ -9375,9 +9427,19 @@ pub struct PaintQuad {
      pub border_color: Hsla,
      /// The style of the quad's borders.
      pub border_style: BorderStyle,
@@ -1612,7 +1305,7 @@ index 3284160..eb77b66 100644
      /// Sets the corner radii of the quad.
      pub fn corner_radii(self, corner_radii: impl Into<Corners<Pixels>>) -> Self {
          PaintQuad {
-@@ -9607,6 +9669,7 @@ pub fn quad(
+@@ -9427,6 +9489,7 @@ pub fn quad(
          border_widths: border_widths.into(),
          border_color: border_color.into(),
          border_style,
@@ -1620,7 +1313,7 @@ index 3284160..eb77b66 100644
      }
  }
  
-@@ -9619,6 +9682,7 @@ pub fn fill(bounds: impl Into<Bounds<Pixels>>, background: impl Into<Background>
+@@ -9439,6 +9502,7 @@ pub fn fill(bounds: impl Into<Bounds<Pixels>>, background: impl Into<Background>
          border_widths: (0.).into(),
          border_color: transparent_black(),
          border_style: BorderStyle::default(),
@@ -1628,7 +1321,7 @@ index 3284160..eb77b66 100644
      }
  }
  
-@@ -9635,6 +9699,7 @@ pub fn outline(
+@@ -9455,6 +9519,7 @@ pub fn outline(
          border_widths: (1.).into(),
          border_color: border_color.into(),
          border_style,
@@ -1637,7 +1330,7 @@ index 3284160..eb77b66 100644
  }
  
 diff --git a/gpui/src/window/paint_transform.rs b/gpui/src/window/paint_transform.rs
-index a785f1b..cc36ff6 100644
+index 495a0b90..3ea2793d 100644
 --- a/gpui/src/window/paint_transform.rs
 +++ b/gpui/src/window/paint_transform.rs
 @@ -211,6 +211,12 @@ impl DevicePaintTransform {
@@ -1653,11 +1346,78 @@ index a785f1b..cc36ff6 100644
          }
      }
  }
+diff --git a/gpui/src/window/style.rs b/gpui/src/window/style.rs
+index 838dfe6c..8f6eec8b 100644
+--- a/gpui/src/window/style.rs
++++ b/gpui/src/window/style.rs
+@@ -38,6 +38,10 @@ impl Style {
+ 
+         window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow);
+ 
++        if let Some(backdrop) = self.backdrop {
++            window.paint_backdrop(bounds, corner_radii, self.corner_shape, backdrop);
++        }
++
+         let background_color = self.background.as_ref().and_then(Fill::color);
+         if background_color.is_some_and(|color| !color.is_transparent()) {
+             let mut border_color = match background_color {
+@@ -55,14 +59,17 @@ impl Style {
+                 None => Hsla::default(),
+             };
+             border_color.a = 0.;
+-            window.paint_quad(quad(
+-                bounds,
+-                corner_radii,
+-                background_color.unwrap_or_default(),
+-                Edges::default(),
+-                border_color,
+-                self.border_style,
+-            ));
++            window.paint_quad(
++                quad(
++                    bounds,
++                    corner_radii,
++                    background_color.unwrap_or_default(),
++                    Edges::default(),
++                    border_color,
++                    self.border_style,
++                )
++                .corner_shape(self.corner_shape),
++            );
+         }
+ 
+         window.paint_inset_shadows(bounds, corner_radii, &self.box_shadow);
+@@ -73,14 +80,17 @@ impl Style {
+             let border_widths = self.border_widths.to_pixels(rem_size);
+             let mut background = self.border_color.unwrap_or_default();
+             background.a = 0.;
+-            window.paint_quad(quad(
+-                bounds,
+-                corner_radii,
+-                background,
+-                border_widths,
+-                self.border_color.unwrap_or_default(),
+-                self.border_style,
+-            ));
++            window.paint_quad(
++                quad(
++                    bounds,
++                    corner_radii,
++                    background,
++                    border_widths,
++                    self.border_color.unwrap_or_default(),
++                    self.border_style,
++                )
++                .corner_shape(self.corner_shape),
++            );
+         }
+ 
+         #[cfg(debug_assertions)]
 diff --git a/gpui_platform/benches/primitives.rs b/gpui_platform/benches/primitives.rs
-index 35255b3..e9b42d4 100644
+index 211309dd..dd401b99 100644
 --- a/gpui_platform/benches/primitives.rs
 +++ b/gpui_platform/benches/primitives.rs
-@@ -309,6 +309,7 @@ fn insert_primitives(scene: &mut Scene, rectangles: &[Rectangle]) {
+@@ -428,6 +428,7 @@ fn insert_primitives(scene: &mut Scene, rectangles: &[Rectangle]) {
              Kind::Quad => scene.insert_primitive(gpui::Quad {
                  order: 0,
                  border_style: Default::default(),
@@ -1665,7 +1425,7 @@ index 35255b3..e9b42d4 100644
                  bounds,
                  content_mask,
                  background: rectangle.background,
-@@ -326,6 +327,7 @@ fn insert_primitives(scene: &mut Scene, rectangles: &[Rectangle]) {
+@@ -445,6 +446,7 @@ fn insert_primitives(scene: &mut Scene, rectangles: &[Rectangle]) {
                  shape_bounds: bounds,
                  shape_corner_radii: Corners::all(gpui::ScaledPixels(4.)),
                  inset: false.into(),
@@ -1673,27 +1433,11 @@ index 35255b3..e9b42d4 100644
                  pad: 0,
              }),
              Kind::Underline => scene.insert_primitive(gpui::Underline {
-diff --git a/gpui_platform_apple/src/metal_renderer.rs b/gpui_platform_apple/src/metal_renderer.rs
-index 57a24b1..50e7168 100644
---- a/gpui_platform_apple/src/metal_renderer.rs
-+++ b/gpui_platform_apple/src/metal_renderer.rs
-@@ -852,6 +852,11 @@ impl MetalRenderer {
-                     self.draw_native_views(range, instance_bindings, &command_encoder)
-                 }
-                 PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
-+                // The window reports no GPU tier, so the scene draws every backdrop as its fallback quad and
-+                // holds none for this renderer.
-+                PrimitiveBatch::Backdrops(_) => {}
-+                // Kinds newer than this renderer draw nothing.
-+                _ => {}
-             }
-         }
- 
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 8ec21f0..5a754cf 100644
+index b5a1aeda..38d43770 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
-@@ -560,6 +560,11 @@ impl D3D11Renderer {
+@@ -577,6 +577,11 @@ impl D3D11Renderer {
                  }
                  PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range]),
                  PrimitiveBatch::NativeViews(range) => self.draw_native_view_holes(range),
@@ -1706,10 +1450,10 @@ index 8ec21f0..5a754cf 100644
              .with_context(|| {
                  format!(
 diff --git a/gpui_renderer_d3d11/src/headless.rs b/gpui_renderer_d3d11/src/headless.rs
-index 99ccd2c..2d1105f 100644
+index b87439de..85d5c93e 100644
 --- a/gpui_renderer_d3d11/src/headless.rs
 +++ b/gpui_renderer_d3d11/src/headless.rs
-@@ -331,6 +331,7 @@ mod tests {
+@@ -334,6 +334,7 @@ mod tests {
          Quad {
              order: 0,
              border_style: BorderStyle::Solid,
@@ -1717,11 +1461,27 @@ index 99ccd2c..2d1105f 100644
              bounds,
              content_mask: ContentMask { bounds },
              background: color.into(),
+diff --git a/gpui_renderer_metal/src/metal_renderer.rs b/gpui_renderer_metal/src/metal_renderer.rs
+index abbbc396..f2127d83 100644
+--- a/gpui_renderer_metal/src/metal_renderer.rs
++++ b/gpui_renderer_metal/src/metal_renderer.rs
+@@ -875,6 +875,11 @@ impl MetalRenderer {
+                     self.draw_native_views(range, instance_bindings, &command_encoder)
+                 }
+                 PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
++                // The window reports no GPU tier, so the scene draws every backdrop as its fallback quad and
++                // holds none for this renderer.
++                PrimitiveBatch::Backdrops(_) => {}
++                // Kinds newer than this renderer draw nothing.
++                _ => {}
+             }
+         }
+ 
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index dc325cd..e2a8538 100644
+index 894ec2ba..1268145f 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-@@ -1711,6 +1711,11 @@ impl WgpuRendererCore {
+@@ -1716,6 +1716,11 @@ impl WgpuRendererCore {
                              self.draw_instances(holes, pipeline, instance_range(range), &mut pass);
                          }
                      }
@@ -1733,7 +1493,7 @@ index dc325cd..e2a8538 100644
                  }
              }
              if let Some(queries) = queries {
-@@ -3057,6 +3062,7 @@ mod tests {
+@@ -3066,6 +3071,7 @@ mod tests {
          Quad {
              order: 0,
              border_style: BorderStyle::Solid,
@@ -1741,7 +1501,7 @@ index dc325cd..e2a8538 100644
              bounds,
              content_mask: ContentMask { bounds },
              background: color.into(),
-@@ -3210,6 +3216,7 @@ mod tests {
+@@ -3219,6 +3225,7 @@ mod tests {
          let quad = Quad {
              order: 41,
              border_style: BorderStyle::Dashed,

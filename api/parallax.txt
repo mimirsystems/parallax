@@ -179,9 +179,9 @@ pub fn parallax::AppOpened::eq(&self, &Self) -> bool
 impl core::fmt::Debug for parallax::AppOpened
 pub fn parallax::AppOpened::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for parallax::AppOpened
-pub trait parallax::TestSupportExt: gpui::element::Element<PrepaintState = core::option::Option<gpui::window::Hitbox>> + gpui::elements::div::InteractiveElement + core::marker::Sized
+pub trait parallax::TestSupportExt: gpui::element::Element<PrepaintState = core::option::Option<gpui::window::Hitbox>> + gpui::elements::interactivity::InteractiveElement + core::marker::Sized
 pub fn parallax::TestSupportExt::test_support(self) -> Self
-impl<E: gpui::element::Element<PrepaintState = core::option::Option<gpui::window::Hitbox>> + gpui::elements::div::InteractiveElement> parallax::TestSupportExt for E
+impl<E: gpui::element::Element<PrepaintState = core::option::Option<gpui::window::Hitbox>> + gpui::elements::interactivity::InteractiveElement> parallax::TestSupportExt for E
 pub fn E::test_support(self) -> Self
 pub trait parallax::TestTextExt: gpui::element::IntoElement + core::marker::Sized
 pub fn parallax::TestTextExt::test_alt_text(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self::Element

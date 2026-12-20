@@ -8,10 +8,10 @@ content. Only the backend hears GPUI's focus leave the view, whatever moved it.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 11d5e5a..66ac5ef 100644
+index c17200c4..3470f5dd 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -1117,6 +1117,22 @@ impl PlatformWindow for WindowsWindow {
+@@ -1528,6 +1528,22 @@ impl PlatformWindow for WindowsWindow {
          NativeViewInputSupport::ForwardedByApp
      }
  

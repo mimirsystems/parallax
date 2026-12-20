@@ -12,7 +12,9 @@ use parallax::gpui::{
     Point, PromptButton, PromptHandle, PromptLevel, PromptResponse, RenderablePromptHandle, Role,
     SharedString, Window, div, fallback_prompt_renderer, prelude::*, px,
 };
-use parallax::gpui::{EventEmitter, FocusHandle, Focusable, OwnedMenu, OwnedMenuItem, Render};
+use parallax::gpui::{
+    EventEmitter, FocusHandle, Focusable, Menu as AppMenu, MenuItem as AppMenuItem, Render,
+};
 use parallax::widgets::{
     Button, ButtonVariant, Calendar, CalendarState, ColorPicker, ColorPickerState, ContextMenu,
     DateBounds, Dialog, DropdownMenu, MenuBuilder, MenuItem, Modals, Picked, Placement, Root,
@@ -341,7 +343,7 @@ pub(crate) fn context_menu(
 
 /// The in-window menu bar (Radix's Menubar): a `MenuBar` row of dropdown menus. Ids: `system-menubar`, its
 /// menus `system-menubar-<index>`.
-pub(crate) fn menu_bar(menus: &[OwnedMenu]) -> AnyElement {
+pub(crate) fn menu_bar(menus: &[AppMenu]) -> AnyElement {
     let menus = menus.iter().enumerate().map(|(index, menu)| {
         let id: SharedString = format!("system-menubar-{index}").into();
         DropdownMenu::new(ElementId::Name(id.clone()))
@@ -370,19 +372,19 @@ pub(crate) fn menu_bar(menus: &[OwnedMenu]) -> AnyElement {
 
 /// GPUI menu items as widgets rows: an action row dispatches its action where focus returns. Row ids:
 /// `<id>-<index>`, nested per submenu.
-fn bar_rows(id: &str, items: &[OwnedMenuItem]) -> Vec<MenuItem> {
+fn bar_rows(id: &str, items: &[AppMenuItem]) -> Vec<MenuItem> {
     items
         .iter()
         .enumerate()
         .filter_map(|(index, item)| match item {
-            OwnedMenuItem::Separator => Some(MenuItem::separator()),
-            OwnedMenuItem::Submenu(menu) => Some(MenuItem::submenu(
+            AppMenuItem::Separator => Some(MenuItem::separator()),
+            AppMenuItem::Submenu(menu) => Some(MenuItem::submenu(
                 menu.name.clone(),
                 bar_rows(&format!("{id}-{index}"), &menu.items),
             )),
             // The OS fills a system menu (macOS's Services); there is none to draw in a window.
-            OwnedMenuItem::SystemMenu(_) => None,
-            OwnedMenuItem::Action {
+            AppMenuItem::SystemMenu(_) => None,
+            AppMenuItem::Action {
                 name,
                 action,
                 checked,

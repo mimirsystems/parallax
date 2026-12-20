@@ -66,8 +66,19 @@ impl Twin {
             cx.run_until_parked();
             cx.update_window(handle.into(), |_, window, cx| window.draw(cx).clear(cx))?;
         }
-        cx.capture_screenshot(handle.into())
+        rgba(cx.capture_screenshot(handle.into())?)
     }
+}
+
+/// A screenshot (straight-alpha BGRA, as GPUI's renderers read back) as an RGBA image.
+fn rgba(shot: parallax::gpui::BgraImage) -> anyhow::Result<image::RgbaImage> {
+    let size = shot.size();
+    let mut bytes = shot.into_bytes();
+    for pixel in bytes.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    image::RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, bytes)
+        .ok_or_else(|| anyhow::anyhow!("the screenshot's size and pixels disagree"))
 }
 
 /// Renders the Glass page offscreen at `scale` once its word is built and its glass has arrived, and saves it.
@@ -97,6 +108,6 @@ pub fn glass_shot(path: &str, scale: f32) -> anyhow::Result<()> {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx))?;
-    cx.capture_screenshot(window.into())?.save(path)?;
+    rgba(cx.capture_screenshot(window.into())?)?.save(path)?;
     Ok(())
 }

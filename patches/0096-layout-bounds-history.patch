@@ -21,79 +21,123 @@ element again after it moves to another parent or another page; an id the app pi
 Upstream could take it as is (no platform code). Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 4066caf..493e8ab 100644
+index 17daf41d..272a3e35 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -76,6 +76,7 @@ use std::{
+@@ -78,6 +78,7 @@ use std::{
  use uuid::Uuid;
  
  pub(crate) mod a11y;
 +mod bounds_history;
- mod native_view;
- mod prompts;
- 
-@@ -1102,6 +1103,8 @@ pub(crate) struct Frame {
+ mod dispatch;
+ mod focus;
+ mod frame_records;
+@@ -899,6 +900,8 @@ pub(crate) struct Frame {
      #[cfg(any(feature = "inspector", debug_assertions))]
-     pub(crate) inspector_hitboxes: FxHashMap<HitboxId, crate::InspectorElementId>,
-     pub(crate) tab_stops: TabStopMap,
-+    /// Window-space bounds recorded by [`Window::record_bounds`] this frame.
-+    pub(crate) bounds_records: bounds_history::BoundsRecords,
+     inspector_hitboxes: FxHashMap<HitboxId, crate::InspectorElementId>,
+     tab_stops: TabStopMap,
++    /// Window-space bounds recorded by [`Window::record_bounds`]: this frame's and the last drawn one's.
++    pub(crate) bounds_history: bounds_history::BoundsHistory,
  }
  
- #[derive(Clone, Default)]
-@@ -1112,6 +1115,7 @@ pub(crate) struct PrepaintStateIndex {
-     dispatch_tree_index: usize,
-     accessed_element_states_index: usize,
+ #[cfg(test)]
+@@ -921,6 +924,7 @@ struct PrepaintCheckpoint {
+     active_deferred_draws: usize,
+     focus: Option<FocusId>,
      line_layout_index: LineLayoutIndex,
 +    bounds_records_index: usize,
+     a11y: Option<a11y::A11yCheckpoint>,
  }
  
- #[derive(Clone, Default)]
-@@ -1163,6 +1167,7 @@ impl Frame {
+@@ -932,6 +936,7 @@ impl PrepaintCheckpoint {
+             active_deferred_draws: window.rendered_frame.active_deferred_draws.len(),
+             focus: window.rendered_frame.focus,
+             line_layout_index: window.text_system.layout_index(),
++            bounds_records_index: window.rendered_frame.bounds_history.current_len(),
+             a11y: window
+                 .a11y
+                 .is_active()
+@@ -946,6 +951,7 @@ impl PrepaintCheckpoint {
+             active_deferred_draws,
+             focus,
+             line_layout_index,
++            bounds_records_index,
+             a11y,
+         } = self;
+         if let Some(checkpoint) = a11y {
+@@ -960,6 +966,10 @@ impl PrepaintCheckpoint {
+         }
+ 
+         let freed = window.rendered_frame.records.rollback_checkpoint(records);
++        window
++            .rendered_frame
++            .bounds_history
++            .truncate_current(bounds_records_index);
+         window
+             .rendered_frame
+             .dispatch_tree
+@@ -1062,6 +1072,7 @@ impl Frame {
              #[cfg(any(feature = "inspector", debug_assertions))]
              inspector_hitboxes: FxHashMap::default(),
              tab_stops: TabStopMap::default(),
-+            bounds_records: Default::default(),
++            bounds_history: Default::default(),
          }
      }
  
-@@ -1180,6 +1185,7 @@ impl Frame {
-         self.window_control_hitboxes.clear();
-         self.deferred_draws.clear();
-         self.tab_stops.clear();
-+        self.bounds_records.clear();
-         self.focus = None;
+@@ -4236,6 +4247,7 @@ impl Window {
  
-         #[cfg(any(test, feature = "test-support"))]
-@@ -5186,10 +5192,12 @@ impl Window {
-             dispatch_tree_index: self.next_frame.dispatch_tree.len(),
-             accessed_element_states_index: self.next_frame.accessed_element_states.len(),
-             line_layout_index: self.text_system.layout_index(),
-+            bounds_records_index: self.next_frame.bounds_records.len(),
+         let full_refresh = self.refreshing || cx.mode.skip_drawing();
+         let prev_root = self.rendered_frame.records.begin_frame();
++        self.rendered_frame.bounds_history.begin_frame();
+         self.rendered_frame.active_deferred_draws.clear();
+         self.freed_records.clear();
+         self.rendered_frame.dispatch_tree.deactivate();
+@@ -4262,6 +4274,7 @@ impl Window {
          }
+ 
+         self.sweep_freed_records(prev_root);
++        self.rendered_frame.bounds_history.end_frame();
+ 
+         self.dirty_views.clear();
+         self.rendered_frame.window_active = self.active.get();
+@@ -4798,6 +4811,7 @@ impl Window {
+                     let parent_node = deferred_draw.parent_node;
+                     cx.replay_accessed_entities(&deferred_draw.accessed_entities);
+                     self.rendered_frame.records.mark_used(record_id);
++                    self.reuse_bounds_records(record_id);
+                     self.attach_reused_prepaint_subtree(record_id, Some(parent_node));
+                 }
+             }
+@@ -4911,6 +4925,7 @@ impl Window {
+ 
+     pub(super) fn reuse_prepaint_record(&mut self, id: FrameRecordId) {
+         self.rendered_frame.records.reuse_prepaint(id);
++        self.reuse_bounds_records(id);
+         let parent = self.rendered_frame.dispatch_tree.active_node_id();
+         self.attach_reused_prepaint_subtree(id, parent);
      }
+@@ -8775,6 +8790,7 @@ impl Window {
+         self.rendered_frame.focus = None;
  
-     pub(crate) fn reuse_prepaint(&mut self, range: Range<PrepaintStateIndex>) {
-+        self.reuse_bounds_records(range.start.bounds_records_index..range.end.bounds_records_index);
-         self.next_frame.tooltip_requests.extend(
-             self.rendered_frame.tooltip_requests
-                 [range.start.tooltips_index..range.end.tooltips_index]
-@@ -5458,6 +5466,9 @@ impl Window {
-             self.next_frame
-                 .accessed_element_states
-                 .truncate(index.accessed_element_states_index);
-+            self.next_frame
-+                .bounds_records
-+                .truncate(index.bounds_records_index);
-             self.text_system.truncate_layouts(index.line_layout_index);
-         }
-         result
+         let prev_root = self.rendered_frame.records.begin_frame();
++        self.rendered_frame.bounds_history.begin_frame();
+         self.rendered_frame.active_deferred_draws.clear();
+         self.freed_records.clear();
+         self.rendered_frame.dispatch_tree.deactivate();
+@@ -8797,6 +8813,7 @@ impl Window {
+             .replay_tab_stops(&mut self.rendered_frame.tab_stops);
+ 
+         self.sweep_freed_records(prev_root);
++        self.rendered_frame.bounds_history.end_frame();
+ 
+         self.layout_engine.as_mut().unwrap().clear();
+         self.text_system().finish_frame();
 diff --git a/gpui/src/window/bounds_history.rs b/gpui/src/window/bounds_history.rs
 new file mode 100644
-index 0000000..6b777b2
+index 00000000..505048fe
 --- /dev/null
 +++ b/gpui/src/window/bounds_history.rs
-@@ -0,0 +1,474 @@
+@@ -0,0 +1,501 @@
 +//! Layout bounds history: an element that opts in records its window-space bounds while it
 +//! prepaints, and any element can read where that id was on the frame before. Layout transitions
 +//! need both rects: Reanimated's layout animations compare a view's previous and current layout,
@@ -103,10 +147,11 @@ index 0000000..6b777b2
 +//!
 +//! Parallax patch 0096. Upstream could take it as is: nothing here is platform specific.
 +
-+use std::{cell::OnceCell, ops::Range};
++use std::cell::OnceCell;
 +
 +use gpui_util::collections::FxHashMap;
 +
++use super::FrameRecordId;
 +use crate::{Bounds, ElementId, Pixels, Window};
 +
 +impl Window {
@@ -128,34 +173,74 @@ index 0000000..6b777b2
 +        self.invalidator.debug_assert_prepaint();
 +        let id = id.into();
 +        let previous = self.previous_bounds(&id);
-+        self.next_frame.bounds_records.push(id, bounds);
++        self.rendered_frame
++            .records
++            .push_bounds_record(id.clone(), bounds);
++        self.rendered_frame.bounds_history.current.push(id, bounds);
 +        previous
 +    }
 +
 +    /// The bounds recorded under `id` in the last frame drawn. While a frame is being drawn this
 +    /// is the frame before it; `None` if the id wasn't recorded then (it is entering).
 +    pub fn previous_bounds(&self, id: &ElementId) -> Option<Bounds<Pixels>> {
-+        self.rendered_frame.bounds_records.last(id)
++        self.rendered_frame.bounds_history.previous.last(id)
 +    }
 +
 +    /// The bounds recorded under `id` so far in the frame being drawn. Deferred draws prepaint
 +    /// after the whole tree, so a flying element drawn with [`Window::defer_draw`] sees every
 +    /// record of the frame, wherever its destination sits in the tree.
 +    pub fn recorded_bounds(&self, id: &ElementId) -> Option<Bounds<Pixels>> {
-+        self.next_frame.bounds_records.last(id)
++        self.rendered_frame.bounds_history.current.last(id)
 +    }
 +
-+    pub(super) fn reuse_bounds_records(&mut self, range: Range<usize>) {
-+        let reused = &self.rendered_frame.bounds_records.records[range];
-+        self.next_frame.bounds_records.extend(reused);
++    /// A reused record (a cached view, a deferred draw) keeps the records its subtree made when it
++    /// last prepainted: they count as this frame's.
++    pub(super) fn reuse_bounds_records(&mut self, id: FrameRecordId) {
++        let frame = &mut self.rendered_frame;
++        let current = &mut frame.bounds_history.current;
++        let before = current.records.len();
++        frame.records.collect_bounds_records(id, &mut current.records);
++        if current.records.len() != before {
++            current.index.take();
++        }
++    }
++}
++
++/// The last drawn frame's records and the frame being drawn's. GPUI keeps one frame and edits it
++/// in place, so a finished frame's records become the previous ones when it ends: between frames,
++/// `previous` is the frame just drawn.
++#[derive(Default)]
++pub(crate) struct BoundsHistory {
++    previous: BoundsRecords,
++    current: BoundsRecords,
++}
++
++impl BoundsHistory {
++    /// Drops what a frame that never finished recorded.
++    pub(crate) fn begin_frame(&mut self) {
++        self.current.clear();
++    }
++
++    pub(crate) fn end_frame(&mut self) {
++        std::mem::swap(&mut self.previous, &mut self.current);
++        self.current.clear();
++    }
++
++    pub(crate) fn current_len(&self) -> usize {
++        self.current.records.len()
++    }
++
++    pub(crate) fn truncate_current(&mut self, len: usize) {
++        self.current.records.truncate(len);
++        self.current.index.take();
 +    }
 +}
 +
 +/// One frame's records, in order, and an index of each id's last record built on the first
-+/// lookup after a change. A drawn frame never changes, so every `record_bounds` of the next frame
-+/// looks its id up in one index rather than scanning the records.
++/// lookup after a change. The last drawn frame never changes, so every `record_bounds` of the
++/// next frame looks its id up in one index rather than scanning the records.
 +#[derive(Default)]
-+pub(crate) struct BoundsRecords {
++struct BoundsRecords {
 +    records: Vec<(ElementId, Bounds<Pixels>)>,
 +    index: OnceCell<FxHashMap<ElementId, Bounds<Pixels>>>,
 +}
@@ -166,21 +251,7 @@ index 0000000..6b777b2
 +        self.index.take();
 +    }
 +
-+    fn extend(&mut self, records: &[(ElementId, Bounds<Pixels>)]) {
-+        self.records.extend_from_slice(records);
-+        self.index.take();
-+    }
-+
-+    pub(crate) fn len(&self) -> usize {
-+        self.records.len()
-+    }
-+
-+    pub(crate) fn truncate(&mut self, len: usize) {
-+        self.records.truncate(len);
-+        self.index.take();
-+    }
-+
-+    pub(crate) fn clear(&mut self) {
++    fn clear(&mut self) {
 +        self.records.clear();
 +        self.index.take();
 +    }
@@ -568,3 +639,118 @@ index 0000000..6b777b2
 +        .expect("read window");
 +    }
 +}
+diff --git a/gpui/src/window/focus.rs b/gpui/src/window/focus.rs
+index 8f111dbb..f298063f 100644
+--- a/gpui/src/window/focus.rs
++++ b/gpui/src/window/focus.rs
+@@ -209,6 +209,7 @@ impl Window {
+         if self.focus.is_some() {
+             self.focus_generation.advance();
+         }
++        self.bounds_records.clear();
+         self.focus = None;
+         self.sync_native_view_focus();
+         self.refresh();
+diff --git a/gpui/src/window/frame_records.rs b/gpui/src/window/frame_records.rs
+index 72c5c0e6..4620794f 100644
+--- a/gpui/src/window/frame_records.rs
++++ b/gpui/src/window/frame_records.rs
+@@ -13,10 +13,8 @@ use super::{
+     TooltipRequest,
+     tab_stop::{TabStopMap, TabStopOperation},
+ };
+-#[cfg(any(test, feature = "test-support"))]
+-use crate::{Bounds, Pixels};
+ use crate::{
+-    MonochromeSprite, NativeViewId, Scene, SharedString, WindowControlArea,
++    Bounds, ElementId, MonochromeSprite, Pixels, NativeViewId, Scene, SharedString, WindowControlArea,
+     element::PathHash,
+     key_dispatch::DispatchNodeId,
+     scene::{OpenLayer, PaintOperation, Primitive, SpriteAnimation},
+@@ -143,6 +141,7 @@ pub(crate) struct FrameRecordsCheckpoint {
+     tooltip_requests: usize,
+     deferred_draws: usize,
+     native_view_hitboxes: usize,
++    bounds_records: usize,
+     allocated_in_tx: usize,
+     reused_in_tx: usize,
+     touched_states_in_tx: usize,
+@@ -180,6 +179,9 @@ pub(crate) struct FrameRecords {
+     window_control_hitboxes: SparseMap<SmallVec<[(u32, (WindowControlArea, HitboxId)); 1]>>,
+     native_view_hitboxes: SparseMap<SmallVec<[(u32, (NativeViewId, usize)); 1]>>,
+     outer_groups: SparseMap<SmallVec<[OuterGroupBinding; 1]>>,
++    /// [`super::Window::record_bounds`] records, kept per record so a reused cached view carries its own
++    /// over (Parallax patch 0096).
++    bounds_records: SparseMap<Vec<(ElementId, Bounds<Pixels>)>>,
+     #[cfg(any(test, feature = "test-support"))]
+     debug_bounds: SparseMap<Vec<(String, Bounds<Pixels>)>>,
+ }
+@@ -212,6 +214,7 @@ impl Default for FrameRecords {
+             window_control_hitboxes: SparseMap::with_hasher(FxBuildHasher),
+             native_view_hitboxes: SparseMap::with_hasher(FxBuildHasher),
+             outer_groups: SparseMap::with_hasher(FxBuildHasher),
++            bounds_records: SparseMap::with_hasher(FxBuildHasher),
+             #[cfg(any(test, feature = "test-support"))]
+             debug_bounds: SparseMap::with_hasher(FxBuildHasher),
+         }
+@@ -571,6 +574,9 @@ impl FrameRecords {
+         if !self.native_view_hitboxes.is_empty() {
+             self.native_view_hitboxes.remove(id);
+         }
++        if !self.bounds_records.is_empty() {
++            self.bounds_records.remove(id);
++        }
+         self.clear_paint_sparse_lanes(id);
+ 
+         if push_children {
+@@ -763,6 +769,29 @@ impl FrameRecords {
+             .any(|images| images.contains(&key))
+     }
+ 
++    pub(crate) fn push_bounds_record(&mut self, id: ElementId, bounds: Bounds<Pixels>) {
++        Self::sparse_entry(&mut self.bounds_records, self.current).push((id, bounds));
++    }
++
++    /// Appends the bounds records of `id` and its prepaint subtree to `out`, for a reused record.
++    pub(crate) fn collect_bounds_records(
++        &self,
++        id: FrameRecordId,
++        out: &mut Vec<(ElementId, Bounds<Pixels>)>,
++    ) {
++        if self.bounds_records.is_empty() {
++            return;
++        }
++        if let Some(records) = self.bounds_records.get(id) {
++            out.extend_from_slice(records);
++        }
++        if let Some(record) = self.records.get(id) {
++            for child in &record.prepaint_children {
++                self.collect_bounds_records(child.record, out);
++            }
++        }
++    }
++
+     #[cfg(any(test, all(debug_assertions, feature = "test-support")))]
+     pub(crate) fn push_debug_bounds(&mut self, selector: String, bounds: Bounds<Pixels>) {
+         Self::sparse_entry(&mut self.debug_bounds, self.current).push((selector, bounds));
+@@ -845,6 +874,7 @@ impl FrameRecords {
+                 .native_view_hitboxes
+                 .get(record_id)
+                 .map_or(0, |v| v.len()),
++            bounds_records: self.bounds_records.get(record_id).map_or(0, Vec::len),
+             allocated_in_tx: self.allocated_in_tx.len(),
+             reused_in_tx: self.reused_in_tx.len(),
+             touched_states_in_tx: self.touched_states_in_tx.len(),
+@@ -902,6 +932,12 @@ impl FrameRecords {
+                 self.native_view_hitboxes.remove(record_id);
+             }
+         }
++        if let Some(records) = self.bounds_records.get_mut(record_id) {
++            records.truncate(checkpoint.bounds_records);
++            if records.is_empty() {
++                self.bounds_records.remove(record_id);
++            }
++        }
+ 
+         // Restore `last_used_frame` and `painted` on any cached records reused during the
+         // aborted attempt so they remain intact for a retry, and get swept at end-of-frame

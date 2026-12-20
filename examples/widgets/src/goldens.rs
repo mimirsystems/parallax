@@ -76,10 +76,15 @@ fn render(look: usize, appearance: Appearance) -> Image {
     let shot = cx
         .capture_screenshot(window.into())
         .expect("a render: is a Vulkan driver installed?");
+    let size = shot.size();
+    let mut rgba = shot.into_bytes();
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
     Image {
-        width: shot.width(),
-        height: shot.height(),
-        rgba: shot.into_raw(),
+        width: size.width.0 as u32,
+        height: size.height.0 as u32,
+        rgba,
     }
 }
 

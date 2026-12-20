@@ -19,7 +19,7 @@ Why a patch: the start, the window and its `UIWindow` are the backend's own.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/src/gpui_platform_ios.rs b/gpui_platform_ios/src/gpui_platform_ios.rs
-index f3da6a8..b880838 100644
+index f3da6a81..b8808382 100644
 --- a/gpui_platform_ios/src/gpui_platform_ios.rs
 +++ b/gpui_platform_ios/src/gpui_platform_ios.rs
 @@ -7,7 +7,10 @@
@@ -35,7 +35,7 @@ index f3da6a8..b880838 100644
  /// The foreground color used by the iOS status bar.
  #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 diff --git a/gpui_platform_ios/src/ios.rs b/gpui_platform_ios/src/ios.rs
-index b07d89f..70cd5ca 100644
+index b07d89f4..70cd5cad 100644
 --- a/gpui_platform_ios/src/ios.rs
 +++ b/gpui_platform_ios/src/ios.rs
 @@ -6,6 +6,7 @@ mod app_menu;
@@ -55,7 +55,7 @@ index b07d89f..70cd5ca 100644
  pub use window::set_status_bar_style;
  pub(crate) use window::*;
 diff --git a/gpui_platform_ios/src/ios/application.rs b/gpui_platform_ios/src/ios/application.rs
-index a2e4f53..4cbd6bc 100644
+index a2e4f53c..4cbd6bc1 100644
 --- a/gpui_platform_ios/src/ios/application.rs
 +++ b/gpui_platform_ios/src/ios/application.rs
 @@ -1,4 +1,9 @@
@@ -133,7 +133,7 @@ index a2e4f53..4cbd6bc 100644
                  window.notify_visibility_change(WindowVisibility::Visible);
 diff --git a/gpui_platform_ios/src/ios/embedded.rs b/gpui_platform_ios/src/ios/embedded.rs
 new file mode 100644
-index 0000000..82c6c64
+index 00000000..1afa9469
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/embedded.rs
 @@ -0,0 +1,214 @@
@@ -352,10 +352,10 @@ index 0000000..82c6c64
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
-index 4a0b5ab..7d95dc8 100644
+index 24e014e0..cc7420e0 100644
 --- a/gpui_platform_ios/src/ios/platform.rs
 +++ b/gpui_platform_ios/src/ios/platform.rs
-@@ -49,11 +49,11 @@ use std::{
+@@ -47,11 +47,11 @@ use std::{
      sync::Arc,
  };
  
@@ -370,13 +370,14 @@ index 4a0b5ab..7d95dc8 100644
      thermal_observer: RefCell<Option<ProcessInfoObserver>>,
      power_mode_observer: RefCell<Option<ProcessInfoObserver>>,
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 0023d4d..65bf865 100644
+index 5e97cb20..c61e89df 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -9,13 +9,16 @@
+@@ -9,13 +9,17 @@
  //! The window is backed by a UIWindow containing a UIViewController
  //! whose view hosts a CAMetalLayer.
  
++use gpui::BackGestureSource;
 +use super::embedded::Owner;
  use super::events::*;
  
@@ -390,7 +391,7 @@ index 0023d4d..65bf865 100644
  use super::keyboard::{KeyResponder, Press, PressPhase, Primary};
  use super::keyboard_inset::{
      InsetSample, KeyboardInsetAction, KeyboardInsetManager, KeyboardNotification, KeyboardSpring,
-@@ -320,6 +323,7 @@ define_class!(
+@@ -316,6 +320,7 @@ define_class!(
          #[unsafe(method(didMoveToWindow))]
          fn did_move_to_window(&self) {
              a11y::did_move_to_window(self);
@@ -398,7 +399,7 @@ index 0023d4d..65bf865 100644
          }
  
          #[unsafe(method(handleBackGesture:))]
-@@ -383,8 +387,8 @@ pub(crate) struct IosWindowState {
+@@ -379,8 +384,8 @@ pub(crate) struct IosWindowState {
      platform: Weak<IosPlatformState>,
      keyboard_observers:
          RefCell<Vec<Retained<objc2::runtime::ProtocolObject<dyn NSObjectProtocol>>>>,
@@ -409,7 +410,7 @@ index 0023d4d..65bf865 100644
      /// The UIViewController
      view_controller: Retained<ViewController>,
      /// The Metal-backed UIView
-@@ -471,17 +475,23 @@ impl IosWindow {
+@@ -466,17 +471,23 @@ impl IosWindow {
          // Create UIWindow
          let window_scene = platform.application.window_scene();
          let window_scene = window_scene.as_deref();
@@ -436,7 +437,7 @@ index 0023d4d..65bf865 100644
          };
  
          let metal_frame = CGRect::new(CGPoint::ZERO, screen_bounds_cg.size);
-@@ -570,10 +580,12 @@ impl IosWindow {
+@@ -565,10 +576,12 @@ impl IosWindow {
              // On the host, so an edge swipe over a native view goes back too.
              host.addGestureRecognizer(&back_recognizer);
          }
@@ -452,7 +453,7 @@ index 0023d4d..65bf865 100644
  
          // Create a transparent text input view for keyboard handling.
          // Uses our custom GPUITextInputView which implements UIKeyInput
-@@ -590,17 +602,23 @@ impl IosWindow {
+@@ -585,17 +598,23 @@ impl IosWindow {
          keyboard_animation_view.setHidden(true);
          view.addSubview(&keyboard_animation_view);
          let status_bar = status_bar::StatusBarTap::new(&view, main_thread);
@@ -479,7 +480,7 @@ index 0023d4d..65bf865 100644
              scale_factor: Cell::new(scale_factor),
              input_handler: CallbackSlot::default(),
              request_frame_callback: CallbackSlot::default(),
-@@ -657,8 +675,11 @@ impl IosWindow {
+@@ -651,8 +670,11 @@ impl IosWindow {
  
  impl IosWindowState {
      pub(super) fn attach_to_scene(&self, scene: &UIWindowScene) {
@@ -493,7 +494,7 @@ index 0023d4d..65bf865 100644
          self.handle_layout_change();
      }
  
-@@ -727,6 +748,7 @@ impl IosWindowState {
+@@ -721,6 +743,7 @@ impl IosWindowState {
                  is_local: number(UIKeyboardIsLocalUserInfoKey).map(|local| local.boolValue()),
              }
          };
@@ -501,7 +502,7 @@ index 0023d4d..65bf865 100644
          let action = self
              .keyboard_inset
              .borrow_mut()
-@@ -748,7 +770,7 @@ impl IosWindowState {
+@@ -742,7 +765,7 @@ impl IosWindowState {
  
      /// Where the view sits on its screen, for the keyboard's frame (which is in the screen's coordinate space).
      fn keyboard_geometry(&self) -> ViewGeometry {
@@ -510,7 +511,7 @@ index 0023d4d..65bf865 100644
          let coordinate_space = screen.coordinateSpace();
          // SAFETY: UICoordinateSpace's `convertRect:toCoordinateSpace:`, which UIView implements.
          let view_in_screen: CGRect = unsafe {
-@@ -1074,6 +1096,7 @@ impl IosWindowState {
+@@ -1068,6 +1091,7 @@ impl IosWindowState {
  
      /// One display-link frame; `target_time` is its vsync target (`CADisplayLink.targetTimestamp`).
      pub(super) fn request_frame(&self, target_time: f64) {
@@ -518,7 +519,7 @@ index 0023d4d..65bf865 100644
          self.step_keyboard_animation(target_time);
          self.request_frame_callback.with(|callback| {
              let force_render = self.force_next_frame.replace(false);
-@@ -1179,6 +1202,7 @@ impl IosWindowState {
+@@ -1173,6 +1197,7 @@ impl IosWindowState {
      }
  
      pub(crate) fn notify_visibility_change(&self, visibility: WindowVisibility) {
@@ -526,7 +527,7 @@ index 0023d4d..65bf865 100644
          if self.visibility.replace(visibility) != visibility {
              self.visibility_callback
                  .with(|callback| callback(visibility));
-@@ -1188,7 +1212,7 @@ impl IosWindowState {
+@@ -1182,7 +1207,7 @@ impl IosWindowState {
      fn handle_layout_change(&self) {
          self.follow_root();
          let view_bounds = self.view.bounds();
@@ -535,7 +536,7 @@ index 0023d4d..65bf865 100644
          if self.display_id.replace(display.id()) != display.id() {
              self.display_changed_callback.with(|callback| callback());
          }
-@@ -1283,6 +1307,7 @@ impl Drop for IosWindow {
+@@ -1277,6 +1302,7 @@ impl Drop for IosWindow {
          *self.view.ivars().0.borrow_mut() = Weak::new();
          self.text_input_view.set_window(Weak::new());
          self.text_input_view.removeFromSuperview();
@@ -543,7 +544,7 @@ index 0023d4d..65bf865 100644
      }
  }
  
-@@ -1293,7 +1318,10 @@ impl HasWindowHandle for IosWindow {
+@@ -1287,7 +1313,10 @@ impl HasWindowHandle for IosWindow {
      {
          let view = NonNull::new(Retained::as_ptr(&self.view).cast_mut().cast::<c_void>())
              .ok_or(raw_window_handle::HandleError::Unavailable)?;
@@ -555,7 +556,7 @@ index 0023d4d..65bf865 100644
          Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(handle.into()) })
      }
  }
-@@ -1341,7 +1369,7 @@ impl PlatformWindow for IosWindow {
+@@ -1335,7 +1364,7 @@ impl PlatformWindow for IosWindow {
      }
  
      fn display(&self) -> Option<Rc<dyn PlatformDisplay>> {
@@ -564,7 +565,7 @@ index 0023d4d..65bf865 100644
      }
  
      fn on_display_changed(&self, callback: Box<dyn FnMut()>) {
-@@ -1384,15 +1412,19 @@ impl PlatformWindow for IosWindow {
+@@ -1378,15 +1407,19 @@ impl PlatformWindow for IosWindow {
          detail: Option<&str>,
          answers: &[PromptButton],
      ) -> Option<futures::channel::oneshot::Receiver<usize>> {
@@ -587,7 +588,7 @@ index 0023d4d..65bf865 100644
      }
  
      fn is_hovered(&self) -> bool {
-@@ -1536,7 +1568,7 @@ impl PlatformWindow for IosWindow {
+@@ -1527,7 +1560,7 @@ impl PlatformWindow for IosWindow {
  
      fn hdr_headroom(&self) -> f32 {
          // Read live: it follows the screen's brightness and the system's EDR budget.
@@ -598,7 +599,7 @@ index 0023d4d..65bf865 100644
  
 diff --git a/gpui_platform_ios/src/ios/window/hosted.rs b/gpui_platform_ios/src/ios/window/hosted.rs
 new file mode 100644
-index 0000000..c9f2598
+index 00000000..c9f25984
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/window/hosted.rs
 @@ -0,0 +1,153 @@
@@ -756,7 +757,7 @@ index 0000000..c9f2598
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window/rotation.rs b/gpui_platform_ios/src/ios/window/rotation.rs
-index cf2d6a1..5675dad 100644
+index cf2d6a17..5675dad0 100644
 --- a/gpui_platform_ios/src/ios/window/rotation.rs
 +++ b/gpui_platform_ios/src/ios/window/rotation.rs
 @@ -84,7 +84,7 @@ impl IosWindowState {
@@ -769,7 +770,7 @@ index cf2d6a1..5675dad 100644
              .rotation
              .get()
 diff --git a/gpui_platform_ios/src/ios/window/status_bar.rs b/gpui_platform_ios/src/ios/window/status_bar.rs
-index 0ddc5da..635e242 100644
+index 0ddc5daa..635e242d 100644
 --- a/gpui_platform_ios/src/ios/window/status_bar.rs
 +++ b/gpui_platform_ios/src/ios/window/status_bar.rs
 @@ -75,6 +75,11 @@ impl StatusBarTap {

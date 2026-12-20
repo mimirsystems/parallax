@@ -5,6 +5,7 @@
 
 use std::{
     cell::{Cell, RefCell},
+    rc::Rc,
     sync::{Arc, OnceLock},
     time::Instant,
 };
@@ -430,7 +431,7 @@ impl ActivityWindow {
         &self,
         handle: AnyWindowHandle,
         dynamic_range: DynamicRange,
-    ) -> Result<Arc<dyn PlatformAtlas>, Error> {
+    ) -> Result<Rc<dyn PlatformAtlas>, Error> {
         let window = self.current_window().ok_or(Error::NoSurface)?;
         self.dynamic_range.set(dynamic_range);
         let renderer = renderer::create(
@@ -440,7 +441,7 @@ impl ActivityWindow {
             self.metrics.get().size,
             dynamic_range,
         )?;
-        let atlas: Arc<dyn PlatformAtlas> = renderer.sprite_atlas().clone();
+        let atlas: Rc<dyn PlatformAtlas> = renderer.sprite_atlas().clone();
         let opened = GpuiEvent::Opened(OpenWindow {
             handle,
             renderer: Box::new(renderer),

@@ -32,10 +32,10 @@ reactivated), which panicked before the focus rule.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/Cargo.toml b/gpui/Cargo.toml
-index dcd0819..58f4af0 100644
+index e1b37138..f0fe2f89 100644
 --- a/gpui/Cargo.toml
 +++ b/gpui/Cargo.toml
-@@ -567,6 +567,9 @@ version = "1.2.0"
+@@ -566,6 +566,9 @@ version = "1.2.0"
  version = "1.1.0"
  optional = true
  
@@ -46,10 +46,10 @@ index dcd0819..58f4af0 100644
  version = "2.5"
  default-features = false
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 1fcd3e0..58c13de 100644
+index b062f270..1c9ebd12 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1517,6 +1517,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1526,6 +1526,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// Inform the adapter of updated window bounds.
      fn a11y_update_window_bounds(&self) {}
  
@@ -58,23 +58,14 @@ index 1fcd3e0..58c13de 100644
 +    /// Sent with every tree update.
 +    fn a11y_native_views(&self, _nodes: &[crate::NativeViewA11yNode]) {}
 +
-     #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
-     fn as_test(&mut self) -> Option<&mut TestWindow> {
-         None
+     /// Adds a platform view beneath the window's rendered content, hidden
+     /// until a drawn scene contains a [`PaintNativeView`](crate::PaintNativeView)
+     /// for it. Dropping the returned value removes the view from the window.
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index c5e077b..21a85d5 100644
+index feb74ba9..d83d30c3 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -82,7 +82,7 @@ mod prompts;
- pub use a11y::A11ySubtreeBuilder;
- pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
- use native_view::NativeViewState;
--pub use native_view::{NativeView, NativeViewId};
-+pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
- mod native_view_input;
- pub mod native_view_placement;
- pub use native_view_input::NativeViewInput;
-@@ -4948,7 +4948,10 @@ impl Window {
+@@ -4633,7 +4633,10 @@ impl Window {
                      "Sending a11y tree update: {} nodes",
                      tree_update.nodes.len()
                  );
@@ -85,7 +76,7 @@ index c5e077b..21a85d5 100644
              }
          }
      }
-@@ -8690,6 +8693,9 @@ impl Window {
+@@ -8360,6 +8363,9 @@ impl Window {
  
      #[cfg(not(target_family = "wasm"))]
      pub(crate) fn handle_a11y_action(&mut self, request: accesskit::ActionRequest, cx: &mut App) {
@@ -96,10 +87,10 @@ index c5e077b..21a85d5 100644
          // mutably, then restore them afterward.
          if let Some(mut listeners) = self.a11y.action_listeners.remove(&request.target_node) {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index 11557f3..1372aa3 100644
+index b5a384c6..07c75eb9 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -155,6 +155,13 @@ pub(crate) struct A11y {
+@@ -159,6 +159,13 @@ pub(crate) struct A11y {
      pub(crate) action_listeners: FxHashMap<NodeId, Vec<(Action, A11yActionListener)>>,
      /// This frame's scroll containers, for the scroll actions ([`scroll`]).
      pub(crate) scroll_containers: FxHashMap<NodeId, scroll::ScrollContainer>,
@@ -113,7 +104,7 @@ index 11557f3..1372aa3 100644
      /// The window's title, used to label the root node so assistive
      /// technology can tell windows apart.
      window_title: Option<SharedString>,
-@@ -186,6 +193,9 @@ impl A11y {
+@@ -209,6 +216,9 @@ impl A11y {
              node_bounds: FxHashMap::default(),
              action_listeners: FxHashMap::default(),
              scroll_containers: FxHashMap::default(),
@@ -123,7 +114,7 @@ index 11557f3..1372aa3 100644
              window_title,
              last_focus_without_node: None,
              debug: debug::A11yDebug::default(),
-@@ -221,6 +231,10 @@ impl A11y {
+@@ -244,6 +254,10 @@ impl A11y {
      /// for more commentary.
      pub(crate) fn sync_active_flag(&mut self) {
          self.active_this_frame = self.is_enabled() && self.active_flag.load(Ordering::SeqCst);
@@ -134,16 +125,16 @@ index 11557f3..1372aa3 100644
      }
  
      pub(crate) fn is_enabled(&self) -> bool {
-@@ -287,6 +301,8 @@ impl A11y {
+@@ -413,6 +427,8 @@ impl A11y {
          self.node_bounds.clear();
          self.action_listeners.clear();
          self.scroll_containers.clear();
 +        self.native_view_nodes.clear();
 +        self.native_view_grafts.clear();
-         self.nodes.begin_frame(self.window_title.as_ref());
+         self.nodes
+             .begin_frame(self.window_title.as_ref(), root_bounds);
      }
- 
-@@ -481,6 +497,10 @@ impl A11yNodeBuilder {
+@@ -616,6 +632,10 @@ impl A11yNodeBuilder {
          true
      }
  
@@ -155,7 +146,7 @@ index 11557f3..1372aa3 100644
          self.nodes_stack.last_mut()
      }
 diff --git a/gpui/src/window/a11y/debug.rs b/gpui/src/window/a11y/debug.rs
-index 0d50f9d..a8745c6 100644
+index 34862887..4078bb7f 100644
 --- a/gpui/src/window/a11y/debug.rs
 +++ b/gpui/src/window/a11y/debug.rs
 @@ -279,6 +279,9 @@ fn node_to_json(
@@ -169,11 +160,11 @@ index 0d50f9d..a8745c6 100644
          aria.insert("clips_children".into(), json!(true));
      }
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index 11e3734..864794a 100644
+index 222fab47..1ab99a9d 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
 @@ -6,6 +6,9 @@ use crate::{
-     Style, Styled, Window, div,
+     Styled, Window, div,
  };
  use anyhow::{Context as _, Result};
 +
@@ -182,24 +173,24 @@ index 11e3734..864794a 100644
  use gpui_util::collections::FxHashSet;
  use std::{
      any::{Any, TypeId},
-@@ -116,6 +119,8 @@ pub(crate) struct NativeViewState {
-     /// painted first in a frame that paints the view more than once.
-     shown_hitbox: Cell<Option<HitboxId>>,
+@@ -101,6 +104,8 @@ pub(crate) struct NativeViewState {
+     focus_handle: FocusHandle,
+     background: Cell<Hsla>,
      reserved_actions: RefCell<FxHashSet<TypeId>>,
 +    /// Its placeholder node and grafted tree (native_view/a11y.rs).
 +    a11y: RefCell<a11y::NativeViewA11y>,
      _attachment: Box<dyn Any>,
  }
  
-@@ -165,6 +170,7 @@ impl NativeView {
+@@ -149,6 +154,7 @@ impl NativeView {
+             focus_handle: cx.focus_handle(),
              background: Cell::new(Hsla::transparent_black()),
-             shown_hitbox: Cell::new(None),
              reserved_actions: RefCell::default(),
 +            a11y: RefCell::default(),
              _attachment: attachment,
          });
          window.native_views.push(Rc::downgrade(&state));
-@@ -253,14 +259,23 @@ impl Element for NativeViewElement {
+@@ -241,14 +247,23 @@ impl Element for NativeViewElement {
      /// `None` in a window other than the one the view is attached to.
      type PrepaintState = Option<Hitbox>;
  
@@ -224,7 +215,7 @@ index 11e3734..864794a 100644
      fn request_layout(
          &mut self,
          _id: Option<&GlobalElementId>,
-@@ -276,7 +291,7 @@ impl Element for NativeViewElement {
+@@ -264,7 +279,7 @@ impl Element for NativeViewElement {
  
      fn prepaint(
          &mut self,
@@ -233,9 +224,9 @@ index 11e3734..864794a 100644
          _inspector_id: Option<&InspectorElementId>,
          bounds: Bounds<Pixels>,
          _request_layout: &mut Self::RequestLayoutState,
-@@ -309,6 +324,7 @@ impl Element for NativeViewElement {
-         if shows_view {
-             state.shown_hitbox.set(Some(hitbox.id));
+@@ -287,6 +302,7 @@ impl Element for NativeViewElement {
+                 .records
+                 .push_native_view_hitbox(state.id, hitbox_index);
          }
 +        state.prepaint_a11y(id, shows_view, window);
          Some(hitbox)
@@ -243,7 +234,7 @@ index 11e3734..864794a 100644
  
 diff --git a/gpui/src/window/native_view/a11y.rs b/gpui/src/window/native_view/a11y.rs
 new file mode 100644
-index 0000000..e777a41
+index 00000000..e777a414
 --- /dev/null
 +++ b/gpui/src/window/native_view/a11y.rs
 @@ -0,0 +1,277 @@
@@ -526,7 +517,7 @@ index 0000000..e777a41
 +mod tests;
 diff --git a/gpui/src/window/native_view/a11y/tests.rs b/gpui/src/window/native_view/a11y/tests.rs
 new file mode 100644
-index 0000000..e1ad3ba
+index 00000000..e1ad3ba1
 --- /dev/null
 +++ b/gpui/src/window/native_view/a11y/tests.rs
 @@ -0,0 +1,379 @@

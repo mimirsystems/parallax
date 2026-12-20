@@ -28,18 +28,22 @@ cp -a "$in" "$out/crates"
 # svg_renderer.rs and cosmic_text_system.rs include "../../../assets/fonts/<path>" from crates/<crate>/src/, so
 # assets/ sits in $out. Any fonts do, except that font_face_info.rs reads Lilex-Regular as a fixed-pitch one; the tests
 # that need GPUI's own are in `skips` and `backend_skips`.
-included=(lilex/Lilex-Regular.ttf ibm-plex-sans/IBMPlexSans-Regular.ttf lilex/Lilex-Bold.ttf)
+included=(lilex/Lilex-Regular.ttf ibm-plex-sans/IBMPlexSans-Regular.ttf lilex/Lilex-Bold.ttf
+    ibm-plex-sans/IBMPlexSans-Italic.ttf)
 installed=$(find /usr/share/fonts -name '*.ttf' | LC_ALL=C sort)
 mono=$(grep -m1 'Mono' <<< "$installed") || die "need a *Mono*.ttf under /usr/share/fonts as a stand-in font (Ubuntu: fonts-dejavu-core)"
-mapfile -t fonts < <(echo "$mono"; grep -vxF "$mono" <<< "$installed" | head -n 2)
-(( ${#fonts[@]} == 3 )) || die "need three .ttf files under /usr/share/fonts as stand-in fonts (Ubuntu: fonts-dejavu-core)"
-for i in 0 1 2; do
+mapfile -t fonts < <(echo "$mono"; grep -vxF "$mono" <<< "$installed" | head -n 3)
+(( ${#fonts[@]} == ${#included[@]} )) \
+    || die "need ${#included[@]} .ttf files under /usr/share/fonts as stand-in fonts (Ubuntu: fonts-dejavu-core)"
+for i in "${!included[@]}"; do
     mkdir -p "$(dirname "$out/assets/fonts/${included[$i]}")"
     cp "${fonts[$i]}" "$out/assets/fonts/${included[$i]}"
 done
-# Its tests also include a font of gpui_visual_tests, which is not vendored.
+# Its tests also include fonts of gpui_visual_tests, which is not vendored.
 mkdir -p "$out/crates/gpui_visual_tests/fonts/noto"
-cp "${fonts[0]}" "$out/crates/gpui_visual_tests/fonts/noto/NotoSansArabic-Regular.ttf"
+for noto in NotoSansArabic-Regular NotoSansHebrew-Regular; do
+    cp "${fonts[0]}" "$out/crates/gpui_visual_tests/fonts/noto/$noto.ttf"
+done
 # gpui_renderer_wgpu's cosmic_text_system.rs tests include "../../gpui/test_fonts/GpuiTestColor.ttf"; in the fork workspace
 # the crate directory is parallax-gpui/.
 ln -s parallax-gpui "$out/crates/gpui"
@@ -65,11 +69,8 @@ done
 # Tests skipped by full name, one row each with the reason. Add a row only for a test this setup can't run, never
 # for a test a patch broke.
 skips=(
-    # These four look the bundled fonts up by family name ("IBM Plex Sans", "Lilex"); stand-ins have other names.
-    svg_renderer::tests::fix_generic_font_families_monospace_resolves_to_lilex
-    svg_renderer::tests::fix_generic_font_families_sets_all_families
+    # It looks the bundled fonts up by family name ("IBM Plex Sans", "Lilex"); stand-ins have other names.
     svg_renderer::tests::measured_text_width_matches_rasterized_advance
-    svg_renderer::tests::test_select_emoji_font_skips_family_without_glyph
 )
 test_cmd=(cargo test --manifest-path "$out/crates/Cargo.toml" -p parallax-gpui --features test-support --lib
     --target-dir target/patch-tests --)
@@ -132,18 +133,22 @@ done
 
 # Backend crates whose lib tests also run here, where their patches put table tests; one row per crate this host
 # builds. Add a row when a backend patch ships tests the host can run.
+# One row per crate: "crate|features".
 host_backends=()
-[[ $(uname -s) == Linux ]] && host_backends+=(parallax-gpui-linux)   # 0022's Wayland and 0023's X11 touch tables
-[[ $(uname -s) == Linux ]] && host_backends+=(parallax-gpui-wgpu)    # 0047's native view hole (headless renderer)
+[[ $(uname -s) == Linux ]] && host_backends+=('parallax-gpui-linux|test-support')   # 0022's Wayland and 0023's X11 touch tables
+# 0047's native view hole (headless renderer); upstream's text tests read the scene through bench-support, and the
+# backdrop golden rows read and write PNGs through gpui's image codecs.
+[[ $(uname -s) == Linux ]] && host_backends+=('parallax-gpui-wgpu|test-support,bench-support,gpui/image')
 
 # Backend tests skipped, one row each with the reason, as `skips` above. A row may name a whole test module.
 backend_skips=(
     # Every one shapes text in GPUI's IBM Plex Sans or Lilex, found by family name; the stand-ins have other names.
     cosmic_text_system::tests::
 )
-for crate in "${host_backends[@]}"; do
+for row in "${host_backends[@]}"; do
+    IFS='|' read -r crate features <<<"$row"
     skip_args=()
     for test in "${backend_skips[@]}"; do skip_args+=(--skip "$test"); done
-    cargo test --manifest-path "$out/crates/Cargo.toml" -p "$crate" --features test-support --lib \
+    cargo test --manifest-path "$out/crates/Cargo.toml" -p "$crate" --features "$features" --lib \
         --target-dir target/patch-tests -- "${skip_args[@]}" "$@"
 done

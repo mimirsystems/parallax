@@ -1,10 +1,10 @@
 {
 "files": {
-"Cargo.lock": "a710cb93c28c08b25d0b67ba927406bd0d9a2c4a34851a5e4c942f77f7d51647",
-"Cargo.toml": "8429e394267a7c0a6f9b40968a70f6e97198b699206ff0658b0f9e6b0e7db7a2",
-"Cargo.toml.orig": "f1fda5bfc644babdbd329c9841747867b0ad8f68879b6cf9927561cccbe6d165",
+"Cargo.lock": "00f41c01ee5d6e16e8af87696cacf56d0de0ab726f9b1954fc61d3b67fd7ce01",
+"Cargo.toml": "9dd8e30adc1a1a336726e001ae6f5a54d63b2444baca4728417c6f5efd2d3177",
+"Cargo.toml.orig": "06134bcd8ce93dd39239c08f6862977e12fdf29fbb3f9f68d8fcf89ee8b8abfc",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
+"README.md": "0e6f670a77cfe8b9107287284409d66afcf881542f90e5ed2f4909f67da10164",
 "examples/ios.rs": "4cb8d51f2bbe041da2d866105fe62dcc28f599de50fd494cf4817e7471ce0b25",
 "examples/ios/app/Info.plist": "a8eb5cfebc52915435f57d2cf77af7c40213220feafb44958ecba7b109db2d69",
 "examples/ios/build-simulator.sh": "383f7469bb0842a89d5508a88df9703268e253c0bb27ab5641357faf530d0514",
@@ -13,10 +13,10 @@
 "src/ios/application.rs": "7806625fd11b1145e69656134b2e55a3ea2303fba0bafc973e03d5f568c428f7",
 "src/ios/display.rs": "e35a431b19c26dbbdcb1b15cb9448122924c161b953a8d81e59222b6fa2a6ff0",
 "src/ios/events.rs": "0ddca3935f11ccd737f3a951ff3e270a239b28711ace34bcddb2160959e18c85",
-"src/ios/platform.rs": "8ff92682610f17ce5bdf516fb984a6cfdcae17895b02adfe9c34386bba44def4",
+"src/ios/platform.rs": "3a85fac88297e264ab634c5bc970b46aa3bf796e03befc4562d0d48193b9d1a4",
 "src/ios/text_input.rs": "2467725a8f81d93d4e472cb6dcf9b4c7c3c0e4f54e3f65644fa0d237a66aa890",
-"src/ios/window.rs": "72248fee0aacb9c1dd9afbee1d139855ae8ffcecf04aa1b1aeefc25e495ddd33",
+"src/ios/window.rs": "a19ecc36fcd3df9baefc353226468f9fb4c33212ee2a7e84e85f6088703f2f61",
 "tests/text_input.rs": "4fe86a20ead4bec0fcb0deca82c4ad458573d42c29e7879f6bd66692cc515fc2"
 },
-"package": "04ebb80e95ae7c5e3e5750dfa269b147ee2fb93d6aa9bdf5b55801f6d000501a"
+"package": "7973be43017e8f74b0983da106752a6cd519c45b0eec1a8ec1856b6109ebf12c"
 }

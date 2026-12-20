@@ -38,24 +38,24 @@ reaches its element with positions in the view; 0 GPUI frames per second while o
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_windows/src/gpui_platform_windows.rs b/gpui_platform_windows/src/gpui_platform_windows.rs
-index 9dc8a0a..ab3314d 100644
+index 06dc9ce7..31c23570 100644
 --- a/gpui_platform_windows/src/gpui_platform_windows.rs
 +++ b/gpui_platform_windows/src/gpui_platform_windows.rs
-@@ -12,6 +12,7 @@ mod events;
- mod graphics;
+@@ -11,6 +11,7 @@ mod graphics;
  mod keyboard;
+ mod messages;
  mod platform;
 +mod native_view_attachment;
  mod pointer;
  mod system_notifications;
  mod system_settings;
 diff --git a/gpui_platform_windows/src/graphics.rs b/gpui_platform_windows/src/graphics.rs
-index de89a98..2696959 100644
+index d35c798d..d04dbbe4 100644
 --- a/gpui_platform_windows/src/graphics.rs
 +++ b/gpui_platform_windows/src/graphics.rs
-@@ -77,6 +77,18 @@ mod unavailable {
-         pub(crate) fn gpu_specs(&self) -> Result<GpuSpecs> {
-             match *self {}
+@@ -143,5 +143,17 @@ impl GraphicsRenderer {
+             #[cfg(test)]
+             Self::Unrendered => None,
          }
 +
 +        pub(crate) fn attach_native_view(
@@ -71,10 +71,9 @@ index de89a98..2696959 100644
 +        }
      }
  }
- pub(crate) const WINDOWING_REQUIRES_D3D11: &str = "Windows windowing requires the `d3d11` feature";
 diff --git a/gpui_platform_windows/src/native_view_attachment.rs b/gpui_platform_windows/src/native_view_attachment.rs
 new file mode 100644
-index 0000000..258b8f7
+index 00000000..258b8f79
 --- /dev/null
 +++ b/gpui_platform_windows/src/native_view_attachment.rs
 @@ -0,0 +1,36 @@
@@ -115,10 +114,10 @@ index 0000000..258b8f7
 +    }
 +}
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 64c79d5..e853b35 100644
+index e0288c7f..786f774d 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -1077,6 +1077,35 @@ impl PlatformWindow for WindowsWindow {
+@@ -1488,6 +1488,35 @@ impl PlatformWindow for WindowsWindow {
              .set(Some(callback));
      }
  
@@ -155,10 +154,10 @@ index 64c79d5..e853b35 100644
          self.inner
              .state
 diff --git a/gpui_renderer_d3d11/Cargo.toml b/gpui_renderer_d3d11/Cargo.toml
-index afc9c09..d951fdb 100644
+index a9b3e7dc..c15fd49b 100644
 --- a/gpui_renderer_d3d11/Cargo.toml
 +++ b/gpui_renderer_d3d11/Cargo.toml
-@@ -118,6 +118,9 @@ features = [
+@@ -101,6 +101,9 @@ features = [
      "Win32_Graphics_Dxgi_Common",
  ]
  
@@ -169,10 +168,10 @@ index afc9c09..d951fdb 100644
  version = "0.1.11"
  
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 027810c..3199c09 100644
+index 3a35c01c..cb3a65d3 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
-@@ -66,7 +66,7 @@ use windows::{
+@@ -68,7 +68,7 @@ use windows::{
  use crate::FontRenderingParams;
  use crate::directx_atlas::DirectXAtlas;
  use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
@@ -181,7 +180,7 @@ index 027810c..3199c09 100644
  use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shader_bytes};
  
  mod native_view_tree;
-@@ -109,6 +109,7 @@ pub struct D3D11Renderer {
+@@ -110,6 +110,7 @@ pub struct D3D11Renderer {
      globals: DirectXGlobalElements,
      pipelines: DirectXRenderPipelines,
      direct_composition: Option<DirectComposition>,
@@ -189,7 +188,7 @@ index 027810c..3199c09 100644
      font_rendering_params: FontRenderingParams,
      invalidate_devices: Arc<AtomicBool>,
  
-@@ -182,10 +183,13 @@ impl Drop for Annotation<'_> {
+@@ -187,10 +188,13 @@ impl Drop for Annotation<'_> {
      }
  }
  
@@ -204,15 +203,15 @@ index 027810c..3199c09 100644
  }
  
  impl DirectXRendererDevices {
-@@ -266,6 +270,7 @@ impl D3D11Renderer {
+@@ -285,6 +289,7 @@ impl D3D11Renderer {
                  .context("Creating DirectX devices")?;
-         let atlas = Arc::new(DirectXAtlas::new(&devices.device, &devices.device_context));
+         let atlas = Rc::new(DirectXAtlas::new(&devices.device, &devices.device_context));
  
 +        let native_views = NativeViews::default();
          let resources =
              DirectXResources::new(&devices, 1, 1, target).context("Creating DirectX resources")?;
          let globals = DirectXGlobalElements::new(&devices.device)
-@@ -282,6 +287,7 @@ impl D3D11Renderer {
+@@ -301,6 +306,7 @@ impl D3D11Renderer {
              globals,
              pipelines,
              direct_composition,
@@ -220,7 +219,7 @@ index 027810c..3199c09 100644
              font_rendering_params,
              invalidate_devices,
              width: 1,
-@@ -446,7 +452,10 @@ impl D3D11Renderer {
+@@ -463,7 +469,10 @@ impl D3D11Renderer {
          let pipelines = DirectXRenderPipelines::new(&devices.device)
              .context("Creating DirectXRenderPipelines")?;
  
@@ -232,7 +231,7 @@ index 027810c..3199c09 100644
  
          self.atlas
              .handle_device_lost(&devices.device, &devices.device_context);
-@@ -477,8 +486,9 @@ impl D3D11Renderer {
+@@ -494,8 +503,9 @@ impl D3D11Renderer {
              // and so likely do not have the textures anymore that are required for drawing
              return Ok(());
          }
@@ -243,7 +242,7 @@ index 027810c..3199c09 100644
      }
  
      /// Clear the render target to `clear_color` and encode every
-@@ -1163,19 +1173,28 @@ impl DirectComposition {
+@@ -1181,19 +1191,28 @@ impl DirectComposition {
      fn new(dxgi_device: &IDXGIDevice, hwnd: HWND) -> Result<Self> {
          let comp_device = get_comp_device(dxgi_device)?;
          let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, false) }?;
@@ -275,7 +274,7 @@ index 027810c..3199c09 100644
          }
          Ok(())
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
-index c0dc423..48727f5 100644
+index c0dc423e..48727f5e 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 @@ -1,13 +1,44 @@
@@ -572,10 +571,10 @@ index c0dc423..48727f5 100644
          if scene.native_views.is_empty() {
              return Ok(());
 diff --git a/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs b/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
-index 3e6fa74..074f790 100644
+index d75a694d..f1021ab3 100644
 --- a/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
 +++ b/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
-@@ -5,6 +5,7 @@ mod directx_devices;
+@@ -6,6 +6,7 @@ mod directx_devices;
  mod directx_renderer;
  #[cfg(any(test, feature = "headless-renderer"))]
  mod headless;
@@ -585,7 +584,7 @@ index 3e6fa74..074f790 100644
      Arc,
 diff --git a/gpui_renderer_d3d11/src/native_views.rs b/gpui_renderer_d3d11/src/native_views.rs
 new file mode 100644
-index 0000000..5c1ac59
+index 00000000..5c1ac59e
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/native_views.rs
 @@ -0,0 +1,159 @@

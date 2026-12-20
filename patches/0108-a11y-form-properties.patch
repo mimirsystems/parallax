@@ -25,86 +25,90 @@ element per property (parallax-widgets' `A11yDisabled`), which a combobox field 
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 245f520..e0aea91 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -1585,6 +1585,54 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index 1bb09dc4..f64a0f4d 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -1613,6 +1613,54 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
 +    /// Say that activating this element opens a popup of the given kind (`aria-haspopup`): a menu button's
 +    /// `HasPopup::Menu`, a select's or combobox's `HasPopup::Listbox`, a date field's `HasPopup::Dialog`.
 +    fn aria_has_popup(mut self, has_popup: accesskit::HasPopup) -> Self {
-+        self.interactivity().aria.form.has_popup = Some(has_popup);
++        self.interactivity().aria_mut().form.has_popup = Some(has_popup);
 +        self
 +    }
 +
 +    /// Say how a text field or combobox completes what is typed (`aria-autocomplete`): `AutoComplete::List`
 +    /// when it filters a list of suggestions, `Inline` when it completes the text in place, `Both`.
 +    fn aria_autocomplete(mut self, auto_complete: accesskit::AutoComplete) -> Self {
-+        self.interactivity().aria.form.auto_complete = Some(auto_complete);
++        self.interactivity().aria_mut().form.auto_complete = Some(auto_complete);
 +        self
 +    }
 +
 +    /// Mark the value of this form control as invalid (`aria-invalid="true"`). Say why with
 +    /// [`aria_description`][Self::aria_description].
 +    fn aria_invalid(mut self, invalid: bool) -> Self {
-+        self.interactivity().aria.form.invalid = invalid;
++        self.interactivity().aria_mut().form.invalid = invalid;
 +        self
 +    }
 +
 +    /// Mark this form control as one the user must fill in (`aria-required`).
 +    fn aria_required(mut self, required: bool) -> Self {
-+        self.interactivity().aria.form.required = required;
++        self.interactivity().aria_mut().form.required = required;
 +        self
 +    }
 +
 +    /// Mark this element as busy (`aria-busy`): its content is loading or changing, so assistive technology waits
 +    /// before reading it (a list fetching its rows).
 +    fn aria_busy(mut self, busy: bool) -> Self {
-+        self.interactivity().aria.form.busy = busy;
++        self.interactivity().aria_mut().form.busy = busy;
 +        self
 +    }
 +
 +    /// Mark this element as modal (`aria-modal`): a dialog or sheet the user must close before using the rest of
 +    /// the window.
 +    fn aria_modal(mut self, modal: bool) -> Self {
-+        self.interactivity().aria.form.modal = modal;
++        self.interactivity().aria_mut().form.modal = modal;
 +        self
 +    }
 +
 +    /// Hide this element and its subtree from assistive technology (`aria-hidden`), while it stays on screen: a
 +    /// decoration, or content that is closing.
 +    fn aria_hidden(mut self, hidden: bool) -> Self {
-+        self.interactivity().aria.form.hidden = hidden;
++        self.interactivity().aria_mut().form.hidden = hidden;
 +        self
 +    }
 +
      /// Make this element a live region: assistive technology reads its label (or value) out whenever it
      /// changes, without moving focus there (`aria-live`). Descendants inherit it; `Live::Off` stops that.
      /// For a one-off message, use [`Window::announce`](crate::Window::announce).
-@@ -2342,6 +2390,7 @@ pub(crate) struct AriaProperties {
+@@ -1971,6 +2019,7 @@ pub(crate) struct AriaProperties {
      pub(crate) row_count: Option<usize>,
      pub(crate) column_count: Option<usize>,
      pub(crate) live: Option<accesskit::Live>,
 +    pub(crate) form: crate::window::a11y::form::FormProperties,
  }
  
- /// The interactivity struct. Powers all of the general-purpose
-@@ -4110,6 +4159,7 @@ impl Interactivity {
-         if let Some(live) = self.aria.live {
+ #[derive(Default)]
+@@ -3725,9 +3774,10 @@ impl AriaProperties {
+         if let Some(count) = self.column_count {
+             node.set_column_count(count);
+         }
+-        if let Some(live) = self.aria.live {
++        if let Some(live) = self.live {
              node.set_live(live);
          }
-+        self.aria.form.write(node);
-         if !self.click_listeners.is_empty() {
-             node.add_action(accesskit::Action::Click);
-         }
++        self.form.write(node);
+     }
+ }
+ 
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index 7004a9b..af7dfad 100644
+index 604054a3..47205edb 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -105,6 +105,9 @@ use crate::*;
+@@ -103,6 +103,9 @@
  pub(crate) mod activation;
  pub(crate) mod announce;
  mod aria_sets;
@@ -116,7 +120,7 @@ index 7004a9b..af7dfad 100644
  pub use password::PASSWORD_MASKING_CHARACTER;
 diff --git a/gpui/src/window/a11y/form.rs b/gpui/src/window/a11y/form.rs
 new file mode 100644
-index 0000000..d4da8ba
+index 00000000..d4da8bac
 --- /dev/null
 +++ b/gpui/src/window/a11y/form.rs
 @@ -0,0 +1,45 @@
@@ -167,7 +171,7 @@ index 0000000..d4da8ba
 +}
 diff --git a/gpui/src/window/a11y/form_tests.rs b/gpui/src/window/a11y/form_tests.rs
 new file mode 100644
-index 0000000..9f14b0f
+index 00000000..9f14b0f7
 --- /dev/null
 +++ b/gpui/src/window/a11y/form_tests.rs
 @@ -0,0 +1,98 @@

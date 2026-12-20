@@ -109,7 +109,7 @@ mod shell {
     use std::time::Duration;
 
     use futures_channel::{mpsc, oneshot};
-    use parallax::gpui::{Action, App, AppContext as _, OwnedMenuItem, Pixels, Point, Window};
+    use parallax::gpui::{Action, App, AppContext as _, MenuItem, Pixels, Point, Window};
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows::ApplicationModel::DataTransfer::{
         DataPackage, DataRequest, DataRequestDeferral, DataRequestedEventArgs, DataTransferManager,
@@ -649,22 +649,22 @@ mod shell {
     /// action's shortcut: an action row is `name\tshortcut` and its command is its index in `actions` (an enabled
     /// row only, menu.rs's `plan` rule).
     fn plan_bar(
-        items: &[OwnedMenuItem],
+        items: &[MenuItem],
         window: &Window,
         actions: &mut Vec<Box<dyn Action>>,
     ) -> Vec<Row> {
         items
             .iter()
             .filter_map(|item| match item {
-                OwnedMenuItem::Separator => Some(Row::Separator),
-                OwnedMenuItem::Submenu(menu) => Some(Row::Submenu {
+                MenuItem::Separator => Some(Row::Separator),
+                MenuItem::Submenu(menu) => Some(Row::Submenu {
                     title: menu.name.clone(),
                     enabled: !menu.disabled,
                     rows: plan_bar(&menu.items, window, actions),
                 }),
                 // macOS's Services menu: Windows has none.
-                OwnedMenuItem::SystemMenu(_) => None,
-                OwnedMenuItem::Action {
+                MenuItem::SystemMenu(_) => None,
+                MenuItem::Action {
                     name,
                     action,
                     checked,
@@ -683,7 +683,7 @@ mod shell {
                     Some(Row::Choice {
                         title: match shortcut {
                             Some(shortcut) => format!("{name}\t{shortcut}").into(),
-                            None => name.clone().into(),
+                            None => name.clone(),
                         },
                         enabled,
                         checked: *checked,

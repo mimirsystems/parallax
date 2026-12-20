@@ -33,13 +33,13 @@ files (`scene.rs`, `window.rs`, `view.rs`, `path_builder.rs`) are about 50 lines
 
 Upstream could take it as is (no platform code). Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui/src/path_builder.rs b/gpui/src/path_builder.rs
-index 0e54d0b..54466e8 100644
---- a/gpui/src/path_builder.rs
-+++ b/gpui/src/path_builder.rs
-@@ -407,6 +407,27 @@ impl Path {
+diff --git a/gpui/src/path.rs b/gpui/src/path.rs
+index 36bc990a..08c1c050 100644
+--- a/gpui/src/path.rs
++++ b/gpui/src/path.rs
+@@ -437,6 +437,27 @@ impl Path {
      pub(crate) fn bin(&self, scale: f32) -> PathTiles {
-         crate::path_winding::bin(&self.curves, self.even_odd, scale)
+         winding::bin(&self.curves, self.even_odd, scale)
      }
 +
 +    /// The path with every point `p` moved to `p * scale + offset`, for a paint transform.
@@ -66,37 +66,10 @@ index 0e54d0b..54466e8 100644
  
  /// A path's contours as monotone curves, collected by [`PathBuilder`].
 diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
-index 4cde52d..e11a1d4 100644
+index 08e771bf..b38e90db 100644
 --- a/gpui/src/scene.rs
 +++ b/gpui/src/scene.rs
-@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
- use crate::{
-     AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, HitboxId, Hsla,
-     NativeViewId, Path, PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
--    bounds_tree::BoundsTree,
-+    bounds_tree::BoundsTree, window::DevicePaintTransform,
- };
- use gpui_util::canonical_float_bits;
- use smallvec::SmallVec;
-@@ -72,6 +72,8 @@ pub struct Scene {
-     /// true, so a view that hides and shows again rebuilds nothing.
-     pub native_views_attached: bool,
-     animations: Vec<SpriteAnimation>,
-+    /// Where primitives inserted now are moved to (`Window::with_paint_transform`).
-+    pub(crate) paint_transform: Option<DevicePaintTransform>,
- }
- 
- #[expect(missing_docs)]
-@@ -102,6 +104,8 @@ impl Scene {
-     ) {
-         sprite.animation = SpriteAnimationId(self.animations.len() as u32);
-         animation.base_color = sprite.color;
-+        // A replayed animation keeps the transform it was first inserted under.
-+        animation.paint_transform = self.paint_transform.or(animation.paint_transform);
-         if self.try_insert_primitive(sprite.into()) {
-             self.animations.push(animation);
-         }
-@@ -130,7 +134,10 @@ impl Scene {
+@@ -148,7 +148,10 @@ impl Scene {
                  continue;
              };
              let pose = animation.transformation.at(elapsed);
@@ -108,47 +81,16 @@ index 4cde52d..e11a1d4 100644
              sprite.color = animation.base_color.opacity(pose.alpha_factor());
          }
      }
-@@ -249,7 +256,13 @@ impl Scene {
-     }
- 
-     /// Returns whether the primitive was kept, rather than clipped away.
--    fn try_insert_primitive(&mut self, primitive: Primitive) -> bool {
-+    fn try_insert_primitive(&mut self, mut primitive: Primitive) -> bool {
-+        if let Some(transform) = &self.paint_transform {
-+            if !transform.transform.paints() {
-+                return false;
-+            }
-+            transform.apply(&mut primitive);
-+        }
-         let clipped_bounds = primitive.clipped_bounds();
-         if clipped_bounds.is_empty() {
-             return false;
-@@ -314,6 +327,8 @@ impl Scene {
-     }
- 
-     pub fn replay(&mut self, range: Range<usize>, prev_scene: &Scene) {
-+        // Replayed primitives were moved by the paint transform when first inserted.
-+        let paint_transform = self.paint_transform.take();
-         let mut operations = &prev_scene.paint_operations[range];
-         self.paint_operations.reserve(operations.len());
-         while let [operation, rest @ ..] = operations {
-@@ -345,6 +360,7 @@ impl Scene {
-                 }
-             }
-         }
-+        self.paint_transform = paint_transform;
-     }
- 
-     /// Replays a layer without nested layers in one insertion when it is at
-@@ -1226,6 +1242,7 @@ pub(crate) struct SpriteAnimation {
+@@ -1156,6 +1159,8 @@ pub(crate) struct SpriteAnimation {
      scale_factor: f32,
      base_color: Hsla,
      sprite_index: usize,
-+    paint_transform: Option<DevicePaintTransform>,
++    /// The paint transform the sprite was inserted under, composed with each pose's matrix.
++    pub(crate) paint_transform: Option<DevicePaintTransform>,
  }
  
  impl SpriteAnimation {
-@@ -1240,6 +1257,7 @@ impl SpriteAnimation {
+@@ -1170,6 +1175,7 @@ impl SpriteAnimation {
              scale_factor,
              base_color: Hsla::default(),
              sprite_index: usize::MAX,
@@ -156,93 +98,76 @@ index 4cde52d..e11a1d4 100644
          }
      }
  }
-diff --git a/gpui/src/view.rs b/gpui/src/view.rs
-index 118d770..b51ae2a 100644
---- a/gpui/src/view.rs
-+++ b/gpui/src/view.rs
-@@ -4,7 +4,7 @@ use crate::{
-     LayoutId, PaintIndex, Pixels, PrepaintStateIndex, Render, RenderOnce, Size, Style,
-     StyleRefinement, TextStyle, WeakEntity,
- };
--use crate::{Empty, Window};
-+use crate::{Empty, PaintTransform, Window};
- use anyhow::Result;
- use gpui_util::collections::FxHashSet;
- use refineable::Refineable;
-@@ -327,6 +327,7 @@ struct ViewElementCacheKey {
-     text_style: TextStyle,
-     rem_size: Pixels,
-     opacity: f32,
-+    paint_transform: PaintTransform,
- }
- 
- impl ViewElementCacheKey {
-@@ -339,12 +340,14 @@ impl ViewElementCacheKey {
-             text_style,
-             rem_size,
-             opacity,
-+            paint_transform,
-         } = self;
-         *bounds == other.bounds
-             && *content_mask == other.content_mask
-             && *text_style == other.text_style
-             && *rem_size == other.rem_size
-             && opacity.to_bits() == other.opacity.to_bits()
-+            && *paint_transform == other.paint_transform
-     }
- }
- 
-@@ -561,6 +564,7 @@ fn prepaint_view(
-                     text_style: window.text_style(),
-                     rem_size: window.rem_size(),
-                     opacity: window.element_opacity(),
-+                    paint_transform: window.paint_transform(),
-                 };
- 
-                 if let Some(mut element_state) = element_state
-@@ -636,6 +640,7 @@ fn paint_view(
- 
-                     let paint_start = window.paint_index();
-                     let opacity = window.element_opacity();
-+                    let paint_transform = window.paint_transform();
- 
-                     // Prepaint can only predict the opacity paint applies: an ancestor's
-                     // hover or drag-over style depends on this frame's hit test, which
-@@ -649,9 +654,12 @@ fn paint_view(
-                         element_state.accessed_entities.extend(accessed_entities);
-                         window.refreshing = refreshing;
-                         element_state.cache_key.opacity = opacity;
-+                        element_state.cache_key.paint_transform = paint_transform;
-                     } else {
-                         window.reuse_paint(element_state.paint_range.clone());
--                        if element_state.cache_key.opacity.to_bits() != opacity.to_bits() {
-+                        if element_state.cache_key.opacity.to_bits() != opacity.to_bits()
-+                            || element_state.cache_key.paint_transform != paint_transform
-+                        {
-                             window.request_animation_frame();
-                         }
-                     }
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index b13df2f..8cdf937 100644
+index f985427e..fbd04af6 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -78,12 +78,15 @@ use uuid::Uuid;
- pub(crate) mod a11y;
- mod bounds_history;
+@@ -84,6 +84,9 @@ mod focus;
+ mod frame_records;
+ mod image_atlas;
  mod native_view;
-+mod paint_transform;
- mod prompts;
- 
- pub use a11y::{A11ySubtreeBuilder, PASSWORD_MASKING_CHARACTER};
- pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
- use native_view::NativeViewState;
- pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
 +pub(crate) use paint_transform::DevicePaintTransform;
 +pub use paint_transform::PaintTransform;
++mod paint_transform;
  mod native_view_input;
  pub mod native_view_placement;
- pub use native_view_input::NativeViewInput;
-@@ -6027,7 +6030,7 @@ impl Window {
+ use native_view_input::Occlusion;
+@@ -902,6 +905,8 @@ pub(crate) struct Frame {
+     tab_stops: TabStopMap,
+     /// Window-space bounds recorded by [`Window::record_bounds`]: this frame's and the last drawn one's.
+     pub(crate) bounds_history: bounds_history::BoundsHistory,
++    /// Where primitives inserted now are moved to ([`Window::with_paint_transform`]).
++    pub(crate) paint_transform: Option<DevicePaintTransform>,
+ }
+ 
+ #[cfg(test)]
+@@ -1024,6 +1029,14 @@ impl Frame {
+ 
+     #[inline]
+     pub(crate) fn insert_primitive(&mut self, primitive: impl Into<crate::scene::Primitive>) {
++        let mut primitive = primitive.into();
++        // Moved once here, so a cached view records and replays the moved primitive.
++        if let Some(transform) = &self.paint_transform {
++            if !transform.transform.paints() {
++                return;
++            }
++            transform.apply(&mut primitive);
++        }
+         if self.records.is_at_root() {
+             self.scene.insert_primitive(primitive);
+         } else {
+@@ -1034,9 +1047,20 @@ impl Frame {
+     #[inline]
+     pub(crate) fn insert_animated_sprite(
+         &mut self,
+-        sprite: MonochromeSprite,
+-        animation: SpriteAnimation,
++        mut sprite: MonochromeSprite,
++        mut animation: SpriteAnimation,
+     ) {
++        if let Some(transform) = &self.paint_transform {
++            if !transform.transform.paints() {
++                return;
++            }
++            let mut primitive = crate::scene::Primitive::MonochromeSprite(sprite);
++            transform.apply(&mut primitive);
++            if let crate::scene::Primitive::MonochromeSprite(moved) = primitive {
++                sprite = moved;
++            }
++            animation.paint_transform = Some(*transform);
++        }
+         if self.records.is_at_root() {
+             self.scene.insert_animated_sprite(sprite, animation);
+         } else {
+@@ -1073,6 +1097,7 @@ impl Frame {
+             inspector_hitboxes: FxHashMap::default(),
+             tab_stops: TabStopMap::default(),
+             bounds_history: Default::default(),
++            paint_transform: None,
+         }
+     }
+ 
+@@ -5753,7 +5778,7 @@ impl Window {
          self.invalidator.debug_assert_paint();
  
          let scale_factor = self.scale_factor();
@@ -250,13 +175,27 @@ index b13df2f..8cdf937 100644
 +        let (path, content_mask) = self.transform_path(path, self.content_mask());
          let opacity = self.element_opacity();
          let color: Background = color.into();
-         self.next_frame.scene.insert_primitive(PaintedPath::new(
+         self.rendered_frame.insert_primitive(PaintedPath::new(
+diff --git a/gpui/src/window/bounds_history.rs b/gpui/src/window/bounds_history.rs
+index 505048fe..7f021c20 100644
+--- a/gpui/src/window/bounds_history.rs
++++ b/gpui/src/window/bounds_history.rs
+@@ -291,8 +291,7 @@ mod tests {
+         run(&[UNTRACKED, UNTRACKED, UNTRACKED], cx);
+         let window = cx.update(|cx| cx.windows()[0]);
+         cx.update_window(window, |_, window, _| {
+-            assert_eq!(window.rendered_frame.bounds_records.records.capacity(), 0);
+-            assert_eq!(window.next_frame.bounds_records.records.capacity(), 0);
++            assert_eq!(window.rendered_frame.bounds_history.current.records.capacity(), 0);
+         })
+         .expect("window");
+     }
 diff --git a/gpui/src/window/paint_transform.rs b/gpui/src/window/paint_transform.rs
 new file mode 100644
-index 0000000..a785f1b
+index 00000000..495a0b90
 --- /dev/null
 +++ b/gpui/src/window/paint_transform.rs
-@@ -0,0 +1,303 @@
+@@ -0,0 +1,302 @@
 +//! Paint transforms: a uniform scale and a translation applied to everything a subtree paints,
 +//! for motion (Flutter's `ScaleTransition` and `Transform.scale`, flutter_animate's
 +//! `ScaleEffect`, Reanimated's `ZoomIn`, the zoom of Android's page transitions and predictive
@@ -494,10 +433,10 @@ index 0000000..a785f1b
 +            return f(self);
 +        }
 +        let composed = transform.then(self.paint_transform());
-+        let previous = self.next_frame.scene.paint_transform;
++        let previous = self.rendered_frame.paint_transform;
 +        // Kept even when nothing shows, so `paint_transform` (a cached view's key) sees it; the
 +        // scene then drops every primitive.
-+        self.next_frame.scene.paint_transform = Some(DevicePaintTransform {
++        self.rendered_frame.paint_transform = Some(DevicePaintTransform {
 +            transform: if composed.paints() {
 +                composed
 +            } else {
@@ -521,7 +460,7 @@ index 0000000..a785f1b
 +        if painting {
 +            self.content_mask_stack.pop();
 +        }
-+        self.next_frame.scene.paint_transform = previous;
++        self.rendered_frame.paint_transform = previous;
 +        result
 +    }
 +
@@ -529,8 +468,7 @@ index 0000000..a785f1b
 +    ///
 +    /// This method should only be called during the prepaint or paint phase of element drawing.
 +    pub fn paint_transform(&self) -> PaintTransform {
-+        self.next_frame
-+            .scene
++        self.rendered_frame
 +            .paint_transform
 +            .map_or(PaintTransform::IDENTITY, |device| device.transform)
 +    }
@@ -562,10 +500,10 @@ index 0000000..a785f1b
 +mod tests;
 diff --git a/gpui/src/window/paint_transform/tests.rs b/gpui/src/window/paint_transform/tests.rs
 new file mode 100644
-index 0000000..9a4a7b7
+index 00000000..9e87754a
 --- /dev/null
 +++ b/gpui/src/window/paint_transform/tests.rs
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,363 @@
 +use std::{cell::Cell, panic, rc::Rc};
 +
 +use super::*;
@@ -721,7 +659,12 @@ index 0000000..9a4a7b7
 +                .iter()
 +                .map(|path| *Primitive::Path(path.clone()).bounds())
 +                .collect(),
-+            hitboxes: frame.hitboxes.iter().map(|hitbox| hitbox.bounds).collect(),
++            hitboxes: frame
++                .records
++                .hitboxes()
++                .iter()
++                .map(|hitbox| hitbox.bounds)
++                .collect(),
 +        }
 +    })
 +    .expect("read window")
@@ -924,3 +867,60 @@ index 0000000..9a4a7b7
 +        );
 +    }
 +}
+diff --git a/gpui/src/window/replay.rs b/gpui/src/window/replay.rs
+index b4c1b226..841fb686 100644
+--- a/gpui/src/window/replay.rs
++++ b/gpui/src/window/replay.rs
+@@ -2,7 +2,7 @@ use crate::text_system::LineLayoutIndex;
+ use crate::window::frame_records::FrameRecordId;
+ use crate::{
+     AnyElement, App, AvailableSpace, Bounds, ContentMask, EntityId, GlobalElementId, Pixels, Size,
+-    TextStyle, Window,
++    PaintTransform, TextStyle, Window,
+ };
+ use gpui_util::collections::FxHashSet;
+ use std::ops::Range;
+@@ -24,6 +24,8 @@ struct ViewCacheKey {
+     rem_size: Pixels,
+     /// Stored as bits so that a NaN opacity still matches itself.
+     opacity_bits: u32,
++    /// Primitives are recorded already moved by the paint transform (Parallax patch 0098).
++    paint_transform: PaintTransform,
+ }
+ 
+ impl Window {
+@@ -51,6 +53,7 @@ impl Window {
+                     text_style: window.text_style(),
+                     rem_size: window.rem_size(),
+                     opacity_bits: window.element_opacity().to_bits(),
++                    paint_transform: window.paint_transform(),
+                 };
+ 
+                 if let Some(recording) = slot.as_ref()
+@@ -116,6 +119,7 @@ impl Window {
+                 |recording, window| {
+                     let recording = recording.as_mut().unwrap();
+                     let opacity_bits = window.element_opacity().to_bits();
++                    let paint_transform = window.paint_transform();
+ 
+                     // Hover and drag-over styles use the current frame's hit test, which isn't
+                     // known until prepaint finishes. Keep the opacity that actually produced the
+@@ -133,6 +137,7 @@ impl Window {
+                             layout_start..window.text_system.layout_index(),
+                         );
+                         recording.cache_key.opacity_bits = opacity_bits;
++                        recording.cache_key.paint_transform = paint_transform;
+                     } else {
+                         window.reuse_paint_record(
+                             recording.record,
+@@ -140,7 +145,9 @@ impl Window {
+                             &mut recording.paint_layouts,
+                         );
+                         window.rebind_reused_outer_groups(recording.record, cx);
+-                        if recording.cache_key.opacity_bits != opacity_bits {
++                        if recording.cache_key.opacity_bits != opacity_bits
++                            || recording.cache_key.paint_transform != paint_transform
++                        {
+                             window.request_animation_frame();
+                         }
+                     }

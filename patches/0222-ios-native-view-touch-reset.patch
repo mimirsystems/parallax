@@ -9,7 +9,7 @@ Why a patch: the recognizer is the backend's own.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs b/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
-index 0790455..1d8ced6 100644
+index 0790455f..1d8ced69 100644
 --- a/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
 +++ b/gpui_platform_ios/src/ios/window/touch_intercepting_view.rs
 @@ -171,6 +171,16 @@ define_class!(

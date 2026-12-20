@@ -10,7 +10,7 @@ Why: a page may hold many windows (patch 0164), each numbering its views from 0,
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/src/native_views.rs b/gpui_platform_web/src/native_views.rs
-index b0d8769..9dee4df 100644
+index b0d8769e..9dee4df4 100644
 --- a/gpui_platform_web/src/native_views.rs
 +++ b/gpui_platform_web/src/native_views.rs
 @@ -169,9 +169,10 @@ fn set_styles(element: &web_sys::HtmlElement, styles: &[(&str, &str)]) {

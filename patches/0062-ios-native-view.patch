@@ -28,7 +28,7 @@ every frame.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index d5736a9..5738553 100644
+index 1f5ba0b6..3cd7ed06 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -10,6 +10,8 @@
@@ -40,7 +40,7 @@ index d5736a9..5738553 100644
  use super::keyboard::{KeyResponder, Press, PressPhase, Primary};
  use super::keyboard_inset::{
      InsetSample, KeyboardInsetAction, KeyboardInsetManager, KeyboardNotification, KeyboardSpring,
-@@ -375,6 +377,8 @@ pub(crate) struct IosWindowState {
+@@ -370,6 +372,8 @@ pub(crate) struct IosWindowState {
      /// Fires the held key's repeats while `key_responder` has a key that repeats.
      key_repeat_timer: RefCell<Option<Retained<objc2_foundation::NSTimer>>>,
      renderer: Mutex<MetalRenderer>,
@@ -49,7 +49,7 @@ index d5736a9..5738553 100644
  }
  
  impl IosWindow {
-@@ -544,6 +548,7 @@ impl IosWindow {
+@@ -538,6 +542,7 @@ impl IosWindow {
              key_responder: RefCell::default(),
              key_repeat_timer: RefCell::default(),
              renderer: Mutex::new(renderer),
@@ -57,14 +57,15 @@ index d5736a9..5738553 100644
          };
  
          Ok(Self {
-@@ -1358,7 +1363,21 @@ impl PlatformWindow for IosWindow {
+@@ -1348,10 +1353,24 @@ impl PlatformWindow for IosWindow {
      }
  
-     fn draw(&self, scene: &Scene) {
+     fn draw(&self, scene: &Scene) -> gpui::DrawOutcome {
 -        self.renderer.lock().draw(scene);
 +        native_views::draw(self, scene);
-+    }
-+
+         gpui::DrawOutcome::Presented
+     }
+ 
 +    unsafe fn attach_native_view(
 +        &self,
 +        id: gpui::NativeViewId,
@@ -77,12 +78,14 @@ index d5736a9..5738553 100644
 +
 +    fn native_view_input(&self) -> gpui::NativeViewInput {
 +        gpui::NativeViewInput::Window
++    }
++
+     fn sprite_atlas(&self) -> Rc<dyn PlatformAtlas> {
+         self.renderer.lock().sprite_atlas().clone()
      }
- 
-     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
 diff --git a/gpui_platform_ios/src/ios/window/native_views.rs b/gpui_platform_ios/src/ios/window/native_views.rs
 new file mode 100644
-index 0000000..bd5e14e
+index 00000000..655b1ba1
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/window/native_views.rs
 @@ -0,0 +1,227 @@
@@ -224,7 +227,7 @@ index 0000000..bd5e14e
 +    let presented = window
 +        .renderer
 +        .lock()
-+        .draw_placing_native_views(scene, layout.places_views());
++        .draw_with_drawable(scene, None, layout.places_views());
 +    // A scene that never reached the screen has no opening for the views to
 +    // move to; the next one plans them again.
 +    if presented {

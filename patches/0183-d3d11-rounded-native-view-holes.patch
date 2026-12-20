@@ -10,7 +10,7 @@ Why a patch: the hole is drawn inside GPUI's renderer.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_renderer_d3d11/build.rs b/gpui_renderer_d3d11/build.rs
-index 5c007b3..db93614 100644
+index 3d4cc0cb..1eea2ab6 100644
 --- a/gpui_renderer_d3d11/build.rs
 +++ b/gpui_renderer_d3d11/build.rs
 @@ -5,7 +5,7 @@ use std::{
@@ -31,10 +31,10 @@ index 5c007b3..db93614 100644
      "backdrop_pyramid",
      "hdr_output",
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 3a8578d..fe2047b 100644
+index 9dcbe86c..787ff7e7 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
-@@ -66,7 +66,7 @@ use windows::{
+@@ -68,7 +68,7 @@ use windows::{
  use crate::FontRenderingParams;
  use crate::directx_atlas::DirectXAtlas;
  use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
@@ -43,7 +43,7 @@ index 3a8578d..fe2047b 100644
  use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shader_bytes};
  
  mod backdrop_plan;
-@@ -177,7 +177,7 @@ struct DirectXRenderPipelines {
+@@ -181,7 +181,7 @@ struct DirectXRenderPipelines {
      mono_sprites: PipelineState<MonochromeSprite>,
      subpixel_sprites: PipelineState<SubpixelSprite>,
      poly_sprites: PipelineState<PolychromeSprite>,
@@ -52,7 +52,7 @@ index 3a8578d..fe2047b 100644
      backdrops: directx_backdrop::BackdropPipelines,
      /// Custom materials (the app's material shaders, patch 0154), compiled on the device these pipelines belong to.
      custom_materials: custom_material::CustomMaterialRenderer,
-@@ -643,7 +643,7 @@ impl D3D11Renderer {
+@@ -660,7 +660,7 @@ impl D3D11Renderer {
                      self.draw_polychrome_sprites(*texture_id, range.start, range.len())
                  }
                  PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range.clone()]),
@@ -61,7 +61,7 @@ index 3a8578d..fe2047b 100644
                  // A batch that reads the backdrop: backdrops, and custom materials whose shader reads it.
                  PrimitiveBatch::Backdrops(_) | PrimitiveBatch::CustomMaterials { .. }
                      if gpui::backdrop_plan::reads(scene, &batch) =>
-@@ -1293,7 +1293,7 @@ impl DirectXRenderPipelines {
+@@ -1311,7 +1311,7 @@ impl DirectXRenderPipelines {
              create_blend_state(device)?,
          )?;
          let opaque_quad_pipeline = OpaqueQuadPipeline::new(device)?;
@@ -70,7 +70,7 @@ index 3a8578d..fe2047b 100644
          let backdrops = directx_backdrop::BackdropPipelines::new(device, format)?;
  
          Ok(Self {
-@@ -2100,6 +2100,7 @@ pub(crate) mod shader_resources {
+@@ -2118,6 +2118,7 @@ pub(crate) mod shader_resources {
          SubpixelSprite,
          PolychromeSprite,
          NativeView,
@@ -78,7 +78,7 @@ index 3a8578d..fe2047b 100644
          BackdropMaterial,
          BackdropPyramid,
          HdrOutput,
-@@ -2149,6 +2150,12 @@ pub(crate) mod shader_resources {
+@@ -2167,6 +2168,12 @@ pub(crate) mod shader_resources {
              }
              (ShaderModule::NativeView, ShaderStage::Vertex) => compiled_shader!("native_view_vs"),
              (ShaderModule::NativeView, ShaderStage::Fragment) => compiled_shader!("native_view_ps"),
@@ -92,7 +92,7 @@ index 3a8578d..fe2047b 100644
                  compiled_shader!("backdrop_material_vs")
              }
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
-index 917c766..17c5f51 100644
+index 917c7668..17c5f512 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 @@ -11,10 +11,16 @@ use std::{cell::RefCell, ops::Range, rc::Rc};
@@ -131,17 +131,8 @@ index 917c766..17c5f51 100644
 +pub(super) struct HolePipelines {
 +    square: PipelineState<Quad>,
 +    rounded: PipelineState<Quad>,
- }
- 
--/// Writes with blending off at the batch's fixed depth, the depth test on, as every non-quad batch draws.
--pub(super) fn hole_pipeline(device: &ID3D11Device) -> Result<PipelineState<NativeViewHole>> {
--    PipelineState::new(
--        device,
--        "native_view_hole_pipeline",
--        ShaderModule::NativeView,
--        4,
--        create_opaque_blend_state(device)?,
--    )
++}
++
 +impl HolePipelines {
 +    /// Both write at the batch's fixed depth, the depth test on, as every non-quad batch draws.
 +    pub(super) fn new(device: &ID3D11Device) -> Result<Self> {
@@ -161,8 +152,17 @@ index 917c766..17c5f51 100644
 +            )?,
 +        })
 +    }
-+}
-+
+ }
+ 
+-/// Writes with blending off at the batch's fixed depth, the depth test on, as every non-quad batch draws.
+-pub(super) fn hole_pipeline(device: &ID3D11Device) -> Result<PipelineState<NativeViewHole>> {
+-    PipelineState::new(
+-        device,
+-        "native_view_hole_pipeline",
+-        ShaderModule::NativeView,
+-        4,
+-        create_opaque_blend_state(device)?,
+-    )
 +/// What was drawn, times 1 - the hole's coverage (the source's alpha).
 +fn create_cut_blend_state(device: &ID3D11Device) -> Result<ID3D11BlendState> {
 +    let mut desc = D3D11_BLEND_DESC::default();
@@ -243,10 +243,10 @@ index 917c766..17c5f51 100644
      }
  }
 diff --git a/gpui_renderer_d3d11/src/shaders.hlsl b/gpui_renderer_d3d11/src/shaders.hlsl
-index b1ae47f..05d0c4f 100644
+index 3c702855..a1a58b78 100644
 --- a/gpui_renderer_d3d11/src/shaders.hlsl
 +++ b/gpui_renderer_d3d11/src/shaders.hlsl
-@@ -1611,26 +1611,43 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
+@@ -1595,26 +1595,43 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
  **
  */
  

@@ -50,7 +50,8 @@ accessibility (0047–0095): [patch-list-native-a11y.md](patch-list-native-a11y.
 | [0044](../patches/0044-touch-drag-offer.patch) | `Window::compete_for_touch_drag`: a touch drag won past its slop (Flutter's tap-and-drag recognizers), `TouchDragEvent::start`, `TouchDragKind`, with `tap_and_drag_test.dart` rows ([touch-drag.md](touch-drag.md)) |
 | [0045](../patches/0045-pan-follows-scroll-axes.patch) | the touch pan accepts on a one-axis scroll container's axis only (monodrag.dart; divs and `list()` report their axes), and taps and long presses reject past the touch slop (`PressSlop`) ([touch-drag.md](touch-drag.md)) |
 | [0046](../patches/0046-web-ime-mirror-os.patch) | web: the browser's OS read once per window; the IME mirror lets clicks through (`pointer-events: none`) ([web-text-input.md](web-text-input.md)) |
+| [0229](../patches/0229-reexport-parallax-items.patch) | `gpui.rs` re-exports the public items of the modules our patches add or grow (upstream lists its own by name since `b3503fc`), and the backends reach each other's items by path ([upstream-notes-2.md](upstream-notes-2.md)) |
 
 ---
-*Last updated: 2026-12-09 · Audited for Parallax 0.10.x*
+*Last updated: 2026-12-19 · Audited for Parallax 0.10.x*
 *If you notice any outdated details or inconsistencies, please [raise an issue](https://github.com/xuckless/parallax/issues).*

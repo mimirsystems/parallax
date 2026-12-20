@@ -18,10 +18,10 @@ through"; 0034's attribute rows and 0035's keyboard inset checks run on the deri
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index a34502f..2041fdd 100644
+index b7e63cd9..2b0f4fdc 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -287,7 +287,7 @@ impl WebWindowInner {
+@@ -263,7 +263,7 @@ impl WebWindowInner {
              }
  
              let button = dom_mouse_button_to_gpui(event.button());
@@ -30,7 +30,7 @@ index a34502f..2041fdd 100644
              let time = js_sys::Date::now();
  
              this.pressed_button.set(Some(button));
-@@ -375,7 +375,7 @@ impl WebWindowInner {
+@@ -351,7 +351,7 @@ impl WebWindowInner {
              }
  
              let button = dom_mouse_button_to_gpui(event.button());
@@ -39,7 +39,7 @@ index a34502f..2041fdd 100644
  
              this.pressed_button.set(None);
              let click_count = this.click_state.borrow().current_count;
-@@ -532,8 +532,7 @@ impl WebWindowInner {
+@@ -508,8 +508,7 @@ impl WebWindowInner {
          // when none is showing.
          // That is the only way back to a keyboard dismissed by a browser
          // that leaves the element focused, as Chrome on iOS does.
@@ -49,7 +49,7 @@ index a34502f..2041fdd 100644
          if self.ime_mirror.is_focused() && !refocus_restarts_input {
              self.ime_mirror.blur();
          }
-@@ -609,7 +608,7 @@ impl WebWindowInner {
+@@ -585,7 +584,7 @@ impl WebWindowInner {
                  return;
              }
  
@@ -58,7 +58,7 @@ index a34502f..2041fdd 100644
              let current_pressed = this.pressed_button.get();
  
              {
-@@ -632,7 +631,7 @@ impl WebWindowInner {
+@@ -608,7 +607,7 @@ impl WebWindowInner {
              let event: web_sys::PointerEvent = event.unchecked_into();
  
              let position = pointer_position_in_element(&event);
@@ -67,7 +67,7 @@ index a34502f..2041fdd 100644
              let current_pressed = this.pressed_button.get();
  
              {
-@@ -663,7 +662,7 @@ impl WebWindowInner {
+@@ -639,7 +638,7 @@ impl WebWindowInner {
  
              let mouse_event: &web_sys::MouseEvent = event.as_ref();
              let position = mouse_position_in_element(mouse_event);
@@ -76,7 +76,7 @@ index a34502f..2041fdd 100644
  
              let delta_mode = event.delta_mode();
              let delta = if delta_mode == 1 {
-@@ -722,7 +721,7 @@ impl WebWindowInner {
+@@ -698,7 +697,7 @@ impl WebWindowInner {
          self.listen_input("keydown", move |event: JsValue| {
              let event: web_sys::KeyboardEvent = event.unchecked_into();
  
@@ -85,7 +85,7 @@ index a34502f..2041fdd 100644
              let capslock = capslock_from_keyboard_event(&event);
  
              if this.update_modifiers(modifiers, capslock) {
-@@ -785,7 +784,7 @@ impl WebWindowInner {
+@@ -761,7 +760,7 @@ impl WebWindowInner {
                  return;
              }
  
@@ -94,7 +94,7 @@ index a34502f..2041fdd 100644
                  && let Some(text) = key_char
              {
                  this.with_input_handler(|handler| {
-@@ -806,7 +805,7 @@ impl WebWindowInner {
+@@ -782,7 +781,7 @@ impl WebWindowInner {
          self.listen_input("keyup", move |event: JsValue| {
              let event: web_sys::KeyboardEvent = event.unchecked_into();
  
@@ -103,7 +103,7 @@ index a34502f..2041fdd 100644
              let capslock = capslock_from_keyboard_event(&event);
  
              if this.update_modifiers(modifiers, capslock) {
-@@ -1287,12 +1286,16 @@ fn capslock_from_keyboard_event(event: &web_sys::KeyboardEvent) -> Capslock {
+@@ -1260,12 +1259,16 @@ fn capslock_from_keyboard_event(event: &web_sys::KeyboardEvent) -> Capslock {
      }
  }
  
@@ -126,7 +126,7 @@ index a34502f..2041fdd 100644
  
  pub(crate) fn platform_info(browser_window: &web_sys::Window) -> gpui::PlatformInfo {
 diff --git a/gpui_platform_web/src/ime_mirror.rs b/gpui_platform_web/src/ime_mirror.rs
-index b828c76..4b0fd56 100644
+index b828c760..4b0fd569 100644
 --- a/gpui_platform_web/src/ime_mirror.rs
 +++ b/gpui_platform_web/src/ime_mirror.rs
 @@ -178,9 +178,9 @@ pub(crate) struct ImeMirror {
@@ -180,19 +180,10 @@ index b828c76..4b0fd56 100644
                  Some(value) => element.set_attribute(name, value).ok(),
                  None => element.remove_attribute(name).ok(),
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 94a4506..30f5113 100644
+index 42451abb..6c67947d 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -1,7 +1,5 @@
- use crate::display::WebDisplay;
--use crate::events::{
--    ClickState, EventListenerHandle, TouchIds, WebEventListeners, is_mac_platform,
--};
-+use crate::events::{ClickState, EventListenerHandle, TouchIds, WebEventListeners};
- use crate::ime_mirror::ImeMirror;
- use crate::platform::WebWindowLifecycle;
- use crate::viewport::WebViewport;
-@@ -59,9 +57,9 @@ pub(crate) struct WebWindowInner {
+@@ -55,9 +55,9 @@ pub(crate) struct WebWindowInner {
      pub(crate) ime_mirror: ImeMirror,
      pub(crate) viewport: RefCell<WebViewport>,
      pub(crate) has_device_pixel_support: bool,
@@ -205,7 +196,7 @@ index 94a4506..30f5113 100644
      pub(crate) touch_input: bool,
      /// The insets `on_insets_changed` last reported.
      pub(crate) reported_insets: RefCell<WindowInsets>,
-@@ -187,14 +185,14 @@ impl WebWindow {
+@@ -183,14 +183,14 @@ impl WebWindow {
              .flatten()
              .is_some_and(|query| query.matches());
          let os = crate::events::platform_info(&browser_window).os;
@@ -227,7 +218,7 @@ index 94a4506..30f5113 100644
  
          let display: Rc<dyn PlatformDisplay> = Rc::new(WebDisplay::new(browser_window.clone()));
  
-@@ -220,16 +218,13 @@ impl WebWindow {
+@@ -215,16 +215,13 @@ impl WebWindow {
              capslock: Capslock::default(),
          };
  
@@ -245,7 +236,7 @@ index 94a4506..30f5113 100644
              touch_input,
              reported_insets: RefCell::new(WindowInsets::default()),
              state: RefCell::new(mutable_state),
-@@ -424,7 +419,7 @@ impl WebWindowInner {
+@@ -423,7 +420,7 @@ impl WebWindowInner {
          match self.viewport.borrow_mut().update(
              &self.browser_window,
              &self.canvas,

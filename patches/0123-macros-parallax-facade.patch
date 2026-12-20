@@ -27,10 +27,10 @@ Upstream: not filed (patch rule 14). The module is gpui-kit's (Apache-2.0), cred
 third_party/gpui-kit/PORTED.md.
 
 diff --git a/gpui-macros/Cargo.toml b/gpui-macros/Cargo.toml
-index e284edb..1ed4afa 100644
+index 19a9dce0..9e88e537 100644
 --- a/gpui-macros/Cargo.toml
 +++ b/gpui-macros/Cargo.toml
-@@ -51,6 +51,9 @@ path = "tests/render_test.rs"
+@@ -58,6 +58,9 @@ path = "tests/render_test.rs"
  [dependencies.heck]
  version = "0.5"
  
@@ -42,7 +42,7 @@ index e284edb..1ed4afa 100644
  
 diff --git a/gpui-macros/src/facade_paths.rs b/gpui-macros/src/facade_paths.rs
 new file mode 100644
-index 0000000..ea87e8e
+index 00000000..ea87e8ec
 --- /dev/null
 +++ b/gpui-macros/src/facade_paths.rs
 @@ -0,0 +1,167 @@
@@ -214,10 +214,10 @@ index 0000000..ea87e8e
 +    }
 +}
 diff --git a/gpui-macros/src/gpui_macros.rs b/gpui-macros/src/gpui_macros.rs
-index bcc1f60..54928d0 100644
+index 8db62b97..88388cf5 100644
 --- a/gpui-macros/src/gpui_macros.rs
 +++ b/gpui-macros/src/gpui_macros.rs
-@@ -4,6 +4,8 @@ mod derive_app_context;
+@@ -6,6 +6,8 @@ mod derive_app_context;
  mod derive_into_element;
  mod derive_render;
  mod derive_visual_context;
@@ -226,7 +226,7 @@ index bcc1f60..54928d0 100644
  mod property_test;
  mod register_action;
  mod styles;
-@@ -18,6 +20,10 @@ use syn::{DeriveInput, Ident};
+@@ -52,6 +54,10 @@ pub fn platform_test(args: TokenStream, input: TokenStream) -> TokenStream {
  /// `Action` derive macro - see the trait documentation for details.
  #[proc_macro_derive(Action, attributes(action))]
  pub fn derive_action(input: TokenStream) -> TokenStream {
@@ -237,7 +237,7 @@ index bcc1f60..54928d0 100644
      derive_action::derive_action(input)
  }
  
-@@ -26,6 +32,10 @@ pub fn derive_action(input: TokenStream) -> TokenStream {
+@@ -60,6 +66,10 @@ pub fn derive_action(input: TokenStream) -> TokenStream {
  /// instead.
  #[proc_macro]
  pub fn register_action(ident: TokenStream) -> TokenStream {
@@ -248,7 +248,7 @@ index bcc1f60..54928d0 100644
      register_action::register_action(ident)
  }
  
-@@ -33,12 +43,20 @@ pub fn register_action(ident: TokenStream) -> TokenStream {
+@@ -67,12 +77,20 @@ pub fn register_action(ident: TokenStream) -> TokenStream {
  /// type, wrapping it in a `ViewElement` so it can be used as a child.
  #[proc_macro_derive(IntoElement)]
  pub fn derive_into_element(input: TokenStream) -> TokenStream {
@@ -269,7 +269,7 @@ index bcc1f60..54928d0 100644
      derive_render::derive_render(input)
  }
  
-@@ -57,6 +75,10 @@ pub fn derive_render(input: TokenStream) -> TokenStream {
+@@ -91,6 +109,10 @@ pub fn derive_render(input: TokenStream) -> TokenStream {
  /// ```
  #[proc_macro_derive(AppContext, attributes(app))]
  pub fn derive_app_context(input: TokenStream) -> TokenStream {
@@ -280,7 +280,7 @@ index bcc1f60..54928d0 100644
      derive_app_context::derive_app_context(input)
  }
  
-@@ -90,6 +112,10 @@ pub fn derive_app_context(input: TokenStream) -> TokenStream {
+@@ -124,6 +146,10 @@ pub fn derive_app_context(input: TokenStream) -> TokenStream {
  /// ```
  #[proc_macro_derive(VisualContext, attributes(window, app))]
  pub fn derive_visual_context(input: TokenStream) -> TokenStream {
@@ -291,7 +291,7 @@ index bcc1f60..54928d0 100644
      derive_visual_context::derive_visual_context(input)
  }
  
-@@ -97,54 +123,90 @@ pub fn derive_visual_context(input: TokenStream) -> TokenStream {
+@@ -131,54 +157,90 @@ pub fn derive_visual_context(input: TokenStream) -> TokenStream {
  #[proc_macro]
  #[doc(hidden)]
  pub fn style_helpers(input: TokenStream) -> TokenStream {
@@ -382,7 +382,7 @@ index bcc1f60..54928d0 100644
      styles::box_shadow_style_methods(input)
  }
  
-@@ -190,6 +252,10 @@ pub fn box_shadow_style_methods(input: TokenStream) -> TokenStream {
+@@ -224,6 +286,10 @@ pub fn box_shadow_style_methods(input: TokenStream) -> TokenStream {
  ///   errors when `RUST_LOG` is unset.
  #[proc_macro_attribute]
  pub fn test(args: TokenStream, function: TokenStream) -> TokenStream {
@@ -393,7 +393,7 @@ index bcc1f60..54928d0 100644
      test::test(args, function)
  }
  
-@@ -226,6 +292,10 @@ pub fn test(args: TokenStream, function: TokenStream) -> TokenStream {
+@@ -260,6 +326,10 @@ pub fn test(args: TokenStream, function: TokenStream) -> TokenStream {
  /// to name Criterion types itself, such as in a `bench_group!` `config`.
  #[proc_macro_attribute]
  pub fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
@@ -404,7 +404,7 @@ index bcc1f60..54928d0 100644
      bench::bench(args, function)
  }
  
-@@ -302,6 +372,10 @@ pub fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
+@@ -336,6 +406,10 @@ pub fn bench(args: TokenStream, function: TokenStream) -> TokenStream {
  /// [`Strategy`]: https://docs.rs/proptest/latest/proptest/strategy/trait.Strategy.html
  #[proc_macro_attribute]
  pub fn property_test(args: TokenStream, function: TokenStream) -> TokenStream {
@@ -415,7 +415,7 @@ index bcc1f60..54928d0 100644
      property_test::test(args.into(), function.into()).into()
  }
  
-@@ -324,6 +398,11 @@ pub fn property_test(args: TokenStream, function: TokenStream) -> TokenStream {
+@@ -358,6 +432,11 @@ pub fn property_test(args: TokenStream, function: TokenStream) -> TokenStream {
  #[cfg(any(feature = "inspector", debug_assertions))]
  #[proc_macro_attribute]
  pub fn derive_inspector_reflection(_args: TokenStream, input: TokenStream) -> TokenStream {

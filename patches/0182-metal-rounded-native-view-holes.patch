@@ -9,13 +9,13 @@ Why a patch: the hole is drawn inside GPUI's renderer.
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui_platform_apple/src/metal_renderer.rs b/gpui_platform_apple/src/metal_renderer.rs
-index 7a54fb5..551213d 100644
---- a/gpui_platform_apple/src/metal_renderer.rs
-+++ b/gpui_platform_apple/src/metal_renderer.rs
-@@ -2,8 +2,10 @@ use crate::metal_atlas::MetalAtlas;
- use anyhow::{Context as _, Result};
- use block2::RcBlock;
+diff --git a/gpui_renderer_metal/src/metal_renderer.rs b/gpui_renderer_metal/src/metal_renderer.rs
+index a8fad8d9..cd366934 100644
+--- a/gpui_renderer_metal/src/metal_renderer.rs
++++ b/gpui_renderer_metal/src/metal_renderer.rs
+@@ -4,8 +4,10 @@ use block2::RcBlock;
+ #[cfg(any(test, feature = "headless-renderer"))]
+ use gpui::BgraImage;
  use gpui::{
 -    AtlasTextureId, Bounds, ContentMask, DevicePixels, PaintSurface, PaintedPath, PrimitiveBatch,
 -    ScaledPixels, Scene, Size, quad_depth, quad_depth_scale, size,
@@ -24,8 +24,8 @@ index 7a54fb5..551213d 100644
 +    native_view_placement::{HoleShape, hole_quad, holes_in_batch},
 +    quad_depth, quad_depth_scale, size,
  };
- #[cfg(any(test, feature = "headless-renderer"))]
- use image::RgbaImage;
+ use objc2::{Message, rc::Retained, runtime::ProtocolObject};
+ use objc2_core_foundation::{CFRetained, CGSize};
 @@ -149,6 +151,7 @@ pub struct MetalRenderer {
      polychrome_sprites_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
      surfaces_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
@@ -52,7 +52,7 @@ index 7a54fb5..551213d 100644
  
          let backdrops = backdrop::Backdrops::new(&device, &library, format)?;
          let depth_write_state = build_depth_stencil_state(&device, true)?;
-@@ -449,6 +463,7 @@ impl MetalRenderer {
+@@ -445,6 +459,7 @@ impl MetalRenderer {
              polychrome_sprites_pipeline_state,
              surfaces_pipeline_state,
              native_views_pipeline_state,
@@ -60,7 +60,7 @@ index 7a54fb5..551213d 100644
              depth_write_state,
              depth_test_state,
              depth_texture: None,
-@@ -535,7 +550,11 @@ impl MetalRenderer {
+@@ -552,7 +567,11 @@ impl MetalRenderer {
          };
          // Native views sit beneath the layer, so it can only be opaque, and
          // eligible for direct-to-display presentation, while none are showing.
@@ -73,7 +73,7 @@ index 7a54fb5..551213d 100644
          if shows_native_views != self.shows_native_views {
              self.shows_native_views = shows_native_views;
              layer.setOpaque(self.opaque && !shows_native_views);
-@@ -936,7 +955,7 @@ impl MetalRenderer {
+@@ -959,7 +978,7 @@ impl MetalRenderer {
                      }
                  }
                  PrimitiveBatch::NativeViews(range) => {
@@ -82,7 +82,7 @@ index 7a54fb5..551213d 100644
                  }
                  PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
                  // A backdrop batch reads (above); only an empty one gets here, and draws nothing.
-@@ -1040,30 +1059,37 @@ impl MetalRenderer {
+@@ -1063,30 +1082,37 @@ impl MetalRenderer {
  
      fn draw_native_views(
          &self,
@@ -140,7 +140,7 @@ index 7a54fb5..551213d 100644
          }
      }
  
-@@ -1536,6 +1562,30 @@ fn build_pipeline_state(
+@@ -1564,6 +1590,30 @@ fn build_pipeline_state(
      fragment_fn_name: &str,
      pixel_format: MTLPixelFormat,
      blending: bool,
@@ -171,7 +171,7 @@ index 7a54fb5..551213d 100644
  ) -> Result<Retained<ProtocolObject<dyn MTLRenderPipelineState>>> {
      let vertex_fn = library
          .newFunctionWithName(&NSString::from_str(vertex_fn_name))
-@@ -1555,7 +1605,7 @@ fn build_pipeline_state(
+@@ -1583,7 +1633,7 @@ fn build_pipeline_state(
      color_attachment.setRgbBlendOperation(MTLBlendOperation::Add);
      color_attachment.setAlphaBlendOperation(MTLBlendOperation::Add);
      color_attachment.setSourceRGBBlendFactor(MTLBlendFactor::SourceAlpha);
@@ -180,7 +180,7 @@ index 7a54fb5..551213d 100644
      color_attachment.setDestinationRGBBlendFactor(MTLBlendFactor::OneMinusSourceAlpha);
      color_attachment.setDestinationAlphaBlendFactor(MTLBlendFactor::OneMinusSourceAlpha);
      descriptor.setDepthAttachmentPixelFormat(MTLPixelFormat::Depth32Float);
-@@ -1621,19 +1671,9 @@ fn write_instances(
+@@ -1649,19 +1699,9 @@ fn write_instances(
              bounds: surface.bounds,
              content_mask: surface.content_mask,
          }))?,
@@ -203,10 +203,10 @@ index 7a54fb5..551213d 100644
          backdrops: writer.write(&scene.backdrops)?,
      })
  }
-diff --git a/gpui_platform_apple/src/shaders.metal b/gpui_platform_apple/src/shaders.metal
-index 419b800..881ade1 100644
---- a/gpui_platform_apple/src/shaders.metal
-+++ b/gpui_platform_apple/src/shaders.metal
+diff --git a/gpui_renderer_metal/src/shaders.metal b/gpui_renderer_metal/src/shaders.metal
+index 07727b39..b87af76e 100644
+--- a/gpui_renderer_metal/src/shaders.metal
++++ b/gpui_renderer_metal/src/shaders.metal
 @@ -1107,19 +1107,21 @@ fragment float4 surface_fragment(SurfaceFragmentInput input [[stage_in]],
  
  struct NativeViewVertexOutput {

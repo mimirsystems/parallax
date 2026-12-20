@@ -1,21 +1,17 @@
 {
 "files": {
-"Cargo.lock": "802abcaed56d2eeaf0871b1b392257ae7261aea1e94fb6a002a7433b8ecf8abb",
-"Cargo.toml": "4d56d948e2a6c033b130f1cf18117c2fa862016e227c1f51aad746ca0b2cdae5",
-"Cargo.toml.orig": "0c9509b44d9d5db3b795c7ed0dc83e2eaad8c274b81ebb8fd319c199c43cd933",
+"Cargo.lock": "618c68084d0cb325f9132ec669e4d9ac2c1ef19734541aa1ff905a8910b5e2c6",
+"Cargo.toml": "f1acb45f046ae0586a5a251aac17a1f6ae987bbd6f4702fc68c47d09205bcdfb",
+"Cargo.toml.orig": "938506d18591615816e49be4bb4470154c48382d4aa9e29af7c5ad991f16fca0",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
-"build.rs": "059447589136341bd3a9f47bcf863a5f44e8a20b3c3222ea0fe0f72bd2705693",
-"src/dispatcher.rs": "21ec54613d48cd3c419f2f694f75460d1019491c2406a7ed4dfa3374c84824cf",
+"README.md": "0e18358c7b28f6709060827f9a28f9d0e09526f4d708371a971c3643059330c8",
+"src/dispatcher.rs": "752e87adad03ecaec10e78387fe9ce584a6b534c8ae62ba03d4050927625aa7f",
 "src/display_link.rs": "f8baebea6e89f1081f2974e0494ef8ae9f373f0e32330a448ee944b30b01da0d",
-"src/gpui_platform_apple.rs": "699d1bb1676ad55b8edca5020896b00c31c3de901a677227a102cdfcb5960563",
+"src/gpui_platform_apple.rs": "140c861c3319925f0636d5758a7f3d17ada5da43bd12dcdd1fa418a9a6a9e8d6",
 "src/keychain.rs": "636ce5b08fe6e939dfef73fafc3be719b21b35da356a7d7053afe4dbf4d6f71c",
-"src/metal_atlas.rs": "eb3b2f354f634ff134e2013a12d44b1e011dcff8fa54f5d3e12187e8dcc48bda",
-"src/metal_renderer.rs": "67281343e6f15713e210abfb3a1cfbea6958f84c71f3bf9646f99835827c39a1",
-"src/open_type.rs": "203453a936021a18f29211b5bb6a9a67089b2465391f60e70f3d2eef713f2ec8",
+"src/open_type.rs": "8e9c8724ba500eccf1d98a56b778b4d4c4a1a74a8cbef1b41a05a208afcde065",
 "src/process_info.rs": "533288f7707bfeaeea53f753d25c7af676235ebff57910bb79331f68492be139",
-"src/shaders.metal": "76ff15db79557322f5fb376d753af5e7a41eff59ce7a4446dec608c1cd932d20",
-"src/text_system.rs": "1291701356ef3faafd39627a11846a5ee1e5a6b069802d03a9c6b76802c6a548"
+"src/text_system.rs": "746aa1920248cc93f9a86ea2a87e9452365fe8cd3a2af38a5478fb5c3fbc526a"
 },
-"package": "0f109eaa61e0aa2e9daa5824ac41d223b4883a70f2864088c90b40cb19406afe"
+"package": "1ac526d835ca98fe32c4f9c5781d905bbf61a41e42fecbfe121ad1cf91ad00c0"
 }

@@ -16,67 +16,76 @@ in the native-ui example (docs/os-dialogs.md).
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui_platform_windows/src/platform.rs b/gpui_platform_windows/src/platform.rs
-index 7282b8e..4f89663 100644
---- a/gpui_platform_windows/src/platform.rs
-+++ b/gpui_platform_windows/src/platform.rs
-@@ -804,13 +804,21 @@ impl Platform for WindowsPlatform {
-     fn prompt_for_paths(
-         &self,
-         options: PathPromptOptions,
-+    ) -> Receiver<Result<Option<Vec<PathBuf>>>> {
-+        self.prompt_for_paths_filtered(options, Vec::new())
-+    }
-+
-+    fn prompt_for_paths_filtered(
-+        &self,
-+        options: PathPromptOptions,
-+        filters: Vec<PathFilter>,
-     ) -> Receiver<Result<Option<Vec<PathBuf>>>> {
-         let owner = self
-             .find_current_active_window()
-             .and_then(|hwnd| self.window_from_hwnd(hwnd))
-             .map(|window| window.dialog_owner.clone());
-         crate::dialog::show_dialog(owner, &self.foreground_executor, move |window| {
--            file_open_dialog(options, Some(window))
-+            file_open_dialog(options, &filters, Some(window))
-         })
-     }
+diff --git a/gpui_platform_windows/src/dialog.rs b/gpui_platform_windows/src/dialog.rs
+index 52c3a8ae..2005b2ee 100644
+--- a/gpui_platform_windows/src/dialog.rs
++++ b/gpui_platform_windows/src/dialog.rs
+@@ -14,7 +14,7 @@ use futures::{
+     future::{Either, select},
+     lock::Mutex,
+ };
+-use gpui::{ForegroundExecutor, PathPromptOptions, PromptButton, PromptLevel};
++use gpui::{ForegroundExecutor, PathFilter, PathPromptOptions, PromptButton, PromptLevel};
+ use gpui_util::ResultExt;
+ use windows::{
+     Win32::{
+@@ -28,16 +28,18 @@ use windows::{
+             },
+             Shell::{
+                 Common::COMDLG_FILTERSPEC, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST,
+-                FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileOpenDialog, IFileSaveDialog,
++                FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog,
++                IFileSaveDialog,
+                 IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+             },
+             WindowsAndMessaging::*,
+         },
+     },
+-    core::{BOOL, HRESULT, HSTRING, PCWSTR, w},
++    core::{BOOL, HRESULT, HSTRING, PCWSTR},
+ };
  
-@@ -818,6 +826,15 @@ impl Platform for WindowsPlatform {
-         &self,
-         directory: &Path,
-         suggested_name: Option<&str>,
-+    ) -> Receiver<Result<Option<PathBuf>>> {
-+        self.prompt_for_new_path_filtered(directory, suggested_name, Vec::new())
-+    }
-+
-+    fn prompt_for_new_path_filtered(
-+        &self,
-+        directory: &Path,
-+        suggested_name: Option<&str>,
-+        filters: Vec<PathFilter>,
-     ) -> Receiver<Result<Option<PathBuf>>> {
-         let directory = directory.to_owned();
-         let suggested_name = suggested_name.map(|s| s.to_owned());
-@@ -826,7 +843,7 @@ impl Platform for WindowsPlatform {
-             .and_then(|hwnd| self.window_from_hwnd(hwnd))
-             .map(|window| window.dialog_owner.clone());
-         crate::dialog::show_dialog(owner, &self.foreground_executor, move |window| {
--            file_save_dialog(directory, suggested_name, Some(window))
-+            file_save_dialog(directory, suggested_name, &filters, Some(window))
-         })
-     }
+ use crate::util::ComApartment;
++use windows::core::w;
+ use crate::wrapper::SafeHwnd;
  
-@@ -1660,6 +1677,7 @@ fn open_target_in_explorer(target: &Path) -> Result<()> {
- 
- fn file_open_dialog(
+ pub(crate) struct DialogOwner {
+@@ -241,9 +243,10 @@ pub(crate) fn prompt_for_paths(
+     owner: Option<Rc<DialogOwner>>,
+     executor: &ForegroundExecutor,
      options: PathPromptOptions,
++    filters: Vec<PathFilter>,
+ ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
+     show_dialog(owner, executor, move |window| {
+-        file_open_dialog(options, window)
++        file_open_dialog(options, &filters, window)
+     })
+ }
+ 
+@@ -252,15 +255,20 @@ pub(crate) fn prompt_for_new_path(
+     executor: &ForegroundExecutor,
+     directory: &Path,
+     suggested_name: Option<&str>,
++    filters: Vec<PathFilter>,
+ ) -> oneshot::Receiver<Result<Option<PathBuf>>> {
+     let directory = directory.to_owned();
+     let suggested_name = suggested_name.map(str::to_owned);
+     show_dialog(owner, executor, move |window| {
+-        file_save_dialog(directory, suggested_name, window)
++        file_save_dialog(directory, suggested_name, &filters, window)
+     })
+ }
+ 
+-fn file_open_dialog(options: PathPromptOptions, window: HWND) -> Result<Option<Vec<PathBuf>>> {
++fn file_open_dialog(
++    options: PathPromptOptions,
 +    filters: &[PathFilter],
-     window: Option<HWND>,
- ) -> Result<Option<Vec<PathBuf>>> {
++    window: HWND,
++) -> Result<Option<Vec<PathBuf>>> {
+     // SAFETY: show_dialog initialized the dialog thread's COM apartment.
      let folder_dialog: IFileOpenDialog =
-@@ -1673,6 +1691,10 @@ fn file_open_dialog(
+         unsafe { CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL)? };
+@@ -273,6 +281,10 @@ fn file_open_dialog(options: PathPromptOptions, window: HWND) -> Result<Option<V
          dialog_options |= FOS_PICKFOLDERS;
      }
  
@@ -84,11 +93,11 @@ index 7282b8e..4f89663 100644
 +        set_file_types(&folder_dialog, filters)?;
 +    }
 +
+     // SAFETY: The dialog copies its label and show_dialog keeps the owner alive through Show.
      unsafe {
          folder_dialog.SetOptions(dialog_options)?;
- 
-@@ -1725,9 +1747,42 @@ fn read_accessibility_display_settings() -> AccessibilityDisplaySettings {
-     accessibility_display::settings(animation, transparency)
+@@ -310,9 +322,47 @@ fn file_open_dialog(options: PathPromptOptions, window: HWND) -> Result<Option<V
+     Ok(Some(paths))
  }
  
 +/// The filters as the dialog's file types, the first preselected and its first extension the default (Windows filters
@@ -102,14 +111,19 @@ index 7282b8e..4f89663 100644
 +        .collect();
 +    let mut types: Vec<(HSTRING, HSTRING)> = PathFilter::with_all_supported(&with_extensions)
 +        .iter()
-+        .map(|filter| (HSTRING::from(filter.name.as_ref()), HSTRING::from(filter.globs().join(";"))))
++        .map(|filter| {
++            (
++                HSTRING::from(filter.name.as_ref()),
++                HSTRING::from(filter.globs().join(";")),
++            )
++        })
 +        .collect();
 +    if types.is_empty() {
 +        types.push((HSTRING::from("All files"), HSTRING::from("*.*")));
 +    }
-+    let specs: Vec<Common::COMDLG_FILTERSPEC> = types
++    let specs: Vec<COMDLG_FILTERSPEC> = types
 +        .iter()
-+        .map(|(name, spec)| Common::COMDLG_FILTERSPEC {
++        .map(|(name, spec)| COMDLG_FILTERSPEC {
 +            pszName: PCWSTR(name.as_ptr()),
 +            pszSpec: PCWSTR(spec.as_ptr()),
 +        })
@@ -127,19 +141,70 @@ index 7282b8e..4f89663 100644
      directory: PathBuf,
      suggested_name: Option<String>,
 +    filters: &[PathFilter],
-     window: Option<HWND>,
+     window: HWND,
  ) -> Result<Option<PathBuf>> {
-     let dialog: IFileSaveDialog = unsafe { CoCreateInstance(&FileSaveDialog, None, CLSCTX_ALL)? };
-@@ -1758,11 +1813,8 @@ fn file_save_dialog(
+     // SAFETY: show_dialog initialized the dialog thread's COM apartment.
+@@ -347,13 +397,9 @@ fn file_save_dialog(
          };
      }
  
+-    let filters = [COMDLG_FILTERSPEC {
+-        pszName: w!("All files"),
+-        pszSpec: w!("*.*"),
+-    }];
+-    // SAFETY: The filters and owner live through Show. GetResult follows a successful Show.
 +    set_file_types(&dialog, filters)?;
-     unsafe {
--        dialog.SetFileTypes(&[Common::COMDLG_FILTERSPEC {
--            pszName: windows::core::w!("All files"),
--            pszSpec: windows::core::w!("*.*"),
--        }])?;
-         if let Err(error) = dialog.Show(window) {
++    // SAFETY: The owner lives through Show. GetResult follows a successful Show.
+     let item = unsafe {
+-        dialog.SetFileTypes(&filters)?;
+         if let Err(error) = dialog.Show(Some(window)) {
              if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) {
                  return Ok(None);
+diff --git a/gpui_platform_windows/src/platform.rs b/gpui_platform_windows/src/platform.rs
+index e66d1312..a4dc2a31 100644
+--- a/gpui_platform_windows/src/platform.rs
++++ b/gpui_platform_windows/src/platform.rs
+@@ -783,19 +783,42 @@ impl Platform for WindowsPlatform {
+         &self,
+         options: PathPromptOptions,
+     ) -> Receiver<Result<Option<Vec<PathBuf>>>> {
+-        dialog::prompt_for_paths(self.dialog_owner(), &self.foreground_executor, options)
++        self.prompt_for_paths_filtered(options, Vec::new())
++    }
++
++    fn prompt_for_paths_filtered(
++        &self,
++        options: PathPromptOptions,
++        filters: Vec<PathFilter>,
++    ) -> Receiver<Result<Option<Vec<PathBuf>>>> {
++        dialog::prompt_for_paths(
++            self.dialog_owner(),
++            &self.foreground_executor,
++            options,
++            filters,
++        )
+     }
+ 
+     fn prompt_for_new_path(
+         &self,
+         directory: &Path,
+         suggested_name: Option<&str>,
++    ) -> Receiver<Result<Option<PathBuf>>> {
++        self.prompt_for_new_path_filtered(directory, suggested_name, Vec::new())
++    }
++
++    fn prompt_for_new_path_filtered(
++        &self,
++        directory: &Path,
++        suggested_name: Option<&str>,
++        filters: Vec<PathFilter>,
+     ) -> Receiver<Result<Option<PathBuf>>> {
+         dialog::prompt_for_new_path(
+             self.dialog_owner(),
+             &self.foreground_executor,
+             directory,
+             suggested_name,
++            filters,
+         )
+     }
+ 

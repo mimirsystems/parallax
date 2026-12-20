@@ -12,7 +12,7 @@ Tests: in a browser, scripts/web-checks.mjs's `native-view` suite on examples/na
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/native_views.rs b/gpui_platform_web/src/native_views.rs
-index 1364c57..514659d 100644
+index 1364c57c..514659d6 100644
 --- a/gpui_platform_web/src/native_views.rs
 +++ b/gpui_platform_web/src/native_views.rs
 @@ -72,6 +72,8 @@ impl<T> CallbackSlot<T> {
@@ -170,10 +170,10 @@ index 1364c57..514659d 100644
 +    }
  }
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index cb6b8f8..3667b01 100644
+index dba58b80..160c09ea 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -1124,6 +1124,10 @@ impl PlatformWindow for WebWindow {
+@@ -1129,6 +1129,10 @@ impl PlatformWindow for WebWindow {
          self.inner.attach_native_view(id, content)
      }
  
@@ -184,7 +184,7 @@ index cb6b8f8..3667b01 100644
      fn on_hit_test_native_view(
          &self,
          callback: Box<dyn FnMut(Point<Pixels>) -> Option<gpui::NativeViewId>>,
-@@ -1135,6 +1139,10 @@ impl PlatformWindow for WebWindow {
+@@ -1140,6 +1144,10 @@ impl PlatformWindow for WebWindow {
          self.inner.native_views.set_occluders(callback);
      }
  
@@ -192,6 +192,6 @@ index cb6b8f8..3667b01 100644
 +        self.inner.native_views.set_focused(callback);
 +    }
 +
-     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+     fn sprite_atlas(&self) -> Rc<dyn PlatformAtlas> {
          self.inner.state.borrow().renderer.sprite_atlas().clone()
      }

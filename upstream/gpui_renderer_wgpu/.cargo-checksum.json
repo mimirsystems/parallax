@@ -1,20 +1,20 @@
 {
 "files": {
-"Cargo.lock": "9459e2d29a61980eaf4b6e4f84b052461f50e58ec2242deb20d8bf3c2cf69a49",
-"Cargo.toml": "f32b5f4c8a226fe47887700a67a0fc509aa94d96e0f1bab344a18e544b8fd49d",
-"Cargo.toml.orig": "26daccab614b55656a723789376570e155bbe78b784c589402368f40391d8216",
+"Cargo.lock": "b15d00949301d178279774679a7e3132dbe220a067aba44363c00dd40b4c2cb2",
+"Cargo.toml": "72b5b7e9295d37f87d327c9d7944df9fb50901ea1d463f1786b4f68b1c074268",
+"Cargo.toml.orig": "d17d85fbf31d0bd6f3f9fda674e0833b073bc56ed06fb88a1997f9e5b36c3edb",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
+"README.md": "b949de08fb747376c7bdabb437082b69079d5d4a674e592aa54a381d1704b31d",
 "benches/layout_line.rs": "6d6d8a9de5ea674915d5f68d61c33c6c595b0c8f9618bb8b90052179bcce600c",
-"src/cosmic_text_system.rs": "51f3c16de21454a17e9dc4169a0caf1cb20662b1a07fda438c583a942baa805c",
-"src/gpui_renderer_wgpu.rs": "2105450fb84316d42b6ee5b477f113cd997a1db725551b92adf77b0055876751",
-"src/shaders.wgsl": "f4d38db5921a96e605c0689379b9f3d8a85b1e57a299308312f9c6a3ca936a91",
+"src/cosmic_text_system.rs": "ae2d5be632dc716d7d9bff4d4642a98d68c7c32c46dc10b387f65526e87ff375",
+"src/gpui_renderer_wgpu.rs": "fbebba6cac25024b54684068662e8dc8871f818205affcb0f7b8b751c22cbc98",
+"src/shaders.wgsl": "8b1fa2da385da6a85cf11a4f6cbe9c784fb19f6c245d596165838a38f360fc73",
 "src/shaders_storage.wgsl": "3a746a8291cfffc4da6023796ed4c6606474824d83b63014a4ef415d67fdd3cf",
 "src/shaders_subpixel.wgsl": "db06b1fda3937f6b8db6128a3d8c15bcd306fe75dd36ee2c6259582f19d0afa1",
 "src/shaders_webgl.wgsl": "610262f326ac82470dddf3a2426232612d35fcab2d1f06c0dfdbeafca6c79599",
-"src/wgpu_atlas.rs": "02e34caf46f3e6a264740809f0e3b42c1fc2b0b7093b19e062b5d3465540dcd1",
-"src/wgpu_context.rs": "1fb698a85505e79a9bd3ee7bccd21da778dee16a21dffdeda8f116a2311e7621",
-"src/wgpu_renderer.rs": "c4507a0dda20a012533cb7026dd347698b5e14c58e139ced84066ddf374bbfa0"
+"src/wgpu_atlas.rs": "479804c0d4fba9088895d4bfd9d2ea304e9a75499ad970089d45754bee913c95",
+"src/wgpu_context.rs": "b8ecacf0b3a362a11d512e6265be3aee619ba67e9a463dbd7cc059aa44073103",
+"src/wgpu_renderer.rs": "3b177e3a5c22a6ad3dba22798e153af93e21f869cc43ceb88be57b60edcdc214"
 },
-"package": "175d89b52b793250b181a27de6042b833fccc22d21dc92e1c0965c9c107fb78d"
+"package": "1f166850737cb9aad3503ad8659f8631b3634bc50994d1213ff59dd97e635fe1"
 }

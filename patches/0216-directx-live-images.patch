@@ -24,7 +24,7 @@ only refused there, as that setup has no shared handles.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/live_image/windows.rs b/gpui/src/live_image/windows.rs
-index 401d160..8c5b32a 100644
+index 401d1606..8c5b32a0 100644
 --- a/gpui/src/live_image/windows.rs
 +++ b/gpui/src/live_image/windows.rs
 @@ -5,9 +5,13 @@ use crate::{DevicePixels, size};
@@ -45,7 +45,7 @@ index 401d160..8c5b32a 100644
          let mut desc = D3D11_TEXTURE2D_DESC::default();
          // SAFETY: `desc` is a valid place for the description of a live texture.
 diff --git a/gpui_renderer_d3d11/build.rs b/gpui_renderer_d3d11/build.rs
-index db93614..e3a69ca 100644
+index 1eea2ab6..e4ee2c5b 100644
 --- a/gpui_renderer_d3d11/build.rs
 +++ b/gpui_renderer_d3d11/build.rs
 @@ -5,7 +5,7 @@ use std::{
@@ -66,10 +66,10 @@ index db93614..e3a69ca 100644
      "rounded_native_view",
      "backdrop_material",
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index fe2047b..49800c5 100644
+index 787ff7e7..eb74f7d3 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
-@@ -72,6 +72,7 @@ use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shade
+@@ -74,6 +74,7 @@ use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shade
  mod backdrop_plan;
  mod custom_material;
  mod directx_backdrop;
@@ -77,7 +77,7 @@ index fe2047b..49800c5 100644
  mod gpu_timer;
  mod hdr_display;
  mod hdr_output;
-@@ -177,6 +178,8 @@ struct DirectXRenderPipelines {
+@@ -181,6 +182,8 @@ struct DirectXRenderPipelines {
      mono_sprites: PipelineState<MonochromeSprite>,
      subpixel_sprites: PipelineState<SubpixelSprite>,
      poly_sprites: PipelineState<PolychromeSprite>,
@@ -86,7 +86,7 @@ index fe2047b..49800c5 100644
      native_view_holes: HolePipelines,
      backdrops: directx_backdrop::BackdropPipelines,
      /// Custom materials (the app's material shaders, patch 0154), compiled on the device these pipelines belong to.
-@@ -602,6 +605,7 @@ impl D3D11Renderer {
+@@ -619,6 +622,7 @@ impl D3D11Renderer {
                  hdr_output::format(self.output),
              )?;
          }
@@ -94,7 +94,7 @@ index fe2047b..49800c5 100644
          let mut quad_cursor: u32 = 0;
          let mut path_tile_cursor = 0;
          for batch in scene.batches() {
-@@ -642,6 +646,7 @@ impl D3D11Renderer {
+@@ -659,6 +663,7 @@ impl D3D11Renderer {
                  PrimitiveBatch::PolychromeSprites { texture_id, range } => {
                      self.draw_polychrome_sprites(*texture_id, range.start, range.len())
                  }
@@ -102,7 +102,7 @@ index fe2047b..49800c5 100644
                  PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range.clone()]),
                  PrimitiveBatch::NativeViews(range) => self.draw_native_view_holes(scene, range.clone()),
                  // A batch that reads the backdrop: backdrops, and custom materials whose shader reads it.
-@@ -1292,6 +1297,7 @@ impl DirectXRenderPipelines {
+@@ -1310,6 +1315,7 @@ impl DirectXRenderPipelines {
              16,
              create_blend_state(device)?,
          )?;
@@ -110,7 +110,7 @@ index fe2047b..49800c5 100644
          let opaque_quad_pipeline = OpaqueQuadPipeline::new(device)?;
          let native_view_holes = HolePipelines::new(device)?;
          let backdrops = directx_backdrop::BackdropPipelines::new(device, format)?;
-@@ -1307,6 +1313,7 @@ impl DirectXRenderPipelines {
+@@ -1325,6 +1331,7 @@ impl DirectXRenderPipelines {
              mono_sprites,
              subpixel_sprites,
              poly_sprites,
@@ -118,7 +118,7 @@ index fe2047b..49800c5 100644
              native_view_holes,
              backdrops,
              custom_materials: Default::default(),
-@@ -2099,6 +2106,7 @@ pub(crate) mod shader_resources {
+@@ -2117,6 +2124,7 @@ pub(crate) mod shader_resources {
          MonochromeSprite,
          SubpixelSprite,
          PolychromeSprite,
@@ -126,7 +126,7 @@ index fe2047b..49800c5 100644
          NativeView,
          RoundedNativeView,
          BackdropMaterial,
-@@ -2148,6 +2156,8 @@ pub(crate) mod shader_resources {
+@@ -2166,6 +2174,8 @@ pub(crate) mod shader_resources {
              (ShaderModule::PolychromeSprite, ShaderStage::Fragment) => {
                  compiled_shader!("polychrome_sprite_ps")
              }
@@ -136,7 +136,7 @@ index fe2047b..49800c5 100644
              (ShaderModule::NativeView, ShaderStage::Fragment) => compiled_shader!("native_view_ps"),
              (ShaderModule::RoundedNativeView, ShaderStage::Vertex) => {
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
-index 13cd510..e9e64cd 100644
+index 13cd5102..e9e64cd3 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
 @@ -305,7 +305,7 @@ impl D3D11Renderer {
@@ -200,7 +200,7 @@ index 13cd510..e9e64cd 100644
              context.VSSetShader(&pipelines.pyramid_vertex, None);
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs
 new file mode 100644
-index 0000000..a85fe66
+index 00000000..a85fe664
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_live_image.rs
 @@ -0,0 +1,346 @@
@@ -551,10 +551,10 @@ index 0000000..a85fe66
 +    }
 +}
 diff --git a/gpui_renderer_d3d11/src/shaders.hlsl b/gpui_renderer_d3d11/src/shaders.hlsl
-index 05d0c4f..02539fd 100644
+index a1a58b78..f4a9e2b9 100644
 --- a/gpui_renderer_d3d11/src/shaders.hlsl
 +++ b/gpui_renderer_d3d11/src/shaders.hlsl
-@@ -1605,6 +1605,127 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
+@@ -1589,6 +1589,127 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
      return color;
  }
  

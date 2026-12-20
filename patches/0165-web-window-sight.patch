@@ -16,10 +16,10 @@ animation frames of a canvas out of view, and GPUI asks for frames whatever a wi
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index 8b85dcf..06e7cd7 100644
+index ca9f5344..becb7aac 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
-@@ -151,6 +151,9 @@ features = [
+@@ -162,6 +162,9 @@ features = [
      "IdleRequestOptions",
      "ImageData",
      "InputEvent",
@@ -30,10 +30,10 @@ index 8b85dcf..06e7cd7 100644
      "Location",
      "MediaQueryList",
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 4ffb419..24ec555 100644
+index 93bd3a0f..d51a625a 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -565,7 +565,7 @@ impl WebWindowInner {
+@@ -541,7 +541,7 @@ impl WebWindowInner {
          let callback = wasm_bindgen::closure::Closure::once_into_js({
              let this = Rc::clone(self);
              move || {
@@ -42,7 +42,7 @@ index 4ffb419..24ec555 100644
              }
          });
          if let Err(error) = self
-@@ -1184,7 +1184,7 @@ impl WebWindowInner {
+@@ -1158,7 +1158,7 @@ impl WebWindowInner {
                  if this.suppress_focus_status_events.get() {
                      return;
                  }
@@ -51,7 +51,7 @@ index 4ffb419..24ec555 100644
              },
          )
      }
-@@ -1198,7 +1198,7 @@ impl WebWindowInner {
+@@ -1172,7 +1172,7 @@ impl WebWindowInner {
                  if this.suppress_focus_status_events.get() {
                      return;
                  }
@@ -61,10 +61,10 @@ index 4ffb419..24ec555 100644
          )
      }
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 685fbe2..1d13773 100644
+index fbd1c649..76d7be8f 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -42,6 +42,8 @@ mod native_views;
+@@ -46,6 +46,8 @@ mod native_views;
  mod page_lifecycle;
  #[cfg(target_family = "wasm")]
  mod platform;
@@ -73,7 +73,7 @@ index 685fbe2..1d13773 100644
  #[cfg(any(target_family = "wasm", test))]
  mod run_replacements;
  #[cfg(target_family = "wasm")]
-@@ -59,6 +61,8 @@ mod webgpu_canvas_probe;
+@@ -63,6 +65,8 @@ mod webgpu_canvas_probe;
  #[cfg(target_family = "wasm")]
  mod web_windows;
  #[cfg(target_family = "wasm")]
@@ -83,10 +83,10 @@ index 685fbe2..1d13773 100644
  
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index 7dd6035..7cad133 100644
+index 15fff52f..1084cfa7 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -950,7 +950,7 @@ impl WebLifecycle {
+@@ -923,7 +923,7 @@ impl WebLifecycle {
      }
  }
  
@@ -97,7 +97,7 @@ index 7dd6035..7cad133 100644
          has_focus: browser_window
 diff --git a/gpui_platform_web/src/sight_watch.rs b/gpui_platform_web/src/sight_watch.rs
 new file mode 100644
-index 0000000..24cfb8b
+index 00000000..24cfb8b2
 --- /dev/null
 +++ b/gpui_platform_web/src/sight_watch.rs
 @@ -0,0 +1,128 @@
@@ -230,21 +230,21 @@ index 0000000..24cfb8b
 +    }
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index d8f59e5..31531c3 100644
+index a161f53b..723435db 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -2,8 +2,10 @@ use crate::display::WebDisplay;
- use crate::events::{ClickState, EventListenerHandle, TouchIds, WebEventListeners};
+@@ -3,8 +3,10 @@ use crate::event_translation::TouchIds;
+ use crate::events::{ClickState, EventListenerHandle, WebEventListeners, is_mac_platform};
  use crate::ime_mirror::ImeMirror;
  use crate::native_views::NativeViews;
 +use crate::sight_watch::{SightWatch, page_state};
  use crate::viewport::WebViewport;
  use crate::web_windows::CANVAS_ATTRIBUTE;
 +use crate::window_sight::{Sight, SightEvent, status};
- use std::sync::Arc;
  use std::{cell::Cell, cell::RefCell, rc::Rc};
  
-@@ -99,6 +101,8 @@ pub(crate) struct WebWindowInner {
+ use gpui::{
+@@ -97,6 +99,8 @@ pub(crate) struct WebWindowInner {
      /// The browser's back button trap, once the app handles back (url_strategy.rs).
      pub(crate) browser_history: RefCell<Option<Rc<crate::url_strategy::BrowserUrlStrategy>>>,
      mql_handle: RefCell<Option<MqlHandle>>,
@@ -253,7 +253,7 @@ index d8f59e5..31531c3 100644
      pending_physical_size: Cell<Option<(u32, u32)>>,
      raf_id: Cell<Option<i32>>,
      raf_function: RefCell<Option<js_sys::Function>>,
-@@ -112,6 +116,7 @@ pub struct WebWindow {
+@@ -110,6 +114,7 @@ pub struct WebWindow {
      /// Its own WebGL2 context, for a later window on WebGL2 (web_windows.rs).
      own_context: Option<WgpuContext>,
      _cursor_reset: EventListenerHandle,
@@ -261,7 +261,7 @@ index d8f59e5..31531c3 100644
      _raf_closure: Closure<dyn FnMut()>,
      _resize_observer: Option<web_sys::ResizeObserver>,
      _resize_observer_closure: Closure<dyn FnMut(js_sys::Array)>,
-@@ -223,6 +228,8 @@ impl WebWindow {
+@@ -221,6 +226,8 @@ impl WebWindow {
              size: Size::default(),
          };
  
@@ -270,8 +270,8 @@ index d8f59e5..31531c3 100644
          let mutable_state = WebWindowMutableState {
              renderer,
              background_appearance: WindowBackgroundAppearance::Opaque,
-@@ -232,8 +239,8 @@ impl WebWindow {
-             title: String::new(),
+@@ -229,8 +236,8 @@ impl WebWindow {
+             max_texture_dimension,
              input_handler: None,
              is_fullscreen: false,
 -            is_active: document_is_active(&browser_window),
@@ -281,7 +281,7 @@ index d8f59e5..31531c3 100644
              is_hovered: false,
              mouse_position: Point::default(),
              modifiers: Modifiers::default(),
-@@ -264,11 +271,13 @@ impl WebWindow {
+@@ -261,11 +268,13 @@ impl WebWindow {
              native_views: NativeViews::default(),
              browser_history: RefCell::new(None),
              mql_handle: RefCell::new(None),
@@ -295,7 +295,7 @@ index d8f59e5..31531c3 100644
          let raf_closure = inner.create_raf_closure();
          inner.wake_frame_loop();
  
-@@ -321,6 +330,7 @@ impl WebWindow {
+@@ -322,6 +331,7 @@ impl WebWindow {
              active_window,
              own_context,
              _cursor_reset: cursor_reset,
@@ -303,7 +303,7 @@ index d8f59e5..31531c3 100644
              _raf_closure: raf_closure,
              _resize_observer: resize_observer,
              _resize_observer_closure: resize_observer_closure,
-@@ -447,18 +457,9 @@ impl WebWindow {
+@@ -448,18 +458,9 @@ impl WebWindow {
              // ResizeObserver runs after layout but before the browser paints.
              // Render synchronously here so the newly resized CSS canvas is
              // never presented with its previous backing image stretched into
@@ -325,7 +325,7 @@ index d8f59e5..31531c3 100644
              inner.update_native_view_shields();
          })
      }
-@@ -502,16 +503,6 @@ impl WebWindowInner {
+@@ -503,16 +504,6 @@ impl WebWindowInner {
          );
      }
  
@@ -342,7 +342,7 @@ index d8f59e5..31531c3 100644
      /// Invokes a registered callback with take/call/restore semantics.
      ///
      /// The callback is removed from the slot for the duration of the call, so
-@@ -559,7 +550,12 @@ impl WebWindowInner {
+@@ -560,7 +551,12 @@ impl WebWindowInner {
          closure
      }
  
@@ -355,7 +355,7 @@ index d8f59e5..31531c3 100644
          if self.raf_id.get().is_some() {
              return;
          }
-@@ -614,20 +610,7 @@ impl WebWindowInner {
+@@ -615,20 +611,7 @@ impl WebWindowInner {
          Some(EventListenerHandle::add(
              document.as_ref(),
              "visibilitychange",
@@ -377,7 +377,7 @@ index d8f59e5..31531c3 100644
          ))
      }
  
-@@ -753,14 +736,6 @@ pub(crate) fn document_visibility(browser_window: &web_sys::Window) -> WindowVis
+@@ -754,14 +737,6 @@ pub(crate) fn document_visibility(browser_window: &web_sys::Window) -> WindowVis
      }
  }
  
@@ -394,7 +394,7 @@ index d8f59e5..31531c3 100644
      _closure: Closure<dyn FnMut(JsValue)>,
 diff --git a/gpui_platform_web/src/window_sight.rs b/gpui_platform_web/src/window_sight.rs
 new file mode 100644
-index 0000000..5f023a9
+index 00000000..5f023a9d
 --- /dev/null
 +++ b/gpui_platform_web/src/window_sight.rs
 @@ -0,0 +1,158 @@

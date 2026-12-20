@@ -28,7 +28,7 @@ own crate.
 Upstream PR: not filed yet.
 
 diff --git a/gpui/src/input.rs b/gpui/src/input.rs
-index 268f604..ca1b31b 100644
+index 268f6041..ca1b31b5 100644
 --- a/gpui/src/input.rs
 +++ b/gpui/src/input.rs
 @@ -322,9 +322,10 @@ impl<V: EntityInputHandler> InputHandler for ElementInputHandler<V> {
@@ -289,10 +289,10 @@ index 268f604..ca1b31b 100644
          focus_handle: FocusHandle,
          configuration: TextInputConfiguration,
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index c2b4207..cb68bea 100644
+index 91df9d60..6d516b04 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1243,6 +1243,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1565,6 +1565,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// element on web). Called only when the configuration changes, because
      /// reconfiguring a live input session can restart the IME connection.
      fn set_text_input_configuration(&mut self, _configuration: TextInputConfiguration) {}
@@ -302,10 +302,10 @@ index c2b4207..cb68bea 100644
 +    /// it triggers synchronously reach no field. No-op by default, for platforms whose IME
 +    /// session already restarts when the focused field changes or blurs (iOS, Android).
 +    fn end_composition(&self) {}
-     fn prompt(
-         &self,
-         level: PromptLevel,
-@@ -2312,6 +2318,19 @@ impl PlatformInputHandler {
+ 
+     /// Inform the operating system that the text input state has changed
+     fn text_input_state_changed(&self, _change: TextInputStateChange) {}
+@@ -2608,6 +2614,19 @@ impl PlatformInputHandler {
          self.handler.unmark_text(window, cx);
      }
  
@@ -326,10 +326,10 @@ index c2b4207..cb68bea 100644
          self.handler.replace_text_in_range(None, input, window, cx);
      }
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index aa471c5..51888cd 100644
+index 6942b8ae..872045e7 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
-@@ -51,6 +51,7 @@ pub(crate) struct TestWindowState {
+@@ -53,6 +53,7 @@ pub(crate) struct TestWindowState {
      insets_callback: Option<Box<dyn FnMut(WindowInsets)>>,
      virtual_keyboard_requests: usize,
      virtual_keyboard_dismissals: usize,
@@ -337,7 +337,7 @@ index aa471c5..51888cd 100644
      moved_callback: Option<Box<dyn FnMut()>>,
      display_changed_callback: Option<Box<dyn FnMut()>>,
      appearance_change_callback: Option<Box<dyn FnMut()>>,
-@@ -146,6 +147,7 @@ impl TestWindow {
+@@ -156,6 +157,7 @@ impl TestWindow {
              insets_callback: None,
              virtual_keyboard_requests: 0,
              virtual_keyboard_dismissals: 0,
@@ -345,7 +345,7 @@ index aa471c5..51888cd 100644
              moved_callback: None,
              display_changed_callback: None,
              appearance_change_callback: None,
-@@ -257,6 +259,11 @@ impl TestWindow {
+@@ -269,6 +271,11 @@ impl TestWindow {
          self.0.lock().virtual_keyboard_dismissals
      }
  
@@ -357,7 +357,7 @@ index aa471c5..51888cd 100644
      /// Every [`TextInputConfiguration`] forwarded to this window, in order.
      pub fn text_input_configurations(&self) -> Vec<TextInputConfiguration> {
          self.0.lock().text_input_configurations.clone()
-@@ -492,6 +499,10 @@ impl PlatformWindow for TestWindow {
+@@ -615,6 +622,10 @@ impl PlatformWindow for TestWindow {
          self.0.lock().text_input_state_changes.push(change);
      }
  
@@ -369,10 +369,10 @@ index aa471c5..51888cd 100644
          &self,
          _level: crate::PromptLevel,
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 7797c21..59d09ef 100644
+index 244245fe..073446ef 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -4379,6 +4379,18 @@ impl Window {
+@@ -4010,6 +4010,18 @@ impl Window {
              self.refresh();
          }
          self.can_use_subpixel_rendering = can_use_subpixel_rendering(self.platform_window.as_ref());
@@ -389,22 +389,22 @@ index 7797c21..59d09ef 100644
 +            self.platform_window.end_composition();
 +        }
          self.invalidate_entities();
-         cx.entities.clear_accessed();
+         cx.clear_accessed_entities();
          debug_assert!(self.rendered_entity_stack.is_empty());
-@@ -4393,7 +4405,7 @@ impl Window {
-         // Place it back into a None slot (left by a previous .take()) so that
-         // cached paint_range indices in reuse_paint find the handler at the
-         // expected position.
+@@ -4022,7 +4034,7 @@ impl Window {
+ 
+         // Restore the previously-used input handler back to its owning record so
+         // reusing that record keeps the handler intact.
 -        if let Some(input_handler) = self.platform_window.take_input_handler() {
 +        if let Some(input_handler) = input_handler {
-             if let Some(slot) = self
-                 .rendered_frame
-                 .input_handlers
+             self.rendered_frame
+                 .records
+                 .restore_input_handler(input_handler);
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index 35f2944..64c01be 100644
+index e1f75a54..c66687ed 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
-@@ -1826,6 +1826,20 @@ impl PlatformWindow for MacWindow {
+@@ -1907,6 +1907,20 @@ impl PlatformWindow for MacWindow {
          self.0.as_ref().lock().input_handler.take()
      }
  
@@ -426,10 +426,10 @@ index 35f2944..64c01be 100644
          &self,
          level: PromptLevel,
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 01b0374..bdb7e57 100644
+index 5c0cddae..e213678a 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -867,6 +867,18 @@ impl PlatformWindow for WebWindow {
+@@ -866,6 +866,18 @@ impl PlatformWindow for WebWindow {
          }
      }
  

@@ -16,11 +16,11 @@ Size: about 210 lines, nearly all the new file (the builder methods and their do
 lines), gpui.rs module (2), prelude (1), div.rs two calls.
 
 Upstream could take it as is (no platform-specific behaviour). Upstream PR: not filed (filing paused, patch rule 14).
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 09e4273..7090d8e 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -2768,7 +2768,8 @@ impl Interactivity {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index 4c600053..b6cdc99b 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -2399,7 +2399,8 @@ impl Interactivity {
                  }
  
                  window.with_text_style(style.text_style().cloned(), |window| {
@@ -30,7 +30,7 @@ index 09e4273..7090d8e 100644
                          style.overflow_mask(bounds, window.rem_size()),
                          |window| {
                              let hitbox = if self.should_insert_hitbox(&style, window, cx) {
-@@ -3015,7 +3016,8 @@ impl Interactivity {
+@@ -2667,7 +2668,8 @@ impl Interactivity {
                      tab_group = self.tab_index;
                  }
  
@@ -41,10 +41,10 @@ index 09e4273..7090d8e 100644
                          window.with_text_style(style.text_style().cloned(), |window| {
                              window.with_content_mask(
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index beb9d9a..af443ab 100644
+index 35b9e997..9f115f29 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -69,6 +69,7 @@ mod shared_uri;
+@@ -72,6 +72,7 @@ mod shared_uri;
  mod spring;
  mod status_bar;
  mod style;
@@ -52,16 +52,8 @@ index beb9d9a..af443ab 100644
  mod styled;
  mod subscription;
  mod svg_renderer;
-@@ -161,6 +162,7 @@ pub use scene::*;
- pub use shared_uri::*;
- pub use spring::*;
- pub use style::*;
-+pub use style_transform::*;
- pub use styled::*;
- pub use subscription::*;
- pub use svg_renderer::*;
 diff --git a/gpui/src/prelude.rs b/gpui/src/prelude.rs
-index b5185a2..c32250e 100644
+index b5185a25..c32250e7 100644
 --- a/gpui/src/prelude.rs
 +++ b/gpui/src/prelude.rs
 @@ -5,5 +5,5 @@
@@ -72,19 +64,19 @@ index b5185a2..c32250e 100644
 +    StyledTransform, TaskExt as _, VisualContext, util::FluentBuilder,
  };
 diff --git a/gpui/src/style.rs b/gpui/src/style.rs
-index 4bc8e52..58ef48c 100644
+index 46d33d08..7f0f8195 100644
 --- a/gpui/src/style.rs
 +++ b/gpui/src/style.rs
 @@ -11,7 +11,7 @@ use crate::{
-     PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun, Window, black, phi,
-     point, px, quad, rems, size,
+     PointRefinement, Rgba, SharedString, Size, SizeRefinement, StrikethroughStyle, TextAlign,
+     TextRun, UnderlineStyle, black, phi, point, px, rems, size,
  };
 -use crate::{Backdrop, CornerShape};
 +use crate::{Backdrop, CornerShape, StyleTransform, StyleTransformRefinement};
  use gpui_util::{canonical_float_bits, collections::FxHashSet};
  use refineable::Refineable;
  use schemars::JsonSchema;
-@@ -312,6 +312,10 @@ pub struct Style {
+@@ -303,6 +303,10 @@ pub struct Style {
      /// The opacity of this element
      pub opacity: Option<f32>,
  
@@ -95,7 +87,7 @@ index 4bc8e52..58ef48c 100644
      /// The grid columns of this element
      /// Roughly equivalent to the Tailwind `grid-cols-<number>`
      pub grid_cols: Option<GridTemplate>,
-@@ -856,6 +860,7 @@ impl Default for Style {
+@@ -732,6 +736,7 @@ impl Default for Style {
              text: TextStyleRefinement::default(),
              mouse_cursor: None,
              opacity: None,
@@ -105,7 +97,7 @@ index 4bc8e52..58ef48c 100644
              grid_location: None,
 diff --git a/gpui/src/style_transform.rs b/gpui/src/style_transform.rs
 new file mode 100644
-index 0000000..a8203a9
+index 00000000..a8203a9a
 --- /dev/null
 +++ b/gpui/src/style_transform.rs
 @@ -0,0 +1,205 @@
@@ -315,7 +307,7 @@ index 0000000..a8203a9
 +    }
 +}
 diff --git a/gpui/src/window/paint_transform.rs b/gpui/src/window/paint_transform.rs
-index e9211f2..5235f19 100644
+index 9af90262..acf79f46 100644
 --- a/gpui/src/window/paint_transform.rs
 +++ b/gpui/src/window/paint_transform.rs
 @@ -2,7 +2,7 @@

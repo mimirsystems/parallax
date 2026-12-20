@@ -40,10 +40,10 @@ Simulator (iPad): the menu bar shows `set_menus`' items (docs/os-dialogs.md).
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index d592952..b5bbfd1 100644
+index 7274b2e4..b42ba5c5 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -151,13 +151,19 @@ features = [
+@@ -160,13 +160,19 @@ features = [
      "UINotificationFeedbackGenerator",
      "UISelectionFeedbackGenerator",
      "UIGeometry",
@@ -64,7 +64,7 @@ index d592952..b5bbfd1 100644
      "UIPasteboard",
      "UIPresentationController",
 diff --git a/gpui_platform_ios/src/ios.rs b/gpui_platform_ios/src/ios.rs
-index 33beaf8..b07d89f 100644
+index 33beaf85..b07d89f4 100644
 --- a/gpui_platform_ios/src/ios.rs
 +++ b/gpui_platform_ios/src/ios.rs
 @@ -2,6 +2,7 @@
@@ -77,10 +77,10 @@ index 33beaf8..b07d89f 100644
  mod document_picker;
 diff --git a/gpui_platform_ios/src/ios/app_menu.rs b/gpui_platform_ios/src/ios/app_menu.rs
 new file mode 100644
-index 0000000..c51f8e7
+index 00000000..3332117d
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/app_menu.rs
-@@ -0,0 +1,735 @@
+@@ -0,0 +1,734 @@
 +// Item mapping after react-native-menu/menu ios/Shared/RCTMenuItem.swift (`createUIMenuElement`) @ v2.4.0
 +// (818dd7bdce68ad1c2c4bb09accd0b190dc26efae): pattern only, no code copied (third_party/react-native-community).
 +// The binding choice and the `os_action` mapping follow gpui_macos's `create_menu_item` (platform.rs).
@@ -94,7 +94,7 @@ index 0000000..c51f8e7
 +//! is a `UICommand` (a `UIKeyCommand` with a shortcut) whose property list is its tag (`AppMenus::tag`), sent to the
 +//! app delegate's `gpuiMenuAction:`.
 +
-+use gpui::{Action, KeyContext, Keymap, Menu, Modifiers, OperatingSystem, OsAction, OwnedMenu, OwnedMenuItem};
++use gpui::{Action, KeyContext, Keymap, Menu, MenuItem, Modifiers, OperatingSystem, OsAction};
 +
 +/// The system menus GPUI's menus join or replace (`UIMenuApplication`, `UIMenuFile`, …).
 +#[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -233,7 +233,7 @@ index 0000000..c51f8e7
 +}
 +
 +/// GPUI's menus as the menu bar's. `shortcut` gives an action's key command, if any.
-+pub(crate) fn menu_bar(menus: &[OwnedMenu], shortcut: impl Fn(&dyn Action) -> Option<Shortcut>) -> MenuBar {
++pub(crate) fn menu_bar(menus: &[Menu], shortcut: impl Fn(&dyn Action) -> Option<Shortcut>) -> MenuBar {
 +    let mut walk = Walk {
 +        shortcut: &shortcut,
 +        next_index: 0,
@@ -258,7 +258,7 @@ index 0000000..c51f8e7
 +}
 +
 +fn menu_node<F: Fn(&dyn Action) -> Option<Shortcut>>(
-+    menu: &OwnedMenu,
++    menu: &Menu,
 +    inline: bool,
 +    disabled_above: bool,
 +    walk: &mut Walk<'_, F>,
@@ -268,14 +268,14 @@ index 0000000..c51f8e7
 +    let mut groups: Vec<Vec<MenuNode>> = vec![Vec::new()];
 +    for item in &menu.items {
 +        let node = match item {
-+            OwnedMenuItem::Separator => {
++            MenuItem::Separator => {
 +                groups.push(Vec::new());
 +                continue;
 +            }
 +            // System menus (Services) have no iPad equivalent.
-+            OwnedMenuItem::SystemMenu(_) => continue,
-+            OwnedMenuItem::Submenu(submenu) => menu_node(submenu, false, disabled_above, walk),
-+            OwnedMenuItem::Action {
++            MenuItem::SystemMenu(_) => continue,
++            MenuItem::Submenu(submenu) => menu_node(submenu, false, disabled_above, walk),
++            MenuItem::Action {
 +                name,
 +                action,
 +                os_action,
@@ -293,7 +293,7 @@ index 0000000..c51f8e7
 +                    None => {}
 +                }
 +                MenuNode::Command {
-+                    title: name.clone(),
++                    title: name.to_string(),
 +                    index,
 +                    shortcut: (walk.shortcut)(action.as_ref()),
 +                    checked: *checked,
@@ -325,7 +325,7 @@ index 0000000..c51f8e7
 +/// The menus GPUI set, kept for `get_menus`, the menu bar and dispatch.
 +#[derive(Default)]
 +pub(crate) struct AppMenus {
-+    menus: Vec<OwnedMenu>,
++    menus: Vec<Menu>,
 +    bar: MenuBar,
 +    /// Bumped by every `set`: UIKit rebuilds the menu bar after `set_menus` returns, so a command chosen in between
 +    /// is from the old menus, and its tag must not find whatever action now has its index.
@@ -345,7 +345,6 @@ index 0000000..c51f8e7
 +        workspace_context.extend(&pane_context);
 +        let default_context = [workspace_context];
 +
-+        let menus: Vec<OwnedMenu> = menus.into_iter().map(Menu::owned).collect();
 +        let bar = menu_bar(&menus, |action| {
 +            // gpui_macos's rule: the first binding whose context the default context satisfies, else the first; earlier
 +            // bindings on purpose (zed-industries/zed#23621). Only a one-keystroke binding is a shortcut.
@@ -379,7 +378,8 @@ index 0000000..c51f8e7
 +        };
 +    }
 +
-+    pub(crate) fn menus(&self) -> &[OwnedMenu] {
++    #[cfg(test)]
++    pub(crate) fn menus(&self) -> &[Menu] {
 +        &self.menus
 +    }
 +
@@ -394,11 +394,11 @@ index 0000000..c51f8e7
 +
 +    /// The action of the command tagged `tag`; `None` for a tag from older menus.
 +    pub(crate) fn action(&self, tag: u64) -> Option<Box<dyn Action>> {
-+        fn actions(items: &[OwnedMenuItem]) -> Box<dyn Iterator<Item = &Box<dyn Action>> + '_> {
++        fn actions(items: &[MenuItem]) -> Box<dyn Iterator<Item = &Box<dyn Action>> + '_> {
 +            Box::new(items.iter().flat_map(|item| match item {
-+                OwnedMenuItem::Action { action, .. } => Box::new(std::iter::once(action)),
-+                OwnedMenuItem::Submenu(menu) => actions(&menu.items),
-+                OwnedMenuItem::Separator | OwnedMenuItem::SystemMenu(_) => Box::new(std::iter::empty()),
++                MenuItem::Action { action, .. } => Box::new(std::iter::once(action)),
++                MenuItem::Submenu(menu) => actions(&menu.items),
++                MenuItem::Separator | MenuItem::SystemMenu(_) => Box::new(std::iter::empty()),
 +            }))
 +        }
 +        if tag >> 32 != u64::from(self.generation) {
@@ -633,7 +633,7 @@ index 0000000..c51f8e7
 +
 +    #[test]
 +    fn menus_become_the_menu_bar() {
-+        let menus: Vec<OwnedMenu> = vec![
++        let menus: Vec<Menu> = vec![
 +            Menu::new("Demo").items([MenuItem::action("About", NoAction)]),
 +            Menu::new("File").items([
 +                MenuItem::action("New", NoAction),
@@ -659,7 +659,6 @@ index 0000000..c51f8e7
 +            Menu::new("Window").disabled(true).items([MenuItem::action("Zoom", NoAction)]),
 +        ]
 +        .into_iter()
-+        .map(Menu::owned)
 +        .collect();
 +        let bar = menu_bar(&menus, |_| None);
 +        let rows: [(&str, TopMenu); 5] = [
@@ -817,7 +816,7 @@ index 0000000..c51f8e7
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/application.rs b/gpui_platform_ios/src/ios/application.rs
-index 76c7be3..a2e4f53 100644
+index 76c7be36..a2e4f53c 100644
 --- a/gpui_platform_ios/src/ios/application.rs
 +++ b/gpui_platform_ios/src/ios/application.rs
 @@ -5,16 +5,16 @@ use objc2::{
@@ -887,25 +886,10 @@ index 76c7be3..a2e4f53 100644
  
      unsafe impl UIApplicationDelegate for AppDelegate {
 diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
-index b376594..4a0b5ab 100644
+index 1346fcc3..24e014e0 100644
 --- a/gpui_platform_ios/src/ios/platform.rs
 +++ b/gpui_platform_ios/src/ios/platform.rs
-@@ -18,10 +18,10 @@ use futures::{
- };
- use gpui::{
-     AccessibilityDisplaySettings, Action, AnyWindowHandle, AppLifecyclePhase, ClipboardItem,
--    CursorStyle, DummyKeyboardMapper, ForegroundExecutor, Keymap, Menu, MenuItem, PathFilter,
--    PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper,
--    PlatformTextSystem, PlatformWindow, PowerMode, Result, Task, ThermalState, WindowAppearance,
--    WindowParams,
-+    CursorStyle, DummyKeyboardMapper, ForegroundExecutor, Keymap, Menu, MenuItem, OwnedMenu,
-+    PathFilter, PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout,
-+    PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, PowerMode, Result, Task,
-+    ThermalState, WindowAppearance, WindowParams,
- };
- use gpui_platform_apple::{
-     AppleDispatcher, keychain, main_thread_marker,
-@@ -35,9 +35,9 @@ use objc2_ui_kit::{
+@@ -33,9 +33,9 @@ use objc2_ui_kit::{
      UIAccessibilityIsReduceMotionEnabled, UIAccessibilityIsReduceTransparencyEnabled,
      UIAccessibilityReduceMotionStatusDidChangeNotification,
      UIAccessibilityReduceTransparencyStatusDidChangeNotification, UIApplication,
@@ -918,7 +902,7 @@ index b376594..4a0b5ab 100644
  };
  #[allow(deprecated)]
  // Match UIScreen enumeration, including displays without a connected scene.
-@@ -70,6 +70,9 @@ pub(crate) struct IosPlatformState {
+@@ -68,6 +68,9 @@ pub(crate) struct IosPlatformState {
      pub(super) a11y_host: RefCell<Option<super::A11yHostFactory>>,
      /// The last document picker's delegate, kept alive here as UIKit holds it weakly (document_picker.rs).
      document_picker: RefCell<Option<Retained<super::document_picker::DocumentPickerDelegate>>>,
@@ -928,7 +912,7 @@ index b376594..4a0b5ab 100644
  }
  
  impl Default for IosPlatform {
-@@ -99,6 +102,8 @@ impl IosPlatform {
+@@ -97,6 +100,8 @@ impl IosPlatform {
              text_scale_observer: RefCell::new(None),
              a11y_host: RefCell::new(None),
              document_picker: RefCell::new(None),
@@ -937,32 +921,21 @@ index b376594..4a0b5ab 100644
          });
          let (sender, mut receiver) = mpsc::unbounded();
          let block = RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
-@@ -440,17 +445,23 @@ impl Platform for IosPlatform {
+@@ -422,6 +427,17 @@ impl Platform for IosPlatform {
          self.0.application.memory_warning.set(callback);
      }
  
--    fn set_menus(&self, _menus: Vec<Menu>, _keymap: &Keymap) {
--        // iOS doesn't have a menu bar
--        // Could potentially integrate with UIMenuBuilder for context menus
-+    fn set_menus(&self, menus: Vec<Menu>, keymap: &Keymap) {
-+        self.0.app_menus.borrow_mut().set(menus, keymap);
++    fn install_menus(&self, menus: &[Menu], keymap: &Keymap) {
++        self.0.app_menus.borrow_mut().set(menus.to_vec(), keymap);
 +        // The app delegate's buildMenuWithBuilder: adds them to the iPad menu bar.
 +        UIMenuSystem::mainSystem(main_thread_marker().expect("UIKit requires the main thread"))
 +            .setNeedsRebuild();
 +    }
 +
-+    fn get_menus(&self) -> Option<Vec<OwnedMenu>> {
-+        Some(self.0.app_menus.borrow().menus().to_vec())
-     }
- 
-     fn set_dock_menu(&self, _menu: Vec<MenuItem>, _keymap: &Keymap) {
-         // iOS doesn't have a dock menu
-     }
- 
--    fn on_app_menu_action(&self, _callback: Box<dyn FnMut(&dyn Action)>) {
--        // Not applicable on iOS
 +    fn on_app_menu_action(&self, callback: Box<dyn FnMut(&dyn Action)>) {
 +        self.0.app_menu_action.set(callback);
-     }
- 
-     fn on_will_open_app_menu(&self, _callback: Box<dyn FnMut()>) {
++    }
++
+     fn app_path(&self) -> Result<PathBuf> {
+         Ok(PathBuf::from(
+             NSBundle::mainBundle().bundlePath().to_string(),

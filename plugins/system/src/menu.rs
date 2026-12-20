@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use parallax::gpui::{
     AnyElement, App, Global, HitboxBehavior, IntoElement, LongPressEvent, Menu, MenuItem,
-    MouseButton, OwnedMenu, OwnedMenuItem, ParentElement, Pixels, Point, RenderOnce, SharedString,
-    StyleRefinement, Task, TouchPhase, Window, canvas, div, prelude::*,
+    MouseButton, ParentElement, Pixels, Point, RenderOnce, SharedString, StyleRefinement, Task,
+    TouchPhase, Window, canvas, div, prelude::*,
 };
 use parallax::widgets::{NativeOverlayRow, set_native_overlay_presenter};
 
@@ -399,7 +399,7 @@ pub(crate) fn at_press(menu: NativeContextMenu) -> AnyElement {
 /// The app's menus as last set, for the menu bar; `generation` counts the sets, so a window's OS menu bar is
 /// rebuilt only when they change.
 pub(crate) struct AppMenus {
-    pub(crate) menus: Vec<OwnedMenu>,
+    pub(crate) menus: Vec<Menu>,
     pub(crate) generation: u64,
 }
 
@@ -409,34 +409,30 @@ impl Global for AppMenus {}
 /// each window that places it), and [`AppMenuBar`]'s rows where the route is `Fallback`. Call it again to change
 /// the menus.
 pub fn set_app_menus(cx: &mut App, menus: Vec<Menu>) {
-    let owned: Vec<OwnedMenu> = menus.into_iter().map(Menu::owned).collect();
-    cx.set_menus(owned.iter().map(to_menu));
+    cx.set_menus(menus.iter().map(to_menu));
     let generation = cx
         .try_global::<AppMenus>()
         .map_or(0, |menus| menus.generation + 1);
-    cx.set_global(AppMenus {
-        menus: owned,
-        generation,
-    });
+    cx.set_global(AppMenus { menus, generation });
     cx.refresh_windows();
 }
 
-/// GPUI takes menus by value and keeps owned copies; this rebuilds one from a copy.
-fn to_menu(menu: &OwnedMenu) -> Menu {
+/// GPUI takes menus by value; this rebuilds one from the copy kept here.
+fn to_menu(menu: &Menu) -> Menu {
     Menu::new(menu.name.clone())
         .disabled(menu.disabled)
         .items(menu.items.iter().map(|item| match item {
-            OwnedMenuItem::Separator => MenuItem::Separator,
-            OwnedMenuItem::Submenu(submenu) => MenuItem::Submenu(to_menu(submenu)),
-            OwnedMenuItem::SystemMenu(os) => MenuItem::os_submenu(os.name.clone(), os.menu_type),
-            OwnedMenuItem::Action {
+            MenuItem::Separator => MenuItem::Separator,
+            MenuItem::Submenu(submenu) => MenuItem::Submenu(to_menu(submenu)),
+            MenuItem::SystemMenu(os) => MenuItem::os_submenu(os.name.clone(), os.menu_type),
+            MenuItem::Action {
                 name,
                 action,
                 os_action,
                 checked,
                 disabled,
             } => MenuItem::Action {
-                name: name.clone().into(),
+                name: name.clone(),
                 action: action.boxed_clone(),
                 os_action: *os_action,
                 checked: *checked,

@@ -26,10 +26,10 @@ keeps the real adapters answering with the root instead of re-entering their bor
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 58c13de..29e81a2 100644
+index 1c9ebd12..1ca1056a 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1522,6 +1522,14 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1531,6 +1531,14 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// Sent with every tree update.
      fn a11y_native_views(&self, _nodes: &[crate::NativeViewA11yNode]) {}
  
@@ -41,11 +41,11 @@ index 58c13de..29e81a2 100644
 +        false
 +    }
 +
-     #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
-     fn as_test(&mut self) -> Option<&mut TestWindow> {
-         None
+     /// Adds a platform view beneath the window's rendered content, hidden
+     /// until a drawn scene contains a [`PaintNativeView`](crate::PaintNativeView)
+     /// for it. Dropping the returned value removes the view from the window.
 diff --git a/gpui/src/platform/test/a11y.rs b/gpui/src/platform/test/a11y.rs
-index cc214b0..837a433 100644
+index cc214b0a..837a433e 100644
 --- a/gpui/src/platform/test/a11y.rs
 +++ b/gpui/src/platform/test/a11y.rs
 @@ -18,10 +18,14 @@ pub(crate) struct TestA11y {
@@ -95,10 +95,10 @@ index cc214b0..837a433 100644
 +    }
  }
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index 8da9b7b..de7d455 100644
+index 6b06599a..01c789a8 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
-@@ -440,6 +440,11 @@ impl PlatformWindow for TestWindow {
+@@ -488,6 +488,11 @@ impl PlatformWindow for TestWindow {
          self.0.lock().a11y.tree_updates.push(tree_update);
      }
  
@@ -111,10 +111,10 @@ index 8da9b7b..de7d455 100644
          let state = self.0.lock();
          state
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index d26a80b..4066caf 100644
+index f119f04c..17daf41d 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -2190,6 +2190,9 @@ impl Window {
+@@ -1918,6 +1918,9 @@ impl Window {
                  tree_id: accesskit::TreeId::ROOT,
                  focus: ROOT_NODE_ID,
              };
@@ -124,7 +124,7 @@ index d26a80b..4066caf 100644
              let (activation_sender, activation_receiver) = async_channel::unbounded::<()>();
              let (deactivation_sender, deactivation_receiver) = async_channel::unbounded::<()>();
              let (action_sender, action_receiver) =
-@@ -2201,6 +2204,12 @@ impl Window {
+@@ -1929,6 +1932,12 @@ impl Window {
                      Box::new(move || {
                          log::info!("Accessibility activated");
                          active_flag.store(true, SeqCst);
@@ -137,7 +137,7 @@ index d26a80b..4066caf 100644
                          activation_sender
                              .try_send(())
                              .map_err(|error| anyhow!("{error}"))
-@@ -2211,7 +2220,7 @@ impl Window {
+@@ -1939,7 +1948,7 @@ impl Window {
                                  )
                              })
                              .log_err();
@@ -146,7 +146,7 @@ index d26a80b..4066caf 100644
                      })
                  },
                  action: Box::new(move |request| {
-@@ -4950,7 +4959,11 @@ impl Window {
+@@ -4635,7 +4644,11 @@ impl Window {
              // clear the builder state regardless
              let tree_update = self.a11y.end_frame(frame_info);
  
@@ -160,18 +160,18 @@ index d26a80b..4066caf 100644
                      "Sending a11y tree update: {} nodes",
                      tree_update.nodes.len()
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index bcd08f9..7004a9b 100644
+index 9769f229..604054a3 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -102,6 +102,7 @@
- 
- use crate::*;
+@@ -100,6 +100,7 @@
+ //!
+ //! [`NodeId`]: accesskit::NodeId
  
 +pub(crate) mod activation;
  pub(crate) mod announce;
  mod aria_sets;
  pub(crate) mod password;
-@@ -166,6 +167,8 @@ pub(crate) struct A11y {
+@@ -170,6 +171,8 @@ pub(crate) struct A11y {
      /// The grafted trees the adapter holds: sent since its tree was last new. Cleared whenever a frame's tree is not
      /// sent, so every graft goes out again with the next one.
      pub(crate) grafts_sent: FxHashSet<accesskit::TreeId>,
@@ -180,7 +180,7 @@ index bcd08f9..7004a9b 100644
      /// The window's title, used to label the root node so assistive
      /// technology can tell windows apart.
      window_title: Option<SharedString>,
-@@ -200,6 +203,7 @@ impl A11y {
+@@ -223,6 +226,7 @@ impl A11y {
              native_view_nodes: Vec::new(),
              native_view_grafts: Vec::new(),
              grafts_sent: FxHashSet::default(),
@@ -190,7 +190,7 @@ index bcd08f9..7004a9b 100644
              debug: debug::A11yDebug::default(),
 diff --git a/gpui/src/window/a11y/activation.rs b/gpui/src/window/a11y/activation.rs
 new file mode 100644
-index 0000000..3b8ddd2
+index 00000000..3b8ddd23
 --- /dev/null
 +++ b/gpui/src/window/a11y/activation.rs
 @@ -0,0 +1,127 @@
@@ -322,7 +322,7 @@ index 0000000..3b8ddd2
 +    }
 +}
 diff --git a/gpui/src/window/native_view/a11y/tests.rs b/gpui/src/window/native_view/a11y/tests.rs
-index 904f832..faad185 100644
+index 904f8321..faad1853 100644
 --- a/gpui/src/window/native_view/a11y/tests.rs
 +++ b/gpui/src/window/native_view/a11y/tests.rs
 @@ -405,3 +405,27 @@ fn a_grafted_password_is_masked(cx: &mut TestAppContext) {
@@ -354,10 +354,10 @@ index 904f832..faad185 100644
 +    assert_eq!(trees, vec![TreeId::ROOT, tree_id(view_id)]);
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index d123f1a..e759b7c 100644
+index 6c626217..64588a7a 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -1206,6 +1206,11 @@ impl PlatformWindow for WebWindow {
+@@ -1211,6 +1211,11 @@ impl PlatformWindow for WebWindow {
          }
      }
  

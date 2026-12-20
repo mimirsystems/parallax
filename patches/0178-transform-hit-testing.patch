@@ -20,10 +20,10 @@ window.rs (the hitbox field, the hit test line, the composed transform field, `i
 
 Upstream could take it as is (no platform-specific behaviour). Upstream PR: not filed (filing paused, patch rule 14).
 diff --git a/gpui/src/style.rs b/gpui/src/style.rs
-index 58ef48c..8837fda 100644
+index 7f0f8195..a62e7348 100644
 --- a/gpui/src/style.rs
 +++ b/gpui/src/style.rs
-@@ -312,7 +312,7 @@ pub struct Style {
+@@ -303,7 +303,7 @@ pub struct Style {
      /// The opacity of this element
      pub opacity: Option<f32>,
  
@@ -33,7 +33,7 @@ index 58ef48c..8837fda 100644
      pub transform: StyleTransform,
  
 diff --git a/gpui/src/style_transform.rs b/gpui/src/style_transform.rs
-index a8203a9..a7781a9 100644
+index a8203a9a..a7781a9d 100644
 --- a/gpui/src/style_transform.rs
 +++ b/gpui/src/style_transform.rs
 @@ -6,10 +6,10 @@
@@ -76,19 +76,19 @@ index a8203a9..a7781a9 100644
      }
  }
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 5223e3b..cda8d4a 100644
+index e380dbc8..f7632f10 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -91,7 +91,7 @@ pub use a11y::{A11ySubtreeBuilder, PASSWORD_MASKING_CHARACTER};
- use native_view::NativeViewState;
- pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
- pub(crate) use paint_animation::PaintAnimation;
+@@ -88,7 +88,7 @@ mod frame_records;
+ mod image_atlas;
+ mod native_view;
+ mod paint_animation;
 -pub(crate) use paint_transform::DevicePaintTransform;
 +pub(crate) use paint_transform::{DevicePaintTransform, HitSpace};
  pub use paint_transform::PaintTransform;
+ mod paint_transform;
  mod native_view_input;
- pub mod native_view_placement;
-@@ -887,6 +887,8 @@ pub struct Hitbox {
+@@ -677,6 +677,8 @@ pub struct Hitbox {
      /// The dispatch node of the element that inserted the hitbox, which tells
      /// a [`HitboxBehavior::BlockMouseExceptAncestors`] hitbox its ancestors.
      pub(crate) dispatch_node: Option<DispatchNodeId>,
@@ -97,44 +97,44 @@ index 5223e3b..cda8d4a 100644
  }
  
  impl Hitbox {
-@@ -1232,7 +1234,8 @@ impl Frame {
+@@ -1175,7 +1177,8 @@ impl Frame {
          let mut occlusion = Occlusion::None;
-         for hitbox in self.hitboxes.iter().rev() {
+         self.records.hitboxes_rev(|hitbox| {
              let bounds = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
 -            if bounds.contains(&position) && !occlusion.hides(hitbox) {
 +            let hit = (hitbox.space.local(position)).is_some_and(|local| bounds.contains(&local));
 +            if hit && !occlusion.hides(hitbox) {
-                 occlusion = occlusion.behind(hitbox, &self.dispatch_tree);
+                 occlusion = mem::replace(&mut occlusion, Occlusion::None).behind(hitbox, &self.dispatch_tree);
                  hit_test.ids.push(hitbox.id);
                  if !set_hover_hitbox_count
-@@ -1665,6 +1668,9 @@ pub struct Window {
+@@ -1363,6 +1366,9 @@ pub struct Window {
+     element_opacity: f32,
      /// The backdrop group that backdrops painted now join (`with_backdrop_group`).
      backdrop_group: BackdropGroup,
-     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
 +    /// The enclosing element transforms composed (`with_element_transformation`), which
 +    /// hitboxes inserted now move with.
 +    element_transformation: TransformationMatrix,
-     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
-     /// The [`TextInputConfiguration`] most recently forwarded to the platform
-     /// window, so that only actual changes are forwarded (reconfiguring a live
-@@ -2986,6 +2992,7 @@ impl Window {
+     pub(crate) prepaint_group_hover: SmallVec<[(SharedString, u32, bool); 2]>,
+     content_mask_stack: Vec<ContentMask<Pixels>>,
+     requested_autoscroll: Option<Bounds<Pixels>>,
+@@ -2660,6 +2666,7 @@ impl Window {
              rendered_entity_stack: Vec::new(),
              element_offset_stack: Vec::new(),
              content_mask_stack: Vec::new(),
 +            element_transformation: TransformationMatrix::unit(),
              element_opacity: 1.0,
              backdrop_group: BackdropGroup::NONE,
-             requested_autoscroll: None,
-@@ -7098,6 +7105,7 @@ impl Window {
-             content_mask,
+             prepaint_group_hover: SmallVec::new(),
+@@ -6744,6 +6751,7 @@ impl Window {
              behavior,
-             dispatch_node: self.next_frame.dispatch_tree.active_node_id(),
+             // Dispatch nodes persist with their frame record, so a reused hitbox keeps a live node.
+             dispatch_node: self.rendered_frame.dispatch_tree.active_node_id(),
 +            space: self.hit_space(),
          };
-         self.next_frame.hitboxes.push(hitbox.clone());
-         hitbox
+         self.rendered_frame
+             .records
 diff --git a/gpui/src/window/paint_transform.rs b/gpui/src/window/paint_transform.rs
-index 5235f19..ccef866 100644
+index acf79f46..86551ac4 100644
 --- a/gpui/src/window/paint_transform.rs
 +++ b/gpui/src/window/paint_transform.rs
 @@ -13,11 +13,12 @@

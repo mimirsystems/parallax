@@ -1,6 +1,8 @@
 use crate::{
-    AbsoluteLength, App, Bounds, DefiniteLength, Edges, GridTemplate, Length, PathHash, Pixels,
-    Point, Size, Style, Window, size,
+    AbsoluteLength, App, Bounds, DefiniteLength, Edges, GridTemplate, Length, Pixels, Point, Size,
+    Style, Window,
+    element::PathHash,
+    size,
     util::{round_half_toward_zero, round_stroke_to_device_pixel, round_to_device_pixel},
 };
 use gpui_util::collections::{FxHashMap, FxHashSet};
@@ -8,7 +10,7 @@ use slotmap::{DefaultKey, KeyData, SecondaryMap};
 use smallvec::SmallVec;
 use std::{any::Any, fmt::Debug, ops::Range};
 use taffy::{
-    TaffyTree, TraversePartialTree as _,
+    ResolveOrZero as _, TaffyTree, TraversePartialTree as _,
     geometry::{Point as TaffyPoint, Rect as TaffyRect, Size as TaffySize},
     prelude::{max_content, min_content},
     style::AvailableSpace as TaffyAvailableSpace,
@@ -32,7 +34,16 @@ trait Measure: Any {
         final_layout: bool,
         window: &mut Window,
         cx: &mut App,
-    ) -> Size<Pixels>;
+    ) -> LeafMeasurement;
+}
+
+/// What a measure function found for a leaf node's content.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct LeafMeasurement {
+    pub size: Size<Pixels>,
+    /// The distance from the top of the content to its first baseline, such as that of
+    /// the first line of text. Flex items aligned with `items_baseline` line up on it.
+    pub first_baseline: Option<Pixels>,
 }
 
 /// Replaces `previous` in place when it already holds a `KeyedMeasure<K, F>`, returning
@@ -57,7 +68,7 @@ where
             bool,
             &mut Window,
             &mut App,
-        ) -> Size<Pixels>
+        ) -> LeafMeasurement
         + 'static,
 {
     let previous: &mut Box<dyn Measure> = previous;
@@ -81,7 +92,7 @@ where
             bool,
             &mut Window,
             &mut App,
-        ) -> Size<Pixels>
+        ) -> LeafMeasurement
         + 'static,
 {
     let measure: Box<dyn Measure> = Box::new(KeyedMeasure { key, measure });
@@ -106,7 +117,7 @@ where
             bool,
             &mut Window,
             &mut App,
-        ) -> Size<Pixels>
+        ) -> LeafMeasurement
         + 'static,
 {
     fn measure(
@@ -116,7 +127,7 @@ where
         final_layout: bool,
         window: &mut Window,
         cx: &mut App,
-    ) -> Size<Pixels> {
+    ) -> LeafMeasurement {
         (self.measure)(
             &self.key,
             known_dimensions,
@@ -157,8 +168,9 @@ struct AbsoluteLayout {
 /// a reused node's style, children and measure function are always brought up to date.
 #[derive(Default)]
 struct LayoutScope {
-    /// How many of `nodes` were requested this frame.
+    /// How many of `nodes` were requested in `frame`.
     requested: usize,
+    frame: u64,
     nodes: SmallVec<[NodeId; 4]>,
 }
 
@@ -171,9 +183,10 @@ struct CachedNode {
     stretched: bool,
 }
 
-#[derive(Default)]
 struct LayoutCache {
     scopes: FxHashMap<PathHash, LayoutScope>,
+    /// Scopes requested for the first time during the current frame.
+    requested_scopes: Vec<PathHash>,
     nodes: SecondaryMap<DefaultKey, CachedNode>,
     /// Nodes no element requested last frame, detached from the tree. A request that
     /// misses reuses one before allocating, and those still unused at the end of this
@@ -182,6 +195,19 @@ struct LayoutCache {
     frame: u64,
     /// Scale factor Taffy's cached device-pixel styles and measurements were computed at.
     scale_factor: Option<f32>,
+}
+
+impl Default for LayoutCache {
+    fn default() -> Self {
+        Self {
+            scopes: FxHashMap::default(),
+            requested_scopes: Vec::new(),
+            nodes: SecondaryMap::new(),
+            free_nodes: Vec::new(),
+            frame: 1,
+            scale_factor: None,
+        }
+    }
 }
 
 fn node_key(id: NodeId) -> DefaultKey {
@@ -233,12 +259,25 @@ impl TaffyLayoutEngine {
         self.taffy.total_node_count()
     }
 
-    /// Ends the frame: nodes that weren't requested during it are evicted.
+    /// Ends a full frame: nodes that weren't requested during it are evicted.
     pub(crate) fn clear(&mut self) {
         self.cache
-            .evict_unrequested(&mut self.taffy, &mut self.contexts);
+            .evict_unrequested(&mut self.taffy, &mut self.contexts, None);
         self.absolute_layouts.clear();
         self.computed_layouts.clear();
+    }
+
+    /// Ends a frame where reused cached views kept their layout nodes: evicts only
+    /// unrequested nodes from scopes requested this frame or explicitly dropped.
+    pub(crate) fn clear_dropping(&mut self, dropped: &[PathHash]) {
+        self.cache
+            .evict_unrequested(&mut self.taffy, &mut self.contexts, Some(dropped));
+        self.absolute_layouts.clear();
+        self.computed_layouts.clear();
+    }
+
+    pub(crate) fn requested_scope_count(&self) -> usize {
+        self.cache.requested_scopes.len()
     }
 
     pub(crate) fn request_layout(
@@ -276,7 +315,7 @@ impl TaffyLayoutEngine {
                 bool,
                 &mut Window,
                 &mut App,
-            ) -> Size<Pixels>
+            ) -> LeafMeasurement
             + 'static,
     {
         let id = self.acquire_node(scope, style, rem_size, scale_factor, &[]);
@@ -316,7 +355,13 @@ impl TaffyLayoutEngine {
         let cache = &mut self.cache;
 
         let frame = cache.frame;
-        let scope = cache.scopes.entry(scope).or_default();
+        let scope_hash = scope;
+        let scope = cache.scopes.entry(scope_hash).or_default();
+        if scope.frame != frame {
+            scope.frame = frame;
+            scope.requested = 0;
+            cache.requested_scopes.push(scope_hash);
+        }
         let ordinal = scope.requested;
         scope.requested += 1;
         let id = if let Some(&id) = scope.nodes.get(ordinal) {
@@ -518,7 +563,8 @@ impl TaffyLayoutEngine {
                 available_space.into(),
                 |input, id, _, style| {
                     let node_context = contexts.get_mut(node_key(id));
-                    taffy::compute_leaf_layout(
+                    let mut first_baseline = None;
+                    let mut output = taffy::compute_leaf_layout(
                         input,
                         style,
                         |_, _| 0.0,
@@ -547,16 +593,28 @@ impl TaffyLayoutEngine {
                             );
 
                             let final_layout = input.run_mode == taffy::RunMode::PerformLayout;
-                            let measured_size = node_context.measure(
+                            let LeafMeasurement {
+                                size,
+                                first_baseline: measured_baseline,
+                            } = node_context.measure(
                                 known_dimensions,
                                 available_space,
                                 final_layout,
                                 window,
                                 cx,
                             );
-                            snap_measured_size_to_device_pixels(measured_size, scale_factor).into()
+                            first_baseline = measured_baseline
+                                .map(|baseline| round_to_device_pixel(baseline.0, scale_factor));
+                            snap_measured_size_to_device_pixels(size, scale_factor).into()
                         },
-                    )
+                    );
+                    // The measured content starts below the node's top padding and border.
+                    let inset = |edge: taffy::style::LengthPercentage| {
+                        edge.resolve_or_zero(input.parent_size.width, |_, _| 0.0)
+                    };
+                    let content_top = inset(style.padding.top) + inset(style.border.top);
+                    output.baselines.first = first_baseline.map(|baseline| content_top + baseline);
+                    output
                 },
             )
             .expect(EXPECT_MESSAGE);
@@ -625,20 +683,32 @@ impl TaffyLayoutEngine {
     //    guaranteed.
     //
     // We apply absolute edge rounding for each element's outer box in
-    // post-layout rounding to preserve closure. Border and padding widths
-    // are not touched by post-layout rounding; they keep their pre-layout
-    // rounded value so that they remain stable under translation.
+    // post-layout rounding to preserve closure. Absolute border and padding
+    // lengths keep their pre-layout snapped values regardless of position.
     //
-    // This gives both closure and translation stability in the case that
-    // all local metrics are integer device-pixel lengths. Pre-layout
-    // rounding covers that in most cases. The exception is metrics
-    // resolved by layout relationships, such as percentages. Outer box
-    // edges will still close globally, and painted border widths are still
-    // snapped independently, but the raw content-box origin can carry a
-    // 1dp residual into descendants.
+    // The distance between snapped edges can nevertheless differ from
+    // the resolved padding by a device pixel. For example, -0.5 and 1.5
+    // snap to 0 and 1. Scroll containers and lists use these distances
+    // so their content bounds agree with the snapped positions of children.
 
     pub(crate) fn layout_bounds(&mut self, id: LayoutId, scale_factor: f32) -> Bounds<Pixels> {
         self.absolute_layout(id, scale_factor).bounds
+    }
+
+    pub(crate) fn snapped_padding(&mut self, id: LayoutId, scale_factor: f32) -> Edges<Pixels> {
+        let origin = self.absolute_layout(id, scale_factor).outer_origin;
+        let layout = self.taffy.layout(id.into()).expect(EXPECT_MESSAGE);
+        let far = origin + Point::from(Size::from(layout.size));
+        let padding = layout.padding;
+        let span = |start, end| {
+            Pixels((round_half_toward_zero(end) - round_half_toward_zero(start)) / scale_factor)
+        };
+        Edges {
+            top: span(origin.y, origin.y + padding.top),
+            right: span(far.x - padding.right, far.x),
+            bottom: span(far.y - padding.bottom, far.y),
+            left: span(origin.x, origin.x + padding.left),
+        }
     }
 
     fn absolute_layout(&mut self, id: LayoutId, scale_factor: f32) -> AbsoluteLayout {
@@ -677,18 +747,45 @@ impl LayoutCache {
         &mut self,
         taffy: &mut TaffyTree,
         contexts: &mut SecondaryMap<DefaultKey, NodeContext>,
+        dropped: Option<&[PathHash]>,
     ) {
         for id in self.free_nodes.drain(..) {
             self.nodes.remove(node_key(id));
             taffy.remove(id).expect(EXPECT_MESSAGE);
         }
 
+        let frame = self.frame;
         let free_nodes = &mut self.free_nodes;
-        self.scopes.retain(|_, scope| {
-            let requested = std::mem::take(&mut scope.requested);
-            free_nodes.extend(scope.nodes.drain(requested..));
-            requested > 0
-        });
+        match dropped {
+            Some(dropped) => {
+                for scope_hash in self.requested_scopes.iter().chain(dropped) {
+                    let Some(scope) = self.scopes.get_mut(scope_hash) else {
+                        continue;
+                    };
+                    let requested = if scope.frame == frame {
+                        scope.requested
+                    } else {
+                        0
+                    };
+                    free_nodes.extend(scope.nodes.drain(requested..));
+                    if requested == 0 {
+                        self.scopes.remove(scope_hash);
+                    }
+                }
+            }
+            None => {
+                self.scopes.retain(|_, scope| {
+                    let requested = if scope.frame == frame {
+                        scope.requested
+                    } else {
+                        0
+                    };
+                    free_nodes.extend(scope.nodes.drain(requested..));
+                    requested > 0
+                });
+            }
+        }
+        self.requested_scopes.clear();
 
         // Every node an element requested this frame had its children set to nodes also
         // requested this frame, so an unrequested node's parent is unrequested too (or it
@@ -1806,6 +1903,93 @@ mod tests {
             node_counts.windows(2).all(|pair| pair[0] == pair[1]),
             "{node_counts:?}"
         );
+    }
+
+    #[crate::test]
+    fn baseline_aligned_items_align_the_first_line_of_their_text(cx: &mut TestAppContext) {
+        struct Item {
+            font_size: f32,
+            line_height: f32,
+            padding_top: f32,
+        }
+        let items = Rc::new([
+            Item {
+                font_size: 10.,
+                line_height: 10.,
+                padding_top: 0.,
+            },
+            Item {
+                font_size: 32.,
+                line_height: 32.,
+                padding_top: 0.,
+            },
+            Item {
+                font_size: 16.,
+                line_height: 24.,
+                padding_top: 7.,
+            },
+        ]);
+        let selector = |index: usize| format!("item-{index}");
+        let row = {
+            let items = items.clone();
+            frame(move |_| {
+                div()
+                    .flex()
+                    .items_baseline()
+                    .children(items.iter().enumerate().map(|(index, item)| {
+                        let Item {
+                            font_size,
+                            line_height,
+                            padding_top,
+                        } = *item;
+                        div()
+                            .pt(px(padding_top))
+                            .text_size(px(font_size))
+                            .line_height(px(line_height))
+                            .debug_selector(|| selector(index))
+                            .child("Baseline")
+                    }))
+                    .into_any_element()
+            })
+        };
+        let baselines = assert_frames_match_uncached_with(
+            cx,
+            vec![row],
+            |_| {},
+            |window| {
+                let font_id = window
+                    .text_system()
+                    .resolve_font(&window.text_style().font());
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| {
+                        let Item {
+                            font_size,
+                            line_height,
+                            padding_top,
+                        } = *item;
+                        let bounds = window.rendered_frame.debug_bounds[&selector(index)];
+                        let offset = window.text_system().baseline_offset(
+                            font_id,
+                            px(font_size),
+                            px(line_height),
+                        );
+                        bounds.top() + px(padding_top) + offset
+                    })
+                    .collect::<Vec<_>>()
+            },
+        );
+        // Each item's baseline is snapped to a device pixel, so painted baselines may
+        // differ by less than one.
+        for baselines in &baselines[0] {
+            for baseline in baselines {
+                assert!(
+                    (*baseline - baselines[0]).abs() < px(1.),
+                    "baselines: {baselines:?}"
+                );
+            }
+        }
     }
 
     #[test]

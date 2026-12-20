@@ -18,67 +18,34 @@ point).
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 5a873ef..ea32513 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -1548,13 +1548,14 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index bd7a2871..7138d5a8 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -1582,8 +1582,8 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
--    /// Set the position in set of this element.
-+    /// Set this item's position in its set, from 1, as ARIA's `aria-posinset`.
-     fn aria_position_in_set(mut self, position: usize) -> Self {
-         self.interactivity().aria.position_in_set = Some(position);
-         self
-     }
- 
--    /// Set the size of set for this element.
+-    /// Set the total number of items in the set held by this container element
+-    /// (maps to AccessKit's container-scoped `size_of_set`).
 +    /// Set the size of this item's set, as ARIA's `aria-setsize`: on the container, or on every item with a
 +    /// position (it moves to their container, where AccessKit reads it).
      fn aria_size_of_set(mut self, size: usize) -> Self {
-         self.interactivity().aria.size_of_set = Some(size);
+         self.interactivity().aria_mut().size_of_set = Some(size);
          self
-@@ -4087,8 +4088,9 @@ impl Interactivity {
-         if let Some(level) = self.aria.level {
-             node.set_level(level);
-         }
-+        // ARIA counts from 1, AccessKit from 0.
-         if let Some(position) = self.aria.position_in_set {
--            node.set_position_in_set(position);
-+            node.set_position_in_set(position.saturating_sub(1));
-         }
-         if let Some(size) = self.aria.size_of_set {
-             node.set_size_of_set(size);
-@@ -6123,6 +6125,15 @@ mod tests {
-         assert_eq!(node.numeric_value_step(), Some(1.0));
-     }
- 
-+    #[test]
-+    fn test_write_a11y_info_aria_position_counts_from_one() {
-+        let mut interactivity = Interactivity::default();
-+        interactivity.aria.position_in_set = Some(1);
-+        let mut node = accesskit::Node::new(accesskit::Role::ListItem);
-+        interactivity.write_a11y_info(&mut node);
-+        assert_eq!(node.position_in_set(), Some(0));
-+    }
-+
-     /// Two focusable, clickable elements ("a" and "b") used to exercise the
-     /// Enter/Space -> synthesized click press/release pairing.
-     struct KeyboardActivationTest {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index 1372aa3..508ff50 100644
+index 07c75eb9..4ce1a2a4 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -103,6 +103,7 @@
- use crate::*;
+@@ -101,6 +101,7 @@
+ //! [`NodeId`]: accesskit::NodeId
  
  pub(crate) mod announce;
 +mod aria_sets;
  pub(crate) mod debug;
  pub(crate) mod scroll;
  
-@@ -454,8 +455,9 @@ impl A11yNodeBuilder {
+@@ -589,8 +590,9 @@ impl A11yNodeBuilder {
      }
  
      /// What every node added this frame, pushed or a leaf, goes through once: the frame's records of it (its parent
@@ -92,7 +59,7 @@ index 1372aa3..508ff50 100644
          }
 diff --git a/gpui/src/window/a11y/aria_sets.rs b/gpui/src/window/a11y/aria_sets.rs
 new file mode 100644
-index 0000000..5cdf686
+index 00000000..c4108c07
 --- /dev/null
 +++ b/gpui/src/window/a11y/aria_sets.rs
 @@ -0,0 +1,78 @@
@@ -155,7 +122,7 @@ index 0000000..5cdf686
 +        ];
 +        for (name, container_size, (position, size), leaf, want_container, want_item) in rows {
 +            let mut builder = A11yNodeBuilder::new();
-+            builder.begin_frame(None);
++            builder.begin_frame(None, accesskit::Rect::new(0., 0., 0., 0.));
 +            let (container, item) = (NodeId(1), NodeId(2));
 +            assert!(builder.push(container, node(Role::List, None, container_size)), "{name}");
 +            let item_node = node(Role::ListItem, position, size);

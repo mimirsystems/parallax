@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui_renderer_d3d11"
-version = "0.3.1-gpui.20261214.gdbda355"
+version = "0.3.1-gpui.20261219.gb3503fc"
 build = "build.rs"
 publish = true
 autolib = false
@@ -21,7 +21,18 @@ autoexamples = false
 autotests = false
 autobenches = false
 description = "A Direct3D 11 renderer for GPUI"
+homepage = "https://gpui.rs"
 readme = "README.md"
+keywords = [
+    "gpui",
+    "direct3d",
+    "d3d11",
+    "rendering",
+]
+categories = [
+    "rendering",
+    "os::windows-apis",
+]
 license = "Apache-2.0"
 repository = "https://github.com/zed-industries/gpui"
 resolver = "2"
@@ -34,10 +45,7 @@ bench-support = [
     "gpui/bench-support",
     "headless-renderer",
 ]
-headless-renderer = [
-    "gpui/headless-renderer",
-    "dep:image",
-]
+headless-renderer = ["gpui/headless-renderer"]
 test-support = [
     "gpui/test-support",
     "headless-renderer",
@@ -55,33 +63,11 @@ version = "1.0.86"
 version = "0.3"
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui]
-version = "=0.3.1-gpui.20261214.gdbda355"
+version = "=0.3.1-gpui.20261219.gb3503fc"
 default-features = false
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui_util]
-version = "=0.3.1-gpui.20261214.gdbda355"
-
-[target.'cfg(target_os = "windows")'.dependencies.image]
-version = "0.25.1"
-features = [
-    "bmp",
-    "dds",
-    "exr",
-    "ff",
-    "gif",
-    "hdr",
-    "ico",
-    "jpeg",
-    "png",
-    "pnm",
-    "qoi",
-    "rayon",
-    "tga",
-    "tiff",
-    "webp",
-]
-optional = true
-default-features = false
+version = "=0.3.1-gpui.20261219.gb3503fc"
 
 [target.'cfg(target_os = "windows")'.dependencies.itertools]
 version = "0.14.0"
@@ -90,9 +76,6 @@ version = "0.14.0"
 version = "0.4"
 features = ["std"]
 default-features = false
-
-[target.'cfg(target_os = "windows")'.dependencies.parking_lot]
-version = "0.12.1"
 
 [target.'cfg(target_os = "windows")'.dependencies.windows]
 version = "0.62"

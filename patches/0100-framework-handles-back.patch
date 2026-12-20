@@ -23,11 +23,11 @@ own.
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index fc51932..31fcd82 100644
---- a/gpui/src/gestures.rs
-+++ b/gpui/src/gestures.rs
-@@ -482,6 +482,15 @@ pub struct BackGestureEvent {
+diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
+index 36199f64..baf3d71d 100644
+--- a/gpui/src/interactive.rs
++++ b/gpui/src/interactive.rs
+@@ -253,6 +253,15 @@ pub struct BackGestureEvent {
      pub source: BackGestureSource,
  }
  
@@ -44,10 +44,10 @@ index fc51932..31fcd82 100644
  /// its source.
  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 29e81a2..f241208 100644
+index 1ca1056a..287849bd 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1508,6 +1508,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1517,6 +1517,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// follows it.
      fn set_gesture_tuning(&self, _tuning: crate::GestureTuning) {}
  
@@ -61,10 +61,10 @@ index 29e81a2..f241208 100644
      fn a11y_init(&self, _callbacks: A11yCallbacks) {}
  
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 8cdf937..83cdfef 100644
+index fbd04af6..44d25437 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -1575,6 +1575,14 @@ impl WindowGlyphCache {
+@@ -1312,6 +1312,14 @@ impl WindowGlyphCache {
      }
  }
  
@@ -79,8 +79,8 @@ index 8cdf937..83cdfef 100644
  /// Holds the state for a specific window.
  pub struct Window {
      pub(crate) handle: AnyWindowHandle,
-@@ -1656,6 +1664,8 @@ pub struct Window {
-     pub(crate) window_profiler: profiler::WindowProfiler,
+@@ -1395,6 +1403,8 @@ pub struct Window {
+     window_profiler: profiler::WindowProfiler,
      last_input_modality: InputModality,
      touch_gestures: TouchGestureRecognizer,
 +    /// Whether the app takes back presses ([`Window::set_framework_handles_back`]).
@@ -88,7 +88,7 @@ index 8cdf937..83cdfef 100644
      touch_prediction_enabled: bool,
      /// `Some` only while a pointer event is being dispatched.
      pointer_source: Option<PointerSource>,
-@@ -2954,6 +2964,7 @@ impl Window {
+@@ -2667,6 +2677,7 @@ impl Window {
              window_profiler: profiler::WindowProfiler::with_clock(handle.window_id(), clock)?,
              last_input_modality: InputModality::Mouse,
              touch_gestures: TouchGestureRecognizer::new(gesture_tuning),
@@ -96,7 +96,7 @@ index 8cdf937..83cdfef 100644
              touch_prediction_enabled: true,
              pointer_source: None,
              touch_routes: FxHashMap::default(),
-@@ -4525,6 +4536,36 @@ impl Window {
+@@ -4180,6 +4191,36 @@ impl Window {
          self.platform_window.set_gesture_tuning(tuning);
      }
  
@@ -133,11 +133,11 @@ index 8cdf937..83cdfef 100644
      /// The current state of the keyboard's modifiers
      pub fn modifiers(&self) -> Modifiers {
          self.modifiers
-@@ -4633,6 +4674,7 @@ impl Window {
+@@ -4296,6 +4337,7 @@ impl Window {
                  self.glyph_cache.clear();
              }
              self.draw_roots(cx);
 +            self.send_framework_handles_back();
-             #[cfg(feature = "profiler")]
-             {
-                 let viewport_size = self.viewport_size;
+         }
+ 
+         self.sweep_freed_records(prev_root);

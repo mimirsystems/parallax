@@ -17,11 +17,11 @@ pinch's join, one call after the pan axes are known, `PanAxes::Never`, and the e
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 7090d8e..b0b383b 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -5726,6 +5726,7 @@ mod tests {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index b6cdc99b..66fde21a 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -5517,6 +5517,7 @@ mod tests {
                          force: None,
                          timestamp: None,
                          device: PointerDevice::Touch,
@@ -29,7 +29,7 @@ index 7090d8e..b0b383b 100644
                      }
                      .to_platform_input(),
                      cx,
-@@ -5754,6 +5755,7 @@ mod tests {
+@@ -5545,6 +5546,7 @@ mod tests {
                          force: None,
                          timestamp: None,
                          device: PointerDevice::Touch,
@@ -37,7 +37,7 @@ index 7090d8e..b0b383b 100644
                      }
                      .to_platform_input(),
                      cx,
-@@ -5777,6 +5779,7 @@ mod tests {
+@@ -5568,6 +5570,7 @@ mod tests {
                          force: None,
                          timestamp: None,
                          device: PointerDevice::Touch,
@@ -45,7 +45,7 @@ index 7090d8e..b0b383b 100644
                      }
                      .to_platform_input(),
                      cx,
-@@ -6172,6 +6175,7 @@ mod tests {
+@@ -5963,6 +5966,7 @@ mod tests {
                      device: PointerDevice::Touch,
                      predicted_position: None,
                      timestamp: None,
@@ -53,7 +53,7 @@ index 7090d8e..b0b383b 100644
                  };
                  window.dispatch_event(started.clone().to_platform_input(), cx);
                  assert_eq!(*mouse_down_out_count.borrow(), 0);
-@@ -6232,6 +6236,7 @@ mod tests {
+@@ -6023,6 +6027,7 @@ mod tests {
                              force: None,
                              timestamp: None,
                              device: PointerDevice::Touch,
@@ -61,7 +61,7 @@ index 7090d8e..b0b383b 100644
                          }
                          .to_platform_input(),
                          cx,
-@@ -7073,6 +7078,7 @@ mod tests {
+@@ -7153,6 +7158,7 @@ mod tests {
                  predicted_position: None,
                  force: None,
                  device: PointerDevice::Touch,
@@ -70,10 +70,10 @@ index 7090d8e..b0b383b 100644
              }
              .to_platform_input()
 diff --git a/gpui/src/elements/list.rs b/gpui/src/elements/list.rs
-index 98f266a..9c7fb80 100644
+index ee2ed6a1..04b78ef5 100644
 --- a/gpui/src/elements/list.rs
 +++ b/gpui/src/elements/list.rs
-@@ -2118,6 +2118,7 @@ mod test {
+@@ -2404,6 +2404,7 @@ mod test {
                  force: None,
                  device: PointerDevice::Touch,
                  timestamp: None,
@@ -82,10 +82,10 @@ index 98f266a..9c7fb80 100644
          }
          assert!(won.get(), "the row's horizontal drag should win in a list");
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index a18c32c..0ea9d72 100644
+index b8bec33e..fac6d256 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -38,6 +38,8 @@ use crate::{
+@@ -37,6 +37,8 @@ use crate::{
  
  mod drag_arena;
  use drag_arena::DragArena;
@@ -94,60 +94,7 @@ index a18c32c..0ea9d72 100644
  mod pinch;
  pub mod scale;
  pub use pinch::TouchPinch;
-@@ -425,6 +427,9 @@ pub(crate) enum PanAxes {
-     /// Containers on both axes, or one that scrolls on both: the pan
-     /// accepts in any direction, as Flutter's `PanGestureRecognizer`.
-     Both,
-+    /// None of them, whatever the touch does: the native view it is shared
-+    /// with keeps it from them ([`Self::without`]).
-+    Never,
- }
- 
- impl PanAxes {
-@@ -441,12 +446,34 @@ impl PanAxes {
-     /// The axes once another container under the touch joins.
-     pub(crate) fn join(self, other: PanAxes) -> Self {
-         match (self, other) {
-+            (PanAxes::Never, _) | (_, PanAxes::Never) => PanAxes::Never,
-             (PanAxes::NoContainer, joined) | (joined, PanAxes::NoContainer) => joined,
-             (PanAxes::One(axis), PanAxes::One(other)) if axis == other => PanAxes::One(axis),
-             (PanAxes::One(_) | PanAxes::Both, PanAxes::One(_) | PanAxes::Both) => PanAxes::Both,
-         }
-     }
- 
-+    /// What a native view that keeps drags on x (`horizontal`) and on y
-+    /// (`vertical`) leaves of them. Where no container scrolls, nothing: the
-+    /// pan would win the touch from the view and scroll nothing.
-+    pub(crate) fn without(self, horizontal: bool, vertical: bool) -> Self {
-+        let claimed = |axis| match axis {
-+            Axis::Horizontal => horizontal,
-+            Axis::Vertical => vertical,
-+        };
-+        match self {
-+            PanAxes::NoContainer | PanAxes::Never => PanAxes::Never,
-+            PanAxes::One(axis) if claimed(axis) => PanAxes::Never,
-+            PanAxes::One(axis) => PanAxes::One(axis),
-+            PanAxes::Both => match (horizontal, vertical) {
-+                (false, false) => PanAxes::Both,
-+                (true, false) => PanAxes::One(Axis::Vertical),
-+                (false, true) => PanAxes::One(Axis::Horizontal),
-+                (true, true) => PanAxes::Never,
-+            },
-+        }
-+    }
-+
-     /// The axis the pan locks to once `accumulated` (the travel since the
-     /// touch started) is enough; `None` while it is not. monodrag.dart's
-     /// `_hasSufficientGlobalDistanceToAccept`: one axis, the travel along it
-@@ -470,6 +497,7 @@ impl PanAxes {
-             false => slops.hit,
-         };
-         match self {
-+            PanAxes::Never => None,
-             PanAxes::One(axis @ Axis::Vertical) => {
-                 (accumulated.y.abs() > slops.hit).then_some(axis)
-             }
-@@ -2965,6 +2993,7 @@ mod tests {
+@@ -2690,6 +2692,7 @@ mod tests {
              force: None,
              timestamp: None,
              device: PointerDevice::Touch,
@@ -157,7 +104,7 @@ index a18c32c..0ea9d72 100644
  }
 diff --git a/gpui/src/gestures/native_view.rs b/gpui/src/gestures/native_view.rs
 new file mode 100644
-index 0000000..cc32802
+index 00000000..cc32802b
 --- /dev/null
 +++ b/gpui/src/gestures/native_view.rs
 @@ -0,0 +1,115 @@
@@ -277,7 +224,7 @@ index 0000000..cc32802
 +    }
 +}
 diff --git a/gpui/src/gestures/recognizer_tests.rs b/gpui/src/gestures/recognizer_tests.rs
-index f61aa09..196737f 100644
+index f61aa09a..196737f5 100644
 --- a/gpui/src/gestures/recognizer_tests.rs
 +++ b/gpui/src/gestures/recognizer_tests.rs
 @@ -227,6 +227,7 @@ impl TraceEvent {
@@ -289,7 +236,7 @@ index f61aa09..196737f 100644
          }
      }
 diff --git a/gpui/src/input.rs b/gpui/src/input.rs
-index ca1b31b..422a05e 100644
+index ca1b31b5..422a05e8 100644
 --- a/gpui/src/input.rs
 +++ b/gpui/src/input.rs
 @@ -606,6 +606,7 @@ mod tests {
@@ -301,10 +248,63 @@ index ca1b31b..422a05e 100644
                              };
                              window.dispatch_event(touch.to_platform_input(), cx);
 diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
-index 942e5bd..83539b5 100644
+index 3c33a4f6..567793bd 100644
 --- a/gpui/src/interactive.rs
 +++ b/gpui/src/interactive.rs
-@@ -157,6 +157,16 @@ pub struct TouchEvent {
+@@ -189,6 +189,9 @@ pub(crate) enum PanAxes {
+     /// Containers on both axes, or one that scrolls on both: the pan
+     /// accepts in any direction, as Flutter's `PanGestureRecognizer`.
+     Both,
++    /// None of them, whatever the touch does: the native view it is shared
++    /// with keeps it from them ([`Self::without`]).
++    Never,
+ }
+ 
+ impl PanAxes {
+@@ -205,12 +208,34 @@ impl PanAxes {
+     /// The axes once another container under the touch joins.
+     pub(crate) fn join(self, other: PanAxes) -> Self {
+         match (self, other) {
++            (PanAxes::Never, _) | (_, PanAxes::Never) => PanAxes::Never,
+             (PanAxes::NoContainer, joined) | (joined, PanAxes::NoContainer) => joined,
+             (PanAxes::One(axis), PanAxes::One(other)) if axis == other => PanAxes::One(axis),
+             (PanAxes::One(_) | PanAxes::Both, PanAxes::One(_) | PanAxes::Both) => PanAxes::Both,
+         }
+     }
+ 
++    /// What a native view that keeps drags on x (`horizontal`) and on y
++    /// (`vertical`) leaves of them. Where no container scrolls, nothing: the
++    /// pan would win the touch from the view and scroll nothing.
++    pub(crate) fn without(self, horizontal: bool, vertical: bool) -> Self {
++        let claimed = |axis| match axis {
++            Axis::Horizontal => horizontal,
++            Axis::Vertical => vertical,
++        };
++        match self {
++            PanAxes::NoContainer | PanAxes::Never => PanAxes::Never,
++            PanAxes::One(axis) if claimed(axis) => PanAxes::Never,
++            PanAxes::One(axis) => PanAxes::One(axis),
++            PanAxes::Both => match (horizontal, vertical) {
++                (false, false) => PanAxes::Both,
++                (true, false) => PanAxes::One(Axis::Vertical),
++                (false, true) => PanAxes::One(Axis::Horizontal),
++                (true, true) => PanAxes::Never,
++            },
++        }
++    }
++
+     /// The axis the pan locks to once `accumulated` (the travel since the
+     /// touch started) is enough; `None` while it is not. monodrag.dart's
+     /// `_hasSufficientGlobalDistanceToAccept`: one axis, the travel along it
+@@ -234,6 +259,7 @@ impl PanAxes {
+             false => slops.hit,
+         };
+         match self {
++            PanAxes::Never => None,
+             PanAxes::One(axis @ Axis::Vertical) => {
+                 (accumulated.y.abs() > slops.hit).then_some(axis)
+             }
+@@ -428,6 +454,16 @@ pub struct TouchEvent {
      /// The device making contact: a finger, or a stylus or mouse button the
      /// platform reports as a touch.
      pub device: PointerDevice,
@@ -321,7 +321,7 @@ index 942e5bd..83539b5 100644
  }
  
  impl TouchEvent {
-@@ -188,6 +198,15 @@ impl TouchEvent {
+@@ -459,6 +495,15 @@ impl TouchEvent {
          self
      }
  
@@ -338,19 +338,10 @@ index 942e5bd..83539b5 100644
      pub fn with_timestamp(mut self, timestamp: Option<Instant>) -> Self {
          self.timestamp = timestamp;
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 49cfe90..086dad0 100644
+index 1bc73368..70a21e5a 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -30,7 +30,7 @@ use crate::{
- };
- 
- use crate::gestures::{
--    BackGestureSource, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
-+    BackGestureSource, NativeViewTouch, PanAxes, PinchArena, PinchChange, RecognizedTouchGesture,
-     TouchGestureRecognizer,
- };
- use crate::interactive::{
-@@ -98,6 +98,7 @@ pub mod native_view_placement;
+@@ -96,6 +96,7 @@ pub mod native_view_placement;
  use native_view_input::Occlusion;
  pub use native_view_input::NativeViewInputSupport;
  mod native_view_style;
@@ -358,7 +349,7 @@ index 49cfe90..086dad0 100644
  pub use native_view_style::{
      DragAxes, NativeViewPointerInput, NativeViewScrollGroup, NativeViewStacking, NativeViewStyle, PaintNativeViewStyle,
  };
-@@ -1743,6 +1744,8 @@ pub struct Window {
+@@ -1445,6 +1446,8 @@ pub struct Window {
      pointer_source: Option<PointerSource>,
      /// Where each touch in progress goes, decided when it started.
      touch_routes: FxHashMap<TouchId, TouchRoute>,
@@ -367,7 +358,7 @@ index 49cfe90..086dad0 100644
      /// Which touches the element pinching now has (Flutter's arena for its scale recognizer).
      pinch: PinchArena,
      long_press_timer: Option<Task<()>>,
-@@ -3053,6 +3056,7 @@ impl Window {
+@@ -2729,6 +2732,7 @@ impl Window {
              touch_prediction_enabled: true,
              pointer_source: None,
              touch_routes: FxHashMap::default(),
@@ -375,7 +366,7 @@ index 49cfe90..086dad0 100644
              pinch: PinchArena::Idle,
              long_press_timer: None,
              long_press_capture: None,
-@@ -4528,6 +4532,10 @@ impl Window {
+@@ -4146,6 +4150,10 @@ impl Window {
      /// with [`PinchEvent::touch_owner`] naming `owner`. `on_pinch` does this
      /// for you.
      pub fn join_pinch(&mut self, touch: TouchId, owner: &GlobalElementId) {
@@ -386,7 +377,7 @@ index 49cfe90..086dad0 100644
          self.decide_touch(
              touch,
              TouchRoute::Gestures {
-@@ -7603,7 +7611,7 @@ impl Window {
+@@ -7300,7 +7308,7 @@ impl Window {
          } else if let Some(any_key_event) = event.keyboard_event() {
              self.dispatch_key_event(any_key_event, cx);
          } else if let Some(touch_event) = event.touch_event() {
@@ -395,7 +386,7 @@ index 49cfe90..086dad0 100644
          }
          if let PlatformInput::LongPress(long_press) = &event {
              match long_press.phase {
-@@ -7685,6 +7693,10 @@ impl Window {
+@@ -7370,6 +7378,10 @@ impl Window {
      fn dispatch_touch_event(&mut self, event: &TouchEvent, cx: &mut App) {
          if event.phase == TouchPhase::Started {
              self.touch_routes.insert(event.id, TouchRoute::Deciding);
@@ -406,7 +397,7 @@ index 49cfe90..086dad0 100644
              // Hit-tested where the touch starts; the mouse stays where it was.
              let mouse_position = mem::replace(&mut self.mouse_position, event.position);
              self.dispatch_mouse_event(event, cx);
-@@ -7758,6 +7770,11 @@ impl Window {
+@@ -7443,6 +7455,11 @@ impl Window {
          {
              recognized_gestures.push((event.device, hold));
          }
@@ -418,7 +409,7 @@ index 49cfe90..086dad0 100644
          if event.phase == crate::TouchPhase::Started
              && let Some(touch_drag) = self.touch_gestures.offer_touch_drag(event.id)
          {
-@@ -12015,6 +12032,7 @@ mod tests {
+@@ -12022,6 +12039,7 @@ mod tests {
              predicted_position: None,
              force: None,
              device: PointerDevice::Touch,
@@ -426,7 +417,7 @@ index 49cfe90..086dad0 100644
              timestamp: None,
          }
          .to_platform_input();
-@@ -12157,6 +12175,7 @@ mod tests {
+@@ -12164,6 +12182,7 @@ mod tests {
                  predicted_position: None,
                  force: None,
                  device,
@@ -434,7 +425,7 @@ index 49cfe90..086dad0 100644
                  timestamp: None,
              }
              .to_platform_input()
-@@ -13381,6 +13400,7 @@ mod tests {
+@@ -13417,6 +13436,7 @@ mod tests {
                          force: None,
                          timestamp: None,
                          device: PointerDevice::Touch,
@@ -444,7 +435,7 @@ index 49cfe90..086dad0 100644
                      cx,
 diff --git a/gpui/src/window/native_view_touch.rs b/gpui/src/window/native_view_touch.rs
 new file mode 100644
-index 0000000..ef71810
+index 00000000..ef71810f
 --- /dev/null
 +++ b/gpui/src/window/native_view_touch.rs
 @@ -0,0 +1,66 @@
@@ -516,7 +507,7 @@ index 0000000..ef71810
 +}
 diff --git a/gpui/src/window/native_view_touch/tests.rs b/gpui/src/window/native_view_touch/tests.rs
 new file mode 100644
-index 0000000..2b22a6a
+index 00000000..2b22a6af
 --- /dev/null
 +++ b/gpui/src/window/native_view_touch/tests.rs
 @@ -0,0 +1,124 @@
@@ -645,10 +636,10 @@ index 0000000..2b22a6a
 +    }
 +}
 diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
-index d65ea21..ce7a512 100644
+index 410b5f1d..35c38203 100644
 --- a/gpui_platform_macos/src/window/touch_recognizer.rs
 +++ b/gpui_platform_macos/src/window/touch_recognizer.rs
-@@ -158,7 +158,7 @@ extern "C" fn handle_touches<const CALLBACK: NSUInteger>(
+@@ -160,7 +160,7 @@ extern "C" fn handle_touches<const CALLBACK: NSUInteger>(
              .touch_ids
              .track_callback(CALLBACK, touches);
          for touch in touches {

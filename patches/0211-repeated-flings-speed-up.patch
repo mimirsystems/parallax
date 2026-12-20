@@ -17,12 +17,12 @@ Telegram for iOS describes (a reference only: no code is copied), and every flin
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 72a69c4..47a43bd 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -2933,6 +2933,9 @@ impl Interactivity {
-                     axis.layout(extents, offset, tuning.scroll_physics, now);
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index 06239597..d93a1687 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -2588,6 +2588,9 @@ impl Interactivity {
+                     });
                      *moving = axis.is_moving();
                      animating |= axis.is_animating();
 +                    if *offset > px(0.) || *offset < -max {
@@ -32,10 +32,10 @@ index 72a69c4..47a43bd 100644
                  if animating {
                      window.request_animation_frame();
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 6a72fa4..9008033 100644
+index 55f42363..621d940f 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -38,6 +38,8 @@ use crate::{
+@@ -37,6 +37,8 @@ use crate::{
  
  mod drag_arena;
  use drag_arena::DragArena;
@@ -44,7 +44,7 @@ index 6a72fa4..9008033 100644
  mod native_view;
  pub(crate) use native_view::{Contest, NativeViewTouch, NativeViewTouches};
  mod pinch;
-@@ -786,6 +788,8 @@ struct ActiveTouch {
+@@ -485,6 +487,8 @@ struct ActiveTouch {
      /// Samples at [`TouchEvent::timestamp`] when the platform reports it, at
      /// dispatch time otherwise.
      velocity_tracker: VelocityTracker,
@@ -53,7 +53,7 @@ index 6a72fa4..9008033 100644
  }
  
  struct CompletedTap {
-@@ -813,6 +817,8 @@ struct Momentum {
+@@ -512,6 +516,8 @@ struct Momentum {
      started_at: Instant,
      /// Distance already emitted along `direction`, in pixels.
      emitted_distance: f32,
@@ -62,7 +62,7 @@ index 6a72fa4..9008033 100644
  }
  
  impl TouchGestureRecognizer {
-@@ -887,16 +893,14 @@ impl TouchGestureRecognizer {
+@@ -586,16 +592,14 @@ impl TouchGestureRecognizer {
          match event.phase {
              TouchPhase::Started => {
                  // Pushed first: `handle_event` tags it with the momentum's device.
@@ -82,7 +82,7 @@ index 6a72fa4..9008033 100644
                  if matches!(self.state, TouchGestureState::Idle) {
                      let mut velocity_tracker =
                          VelocityTracker::with_kind(self.tuning.velocity_tracker);
-@@ -911,8 +915,10 @@ impl TouchGestureRecognizer {
+@@ -610,8 +614,10 @@ impl TouchGestureRecognizer {
                          emitted_position: event.position,
                          last_movement: Point::default(),
                          velocity_tracker,
@@ -94,7 +94,7 @@ index 6a72fa4..9008033 100644
                          // A touch that catches a fling is a drag from the
                          // first pixel: waiting out the slop would freeze the
                          // content mid-scroll and then jump. It can also never
-@@ -1030,6 +1036,9 @@ impl TouchGestureRecognizer {
+@@ -729,6 +735,9 @@ impl TouchGestureRecognizer {
                  TouchGestureState::Panning { mut touch, axis } if touch.id == event.id => {
                      let mut raw_delta = event.position - touch.last_position;
                      lock_delta_to_axis(&mut raw_delta, axis);
@@ -104,7 +104,7 @@ index 6a72fa4..9008033 100644
                      if raw_delta != Point::default() {
                          touch.last_movement = raw_delta;
                      }
-@@ -1182,6 +1191,17 @@ impl TouchGestureRecognizer {
+@@ -881,6 +890,17 @@ impl TouchGestureRecognizer {
                      if speed.is_finite() && self.tuning.is_fling_gesture(speed, distance) {
                          let direction = point(velocity.x / speed, velocity.y / speed);
                          let speed = speed.min(self.tuning.max_fling_velocity);
@@ -122,7 +122,7 @@ index 6a72fa4..9008033 100644
                          if let Some(simulation) =
                              fling_simulation(self.tuning.scroll_physics, speed)
                          {
-@@ -1209,6 +1229,7 @@ impl TouchGestureRecognizer {
+@@ -908,6 +928,7 @@ impl TouchGestureRecognizer {
                                  simulation,
                                  started_at: now,
                                  emitted_distance,
@@ -130,7 +130,7 @@ index 6a72fa4..9008033 100644
                              });
                          }
                      }
-@@ -1449,6 +1470,19 @@ impl TouchGestureRecognizer {
+@@ -1148,6 +1169,19 @@ impl TouchGestureRecognizer {
      /// to dispatch, or `None` when no momentum is in progress. The final step
      /// carries [`TouchPhase::Ended`] to close the synthetic scroll stream.
      /// Paired with the device of the touch that flung.
@@ -152,7 +152,7 @@ index 6a72fa4..9008033 100644
          now: Instant,
 diff --git a/gpui/src/gestures/fling_streak.rs b/gpui/src/gestures/fling_streak.rs
 new file mode 100644
-index 0000000..de0490b
+index 00000000..de0490be
 --- /dev/null
 +++ b/gpui/src/gestures/fling_streak.rs
 @@ -0,0 +1,116 @@
@@ -273,7 +273,7 @@ index 0000000..de0490b
 +    }
 +}
 diff --git a/gpui/src/gestures/scroll_physics.rs b/gpui/src/gestures/scroll_physics.rs
-index 8b3aa29..0b0c7a2 100644
+index 8b3aa297..0b0c7a24 100644
 --- a/gpui/src/gestures/scroll_physics.rs
 +++ b/gpui/src/gestures/scroll_physics.rs
 @@ -130,6 +130,20 @@ impl ScrollPhysics {
@@ -298,10 +298,10 @@ index 8b3aa29..0b0c7a2 100644
      /// the first time or after each time the drag motion stopped.
      ///
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index f51e55f..fad7ec7 100644
+index e5b80f0f..eb333a24 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -4675,6 +4675,11 @@ impl Window {
+@@ -4296,6 +4296,11 @@ impl Window {
              .fling_velocity(cx.background_executor().now())
      }
  

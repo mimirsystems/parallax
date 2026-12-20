@@ -28,10 +28,10 @@ them back through `WebMessageReceived`), and GPUI draws 0 frames per second whil
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index f97cede..11e3734 100644
+index 4c651c4f..222fab47 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
-@@ -43,11 +43,12 @@ impl NativeViewId {
+@@ -31,11 +31,12 @@ pub(crate) enum KeyOrder {
  ///
  /// macOS shows an `NSView`, iOS a `UIView`, Windows DirectComposition
  /// content (usually a composition swap chain), Wayland a `wl_surface` the
@@ -47,7 +47,7 @@ index f97cede..11e3734 100644
  /// over the view is hit-tested like any solid element's: listeners added to
  /// the element this handle becomes (`view.into_element().on_mouse_move(…)`)
  /// and its ancestors hear it, elements painted before the view hear nothing
-@@ -123,8 +124,9 @@ impl NativeView {
+@@ -108,8 +109,9 @@ impl NativeView {
      ///
      /// # Errors
      ///
@@ -59,7 +59,7 @@ index f97cede..11e3734 100644
      ///
      /// # Safety
      ///
-@@ -132,7 +134,9 @@ impl NativeView {
+@@ -117,7 +119,9 @@ impl NativeView {
      /// embeds, which is an `NSView` on macOS, and that view must not be in
      /// another view hierarchy. On iOS it is a `UIView`. On Windows it is a
      /// COM object (`IUnknown`) that `IDCompositionVisual::SetContent` takes,
@@ -70,44 +70,31 @@ index f97cede..11e3734 100644
      /// On Wayland it is a `wl_proxy` of a `wl_surface`
      /// made on the window's own `wl_display`, with no role, no `wp_viewport`
      /// and no subsurfaces of its own; GPUI makes it a subsurface of the window
-diff --git a/gpui_platform_windows/src/events.rs b/gpui_platform_windows/src/events.rs
-index 825cb31..ca26cd6 100644
---- a/gpui_platform_windows/src/events.rs
-+++ b/gpui_platform_windows/src/events.rs
-@@ -1721,6 +1721,8 @@ impl WindowsWindowInner {
-         if let Err(err) = graphics.recover_renderer(&mut self.state.renderer.borrow_mut()) {
-             panic!("Device lost: {err}");
-         }
-+        // A visual the app made on the lost composition device can't join the new tree: the app makes it again.
-+        crate::native_view_host::composition_device_changed(self);
-         // Make sure the first `draw_window` after recovery (whether it comes
-         // from the forced WM_GPUI_FORCE_UPDATE_WINDOW or a stray WM_PAINT in
-         // between) is treated as a forced render so it both clears
 diff --git a/gpui_platform_windows/src/gpui_platform_windows.rs b/gpui_platform_windows/src/gpui_platform_windows.rs
-index ab3314d..7a78fc9 100644
+index 31c23570..2d5f291f 100644
 --- a/gpui_platform_windows/src/gpui_platform_windows.rs
 +++ b/gpui_platform_windows/src/gpui_platform_windows.rs
-@@ -13,6 +13,7 @@ mod graphics;
- mod keyboard;
+@@ -12,6 +12,7 @@ mod keyboard;
+ mod messages;
  mod platform;
  mod native_view_attachment;
 +mod native_view_host;
  mod pointer;
  mod system_notifications;
  mod system_settings;
-@@ -36,6 +37,7 @@ pub(crate) use vsync::*;
- pub(crate) use window::*;
- pub(crate) use wrapper::*;
+@@ -22,6 +23,7 @@ mod wic;
+ mod window;
+ mod wrapper;
  
 +pub use native_view_host::{composition_device, on_composition_device_changed};
  pub use platform::WindowsPlatform;
  
  // `cfg(test)` here doesn't build `gpui_renderer_d3d11`'s headless renderer; only its features do.
 diff --git a/gpui_platform_windows/src/graphics.rs b/gpui_platform_windows/src/graphics.rs
-index 2696959..dad531d 100644
+index d04dbbe4..98a3aed6 100644
 --- a/gpui_platform_windows/src/graphics.rs
 +++ b/gpui_platform_windows/src/graphics.rs
-@@ -89,6 +89,24 @@ mod unavailable {
+@@ -155,5 +155,23 @@ impl GraphicsRenderer {
          pub(crate) fn detach_native_view(&mut self, _id: gpui::NativeViewId) -> Result<()> {
              match *self {}
          }
@@ -131,10 +118,9 @@ index 2696959..dad531d 100644
 +        }
      }
  }
- pub(crate) const WINDOWING_REQUIRES_D3D11: &str = "Windows windowing requires the `d3d11` feature";
 diff --git a/gpui_platform_windows/src/native_view_host.rs b/gpui_platform_windows/src/native_view_host.rs
 new file mode 100644
-index 0000000..f11a2bd
+index 00000000..d6181ffa
 --- /dev/null
 +++ b/gpui_platform_windows/src/native_view_host.rs
 @@ -0,0 +1,64 @@
@@ -147,7 +133,7 @@ index 0000000..f11a2bd
 +use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 +use windows::Win32::{Foundation::HWND, Graphics::DirectComposition::IDCompositionDevice};
 +
-+use crate::{WindowsWindowInner, window_from_hwnd};
++use crate::window::{WindowsWindowInner, window_from_hwnd};
 +
 +/// The DirectComposition device of GPUI's window behind `window` (a `gpui::Window`, through its window handle).
 +/// `None` off the main thread's own windows, when GPUI_DISABLE_DIRECT_COMPOSITION turned DirectComposition off, or
@@ -203,10 +189,10 @@ index 0000000..f11a2bd
 +    window_from_hwnd(HWND(handle.hwnd.get() as _))
 +}
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index e853b35..2f7ee74 100644
+index 786f774d..d2b9f30a 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -1078,7 +1078,8 @@ impl PlatformWindow for WindowsWindow {
+@@ -1489,7 +1489,8 @@ impl PlatformWindow for WindowsWindow {
      }
  
      /// `view` is any COM object `IDCompositionVisual::SetContent` takes, usually a composition swap chain the app
@@ -216,11 +202,24 @@ index e853b35..2f7ee74 100644
      unsafe fn attach_native_view(
          &self,
          id: NativeViewId,
+diff --git a/gpui_platform_windows/src/window/events.rs b/gpui_platform_windows/src/window/events.rs
+index 4bdfbb4d..6fb33561 100644
+--- a/gpui_platform_windows/src/window/events.rs
++++ b/gpui_platform_windows/src/window/events.rs
+@@ -1832,6 +1832,8 @@ impl WindowsWindowInner {
+         if let Err(err) = result {
+             panic!("Device lost: {err}");
+         }
++        // A visual the app made on the lost composition device can't join the new tree: the app makes it again.
++        crate::native_view_host::composition_device_changed(self);
+         // Make sure the first `draw_window` after recovery (whether it comes
+         // from the forced WM_GPUI_FORCE_UPDATE_WINDOW or a stray WM_PAINT in
+         // between) is treated as a forced render so it both clears
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 9382cdd..8ec21f0 100644
+index dc047a15..b5a1aeda 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
-@@ -455,7 +455,7 @@ impl D3D11Renderer {
+@@ -472,7 +472,7 @@ impl D3D11Renderer {
  
          let mut direct_composition = create_direct_composition(&devices, &resources, target)?;
          if let Some(composition) = &mut direct_composition {
@@ -230,7 +229,7 @@ index 9382cdd..8ec21f0 100644
  
          self.atlas
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
-index cdbf9ce..a22e5b4 100644
+index cdbf9ce2..a22e5b48 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 @@ -10,6 +10,7 @@

@@ -34,11 +34,11 @@ Tests: the existing `gestures::recognizer_tests` rows (one competitor per touch)
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 4545f07..a18c32c 100644
+index 3db70275..b8bec33e 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -36,6 +36,8 @@ use crate::{
-     seal::Sealed,
+@@ -35,6 +35,8 @@ use crate::{
+     point, px,
  };
  
 +mod drag_arena;
@@ -46,28 +46,7 @@ index 4545f07..a18c32c 100644
  mod pinch;
  pub mod scale;
  pub use pinch::TouchPinch;
-@@ -353,8 +355,9 @@ pub enum TouchDragStart {
-     /// alone in its arena does.
-     Down,
-     /// Won once the touch moved past this kind's slop, ahead of the tap, the
--    /// long press and the pan it competed with (the `Started` event comes
--    /// then, at the touch's position).
-+    /// long press, the pan and the drags of other kinds it competed with (the
-+    /// `Started` event comes then, at the touch's position). Every listener
-+    /// hears the drag: one that competed with another kind lost it.
-     PastSlop(TouchDragKind),
- }
- 
-@@ -362,7 +365,7 @@ pub enum TouchDragStart {
- /// to win: Flutter's `TapAndHorizontalDragGestureRecognizer` (a text field on
- /// mobile), `VerticalDragGestureRecognizer` (a vertical slider) or
- /// `TapAndPanGestureRecognizer` (on desktop). A new kind gets one arm in each
--/// `match` of [`TouchDragKind`]'s methods.
-+/// `match` of [`TouchDragKind`]'s methods and of `gestures/drag_arena.rs`.
- #[derive(Clone, Copy, Debug, PartialEq, Eq)]
- pub enum TouchDragKind {
-     /// Wins when the horizontal travel passes the hit slop.
-@@ -719,14 +722,9 @@ enum PressSlop {
+@@ -445,14 +447,9 @@ enum PressSlop {
  #[derive(Clone, Copy)]
  enum TouchDragOffer {
      NotOffered,
@@ -85,7 +64,7 @@ index 4545f07..a18c32c 100644
  }
  
  /// What a tap lands on: the bounds of the innermost hitbox under the touch
-@@ -937,23 +935,13 @@ impl TouchGestureRecognizer {
+@@ -663,23 +660,13 @@ impl TouchGestureRecognizer {
                      // a move both accept, the drag wins.
                      let slops = slops(touch.device, Some(self.tuning.touch_slop));
                      let drag_competes = match touch_drag {
@@ -113,7 +92,7 @@ index 4545f07..a18c32c 100644
                      };
                      if let Some(kind) = drag_won {
                          let start = TouchDragStart::PastSlop(kind);
-@@ -1363,7 +1351,7 @@ impl TouchGestureRecognizer {
+@@ -1089,7 +1076,7 @@ impl TouchGestureRecognizer {
          if touch.id != id {
              return None;
          }
@@ -122,7 +101,7 @@ index 4545f07..a18c32c 100644
          Some(RecognizedTouchGesture::TouchDrag(TouchDragEvent {
              phase: TouchPhase::Started,
              start: TouchDragStart::Down,
-@@ -1372,16 +1360,15 @@ impl TouchGestureRecognizer {
+@@ -1098,16 +1085,15 @@ impl TouchGestureRecognizer {
          }))
      }
  
@@ -146,7 +125,7 @@ index 4545f07..a18c32c 100644
          }
      }
  
-@@ -1395,7 +1382,7 @@ impl TouchGestureRecognizer {
+@@ -1121,7 +1107,7 @@ impl TouchGestureRecognizer {
          self.state = match state {
              TouchGestureState::Pending {
                  touch,
@@ -157,7 +136,7 @@ index 4545f07..a18c32c 100644
                  touch,
 diff --git a/gpui/src/gestures/drag_arena.rs b/gpui/src/gestures/drag_arena.rs
 new file mode 100644
-index 0000000..21cb03a
+index 00000000..21cb03a0
 --- /dev/null
 +++ b/gpui/src/gestures/drag_arena.rs
 @@ -0,0 +1,90 @@
@@ -251,11 +230,36 @@ index 0000000..21cb03a
 +        })
 +    }
 +}
+diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
+index 24180552..1b2e958b 100644
+--- a/gpui/src/interactive.rs
++++ b/gpui/src/interactive.rs
+@@ -119,8 +119,9 @@ pub enum TouchDragStart {
+     /// alone in its arena does.
+     Down,
+     /// Won once the touch moved past this kind's slop, ahead of the tap, the
+-    /// long press and the pan it competed with (the `Started` event comes
+-    /// then, at the touch's position).
++    /// long press, the pan and the drags of other kinds it competed with (the
++    /// `Started` event comes then, at the touch's position). Every listener
++    /// hears the drag: one that competed with another kind lost it.
+     PastSlop(TouchDragKind),
+ }
+ 
+@@ -128,7 +129,7 @@ pub enum TouchDragStart {
+ /// to win: Flutter's `TapAndHorizontalDragGestureRecognizer` (a text field on
+ /// mobile), `VerticalDragGestureRecognizer` (a vertical slider) or
+ /// `TapAndPanGestureRecognizer` (on desktop). A new kind gets one arm in each
+-/// `match` of [`TouchDragKind`]'s methods.
++/// `match` of [`TouchDragKind`]'s methods and of `gestures/drag_arena.rs`.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum TouchDragKind {
+     /// Wins when the horizontal travel passes the hit slop.
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 39ce430..266c565 100644
+index 1259197c..2957265d 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -4559,8 +4559,14 @@ impl Window {
+@@ -4177,8 +4177,14 @@ impl Window {
      /// listeners get a `Started` event with
      /// [`TouchDragStart::PastSlop`](crate::TouchDragStart) at the touch's
      /// position, then its moves and its end, as for a claimed drag. A drag

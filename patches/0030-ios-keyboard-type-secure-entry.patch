@@ -14,7 +14,7 @@ Test: patch 0028's rows, on the iOS simulator (`scripts/ios-text-oracle.sh` in P
 Upstream PR: not filed yet (needs 0005 upstream first).
 
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index 1297780..2d840db 100644
+index 604549bf..00d58748 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -1,6 +1,6 @@
@@ -25,7 +25,7 @@ index 1297780..2d840db 100644
      TextInputStateChange, px,
  };
  use objc2::rc::{Retained, Weak};
-@@ -269,8 +269,22 @@ define_class!(
+@@ -270,8 +270,22 @@ define_class!(
      }
  
      unsafe impl UITextInputTraits for TextInputView {

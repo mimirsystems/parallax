@@ -3647,7 +3647,11 @@ impl<M: InputModeKind> InputBaseState<M> {
         window: &mut Window,
         _: &mut Context<Self>,
     ) {
+        // Only macOS has one.
+        #[cfg(target_os = "macos")]
         window.show_character_palette();
+        #[cfg(not(target_os = "macos"))]
+        let _ = window;
     }
 
     /// The text of every non-empty selection, in document order.

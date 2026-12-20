@@ -1381,7 +1381,7 @@ impl Shell {
         &self,
         handle: AnyWindowHandle,
         dynamic_range: gpui::DynamicRange,
-    ) -> Result<(Rc<ActivityWindow>, Arc<dyn PlatformAtlas>), Error> {
+    ) -> Result<(Rc<ActivityWindow>, Rc<dyn PlatformAtlas>), Error> {
         // Past those with a window already: their app opened one more than it was asked for.
         let asked = std::iter::from_fn(|| self.asked.borrow_mut().pop_front())
             .map(|activity| self.window(activity))

@@ -35,10 +35,10 @@ BSD-3-Clause.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index d8e7175..5687939 100644
+index 7cbbd925..647538d8 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
-@@ -144,6 +144,7 @@ features = [
+@@ -155,6 +155,7 @@ features = [
      "FocusOptions",
      "HtmlCanvasElement",
      "HtmlElement",
@@ -47,10 +47,10 @@ index d8e7175..5687939 100644
      "IdleDeadline",
      "IdleRequestOptions",
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index a9599a8..a34502f 100644
+index 7113d482..b7e63cd9 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -750,7 +750,12 @@ impl WebWindowInner {
+@@ -726,7 +726,12 @@ impl WebWindowInner {
                  && !modifiers.platform
                  && !modifiers.control
                  && !modifiers.alt
@@ -64,12 +64,13 @@ index a9599a8..a34502f 100644
              {
                  return;
              }
-@@ -871,48 +876,11 @@ impl WebWindowInner {
+@@ -847,51 +852,20 @@ impl WebWindowInner {
                  return;
              }
  
--            let old_units: Vec<u16> = old_value.encode_utf16().collect();
--            let new_units: Vec<u16> = new_value.encode_utf16().collect();
+-            let (selection_start, selection_end) = this.ime_mirror.stored_selection();
+-            let selection_start = selection_start as usize;
+-            let selection_end = selection_end as usize;
 -
 -            // A prefix/suffix diff is ambiguous when the inserted text
 -            // shares characters with what follows it (inserting "pactor "
@@ -83,66 +84,61 @@ index a9599a8..a34502f 100644
                  .ime_mirror
                  .selection_start()
                  .map(|caret| caret as usize);
--            let anchored_suffix_length = post_edit_caret
--                .map(|caret| new_units.len().saturating_sub(caret))
--                .filter(|&suffix_length| {
--                    suffix_length <= old_units.len()
--                        && old_units[old_units.len() - suffix_length..]
--                            == new_units[new_units.len() - suffix_length..]
--                });
--            let suffix_length = anchored_suffix_length.unwrap_or_else(|| {
--                old_units
--                    .iter()
--                    .rev()
--                    .zip(new_units.iter().rev())
--                    .take_while(|(old_unit, new_unit)| old_unit == new_unit)
--                    .count()
--            });
--            let prefix_length = old_units
--                .iter()
--                .zip(&new_units)
--                .take_while(|(old_unit, new_unit)| old_unit == new_unit)
+-            let mut removed_after_selection = old_value
+-                .encode_utf16()
 -                .count()
--                .min(old_units.len() - suffix_length)
--                .min(new_units.len() - suffix_length);
--
--            let inserted_text = String::from_utf16_lossy(
--                &new_units[prefix_length..new_units.len() - suffix_length],
--            );
--            let replaced_old_end = old_units.len() - suffix_length;
+-                .saturating_sub(selection_end);
+-            let mut new_end = new_value.encode_utf16().count();
+-            let mut inserted_text = new_value.as_str();
+-            for ch in old_value.chars().rev() {
+-                if Some(new_end) == post_edit_caret || ch.len_utf16() > removed_after_selection {
+-                    break;
+-                }
+-                let Some(rest) = inserted_text.strip_suffix(ch) else {
+-                    break;
+-                };
+-                inserted_text = rest;
+-                removed_after_selection -= ch.len_utf16();
+-                new_end -= ch.len_utf16();
+-            }
 +            let edit = crate::text_editing::infer_edit(&old_value, &new_value, post_edit_caret);
  
-             // The edit's shape relative to the element's pre-edit selection.
-             // The element is private to the IME and these syncs, so the
-@@ -920,9 +888,11 @@ impl WebWindowInner {
-             let (element_selection_start, element_selection_end) =
-                 this.ime_mirror.stored_selection();
-             let removed_before_selection =
--                (element_selection_start as usize).saturating_sub(prefix_length);
--            let removed_after_selection =
--                replaced_old_end.saturating_sub(element_selection_end as usize);
-+                (element_selection_start as usize).saturating_sub(edit.replaced.start);
+-            let mut removed_before_selection = selection_start;
+-            for ch in old_value.chars() {
+-                if ch.len_utf16() > removed_before_selection {
+-                    break;
+-                }
+-                let Some(rest) = inserted_text.strip_prefix(ch) else {
+-                    break;
+-                };
+-                inserted_text = rest;
+-                removed_before_selection -= ch.len_utf16();
+-            }
++            // The edit's shape relative to the element's pre-edit selection.
++            let (selection_start, selection_end) = this.ime_mirror.stored_selection();
++            let removed_before_selection =
++                (selection_start as usize).saturating_sub(edit.replaced.start);
 +            let removed_after_selection = edit
 +                .replaced
 +                .end
-+                .saturating_sub(element_selection_end as usize);
++                .saturating_sub(selection_end as usize);
  
              let applied = this.with_input_handler(|handler| {
                  let Some(selection) = handler.selected_text_range(false) else {
-@@ -933,7 +903,7 @@ impl WebWindowInner {
+@@ -902,7 +876,7 @@ impl WebWindowInner {
                      .start
                      .saturating_sub(removed_before_selection)
                      ..selection.range.end + removed_after_selection;
--                handler.replace_text_in_range(Some(range), &inserted_text);
+-                handler.replace_text_in_range(Some(range), inserted_text);
 +                handler.replace_text_in_range(Some(range), &edit.inserted);
                  true
              });
              if applied != Some(true) {
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index f74cc3d..ba753bb 100644
+index 9577a4a4..f8aa69ae 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -30,6 +30,8 @@ mod platform;
+@@ -34,6 +34,8 @@ mod platform;
  #[cfg(any(target_family = "wasm", test))]
  mod run_replacements;
  #[cfg(target_family = "wasm")]
@@ -152,7 +148,7 @@ index f74cc3d..ba753bb 100644
  #[cfg(target_family = "wasm")]
  mod viewport;
 diff --git a/gpui_platform_web/src/ime_mirror.rs b/gpui_platform_web/src/ime_mirror.rs
-index 5cb08b5..b828c76 100644
+index 5cb08b5a..b828c760 100644
 --- a/gpui_platform_web/src/ime_mirror.rs
 +++ b/gpui_platform_web/src/ime_mirror.rs
 @@ -1,4 +1,5 @@
@@ -706,7 +702,7 @@ index 5cb08b5..b828c76 100644
      // The element selection corresponds to the app selection end too?
 diff --git a/gpui_platform_web/src/text_editing.rs b/gpui_platform_web/src/text_editing.rs
 new file mode 100644
-index 0000000..7cc523e
+index 00000000..7cc523ee
 --- /dev/null
 +++ b/gpui_platform_web/src/text_editing.rs
 @@ -0,0 +1,519 @@
@@ -1230,10 +1226,10 @@ index 0000000..7cc523e
 +    }
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index f512f1d..3cfd993 100644
+index 040ef63c..6d2d6ca4 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -181,7 +181,11 @@ impl WebWindow {
+@@ -177,7 +177,11 @@ impl WebWindow {
              .ok()
              .flatten()
              .is_some_and(|query| query.matches());
@@ -1246,7 +1242,7 @@ index f512f1d..3cfd993 100644
          let mut viewport = WebViewport::new(&document)?;
          viewport.update(&browser_window, &canvas)?;
  
-@@ -787,7 +791,12 @@ impl PlatformWindow for WebWindow {
+@@ -786,7 +790,12 @@ impl PlatformWindow for WebWindow {
      }
  
      fn set_text_input_configuration(&mut self, configuration: TextInputConfiguration) {
@@ -1260,7 +1256,7 @@ index f512f1d..3cfd993 100644
      }
  
      fn show_soft_keyboard(&self) {
-@@ -1090,7 +1099,21 @@ impl PlatformWindow for WebWindow {
+@@ -1093,7 +1102,21 @@ impl PlatformWindow for WebWindow {
          self.inner.state.borrow().renderer.gpu_specs()
      }
  
@@ -1281,5 +1277,5 @@ index f512f1d..3cfd993 100644
 +            .place(bounds, (canvas.left(), canvas.top()));
 +    }
  
-     fn request_decorations(&self, _decorations: WindowDecorations) {}
+     fn show_window_menu(&self, _position: Point<Pixels>) {}
  

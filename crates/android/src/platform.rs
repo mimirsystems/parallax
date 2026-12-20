@@ -13,8 +13,8 @@ use futures::channel::oneshot;
 use gpui::{
     AccessibilityDisplaySettings, Action, ActivityGuard, AnyWindowHandle, AppLifecyclePhase,
     BackgroundExecutor, Bounds, ClipboardItem, CursorStyle, DisplayId, DummyKeyboardMapper,
-    ForegroundExecutor, Keymap, Menu, MenuItem, OperatingSystem, PathFilter, PathPromptOptions,
-    Pixels, Platform, PlatformDisplay, PlatformInfo, PlatformKeyboardLayout,
+    ForegroundExecutor, Keymap, Menu, MenuCommandState, MenuItem, OperatingSystem, PathFilter,
+    PathPromptOptions, Pixels, Platform, PlatformDisplay, PlatformInfo, PlatformKeyboardLayout,
     PlatformKeyboardMapper, PlatformTarget, PlatformTextSystem, PlatformWindow, Task, ThermalState,
     WindowAppearance, WindowParams,
 };
@@ -164,18 +164,6 @@ impl Platform for AndroidPlatform {
 
     fn activate(&self, _ignoring_other_apps: bool) {
         // Android brings the app forward; apps cannot.
-    }
-
-    fn hide(&self) {
-        // Not yet on Android: moveTaskToBack over JNI.
-    }
-
-    fn hide_other_apps(&self) {
-        // Android apps cannot hide others.
-    }
-
-    fn unhide_other_apps(&self) {
-        // Android apps cannot hide others.
     }
 
     fn displays(&self) -> Vec<Rc<dyn PlatformDisplay>> {
@@ -360,7 +348,10 @@ impl Platform for AndroidPlatform {
         // Android has no menu bar.
     }
 
-    fn on_validate_app_menu_command(&self, _callback: Box<dyn FnMut(&dyn Action) -> bool>) {
+    fn on_validate_app_menu_command(
+        &self,
+        _callback: Box<dyn FnMut(&dyn Action) -> Option<MenuCommandState>>,
+    ) {
         // Android has no menu bar.
     }
 
@@ -370,6 +361,10 @@ impl Platform for AndroidPlatform {
 
     fn on_thermal_state_change(&self, _callback: Box<dyn FnMut()>) {
         // Not yet on Android: PowerManager thermal listener.
+    }
+
+    fn prevent_app_nap(&self, _reason: &str) -> ActivityGuard {
+        ActivityGuard::noop() // Android has no App Nap.
     }
 
     fn prevent_idle_sleep(&self, _reason: &str) -> Task<anyhow::Result<ActivityGuard>> {

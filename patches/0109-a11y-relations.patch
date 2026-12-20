@@ -34,11 +34,11 @@ Why a patch: relations need node ids that only the window's tree builder knows a
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index e0aea91..ad075a7 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -1453,6 +1453,42 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index f64a0f4d..a8dbe4cc 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -1479,6 +1479,42 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -58,7 +58,7 @@ index e0aea91..ad075a7 100644
 +    /// (`aria-controls`): a combobox controls its listbox. Call it again for each further element. A name no
 +    /// element in the window carries this frame (a closed popup's) is left out.
 +    fn aria_controls(mut self, id: impl Into<SharedString>) -> Self {
-+        self.interactivity().aria.controls.push(id.into());
++        self.interactivity().aria_mut().controls.push(id.into());
 +        self
 +    }
 +
@@ -66,7 +66,7 @@ index e0aea91..ad075a7 100644
 +    /// (`aria-labelledby`): a form row's visible label names its control. Call it again for each further label.
 +    /// A name no element in the window carries this frame is left out.
 +    fn aria_labelled_by(mut self, id: impl Into<SharedString>) -> Self {
-+        self.interactivity().aria.labelled_by.push(id.into());
++        self.interactivity().aria_mut().labelled_by.push(id.into());
 +        self
 +    }
 +
@@ -74,15 +74,15 @@ index e0aea91..ad075a7 100644
 +    /// (`aria-describedby`): a form row's help line or error describes its control. Call it again for each further
 +    /// description. A name no element in the window carries this frame is left out.
 +    fn aria_described_by(mut self, id: impl Into<SharedString>) -> Self {
-+        self.interactivity().aria.described_by.push(id.into());
++        self.interactivity().aria_mut().described_by.push(id.into());
 +        self
 +    }
 +
      /// Contribute synthetic accessibility nodes — nodes that don't correspond
      /// to any element — as children of this element's a11y node. For example,
      /// text runs describing an editor's text content.
-@@ -2365,6 +2401,18 @@ impl Element for Div {
-     }
+@@ -1994,6 +2030,18 @@ pub struct DivInspectorState {
+     pub content_size: Size<Pixels>,
  }
  
 +/// A relation an element claims to others named by their `accessibility_id`, resolved once the frame's tree is whole
@@ -100,7 +100,7 @@ index e0aea91..ad075a7 100644
  #[derive(Default)]
  pub(crate) struct AriaProperties {
      pub(crate) author_id: Option<SharedString>,
-@@ -2389,8 +2437,11 @@ pub(crate) struct AriaProperties {
+@@ -2018,8 +2066,11 @@ pub(crate) struct AriaProperties {
      pub(crate) column_index: Option<usize>,
      pub(crate) row_count: Option<usize>,
      pub(crate) column_count: Option<usize>,
@@ -111,16 +111,16 @@ index e0aea91..ad075a7 100644
 +    pub(crate) controls: SmallVec<[SharedString; 1]>,
  }
  
- /// The interactivity struct. Powers all of the general-purpose
-@@ -2467,6 +2518,7 @@ pub struct Interactivity {
+ #[derive(Default)]
+@@ -2098,6 +2149,7 @@ pub struct Interactivity {
          Vec<(accesskit::Action, crate::window::a11y::A11yActionListener)>,
      pub(crate) a11y_synthetic_children: Option<Box<dyn FnOnce(&mut crate::A11ySubtreeBuilder)>>,
      pub(crate) report_active_descendant_focus: bool,
 +    pub(crate) active_descendant_for: Option<FocusHandle>,
      pub(crate) override_role: Option<accesskit::Role>,
-     pub(crate) aria: AriaProperties,
+     aria: Option<ElementBox<AriaProperties>>,
  
-@@ -2632,6 +2684,19 @@ impl Interactivity {
+@@ -2272,6 +2324,21 @@ impl Interactivity {
                      .set_active_descendant(global_id.accesskit_node_id());
              }
          }
@@ -130,21 +130,23 @@ index e0aea91..ad075a7 100644
 +            let active =
 +                (self.active_descendant_for.as_ref()).is_some_and(|h| h.is_focused(window));
 +            let id = global_id.accesskit_node_id();
++            let none = SmallVec::new();
++            let aria = self.aria.as_deref();
 +            let named = [
-+                (NamedRelation::Controls, &self.aria.controls),
-+                (NamedRelation::LabelledBy, &self.aria.labelled_by),
-+                (NamedRelation::DescribedBy, &self.aria.described_by),
++                (NamedRelation::Controls, aria.map_or(&none, |aria| &aria.controls)),
++                (NamedRelation::LabelledBy, aria.map_or(&none, |aria| &aria.labelled_by)),
++                (NamedRelation::DescribedBy, aria.map_or(&none, |aria| &aria.described_by)),
 +            ];
 +            window.a11y.nodes.claim_relations(id, named, active);
 +        }
-         window.with_optional_element_state::<InteractiveElementState, _>(
+         window.with_optional_state_mut::<InteractiveElementState, _>(
              global_id,
-             |element_state, window| {
+             |mut element_state, window| {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index af7dfad..9d0a051 100644
+index 47205edb..054522f2 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -109,6 +109,7 @@ pub(crate) mod form;
+@@ -107,6 +107,7 @@ pub(crate) mod form;
  #[cfg(test)]
  mod form_tests;
  pub(crate) mod password;
@@ -152,7 +154,7 @@ index af7dfad..9d0a051 100644
  mod set_value;
  pub use password::PASSWORD_MASKING_CHARACTER;
  pub(crate) mod debug;
-@@ -426,6 +427,8 @@ pub(crate) struct A11yNodeBuilder {
+@@ -561,6 +562,8 @@ pub(crate) struct A11yNodeBuilder {
      /// pattern, which allows a focused container to act as if a descendant is
      /// focused.
      active_descendant: Option<NodeId>,
@@ -161,7 +163,7 @@ index af7dfad..9d0a051 100644
      #[cfg(debug_assertions)]
      node_info: FxHashMap<NodeId, debug::NodeDebugInfo>,
  }
-@@ -441,6 +444,7 @@ impl A11yNodeBuilder {
+@@ -576,6 +579,7 @@ impl A11yNodeBuilder {
              numeric_values: FxHashMap::default(),
              focus: None,
              active_descendant: None,
@@ -169,7 +171,7 @@ index af7dfad..9d0a051 100644
              #[cfg(debug_assertions)]
              node_info: FxHashMap::default(),
          }
-@@ -472,6 +476,7 @@ impl A11yNodeBuilder {
+@@ -607,6 +611,7 @@ impl A11yNodeBuilder {
      fn on_add(&mut self, id: NodeId, node: &mut accesskit::Node) {
          self.lift_set_size(node);
          self.note_numeric_value(id, node);
@@ -177,7 +179,7 @@ index af7dfad..9d0a051 100644
          if let Some(parent) = self.ids_stack.last() {
              self.parents.insert(id, *parent);
          }
-@@ -539,6 +544,7 @@ impl A11yNodeBuilder {
+@@ -674,6 +679,7 @@ impl A11yNodeBuilder {
          self.seen_ids.clear();
          self.parents.clear();
          self.numeric_values.clear();
@@ -185,7 +187,7 @@ index af7dfad..9d0a051 100644
          #[cfg(debug_assertions)]
          self.node_info.clear();
          let mut root_node = accesskit::Node::new(accesskit::Role::Window);
-@@ -645,6 +651,7 @@ impl A11yNodeBuilder {
+@@ -781,6 +787,7 @@ impl A11yNodeBuilder {
              tree_id: accesskit::TreeId::ROOT,
              focus,
          };
@@ -195,7 +197,7 @@ index af7dfad..9d0a051 100644
  
 diff --git a/gpui/src/window/a11y/relations.rs b/gpui/src/window/a11y/relations.rs
 new file mode 100644
-index 0000000..d528e68
+index 00000000..d528e68c
 --- /dev/null
 +++ b/gpui/src/window/a11y/relations.rs
 @@ -0,0 +1,306 @@

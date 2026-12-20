@@ -308,7 +308,7 @@ pub fn demo_zoom(window: &mut Window, cx: &mut App) -> impl IntoElement {
     use std::sync::Arc;
     use parallax::{gpui::{Image, ImageFormat, ObjectFit, img}, prelude::*, widgets::ZoomView};
     let bytes = include_bytes!("../../../site/web/og.png");
-    let photo = window.use_keyed_state("photo", cx, |_, _| Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec())));
+    let photo = window.use_keyed_state("photo", cx, |_, _| Arc::new(Image::from_bytes(ImageFormat::PNG, bytes.to_vec())));
     let scale = window.use_keyed_state("scale", cx, |_, _| 1f32);
     let shown = format!("{:.0}%", *scale.read(cx) * 100.);
     div().flex().flex_col().gap_2().w(px(360.))
@@ -323,7 +323,7 @@ pub fn demo_zoom_in_scroll(window: &mut Window, cx: &mut App) -> impl IntoElemen
     use std::sync::Arc;
     use parallax::{gpui::{Image, ImageFormat, ObjectFit, img}, prelude::*, widgets::{ScrollView, ZoomView}};
     let bytes = include_bytes!("../../../site/web/og.png");
-    let photo = window.use_keyed_state("photo", cx, |_, _| Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec())));
+    let photo = window.use_keyed_state("photo", cx, |_, _| Arc::new(Image::from_bytes(ImageFormat::PNG, bytes.to_vec())));
     let photo = photo.read(cx).clone();
     div().w(px(360.)).h(px(320.)).child(ScrollView::new("feed").child(
         div().flex().flex_col().gap_3().children((0..4usize).map(|n| {

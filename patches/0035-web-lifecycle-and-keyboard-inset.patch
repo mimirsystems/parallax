@@ -29,10 +29,10 @@ Google Inc., Apache-2.0.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index ba753bb..0699c0b 100644
+index f8aa69ae..55374bce 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -24,8 +24,12 @@ mod ime_mirror;
+@@ -28,8 +28,12 @@ mod ime_mirror;
  #[cfg(target_family = "wasm")]
  mod keyboard;
  #[cfg(target_family = "wasm")]
@@ -47,7 +47,7 @@ index ba753bb..0699c0b 100644
  mod run_replacements;
 diff --git a/gpui_platform_web/src/keyboard_inset.rs b/gpui_platform_web/src/keyboard_inset.rs
 new file mode 100644
-index 0000000..b4d989e
+index 00000000..b4d989e3
 --- /dev/null
 +++ b/gpui_platform_web/src/keyboard_inset.rs
 @@ -0,0 +1,136 @@
@@ -189,7 +189,7 @@ index 0000000..b4d989e
 +}
 diff --git a/gpui_platform_web/src/page_lifecycle.rs b/gpui_platform_web/src/page_lifecycle.rs
 new file mode 100644
-index 0000000..0f0e237
+index 00000000..0f0e2373
 --- /dev/null
 +++ b/gpui_platform_web/src/page_lifecycle.rs
 @@ -0,0 +1,339 @@
@@ -533,44 +533,19 @@ index 0000000..0f0e237
 +    }
 +}
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index caf60c8..3f95867 100644
+index f7767b64..650cf216 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -4,17 +4,18 @@ use crate::display::WebDisplay;
- use crate::events::EventListenerHandle;
- use crate::http_client::FetchHttpClient;
- use crate::keyboard::WebKeyboardLayout;
-+use crate::page_lifecycle::{Document, PageEvent, PageState};
- use crate::text_system::WebTextSystem;
- use crate::window::WebWindow;
- use anyhow::Result;
- use futures::channel::oneshot;
- use gpui::{
--    Action, ActivityGuard, AnyWindowHandle, ClipboardEntry, ClipboardItem, ClipboardReadError,
--    ClipboardString, CursorStyle, DummyKeyboardMapper, ForegroundExecutor, GestureTuning, Image,
--    ImageFormat, Keymap, Menu, MenuItem, PathPromptOptions, Platform, PlatformDisplay,
--    PlatformGestures, PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem,
--    PlatformWindow, ScrollPhysics, Task, ThermalState, WindowAppearance, WindowKind, WindowParams,
--    popup::PopupNotSupportedError,
-+    Action, ActivityGuard, AnyWindowHandle, AppLifecyclePhase, ClipboardEntry, ClipboardItem,
-+    ClipboardReadError, ClipboardString, CursorStyle, DummyKeyboardMapper, ForegroundExecutor,
-+    GestureTuning, Image, ImageFormat, Keymap, Menu, MenuItem, PathPromptOptions, Platform,
-+    PlatformDisplay, PlatformGestures, PlatformKeyboardLayout, PlatformKeyboardMapper,
-+    PlatformTextSystem, PlatformWindow, ScrollPhysics, Task, ThermalState, WindowAppearance,
-+    WindowKind, WindowParams, popup::PopupNotSupportedError,
- };
- use gpui_renderer_wgpu::{PreparedWebGraphics, WebBackendPreference, WgpuContext, wgpu};
- use std::{
-@@ -45,6 +46,8 @@ pub struct WebPlatform {
-     last_cursor_css: Rc<Cell<&'static str>>,
+@@ -46,6 +46,8 @@ pub struct WebPlatform {
      gestures: Rc<WebGestures>,
+     clipboard_image_preferences: RefCell<ClipboardImagePreferences>,
      _cursor_restore_listeners: Vec<EventListenerHandle>,
 +    lifecycle: Rc<WebLifecycle>,
 +    _lifecycle_listeners: Vec<EventListenerHandle>,
  }
  
  /// Gesture feel for the browser, chosen so touch scrolling matches the host
-@@ -190,6 +193,11 @@ impl WebPlatform {
+@@ -187,6 +189,11 @@ impl WebPlatform {
          let gestures = Rc::new(WebGestures::from_user_agent(
              &browser_window.navigator().user_agent().unwrap_or_default(),
          ));
@@ -582,16 +557,7 @@ index caf60c8..3f95867 100644
  
          Self {
              browser_window,
-@@ -207,6 +215,8 @@ impl WebPlatform {
-             last_cursor_css,
-             gestures,
-             _cursor_restore_listeners: cursor_restore_listeners,
-+            lifecycle,
-+            _lifecycle_listeners: lifecycle_listeners,
-         }
-     }
- 
-@@ -516,6 +526,12 @@ impl Platform for WebPlatform {
+@@ -504,6 +511,12 @@ impl Platform for WebPlatform {
          self.callbacks.borrow_mut().reopen = Some(callback);
      }
  
@@ -601,10 +567,10 @@ index caf60c8..3f95867 100644
 +        *self.lifecycle.callback.borrow_mut() = Some(callback);
 +    }
 +
-     // Browsers expose no system sleep or wake signal; the nearest thing is the
-     // Page Visibility API, which drives `WindowVisibility` instead.
-     fn on_system_sleep(&self, _callback: Box<dyn FnMut()>) {}
-@@ -819,6 +835,87 @@ fn cursor_restore_listeners(
+     fn prevent_app_nap(&self, _reason: &str) -> ActivityGuard {
+         ActivityGuard::noop()
+     }
+@@ -794,6 +807,87 @@ fn cursor_restore_listeners(
      handles
  }
  
@@ -693,7 +659,7 @@ index caf60c8..3f95867 100644
      let Some(document) = browser_window.document() else {
          return;
 diff --git a/gpui_platform_web/src/viewport.rs b/gpui_platform_web/src/viewport.rs
-index fad0e2c..aeb435f 100644
+index fad0e2c0..aeb435ff 100644
 --- a/gpui_platform_web/src/viewport.rs
 +++ b/gpui_platform_web/src/viewport.rs
 @@ -7,6 +7,8 @@
@@ -753,10 +719,10 @@ index fad0e2c..aeb435f 100644
          };
          let changed = self.visible_bounds != visible_bounds || self.insets != insets;
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 3cfd993..94a4506 100644
+index 6d2d6ca4..42451abb 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -28,6 +28,7 @@ pub(crate) struct WebWindowCallbacks {
+@@ -26,6 +26,7 @@ pub(crate) struct WebWindowCallbacks {
      pub(crate) hover_status_change: Option<Box<dyn FnMut(bool)>>,
      pub(crate) resize: Option<Box<dyn FnMut(Size<Pixels>, f32)>>,
      pub(crate) visual_viewport_changed: Option<Box<dyn FnMut()>>,
@@ -764,7 +730,7 @@ index 3cfd993..94a4506 100644
      pub(crate) moved: Option<Box<dyn FnMut()>>,
      pub(crate) should_close: Option<Box<dyn FnMut() -> bool>>,
      pub(crate) close: Option<Box<dyn FnOnce()>>,
-@@ -59,7 +60,11 @@ pub(crate) struct WebWindowInner {
+@@ -55,7 +56,11 @@ pub(crate) struct WebWindowInner {
      pub(crate) viewport: RefCell<WebViewport>,
      pub(crate) has_device_pixel_support: bool,
      pub(crate) is_mac: bool,
@@ -776,7 +742,7 @@ index 3cfd993..94a4506 100644
      pub(crate) state: RefCell<WebWindowMutableState>,
      pub(crate) callbacks: RefCell<WebWindowCallbacks>,
      pub(crate) click_state: RefCell<ClickState>,
-@@ -181,13 +186,15 @@ impl WebWindow {
+@@ -177,13 +182,15 @@ impl WebWindow {
              .ok()
              .flatten()
              .is_some_and(|query| query.matches());
@@ -794,7 +760,7 @@ index 3cfd993..94a4506 100644
  
          let display: Rc<dyn PlatformDisplay> = Rc::new(WebDisplay::new(browser_window.clone()));
  
-@@ -222,7 +229,9 @@ impl WebWindow {
+@@ -217,7 +224,9 @@ impl WebWindow {
              viewport: RefCell::new(viewport),
              has_device_pixel_support,
              is_mac,
@@ -804,7 +770,7 @@ index 3cfd993..94a4506 100644
              state: RefCell::new(mutable_state),
              callbacks: RefCell::new(WebWindowCallbacks::default()),
              click_state: RefCell::new(ClickState::default()),
-@@ -410,11 +419,14 @@ impl WebWindow {
+@@ -409,11 +418,14 @@ impl WebWindow {
  
  impl WebWindowInner {
      fn sample_viewport(&self) -> bool {
@@ -824,7 +790,7 @@ index 3cfd993..94a4506 100644
              Ok(changed) => changed,
              Err(error) => {
                  log::warn!("Failed to update browser viewport: {error:#}");
-@@ -424,6 +436,19 @@ impl WebWindowInner {
+@@ -423,6 +435,19 @@ impl WebWindowInner {
      }
  
      pub(crate) fn notify_viewport_changed(&self) {
@@ -844,7 +810,7 @@ index 3cfd993..94a4506 100644
          self.with_callback(
              |callbacks| &mut callbacks.visual_viewport_changed,
              |callback| callback(),
-@@ -660,7 +685,7 @@ fn current_appearance(browser_window: &web_sys::Window) -> WindowAppearance {
+@@ -659,7 +684,7 @@ fn current_appearance(browser_window: &web_sys::Window) -> WindowAppearance {
  
  /// The Page Visibility API: `hidden` when the tab is in the background or the
  /// browser window is minimized. A missing document reads as visible.
@@ -853,7 +819,7 @@ index 3cfd993..94a4506 100644
      let is_visible = browser_window
          .document()
          .and_then(|document| js_sys::Reflect::get(&document, &"visibilityState".into()).ok())
-@@ -893,6 +918,10 @@ impl PlatformWindow for WebWindow {
+@@ -892,6 +917,10 @@ impl PlatformWindow for WebWindow {
          self.inner.viewport.borrow().insets.clone()
      }
  

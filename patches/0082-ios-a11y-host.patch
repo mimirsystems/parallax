@@ -24,7 +24,7 @@ examples/hello/a11y/expected.json (docs/ios-a11y-checks.md). VoiceOver itself is
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_ios/src/gpui_platform_ios.rs b/gpui_platform_ios/src/gpui_platform_ios.rs
-index 36e722e..f3da6a8 100644
+index 36e722e1..f3da6a81 100644
 --- a/gpui_platform_ios/src/gpui_platform_ios.rs
 +++ b/gpui_platform_ios/src/gpui_platform_ios.rs
 @@ -7,7 +7,7 @@
@@ -37,7 +37,7 @@ index 36e722e..f3da6a8 100644
  /// The foreground color used by the iOS status bar.
  #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 diff --git a/gpui_platform_ios/src/ios.rs b/gpui_platform_ios/src/ios.rs
-index 9ffb21b..425bcaa 100644
+index 9ffb21bb..425bcaa2 100644
 --- a/gpui_platform_ios/src/ios.rs
 +++ b/gpui_platform_ios/src/ios.rs
 @@ -1,5 +1,6 @@
@@ -57,7 +57,7 @@ index 9ffb21b..425bcaa 100644
  pub use window::set_status_bar_style;
 diff --git a/gpui_platform_ios/src/ios/a11y_host.rs b/gpui_platform_ios/src/ios/a11y_host.rs
 new file mode 100644
-index 0000000..38a0789
+index 00000000..38a07892
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/a11y_host.rs
 @@ -0,0 +1,45 @@
@@ -107,10 +107,10 @@ index 0000000..38a0789
 +/// Makes the host for each window, `None` when it cannot (the host logs why).
 +pub type A11yHostFactory = Rc<dyn Fn(A11yHostWindow) -> Option<Box<dyn A11yHost>>>;
 diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
-index 767f1ce..872e65b 100644
+index 851e2205..2505c318 100644
 --- a/gpui_platform_ios/src/ios/platform.rs
 +++ b/gpui_platform_ios/src/ios/platform.rs
-@@ -63,6 +63,8 @@ pub(crate) struct IosPlatformState {
+@@ -61,6 +61,8 @@ pub(crate) struct IosPlatformState {
      displays_changed_callback: CallbackSlot<Box<dyn FnMut()>>,
      /// Observes the keyboard's input mode (a hardware layout or software keyboard language) changing.
      keyboard_layout_observer: RefCell<Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>>,
@@ -119,7 +119,7 @@ index 767f1ce..872e65b 100644
  }
  
  impl Default for IosPlatform {
-@@ -89,6 +91,7 @@ impl IosPlatform {
+@@ -87,6 +89,7 @@ impl IosPlatform {
              display_task: RefCell::new(None),
              displays_changed_callback: CallbackSlot::default(),
              keyboard_layout_observer: RefCell::new(None),
@@ -127,7 +127,7 @@ index 767f1ce..872e65b 100644
          });
          let (sender, mut receiver) = mpsc::unbounded();
          let block = RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
-@@ -122,6 +125,12 @@ impl IosPlatform {
+@@ -120,6 +123,12 @@ impl IosPlatform {
          Self(state)
      }
  
@@ -141,7 +141,7 @@ index 767f1ce..872e65b 100644
          let window = if let Some(scene) = self.0.application.window_scene() {
              let windows = scene.windows();
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index a63818b..3d93290 100644
+index 3a17a3c9..c7b7ab15 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -11,6 +11,7 @@
@@ -152,7 +152,7 @@ index a63818b..3d93290 100644
  mod native_views;
  mod rotation;
  use super::keyboard::{KeyResponder, Press, PressPhase, Primary};
-@@ -281,6 +282,26 @@ define_class!(
+@@ -277,6 +278,26 @@ define_class!(
                  .with_window(|window| window.handle_scroll(recognizer));
          }
  
@@ -179,7 +179,7 @@ index a63818b..3d93290 100644
          #[unsafe(method(handleBackGesture:))]
          fn handle_back_gesture(&self, recognizer: &UIScreenEdgePanGestureRecognizer) {
              self.ivars()
-@@ -393,6 +414,8 @@ pub(crate) struct IosWindowState {
+@@ -388,6 +409,8 @@ pub(crate) struct IosWindowState {
      native_views: RefCell<native_views::NativeViews>,
      /// Whether UIKit is turning the window (`viewWillTransitionToSize:…` to its completion).
      rotation: Cell<Rotation>,
@@ -188,7 +188,7 @@ index a63818b..3d93290 100644
  }
  
  impl IosWindow {
-@@ -565,6 +588,7 @@ impl IosWindow {
+@@ -559,6 +582,7 @@ impl IosWindow {
              renderer: Mutex::new(renderer),
              native_views: RefCell::default(),
              rotation: Cell::new(Rotation::Settled),
@@ -196,7 +196,7 @@ index a63818b..3d93290 100644
          };
  
          Ok(Self {
-@@ -1480,6 +1504,18 @@ impl PlatformWindow for IosWindow {
+@@ -1471,6 +1495,18 @@ impl PlatformWindow for IosWindow {
          }
      }
  
@@ -217,7 +217,7 @@ index a63818b..3d93290 100644
      }
 diff --git a/gpui_platform_ios/src/ios/window/a11y.rs b/gpui_platform_ios/src/ios/window/a11y.rs
 new file mode 100644
-index 0000000..2275fd0
+index 00000000..2275fd07
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/window/a11y.rs
 @@ -0,0 +1,138 @@
@@ -360,7 +360,7 @@ index 0000000..2275fd0
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window/native_views.rs b/gpui_platform_ios/src/ios/window/native_views.rs
-index d9a02b6..c725921 100644
+index 7afd5c42..46eae8ed 100644
 --- a/gpui_platform_ios/src/ios/window/native_views.rs
 +++ b/gpui_platform_ios/src/ios/window/native_views.rs
 @@ -34,6 +34,15 @@ pub(super) struct NativeViews {

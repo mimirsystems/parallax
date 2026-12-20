@@ -16,28 +16,28 @@ test's gesture.
 
 Upstream PR: not filed yet.
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 17dbb3f..d093a0d 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -427,7 +427,11 @@ impl Interactivity {
-     ) {
-         self.back_gesture_listeners
-             .push(Box::new(move |event, phase, hitbox, window, cx| {
--                if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
-+                // A back gesture carries its own position, so keyboard modality (which hides hover
-+                // under a stale cursor) must not stop a claim: Android's back key arrives after typing.
-+                if phase == DispatchPhase::Bubble
-+                    && hitbox.id.is_hovered_ignoring_last_input(window)
-+                {
-                     (listener)(event, window, cx);
-                     window.prevent_default();
-                     cx.stop_propagation();
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index d8f3e8db..146ca4d9 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -449,7 +449,11 @@ impl Interactivity {
+         self.mouse_listeners
+             .push(ElementMouseListener::new::<BackGestureEvent>(
+                 move |event, phase, hitbox, window, cx| {
+-                    if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
++                    // A back gesture carries its own position, so keyboard modality (which hides hover
++                    // under a stale cursor) must not stop a claim: Android's back key arrives after typing.
++                    if phase == DispatchPhase::Bubble
++                        && hitbox.id.is_hovered_ignoring_last_input(window)
++                    {
+                         (listener)(event, window, cx);
+                         window.prevent_default();
+                         cx.stop_propagation();
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index db3388c..d00195c 100644
+index 590145c9..20efc348 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -11225,6 +11225,63 @@ mod tests {
+@@ -11287,6 +11287,63 @@ mod tests {
          assert_eq!(claims.borrow().as_slice(), ["inner", "outer"]);
      }
  

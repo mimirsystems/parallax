@@ -22,7 +22,7 @@ trait can add one. cfg: the crate's own (macOS); before macOS 27 no recognizer i
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_macos/src/events.rs b/gpui_platform_macos/src/events.rs
-index a941890..24a3911 100644
+index 437cdf86..ba935a08 100644
 --- a/gpui_platform_macos/src/events.rs
 +++ b/gpui_platform_macos/src/events.rs
 @@ -27,6 +27,10 @@ use objc2_app_kit::{
@@ -36,7 +36,7 @@ index a941890..24a3911 100644
  pub(crate) const ESCAPE_KEY: u16 = 0x1b;
  
  const BACKSPACE_KEY: u32 = 0x7f;
-@@ -177,7 +181,10 @@ pub(crate) unsafe fn platform_input_from_native(
+@@ -179,7 +183,10 @@ pub(crate) unsafe fn platform_input_from_native(
                      })
                  })
              }
@@ -49,19 +49,10 @@ index a941890..24a3911 100644
                      0 => MouseButton::Left,
                      1 => MouseButton::Right,
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index a229f0f..1ad2595 100644
+index c8c3a5c9..51f638f0 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
-@@ -1,6 +1,7 @@
- use crate::{
-     BoolExt, MacDisplay, NSRange, NSStringExt, TISCopyCurrentKeyboardInputSource,
--    TISGetInputSourceProperty, WindowFrameSource, events::platform_input_from_native,
-+    TISGetInputSourceProperty, WindowFrameSource,
-+    events::{MOUSE_CANCELLED, platform_input_from_native},
-     kTISPropertyInputSourceIsASCIICapable, kTISPropertyInputSourceType, kTISTypeKeyboardInputMode,
-     main_thread_marker, ns_string, renderer,
- };
-@@ -76,6 +77,7 @@ use std::{
+@@ -77,6 +77,7 @@ use std::{
  
  mod native_views;
  mod touch;
@@ -69,7 +60,7 @@ index a229f0f..1ad2595 100644
  
  const WINDOW_STATE_IVAR: &CStr = c"windowState";
  
-@@ -105,6 +107,7 @@ pub(crate) enum UserTabbingPreference {
+@@ -106,6 +107,7 @@ pub(crate) enum UserTabbingPreference {
  #[ctor(unsafe)]
  unsafe fn build_classes() {
      unsafe {
@@ -77,7 +68,7 @@ index a229f0f..1ad2595 100644
          WINDOW_CLASS = build_window_class(c"GPUIWindow", class!(NSWindow));
          PANEL_CLASS = build_window_class(c"GPUIPanel", class!(NSPanel));
          VIEW_CLASS = {
-@@ -164,6 +167,12 @@ unsafe fn build_classes() {
+@@ -169,6 +171,12 @@ unsafe fn build_classes() {
                  sel!(mouseExited:),
                  handle_view_event as extern "C" fn(_, Sel, *mut AnyObject),
              );
@@ -90,26 +81,26 @@ index a229f0f..1ad2595 100644
              decl.add_method(
                  sel!(magnifyWithEvent:),
                  handle_view_event as extern "C" fn(_, Sel, *mut AnyObject),
-@@ -676,6 +685,9 @@ struct MacWindowState {
-     renderer: renderer::Renderer,
+@@ -682,6 +690,9 @@ struct MacWindowState {
+     drawable: DrawableRequest,
      request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
      event_callback: Option<Box<dyn FnMut(PlatformInput) -> gpui::DispatchEventResult>>,
 +    /// The direct touches GPUITouchRecognizer holds (touch.rs), and those waiting for `event_callback`.
 +    touch_ids: touch::TouchIds<touch_recognizer::TouchIdentity>,
 +    touch_queue: touch::TouchQueue,
      activate_callback: Option<Box<dyn FnMut(bool)>>,
-     visibility_callback: Option<Box<dyn FnMut(WindowVisibility)>>,
-     // `None` until a callback is registered, so notifications during
-@@ -1197,6 +1209,8 @@ impl MacWindow {
-                     renderer,
+     hovered: bool,
+     hover_callback: Option<Box<dyn FnMut(bool)>>,
+@@ -1212,6 +1223,8 @@ impl MacWindow {
+                     drawable: DrawableRequest::default(),
                      request_frame_callback: None,
                      event_callback: None,
 +                    touch_ids: touch::TouchIds::default(),
 +                    touch_queue: touch::TouchQueue::default(),
                      activate_callback: None,
-                     visibility_callback: None,
-                     last_visibility: None,
-@@ -1300,6 +1314,7 @@ impl MacWindow {
+                     hovered: false,
+                     hover_callback: None,
+@@ -1317,6 +1330,7 @@ impl MacWindow {
              native_view,
              setLayerContentsPlacement: NSViewLayerContentsPlacement::TopLeft
              ];
@@ -117,10 +108,10 @@ index a229f0f..1ad2595 100644
  
              let native_view: *mut AnyObject = msg_send![native_view, autorelease];
              let _: () = msg_send![content_view, addSubview: native_view];
-@@ -3174,13 +3189,20 @@ extern "C" fn handle_view_event(this: &AnyObject, _: Sel, native_event: *mut Any
-     let mut lock = window_state.as_ref().lock();
-     let window_height = lock.content_size().height;
-     let native_event_type: NSEventType = unsafe { msg_send![native_event, type] };
+@@ -3301,13 +3315,20 @@ extern "C" fn handle_view_event(this: &AnyObject, _: Sel, native_event: *mut Any
+             return;
+         }
+     }
 +    // AppKit's mouse, scroll and magnify copies of the touches GPUITouchRecognizer holds: GPUI makes its own.
 +    // SAFETY: `subtype` is read only for mouse events, which carry one.
 +    if touch::is_touch_copy(native_event_type, lock.touch_ids.is_touching(), || unsafe {
@@ -141,7 +132,7 @@ index a229f0f..1ad2595 100644
          _ => {}
 diff --git a/gpui_platform_macos/src/window/touch_recognizer.rs b/gpui_platform_macos/src/window/touch_recognizer.rs
 new file mode 100644
-index 0000000..5bd3b12
+index 00000000..41f4062a
 --- /dev/null
 +++ b/gpui_platform_macos/src/window/touch_recognizer.rs
 @@ -0,0 +1,210 @@

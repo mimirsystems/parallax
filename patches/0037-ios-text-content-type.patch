@@ -17,7 +17,7 @@ constant, on the iOS simulator (`scripts/ios-text-oracle.sh` in Parallax).
 Upstream PR: not filed yet (needs 0005 upstream first).
 
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index b36d435..982b07f 100644
+index fde6140d..fc707874 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -1,7 +1,7 @@
@@ -30,7 +30,7 @@ index b36d435..982b07f 100644
  };
  use objc2::rc::{Retained, Weak};
  use objc2::runtime::{AnyObject, ProtocolObject, Sel};
-@@ -348,6 +348,30 @@ define_class!(
+@@ -350,6 +350,30 @@ define_class!(
                  KeyboardType::Search => UIKeyboardType::WebSearch,
              }
          }
@@ -62,7 +62,7 @@ index b36d435..982b07f 100644
          fn is_secure_text_entry(&self) -> bool { self.ivars().configuration.borrow().secure }
          #[unsafe(method(autocorrectionType))]
 diff --git a/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs b/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs
-index 3531a6f..cf05d3a 100644
+index adc9d1e7..3e372343 100644
 --- a/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs
 +++ b/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs
 @@ -326,6 +326,8 @@ enum Step {
@@ -93,7 +93,7 @@ index 3531a6f..cf05d3a 100644
          row("testUpdateSecureTextEntry", vec![
              configuration(|c| c.secure = true),
              Secure(true),
-@@ -999,6 +1013,9 @@ fn run_step(view: &TextInputView, field: &Rc<RefCell<Field>>, step: &Step) -> Re
+@@ -1002,6 +1016,9 @@ fn run_step(view: &TextInputView, field: &Rc<RefCell<Field>>, step: &Step) -> Re
          }
          Step::KeyboardType(want) => check("keyboardType", view.keyboardType(), *want)?,
          Step::Secure(want) => check("isSecureTextEntry", view.isSecureTextEntry(), *want)?,

@@ -17,10 +17,10 @@ callback) and gpui_ios's own display observers; no Flutter counterpart (Flutter 
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
-index 245e45e..30e4082 100644
+index 1a3ae63d..01c2ce0c 100644
 --- a/gpui_platform_ios/src/ios/platform.rs
 +++ b/gpui_platform_ios/src/ios/platform.rs
-@@ -31,8 +31,9 @@ use objc2_foundation::{
+@@ -30,8 +30,9 @@ use objc2_foundation::{
      NSBundle, NSDictionary, NSNotification, NSNotificationCenter, NSObjectProtocol, NSString, NSURL,
  };
  use objc2_ui_kit::{
@@ -32,7 +32,7 @@ index 245e45e..30e4082 100644
  };
  #[allow(deprecated)]
  // Match UIScreen enumeration, including displays without a connected scene.
-@@ -55,6 +56,8 @@ pub(crate) struct IosPlatformState {
+@@ -54,6 +55,8 @@ pub(crate) struct IosPlatformState {
      display_observers: RefCell<Vec<Retained<ProtocolObject<dyn NSObjectProtocol>>>>,
      display_task: RefCell<Option<Task<()>>>,
      displays_changed_callback: CallbackSlot<Box<dyn FnMut()>>,
@@ -41,7 +41,7 @@ index 245e45e..30e4082 100644
  }
  
  impl Default for IosPlatform {
-@@ -79,6 +82,7 @@ impl IosPlatform {
+@@ -78,6 +81,7 @@ impl IosPlatform {
              display_observers: RefCell::new(Vec::new()),
              display_task: RefCell::new(None),
              displays_changed_callback: CallbackSlot::default(),
@@ -49,7 +49,7 @@ index 245e45e..30e4082 100644
          });
          let (sender, mut receiver) = mpsc::unbounded();
          let block = RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
-@@ -463,8 +467,31 @@ impl Platform for IosPlatform {
+@@ -443,8 +447,31 @@ impl Platform for IosPlatform {
              .spawn(async move { Ok(keychain::delete_credentials(&url)?) })
      }
  
@@ -83,7 +83,7 @@ index 245e45e..30e4082 100644
      }
  
      fn thermal_state(&self) -> ThermalState {
-@@ -496,7 +523,12 @@ impl Platform for IosPlatform {
+@@ -472,7 +499,12 @@ impl Platform for IosPlatform {
  
  impl Drop for IosPlatformState {
      fn drop(&mut self) {

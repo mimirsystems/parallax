@@ -18,52 +18,73 @@ plugins/inlay/example (glass over a video, a map, a web page, a PDF and controls
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui_platform_apple/build.rs b/gpui_platform_apple/build.rs
-index dfe7371..fc51bb3 100644
---- a/gpui_platform_apple/build.rs
-+++ b/gpui_platform_apple/build.rs
-@@ -82,6 +82,10 @@ mod apple_build {
-             "TransformationMatrix".into(),
-             "BackdropInputIndex".into(),
-             "BackdropUniforms".into(),
+diff --git a/gpui_renderer_metal/Cargo.toml b/gpui_renderer_metal/Cargo.toml
+index b0876ec5..1760871d 100644
+--- a/gpui_renderer_metal/Cargo.toml
++++ b/gpui_renderer_metal/Cargo.toml
+@@ -95,6 +95,7 @@ version = "=0.3.2"
+ features = [
+     "std",
+     "CFCGTypes",
++    "CFString",
+ ]
+ default-features = false
+ 
+diff --git a/gpui_renderer_metal/build.rs b/gpui_renderer_metal/build.rs
+index 36daba82..2543817d 100644
+--- a/gpui_renderer_metal/build.rs
++++ b/gpui_renderer_metal/build.rs
+@@ -21,6 +21,7 @@ fn main() {
+     println!("cargo:rerun-if-changed=build.rs");
+     println!("cargo:rerun-if-changed=src/shaders.metal");
+     println!("cargo:rerun-if-changed=src/material.metal");
++    println!("cargo:rerun-if-changed=src/live_image.metal");
+     println!("cargo:rerun-if-env-changed=DOCS_RS");
+     println!("cargo:rerun-if-env-changed=GPUI_SHADERS_DIR");
+ 
+@@ -267,6 +268,10 @@ fn generate_shader_bindings(crate_dir: &Path, out_dir: &Path) -> PathBuf {
+         "TransformationMatrix".into(),
+         "BackdropInputIndex".into(),
+         "BackdropUniforms".into(),
 +            "LiveImageInputIndex".into(),
 +            "LiveImageTexels".into(),
 +            "LiveImageLook".into(),
 +            "LiveImagePlacement".into(),
-         ]);
-         config.no_includes = true;
-         config.enumeration.prefix_with_name = true;
-@@ -112,6 +116,7 @@ mod apple_build {
-         let local_src_paths = [
-             crate_dir.join("src/metal_renderer.rs"),
-             crate_dir.join("src/metal_backdrop.rs"),
+     ]);
+     config.no_includes = true;
+     config.enumeration.prefix_with_name = true;
+@@ -296,6 +301,7 @@ fn generate_shader_bindings(crate_dir: &Path, out_dir: &Path) -> PathBuf {
+     let local_src_paths = [
+         crate_dir.join("src/metal_renderer.rs"),
+         crate_dir.join("src/metal_backdrop.rs"),
 +            crate_dir.join("src/metal_live_images.rs"),
-         ];
+     ];
  
-         for src_path in gpui_src_paths.iter().chain(local_src_paths.iter()) {
-@@ -143,10 +148,14 @@ mod apple_build {
-         PathBuf::from(root)
-     }
+     for src_path in gpui_src_paths.iter().chain(local_src_paths.iter()) {
+@@ -312,11 +318,15 @@ fn generate_shader_bindings(crate_dir: &Path, out_dir: &Path) -> PathBuf {
+     output_path
+ }
  
--    /// shaders.metal followed by the backdrop material (material.metal), which uses its helpers: one source, so one
--    /// library, staged in OUT_DIR.
-+    /// shaders.metal followed by the backdrop material (material.metal) and live images (live_image.metal), which use
-+    /// its helpers: one source, so one library, staged in OUT_DIR.
-     fn stitch_material() -> PathBuf {
--        let sources = ["./src/shaders.metal", "./src/material.metal"];
-+        let sources = [
-+            "./src/shaders.metal",
-+            "./src/material.metal",
-+            "./src/live_image.metal",
-+        ];
-         let mut stitched = String::new();
-         for source in sources {
-             println!("cargo:rerun-if-changed={source}");
-diff --git a/gpui_platform_apple/src/live_image.metal b/gpui_platform_apple/src/live_image.metal
+-/// shaders.metal followed by the backdrop material (material.metal), which uses its helpers: one source, so one
+-/// library, staged in OUT_DIR. Every later step (digest, stitching, compiling) reads this file (Parallax patch 0152).
++/// shaders.metal followed by the backdrop material (material.metal) and live images (live_image.metal), which use
++/// its helpers: one source, so one library, staged in OUT_DIR. Every later step (digest, stitching, compiling) reads this file (Parallax patch 0152).
+ fn stitch_material(crate_dir: &Path, out_dir: &Path) -> PathBuf {
+     let mut stitched = String::new();
+-    for source in ["src/shaders.metal", "src/material.metal"] {
++    for source in [
++        "src/shaders.metal",
++        "src/material.metal",
++        "src/live_image.metal",
++    ] {
+         let path = crate_dir.join(source);
+         stitched += &fs::read_to_string(&path)
+             .unwrap_or_else(|error| panic!("Failed to read {}: {error}", path.display()));
+diff --git a/gpui_renderer_metal/src/live_image.metal b/gpui_renderer_metal/src/live_image.metal
 new file mode 100644
-index 0000000..fa324d8
+index 00000000..fa324d8c
 --- /dev/null
-+++ b/gpui_platform_apple/src/live_image.metal
++++ b/gpui_renderer_metal/src/live_image.metal
 @@ -0,0 +1,115 @@
 +// Live images (patch 0215), drawn over the frame or behind a backdrop's capture: metal_live_images.rs. Appended to
 +// shaders.metal, whose helpers it uses.
@@ -180,10 +201,10 @@ index 0000000..fa324d8
 +  float distance = quad_sdf(input.local_position, placement->bounds, placement->corner_radii, CORNER_SHAPE_CIRCULAR);
 +  return color * placement->opacity * saturate(0.5 - distance);
 +}
-diff --git a/gpui_platform_apple/src/metal_backdrop.rs b/gpui_platform_apple/src/metal_backdrop.rs
-index cae665d..5ea9f64 100644
---- a/gpui_platform_apple/src/metal_backdrop.rs
-+++ b/gpui_platform_apple/src/metal_backdrop.rs
+diff --git a/gpui_renderer_metal/src/metal_backdrop.rs b/gpui_renderer_metal/src/metal_backdrop.rs
+index cae665d2..5ea9f644 100644
+--- a/gpui_renderer_metal/src/metal_backdrop.rs
++++ b/gpui_renderer_metal/src/metal_backdrop.rs
 @@ -311,7 +311,7 @@ impl MetalRenderer {
                  encoder.endEncoding();
                  for region in captures {
@@ -245,11 +266,11 @@ index cae665d..5ea9f64 100644
          // The captured part of a level: half the one above, rounded up.
          let captured = |level: u32| {
              [
-diff --git a/gpui_platform_apple/src/metal_live_images.rs b/gpui_platform_apple/src/metal_live_images.rs
+diff --git a/gpui_renderer_metal/src/metal_live_images.rs b/gpui_renderer_metal/src/metal_live_images.rs
 new file mode 100644
-index 0000000..2757ae4
+index 00000000..2757ae4a
 --- /dev/null
-+++ b/gpui_platform_apple/src/metal_live_images.rs
++++ b/gpui_renderer_metal/src/metal_live_images.rs
 @@ -0,0 +1,544 @@
 +//! Live images on Metal (patch 0215): a texture per picture, written when the picture has a new frame, and its two ways
 +//! to be drawn: over the frame where a live image shows, and *behind* what a backdrop's capture holds where a native view
@@ -795,10 +816,10 @@ index 0000000..2757ae4
 +        .newRenderPipelineStateWithDescriptor_error(&descriptor)
 +        .with_context(|| format!("creating {label} render pipeline"))
 +}
-diff --git a/gpui_platform_apple/src/metal_renderer.rs b/gpui_platform_apple/src/metal_renderer.rs
-index 551213d..b9c9c03 100644
---- a/gpui_platform_apple/src/metal_renderer.rs
-+++ b/gpui_platform_apple/src/metal_renderer.rs
+diff --git a/gpui_renderer_metal/src/metal_renderer.rs b/gpui_renderer_metal/src/metal_renderer.rs
+index cd366934..9fd93059 100644
+--- a/gpui_renderer_metal/src/metal_renderer.rs
++++ b/gpui_renderer_metal/src/metal_renderer.rs
 @@ -14,8 +14,7 @@ use objc2_core_foundation::{CFRetained, CGSize};
  use objc2_core_graphics::CGColorSpace;
  use objc2_core_video::{
@@ -807,7 +828,7 @@ index 551213d..b9c9c03 100644
 -    CVPixelBufferGetWidthOfPlane, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVReturnSuccess,
 +    CVPixelBufferGetPixelFormatType, CVPixelBufferGetWidth, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVReturnSuccess,
  };
- use objc2_foundation::{NSRange, NSString};
+ use objc2_foundation::{NSProcessInfo, NSRange, NSString};
  #[cfg(any(test, feature = "bench-support"))]
 @@ -55,6 +54,8 @@ const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
  mod backdrop;
@@ -825,7 +846,7 @@ index 551213d..b9c9c03 100644
 +    /// The live images and the pictures under glass (metal_live_images.rs).
 +    live_images: live_images::LiveImages,
      instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
-     sprite_atlas: Arc<MetalAtlas>,
+     sprite_atlas: Rc<MetalAtlas>,
      core_video_texture_cache: CFRetained<CVMetalTextureCache>,
 @@ -421,6 +424,12 @@ impl MetalRenderer {
          )?;
@@ -840,7 +861,7 @@ index 551213d..b9c9c03 100644
          let depth_write_state = build_depth_stencil_state(&device, true)?;
          let depth_test_state = build_depth_stencil_state(&device, false)?;
  
-@@ -468,6 +477,7 @@ impl MetalRenderer {
+@@ -464,6 +473,7 @@ impl MetalRenderer {
              depth_test_state,
              depth_texture: None,
              backdrops,
@@ -848,7 +869,7 @@ index 551213d..b9c9c03 100644
              instance_buffer_pool,
              sprite_atlas,
              core_video_texture_cache,
-@@ -654,11 +664,16 @@ impl MetalRenderer {
+@@ -677,11 +687,16 @@ impl MetalRenderer {
  
          let instance_buffer_pool = self.instance_buffer_pool.clone();
          let atlas_frame = self.sprite_atlas.begin_frame();
@@ -867,7 +888,7 @@ index 551213d..b9c9c03 100644
                      frame_resources.take()
                  {
                      drop(atlas_frame);
-@@ -957,6 +972,9 @@ impl MetalRenderer {
+@@ -980,6 +995,9 @@ impl MetalRenderer {
                  PrimitiveBatch::NativeViews(range) => {
                      self.draw_native_views(scene, range, instance_bindings, &command_encoder)
                  }
@@ -877,7 +898,7 @@ index 551213d..b9c9c03 100644
                  PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
                  // A backdrop batch reads (above); only an empty one gets here, and draws nothing.
                  PrimitiveBatch::Backdrops(_) => {}
-@@ -1382,32 +1400,13 @@ impl MetalRenderer {
+@@ -1405,32 +1423,13 @@ impl MetalRenderer {
                  "unsupported surface pixel format: {pixel_format:#x}"
              );
  

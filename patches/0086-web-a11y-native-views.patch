@@ -18,7 +18,7 @@ on the native-view example (docs/web-a11y.md): the placeholder's element owns th
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/a11y_host.rs b/gpui_platform_web/src/a11y_host.rs
-index b382b62..0f89262 100644
+index b382b624..0f892625 100644
 --- a/gpui_platform_web/src/a11y_host.rs
 +++ b/gpui_platform_web/src/a11y_host.rs
 @@ -23,6 +23,17 @@ pub trait A11yHost {
@@ -40,10 +40,10 @@ index b382b62..0f89262 100644
  
  /// Makes the host for each window the platform opens.
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index cbc7c33..9cbb619 100644
+index e1477235..a4236d06 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -53,7 +53,7 @@ mod webgpu_canvas_probe;
+@@ -57,7 +57,7 @@ mod webgpu_canvas_probe;
  mod window;
  
  #[cfg(target_family = "wasm")]
@@ -53,7 +53,7 @@ index cbc7c33..9cbb619 100644
  pub use dispatcher::WebDispatcher;
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/native_views.rs b/gpui_platform_web/src/native_views.rs
-index 514659d..b0d8769 100644
+index 514659d6..b0d8769e 100644
 --- a/gpui_platform_web/src/native_views.rs
 +++ b/gpui_platform_web/src/native_views.rs
 @@ -1,5 +1,6 @@
@@ -126,10 +126,10 @@ index 514659d..b0d8769 100644
      fn report_native_view_focus(&self) {
          let focused = self.native_views.layer.borrow().as_ref().and_then(|layer| {
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 3189757..d123f1a 100644
+index 7afc6e20..6c626217 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -1200,6 +1200,12 @@ impl PlatformWindow for WebWindow {
+@@ -1205,6 +1205,12 @@ impl PlatformWindow for WebWindow {
          }
      }
  

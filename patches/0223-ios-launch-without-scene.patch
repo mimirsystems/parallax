@@ -12,9 +12,10 @@ docs/run-without-a-window.md). Why a patch: the app delegate is the backend's ow
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_ios/src/ios/application.rs b/gpui_platform_ios/src/ios/application.rs
+index 4cbd6bc1..5b81dbb9 100644
 --- a/gpui_platform_ios/src/ios/application.rs
 +++ b/gpui_platform_ios/src/ios/application.rs
-@@ -271,7 +271,12 @@
+@@ -271,7 +271,12 @@ define_class!(
              _application: &UIApplication,
              _options: Option<&NSDictionary<UIApplicationLaunchOptionsKey, AnyObject>>,
          ) -> bool {

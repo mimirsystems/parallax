@@ -20,49 +20,20 @@ trait and `App` are core, so neither a Parallax crate nor an extension trait can
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/app.rs b/gpui/src/app.rs
-index f6ced74..33f1cdf 100644
+index 59da15b0..3212bd05 100644
 --- a/gpui/src/app.rs
 +++ b/gpui/src/app.rs
-@@ -50,17 +50,17 @@ use crate::InspectorElementRegistry;
- use crate::asset_cache::CachedLoad;
- use crate::subscription::SingleSubscriberSet;
- use crate::{
--    Action, ActionBuildError, ActionRegistry, ActivationPolicy, ActivityGuard, Any, AnyView,
--    AnyWindowHandle, AppContext, AppLifecyclePhase, Arena, ArenaBox, Asset, AssetSource,
--    BackgroundExecutor, Bounds, ClipboardItem, ClipboardReadError, CursorStyle, DispatchPhase,
--    DisplayChanges, DisplayEvent, DisplayId, EventEmitter, ExternalDragPayload, FocusHandle,
--    FocusMap, ForegroundExecutor, GestureTuning, Global, KeyBinding, KeyContext, Keymap, Keystroke,
--    LayoutId, Menu, MenuItem, MissingGlyph, OwnedMenu, PathPromptOptions, Pixels, Platform,
--    PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper, Point, PowerMode, Priority,
--    PromptBuilder, PromptButton, PromptHandle, PromptLevel, Render, RenderImage,
--    RenderablePromptHandle, Reservation, SharedString, SubscriberSet, Subscription, SvgRenderer,
--    SystemNotification, SystemNotificationResponse, Task, TextRenderingMode, TextSystem,
--    ThermalState, Window, WindowAppearance, WindowButtonLayout, WindowHandle, WindowId,
-+    AccessibilityDisplaySettings, Action, ActionBuildError, ActionRegistry, ActivationPolicy,
-+    ActivityGuard, Any, AnyView, AnyWindowHandle, AppContext, AppLifecyclePhase, Arena, ArenaBox,
-+    Asset, AssetSource, BackgroundExecutor, Bounds, ClipboardItem, ClipboardReadError, CursorStyle,
-+    DispatchPhase, DisplayChanges, DisplayEvent, DisplayId, EventEmitter, ExternalDragPayload,
-+    FocusHandle, FocusMap, ForegroundExecutor, GestureTuning, Global, KeyBinding, KeyContext,
-+    Keymap, Keystroke, LayoutId, Menu, MenuItem, MissingGlyph, OwnedMenu, PathPromptOptions,
-+    Pixels, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper, Point,
-+    PowerMode, Priority, PromptBuilder, PromptButton, PromptHandle, PromptLevel, Render,
-+    RenderImage, RenderablePromptHandle, Reservation, SharedString, SubscriberSet, Subscription,
-+    SvgRenderer, SystemNotification, SystemNotificationResponse, Task, TextRenderingMode,
-+    TextSystem, ThermalState, Window, WindowAppearance, WindowButtonLayout, WindowHandle, WindowId,
-     WindowInvalidator, WindowingRequest,
-     colors::{Colors, GlobalColors},
-     hash, init_app_menus,
-@@ -1058,6 +1058,9 @@ pub struct App {
+@@ -1093,6 +1093,9 @@ pub struct App {
      pub(crate) mode: GpuiMode,
      pub(crate) cursor_hide_mode: CursorHideMode,
-     pub(crate) reduce_motion: bool,
+     reduce_motion: bool,
 +    reduce_transparency: bool,
 +    /// What the app follows of the OS's display settings ([`App::follow_os_display`]).
 +    os_display: OsDisplay,
      /// The app's override of the platform's gesture tuning, set by [`App::set_gesture_tuning`].
      gesture_tuning: Option<GestureTuning>,
      /// Origin of the shared clock that phase-locks synced repeating animations.
-@@ -1083,6 +1086,34 @@ pub(crate) struct WindowUpdateEntry {
+@@ -1118,6 +1121,34 @@ pub(crate) struct WindowUpdateEntry {
      pending_image_drops: Vec<Arc<RenderImage>>,
  }
  
@@ -97,9 +68,9 @@ index f6ced74..33f1cdf 100644
  impl App {
      pub(crate) fn new_app(
          platform: Rc<dyn Platform>,
-@@ -1105,6 +1136,11 @@ impl App {
+@@ -1140,6 +1171,11 @@ impl App {
          let keyboard_layout = platform.keyboard_layout();
-         let keyboard_mapper = platform.keyboard_mapper();
+         let keyboard_mapper = keyboard_layout.mapper();
          let power_mode = platform.power_mode();
 +        let accessibility_display = platform.accessibility_display_settings();
 +        let startup_display = accessibility_display.unwrap_or(AccessibilityDisplaySettings {
@@ -109,7 +80,7 @@ index f6ced74..33f1cdf 100644
  
          #[cfg(any(test, gpui_leak_detection))]
          let _ref_counts = entities.ref_counts_drop_handle();
-@@ -1179,7 +1215,13 @@ impl App {
+@@ -1216,7 +1252,13 @@ impl App {
                  quit_mode: QuitMode::default(),
                  quitting: false,
                  cursor_hide_mode: CursorHideMode::default(),
@@ -124,7 +95,7 @@ index f6ced74..33f1cdf 100644
                  gesture_tuning: None,
                  synced_animation_epoch,
                  power_mode,
-@@ -1307,6 +1349,15 @@ impl App {
+@@ -1345,6 +1387,15 @@ impl App {
              }
          }));
  
@@ -140,7 +111,7 @@ index f6ced74..33f1cdf 100644
          platform.on_quit(Box::new({
              let cx = Rc::downgrade(&app);
              move || {
-@@ -1518,7 +1569,8 @@ impl App {
+@@ -1556,7 +1607,8 @@ impl App {
      }
  
      /// Returns whether non-essential animations (e.g. loading spinners) should
@@ -150,7 +121,7 @@ index f6ced74..33f1cdf 100644
      pub fn reduce_motion(&self) -> bool {
          self.reduce_motion
      }
-@@ -1543,12 +1595,61 @@ impl App {
+@@ -1581,12 +1633,61 @@ impl App {
      /// Sets whether non-essential animations (e.g. loading spinners) should be
      /// rendered in a static state instead of animating.
      pub fn set_reduce_motion(&mut self, reduce_motion: bool) {
@@ -213,10 +184,10 @@ index f6ced74..33f1cdf 100644
      /// multiple times in an update cycle and still result in a single redraw.
      pub fn refresh_windows(&mut self) {
 diff --git a/gpui/src/app/test_context.rs b/gpui/src/app/test_context.rs
-index 362cfc1..0c293bd 100644
+index cb585215..234af0cf 100644
 --- a/gpui/src/app/test_context.rs
 +++ b/gpui/src/app/test_context.rs
-@@ -1429,6 +1429,118 @@ mod tests {
+@@ -1469,6 +1469,118 @@ mod tests {
          assert_eq!(warnings.get(), 2);
      }
  
@@ -336,10 +307,10 @@ index 362cfc1..0c293bd 100644
      async fn test_system_notifications_require_identity_and_replace_matching_tags(
          cx: &mut TestAppContext,
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index 47241cb..5da461d 100644
+index db989057..1399ef1d 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -513,6 +513,27 @@ pub trait Platform: 'static {
+@@ -560,6 +560,27 @@ pub trait Platform: 'static {
      /// Registers a callback invoked when the reported power mode changes.
      fn on_power_mode_change(&self, _callback: Box<dyn FnMut()>) {}
  
@@ -367,7 +338,7 @@ index 47241cb..5da461d 100644
      /// Sets the application's process-wide identity and user-visible name.
      ///
      /// The identifier is used for platform identity mechanisms such as the
-@@ -704,6 +725,17 @@ pub struct SystemNotificationResponse {
+@@ -800,6 +821,17 @@ pub struct SystemNotificationResponse {
      pub action_id: Option<SharedString>,
  }
  
@@ -386,11 +357,11 @@ index 47241cb..5da461d 100644
  #[derive(Debug, Clone, Copy, PartialEq, Eq)]
  pub enum PowerMode {
 diff --git a/gpui/src/platform/test/platform.rs b/gpui/src/platform/test/platform.rs
-index 123aed6..95b7a00 100644
+index 650f25b9..40bf9a31 100644
 --- a/gpui/src/platform/test/platform.rs
 +++ b/gpui/src/platform/test/platform.rs
-@@ -54,6 +54,8 @@ pub(crate) struct TestPlatform {
-     menus: RefCell<Vec<OwnedMenu>>,
+@@ -58,6 +58,8 @@ pub(crate) struct TestPlatform {
+     weak: Weak<Self>,
      pub(crate) app_lifecycle_callback: RefCell<Option<Box<dyn FnMut(AppLifecyclePhase)>>>,
      pub(crate) memory_warning_callback: RefCell<Option<Box<dyn FnMut()>>>,
 +    pub(crate) accessibility_display_callback:
@@ -398,15 +369,15 @@ index 123aed6..95b7a00 100644
  }
  
  #[cfg(any(test, feature = "test-support"))]
-@@ -219,6 +221,7 @@ impl TestPlatform {
-             menus: Default::default(),
+@@ -228,6 +230,7 @@ impl TestPlatform {
+             headless_renderer_factory,
              app_lifecycle_callback: Default::default(),
              memory_warning_callback: Default::default(),
 +            accessibility_display_callback: Default::default(),
          })
      }
  
-@@ -642,6 +645,13 @@ impl Platform for TestPlatform {
+@@ -664,6 +667,13 @@ impl Platform for TestPlatform {
          *self.memory_warning_callback.borrow_mut() = Some(callback);
      }
  

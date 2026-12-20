@@ -11,7 +11,7 @@ Why a patch: patch 0047's hole is drawn inside GPUI's renderer.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_renderer_wgpu/src/shaders_native_view.wgsl b/gpui_renderer_wgpu/src/shaders_native_view.wgsl
-index 8367052..2378a19 100644
+index 8367052d..2378a19f 100644
 --- a/gpui_renderer_wgpu/src/shaders_native_view.wgsl
 +++ b/gpui_renderer_wgpu/src/shaders_native_view.wgsl
 @@ -6,15 +6,30 @@
@@ -48,7 +48,7 @@ index 8367052..2378a19 100644
 +    return vec4<f32>(0.0, 0.0, 0.0, saturate(0.5 - distance));
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index cbe8d57..2ed7d0f 100644
+index ff3ab3aa..17da2339 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
 @@ -3,7 +3,7 @@ use anyhow::{Context as _, Result};
@@ -69,7 +69,7 @@ index cbe8d57..2ed7d0f 100644
      premultiplied_alpha: bool,
      /// The alpha mode these pipelines were built for (`update_pipelines`).
      alpha_mode: wgpu::CompositeAlphaMode,
-@@ -1170,18 +1170,24 @@ impl WgpuRendererCore {
+@@ -1175,18 +1175,24 @@ impl WgpuRendererCore {
          );
  
          let native_view_holes = native_views_attached.then(|| {
@@ -106,7 +106,7 @@ index cbe8d57..2ed7d0f 100644
          });
  
          WgpuPipelines {
-@@ -1960,11 +1966,16 @@ impl WgpuRendererCore {
+@@ -1965,11 +1971,16 @@ impl WgpuRendererCore {
                      // The platform composites the views beneath the window; the
                      // renderer only cuts their holes, in paint order.
                      PrimitiveBatch::NativeViews(range) => {
@@ -126,7 +126,7 @@ index cbe8d57..2ed7d0f 100644
                      }
                      PrimitiveBatch::Backdrops(range) => {
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/native_view_hole.rs b/gpui_renderer_wgpu/src/wgpu_renderer/native_view_hole.rs
-index 715851c..19a7cb3 100644
+index 715851ce..19a7cb34 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer/native_view_hole.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/native_view_hole.rs
 @@ -2,38 +2,56 @@

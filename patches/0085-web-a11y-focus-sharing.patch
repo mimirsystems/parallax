@@ -22,7 +22,7 @@ semantics button focused after the text field keeps DOM focus; the text field's 
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/ime_mirror.rs b/gpui_platform_web/src/ime_mirror.rs
-index 4b0fd56..1a86853 100644
+index 4b0fd569..1a86853b 100644
 --- a/gpui_platform_web/src/ime_mirror.rs
 +++ b/gpui_platform_web/src/ime_mirror.rs
 @@ -301,10 +301,15 @@ impl ImeMirror {
@@ -74,10 +74,10 @@ index 4b0fd56..1a86853 100644
          self.element.borrow().html().blur().ok();
      }
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index fd2c9aa..3189757 100644
+index c57ff20d..7afc6e20 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -865,13 +865,16 @@ impl PlatformWindow for WebWindow {
+@@ -866,13 +866,16 @@ impl PlatformWindow for WebWindow {
          self.inner.ime_mirror.blur();
          self.inner.suppress_focus_status_events.set(false);
          // Chrome can coalesce a same-task blur/focus and leave the keyboard

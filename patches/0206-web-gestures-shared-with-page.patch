@@ -18,10 +18,10 @@ A canvas that shares needs `touch-action: pan-y pinch-zoom` from the page's CSS 
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index c8ec704..a8c8972 100644
+index ccbe8ccd..380c0332 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
-@@ -176,6 +176,9 @@ features = [
+@@ -187,6 +187,9 @@ features = [
      "Screen",
      "Storage",
      "TextMetrics",
@@ -32,10 +32,10 @@ index c8ec704..a8c8972 100644
      "Headers",
      "Request",
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 24ec555..bf1991d 100644
+index d51a625a..4a4ca4ea 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -185,6 +185,7 @@ impl WebWindowInner {
+@@ -161,6 +161,7 @@ impl WebWindowInner {
              self.register_pointer_up(),
              self.register_pointer_cancel(),
              self.register_touch_end(),
@@ -43,7 +43,7 @@ index 24ec555..bf1991d 100644
              self.register_pointer_move(),
              self.register_pointer_leave(),
              self.register_wheel(),
-@@ -246,7 +247,7 @@ impl WebWindowInner {
+@@ -222,7 +223,7 @@ impl WebWindowInner {
          EventListenerHandle::add(self.ime_mirror.event_target(), event_name, handler)
      }
  
@@ -52,7 +52,7 @@ index 24ec555..bf1991d 100644
          self: &Rc<Self>,
          event_name: &'static str,
          handler: impl FnMut(JsValue) + 'static,
-@@ -254,7 +255,7 @@ impl WebWindowInner {
+@@ -230,7 +231,7 @@ impl WebWindowInner {
          EventListenerHandle::add_non_passive(self.canvas.as_ref(), event_name, handler)
      }
  
@@ -61,7 +61,7 @@ index 24ec555..bf1991d 100644
          self.with_callback(|callbacks| &mut callbacks.input, |callback| callback(input))
      }
  
-@@ -307,6 +308,7 @@ impl WebWindowInner {
+@@ -283,6 +284,7 @@ impl WebWindowInner {
                      TouchEvent::new(touch_id, TouchPhase::Started, position)
                          .with_timestamp(event_sampled_at(&event)),
                  ));
@@ -69,7 +69,7 @@ index 24ec555..bf1991d 100644
                  // Keyboard and IME focus intentionally do not change here:
                  // whether this touch is a tap or a pan is only known at
                  // release, and only a tap may affect them (see
-@@ -681,7 +683,6 @@ impl WebWindowInner {
+@@ -657,7 +659,6 @@ impl WebWindowInner {
          let this = Rc::clone(self);
          self.listen_non_passive("wheel", move |event: JsValue| {
              let event: web_sys::WheelEvent = event.unchecked_into();
@@ -77,7 +77,7 @@ index 24ec555..bf1991d 100644
  
              let mouse_event: &web_sys::MouseEvent = event.as_ref();
              let position = mouse_position_in_element(mouse_event);
-@@ -702,13 +703,16 @@ impl WebWindowInner {
+@@ -678,13 +679,16 @@ impl WebWindowInner {
                  current_state.modifiers = modifiers;
              }
  
@@ -101,7 +101,7 @@ index 24ec555..bf1991d 100644
          })
      }
  
-@@ -1484,7 +1488,7 @@ fn predicted_pointer_position(
+@@ -1446,7 +1450,7 @@ fn predicted_pointer_position(
  /// An event's `timeStamp` and `performance.now()` count from the same time
  /// origin, so their difference is the sample's age, which is taken off
  /// [`Instant::now`].
@@ -112,7 +112,7 @@ index 24ec555..bf1991d 100644
      let age = Duration::try_from_secs_f64(age_ms / 1000.).ok()?;
 diff --git a/gpui_platform_web/src/finger_shared_with_page.rs b/gpui_platform_web/src/finger_shared_with_page.rs
 new file mode 100644
-index 0000000..9ee4bcb
+index 00000000..9ee4bcbf
 --- /dev/null
 +++ b/gpui_platform_web/src/finger_shared_with_page.rs
 @@ -0,0 +1,83 @@
@@ -201,7 +201,7 @@ index 0000000..9ee4bcb
 +}
 diff --git a/gpui_platform_web/src/gestures_shared_with_page.rs b/gpui_platform_web/src/gestures_shared_with_page.rs
 new file mode 100644
-index 0000000..906afc5
+index 00000000..906afc58
 --- /dev/null
 +++ b/gpui_platform_web/src/gestures_shared_with_page.rs
 @@ -0,0 +1,174 @@
@@ -380,10 +380,10 @@ index 0000000..906afc5
 +    }
 +}
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 18afd10..ec9a6e6 100644
+index d71c5a68..719cf120 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -21,6 +21,10 @@ mod display;
+@@ -25,6 +25,10 @@ mod event_translation;
  mod events;
  #[cfg(target_family = "wasm")]
  mod focus_registry;
@@ -395,10 +395,10 @@ index 18afd10..ec9a6e6 100644
  mod glyph_cache;
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 4c8a352..ab56026 100644
+index 450a61c3..4c7c7705 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -98,6 +98,8 @@ pub(crate) struct WebWindowInner {
+@@ -96,6 +96,8 @@ pub(crate) struct WebWindowInner {
      /// so the shadow above clears exactly when gpui's recognizer stops treating
      /// the touch as a tap.
      pub(crate) touch_slop: Cell<Pixels>,
@@ -407,7 +407,7 @@ index 4c8a352..ab56026 100644
      /// DOM elements shown under the canvas (`NativeView`).
      pub(crate) native_views: NativeViews,
      /// The browser's back button trap, once the app handles back (url_strategy.rs).
-@@ -276,6 +278,7 @@ impl WebWindow {
+@@ -273,6 +275,7 @@ impl WebWindow {
              gesture_start_visual_viewport_height: Cell::new(0.0),
              touch_tap_candidate: Cell::new(None),
              touch_slop: Cell::new(params.gesture_tuning.touch_slop),
@@ -415,7 +415,7 @@ index 4c8a352..ab56026 100644
              native_views: NativeViews::default(),
              browser_history: RefCell::new(None),
              mql_handle: RefCell::new(None),
-@@ -955,6 +958,10 @@ impl PlatformWindow for WebWindow {
+@@ -956,6 +959,10 @@ impl PlatformWindow for WebWindow {
          self.inner.touch_slop.set(tuning.touch_slop);
      }
  

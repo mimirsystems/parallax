@@ -17,10 +17,10 @@ and a see-through window still can't draw a menu bar.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index eaaf95d..4961674 100644
+index 72e64e9d..9772c33d 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -3173,6 +3173,11 @@ pub struct WindowParams {
+@@ -3492,6 +3492,11 @@ pub struct WindowParams {
  
      pub window_min_size: Option<Size<Pixels>>,
  
@@ -33,10 +33,10 @@ index eaaf95d..4961674 100644
      pub tabbing_identifier: Option<String>,
  
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 5e58dc6..49b48b1 100644
+index 8aa38891..63bfbb82 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -2292,6 +2292,7 @@ impl Window {
+@@ -2007,6 +2007,7 @@ impl Window {
                  show,
                  display_id,
                  window_min_size,
@@ -45,10 +45,10 @@ index 5e58dc6..49b48b1 100644
                  icon,
                  #[cfg(target_os = "macos")]
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 14f3554..a7ee25d 100644
+index 96771c22..f1ca8dbc 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -537,7 +537,14 @@ impl WindowsWindow {
+@@ -943,7 +943,14 @@ impl WindowResources {
          };
          let dwstyle = dwstyle | WS_CAPTION | WS_CLIPSIBLINGS;
          dwexstyle |= WS_EX_WINDOWEDGE;

@@ -14,20 +14,21 @@ parallax-android works around it on stock gpui_wgpu (docs/patches.md, "Published
 Upstream PR: not filed yet.
 
 diff --git a/gpui_renderer_wgpu/src/cosmic_text_system.rs b/gpui_renderer_wgpu/src/cosmic_text_system.rs
-index eb457a2..6614879 100644
+index 57daf107..91b0753d 100644
 --- a/gpui_renderer_wgpu/src/cosmic_text_system.rs
 +++ b/gpui_renderer_wgpu/src/cosmic_text_system.rs
-@@ -214,28 +214,22 @@ impl CosmicTextSystem {
+@@ -238,29 +238,22 @@ impl CosmicTextSystem {
      }
  
      pub fn new(system_font_fallback: &str) -> Self {
 -        let font_system = FontSystem::new();
 -
 -        Self(RwLock::new(CosmicTextSystemState {
+-            system_rendering_mode: SystemTextRenderingMode::default(),
 -            font_system,
 -            scratch: ShapeBuffer::default(),
 -            swash_scale_context: ScaleContext::new(),
--            pending_glyph_images: FxHashMap::default(),
+-            pending_glyph_image: None,
 -            loaded_fonts: Vec::new(),
 -            loaded_font_ids_by_key: FxHashMap::default(),
 -            font_ids_by_cosmic_id: FxHashMap::default(),
@@ -43,6 +44,7 @@ index eb457a2..6614879 100644
 -            "en-US".to_string(),
 -            cosmic_text::fontdb::Database::new(),
 -        );
+-
 +        Self::new_with_font_system(
 +            FontSystem::new_with_locale_and_db(
 +                "en-US".to_string(),
@@ -51,10 +53,10 @@ index eb457a2..6614879 100644
 +            system_font_fallback,
 +        )
 +    }
- 
++
 +    /// Uses a caller-built `FontSystem`: its font database, locale and fallback lists. For platforms
 +    /// where fontdb finds no system fonts (Android) or where the caller picks the fonts and their order.
 +    pub fn new_with_font_system(font_system: FontSystem, system_font_fallback: &str) -> Self {
          Self(RwLock::new(CosmicTextSystemState {
+             system_rendering_mode: SystemTextRenderingMode::default(),
              font_system,
-             scratch: ShapeBuffer::default(),

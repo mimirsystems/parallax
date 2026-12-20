@@ -39,11 +39,11 @@ Why a patch: the renderer's batch loop, its opaque pass and its shaders are GPUI
 Upstream: not filed (patch rule 14). Docs: docs/material-directx.md.
 
 diff --git a/gpui_platform_windows/src/graphics.rs b/gpui_platform_windows/src/graphics.rs
-index dad531d..330a339 100644
+index 98a3aed6..fcc383ed 100644
 --- a/gpui_platform_windows/src/graphics.rs
 +++ b/gpui_platform_windows/src/graphics.rs
-@@ -78,6 +78,10 @@ mod unavailable {
-             match *self {}
+@@ -144,6 +144,10 @@ impl GraphicsRenderer {
+             Self::Unrendered => None,
          }
  
 +        pub(crate) fn gpu_tier(&self) -> gpui::GpuTier {
@@ -54,11 +54,11 @@ index dad531d..330a339 100644
              &mut self,
              _id: gpui::NativeViewId,
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 476dacc..88ffee1 100644
+index cb8836ea..bcf85e8b 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -1148,6 +1148,10 @@ impl PlatformWindow for WindowsWindow {
-         self.state.renderer.borrow().gpu_specs().log_err()
+@@ -1577,6 +1577,10 @@ impl PlatformWindow for WindowsWindow {
+         self.state.renderer.borrow().gpu_specs()
      }
  
 +    fn gpu_tier(&self) -> GpuTier {
@@ -69,7 +69,7 @@ index 476dacc..88ffee1 100644
          let scale_factor = self.state.scale_factor.get();
          let caret_position = POINT {
 diff --git a/gpui_renderer_d3d11/build.rs b/gpui_renderer_d3d11/build.rs
-index 1321564..212672f 100644
+index a3cd02fc..330229bc 100644
 --- a/gpui_renderer_d3d11/build.rs
 +++ b/gpui_renderer_d3d11/build.rs
 @@ -5,7 +5,7 @@ use std::{
@@ -90,7 +90,7 @@ index 1321564..212672f 100644
  ];
  
  /// Pairs of (entry point suffix, compiled file suffix).
-@@ -33,6 +35,8 @@ fn shader_object_name(module: &str, file_suffix: &str) -> String {
+@@ -35,6 +37,8 @@ fn shader_object_name(module: &str, file_suffix: &str) -> String {
  fn main() {
      println!("cargo:rerun-if-changed=build.rs");
      println!("cargo:rerun-if-changed=src/shaders.hlsl");
@@ -100,10 +100,10 @@ index 1321564..212672f 100644
      println!("cargo:rerun-if-env-changed=GPUI_SHADERS_DIR");
  
 diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
-index 5a754cf..5cd08f2 100644
+index 38d43770..d8f19627 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer.rs
-@@ -69,6 +69,8 @@ use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
+@@ -71,6 +71,8 @@ use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
  use crate::directx_renderer::native_view_tree::{NativeViewHole, NativeViewTree, NativeViews};
  use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shader_bytes};
  
@@ -112,7 +112,7 @@ index 5a754cf..5cd08f2 100644
  mod native_view_surface;
  mod native_view_tree;
  
-@@ -161,6 +163,7 @@ struct DirectXRenderPipelines {
+@@ -165,6 +167,7 @@ struct DirectXRenderPipelines {
      subpixel_sprites: PipelineState<SubpixelSprite>,
      poly_sprites: PipelineState<PolychromeSprite>,
      native_view_holes: PipelineState<NativeViewHole>,
@@ -120,7 +120,7 @@ index 5a754cf..5cd08f2 100644
  }
  
  struct DirectXGlobalElements {
-@@ -332,7 +335,12 @@ impl D3D11Renderer {
+@@ -351,7 +354,12 @@ impl D3D11Renderer {
          self.resources.as_ref()?.render_target.clone()
      }
  
@@ -134,7 +134,7 @@ index 5a754cf..5cd08f2 100644
          let resources = self.resources.as_ref().expect("resources missing");
          let device_context = &self
              .devices
-@@ -355,7 +363,8 @@ impl D3D11Renderer {
+@@ -374,7 +382,8 @@ impl D3D11Renderer {
                  subpixel_enhanced_contrast,
                  is_bgr: is_bgr as u32,
                  depth_scale,
@@ -144,7 +144,7 @@ index 5a754cf..5cd08f2 100644
              }],
          )?;
          unsafe {
-@@ -499,7 +508,10 @@ impl D3D11Renderer {
+@@ -516,7 +525,10 @@ impl D3D11Renderer {
      /// instead), so the two cannot drift.
      pub(crate) fn render(&mut self, scene: &Scene, clear_color: [f32; 4]) -> Result<()> {
          let depth_scale = quad_depth_scale(scene.quads.len());
@@ -156,7 +156,7 @@ index 5a754cf..5cd08f2 100644
          self.upload_scene_buffers(scene)?;
  
          let annotation = self
-@@ -515,9 +527,10 @@ impl D3D11Renderer {
+@@ -532,9 +544,10 @@ impl D3D11Renderer {
                      HSTRING::from(format!("opaque quads ({})", scene.quads.len())),
                  )
              });
@@ -168,7 +168,7 @@ index 5a754cf..5cd08f2 100644
          let mut quad_cursor: u32 = 0;
          let mut path_tile_cursor = 0;
          for batch in scene.batches() {
-@@ -534,7 +547,7 @@ impl D3D11Renderer {
+@@ -551,7 +564,7 @@ impl D3D11Renderer {
                  self.set_viewport_depth_range(depth, depth)?;
              }
  
@@ -177,7 +177,7 @@ index 5a754cf..5cd08f2 100644
                  PrimitiveBatch::Shadows(range) => self.draw_shadows(range.start, range.len()),
                  PrimitiveBatch::Quads(range) => {
                      quad_cursor += range.len() as u32;
-@@ -542,7 +555,7 @@ impl D3D11Renderer {
+@@ -559,7 +572,7 @@ impl D3D11Renderer {
                  }
                  PrimitiveBatch::Paths(range) => {
                      let tiles_start = path_tile_cursor;
@@ -186,7 +186,7 @@ index 5a754cf..5cd08f2 100644
                          .iter()
                          .map(PaintedPath::tile_count)
                          .sum::<usize>();
-@@ -550,19 +563,22 @@ impl D3D11Renderer {
+@@ -567,19 +580,22 @@ impl D3D11Renderer {
                  }
                  PrimitiveBatch::Underlines(range) => self.draw_underlines(range.start, range.len()),
                  PrimitiveBatch::MonochromeSprites { texture_id, range } => {
@@ -217,7 +217,7 @@ index 5a754cf..5cd08f2 100644
                  // Kinds newer than this renderer draw nothing.
                  _ => Ok(()),
              }
-@@ -580,6 +596,7 @@ impl D3D11Renderer {
+@@ -597,6 +613,7 @@ impl D3D11Renderer {
                      scene.surfaces.len(),
                  )
              })?;
@@ -225,7 +225,7 @@ index 5a754cf..5cd08f2 100644
          }
          self.discard_depth_buffer();
          Ok(())
-@@ -837,6 +854,11 @@ impl D3D11Renderer {
+@@ -856,6 +873,11 @@ impl D3D11Renderer {
              )?;
          }
  
@@ -237,7 +237,7 @@ index 5a754cf..5cd08f2 100644
          self.upload_native_view_holes(scene)
      }
  
-@@ -1158,6 +1180,7 @@ impl DirectXRenderPipelines {
+@@ -1176,6 +1198,7 @@ impl DirectXRenderPipelines {
          )?;
          let opaque_quad_pipeline = OpaqueQuadPipeline::new(device)?;
          let native_view_holes = native_view_tree::hole_pipeline(device)?;
@@ -245,7 +245,7 @@ index 5a754cf..5cd08f2 100644
  
          Ok(Self {
              shadow_pipeline,
-@@ -1171,6 +1194,7 @@ impl DirectXRenderPipelines {
+@@ -1189,6 +1212,7 @@ impl DirectXRenderPipelines {
              subpixel_sprites,
              poly_sprites,
              native_view_holes,
@@ -253,7 +253,7 @@ index 5a754cf..5cd08f2 100644
          })
      }
  }
-@@ -1245,7 +1269,9 @@ struct GlobalParams {
+@@ -1266,7 +1290,9 @@ struct GlobalParams {
      subpixel_enhanced_contrast: f32,
      is_bgr: u32,
      depth_scale: f32,
@@ -264,7 +264,7 @@ index 5a754cf..5cd08f2 100644
  }
  
  #[derive(Clone, Copy, Debug, Default)]
-@@ -1945,6 +1971,8 @@ pub(crate) mod shader_resources {
+@@ -1963,6 +1989,8 @@ pub(crate) mod shader_resources {
          SubpixelSprite,
          PolychromeSprite,
          NativeView,
@@ -273,7 +273,7 @@ index 5a754cf..5cd08f2 100644
      }
  
      #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-@@ -1991,6 +2019,18 @@ pub(crate) mod shader_resources {
+@@ -2009,6 +2037,18 @@ pub(crate) mod shader_resources {
              }
              (ShaderModule::NativeView, ShaderStage::Vertex) => compiled_shader!("native_view_vs"),
              (ShaderModule::NativeView, ShaderStage::Fragment) => compiled_shader!("native_view_ps"),
@@ -294,7 +294,7 @@ index 5a754cf..5cd08f2 100644
          anyhow::ensure!(
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/backdrop_plan.rs b/gpui_renderer_d3d11/src/directx_renderer/backdrop_plan.rs
 new file mode 100644
-index 0000000..1dd9278
+index 00000000..1dd92788
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/backdrop_plan.rs
 @@ -0,0 +1,326 @@
@@ -626,7 +626,7 @@ index 0000000..1dd9278
 +}
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
 new file mode 100644
-index 0000000..4556a89
+index 00000000..4556a898
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop.rs
 @@ -0,0 +1,488 @@
@@ -1120,7 +1120,7 @@ index 0000000..4556a89
 +mod tests;
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
 new file mode 100644
-index 0000000..270af4c
+index 00000000..6bf915c1
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/directx_renderer/directx_backdrop/tests.rs
 @@ -0,0 +1,413 @@
@@ -1539,7 +1539,7 @@ index 0000000..270af4c
 +}
 diff --git a/gpui_renderer_d3d11/src/material.hlsl b/gpui_renderer_d3d11/src/material.hlsl
 new file mode 100644
-index 0000000..abd57bb
+index 00000000..abd57bbd
 --- /dev/null
 +++ b/gpui_renderer_d3d11/src/material.hlsl
 @@ -0,0 +1,255 @@
@@ -1799,7 +1799,7 @@ index 0000000..abd57bb
 +    return float4(c, cov * m.surface.w);
 +}
 diff --git a/gpui_renderer_d3d11/src/shaders.hlsl b/gpui_renderer_d3d11/src/shaders.hlsl
-index 1fe1c47..535364d 100644
+index d36227dc..44c482e0 100644
 --- a/gpui_renderer_d3d11/src/shaders.hlsl
 +++ b/gpui_renderer_d3d11/src/shaders.hlsl
 @@ -5,7 +5,9 @@ cbuffer GlobalParams: register(b0) {
@@ -1813,7 +1813,7 @@ index 1fe1c47..535364d 100644
  };
  
  cbuffer BatchParams: register(b1) {
-@@ -532,7 +534,7 @@ QuadFragmentInput quad_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_
+@@ -516,7 +518,7 @@ QuadFragmentInput quad_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_
      uint quad_id = batch_start_index + instance_id;
      Quad quad = quads[quad_id];
  
@@ -1822,7 +1822,7 @@ index 1fe1c47..535364d 100644
          QuadFragmentInput culled = (QuadFragmentInput)0;
          culled.position = CULLED_POSITION;
          return culled;
-@@ -1467,3 +1469,5 @@ float4 native_view_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_Inst
+@@ -1451,3 +1453,5 @@ float4 native_view_vertex(uint vertex_id: SV_VertexID, uint instance_id: SV_Inst
  float4 native_view_fragment(float4 position: SV_Position): SV_Target {
      return float4(0.0, 0.0, 0.0, 0.0);
  }

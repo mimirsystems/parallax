@@ -22,10 +22,10 @@ Tests: `native_view_layout::tests::pointer_target_steps` (one row per state × e
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index ac2b47c..f97cede 100644
+index a99ea091..4c651c4f 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
-@@ -58,7 +58,9 @@ impl NativeViewId {
+@@ -46,7 +46,9 @@ pub(crate) enum KeyOrder {
  /// forwards the ones it wants to the view and stops their propagation; key
  /// bindings get the rest. Bindings for reserved actions and the rest of a
  /// pending binding apply first, as described below.
@@ -37,12 +37,12 @@ index ac2b47c..f97cede 100644
  /// The view is composited beneath the window's GPUI content and shows through
  /// wherever this handle is used as an element, so elements painted after it
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 2041fdd..2baf70a 100644
+index 2b0f4fdc..a5ea2741 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -11,6 +11,7 @@ use gpui::{
- use wasm_bindgen::prelude::*;
+@@ -11,6 +11,7 @@ use wasm_bindgen::prelude::*;
  
+ use crate::event_translation::keystroke_modifiers;
  use crate::ime_mirror::ImeMirror;
 +use crate::native_view_layout::PointerTarget;
  use crate::window::WebWindowInner;
@@ -126,7 +126,7 @@ index 2041fdd..2baf70a 100644
              )
              .ok();
      }
-@@ -628,6 +662,10 @@ impl WebWindowInner {
+@@ -604,6 +638,10 @@ impl WebWindowInner {
      fn register_pointer_leave(self: &Rc<Self>) -> EventListenerHandle {
          let this = Rc::clone(self);
          self.listen("pointerleave", move |event: JsValue| {
@@ -138,7 +138,7 @@ index 2041fdd..2baf70a 100644
  
              let position = pointer_position_in_element(&event);
 diff --git a/gpui_platform_web/src/native_view_layout.rs b/gpui_platform_web/src/native_view_layout.rs
-index 6c8828e..84ffc76 100644
+index 6c8828e8..84ffc764 100644
 --- a/gpui_platform_web/src/native_view_layout.rs
 +++ b/gpui_platform_web/src/native_view_layout.rs
 @@ -1,5 +1,5 @@
@@ -327,7 +327,7 @@ index 6c8828e..84ffc76 100644
 +    }
  }
 diff --git a/gpui_platform_web/src/native_views.rs b/gpui_platform_web/src/native_views.rs
-index 9b48c13..1364c57 100644
+index 9b48c138..1364c57c 100644
 --- a/gpui_platform_web/src/native_views.rs
 +++ b/gpui_platform_web/src/native_views.rs
 @@ -4,42 +4,99 @@
@@ -848,10 +848,10 @@ index 9b48c13..1364c57 100644
      }
  }
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index e201e80..cb6b8f8 100644
+index afd600a3..dba58b80 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -412,6 +412,7 @@ impl WebWindow {
+@@ -413,6 +413,7 @@ impl WebWindow {
                      })
                  },
              );
@@ -859,7 +859,7 @@ index e201e80..cb6b8f8 100644
          })
      }
  }
-@@ -501,6 +502,7 @@ impl WebWindowInner {
+@@ -502,6 +503,7 @@ impl WebWindowInner {
                      })
                  },
              );
@@ -867,7 +867,7 @@ index e201e80..cb6b8f8 100644
          });
  
          let js_func: js_sys::Function =
-@@ -1122,6 +1124,17 @@ impl PlatformWindow for WebWindow {
+@@ -1127,6 +1129,17 @@ impl PlatformWindow for WebWindow {
          self.inner.attach_native_view(id, content)
      }
  
@@ -882,6 +882,6 @@ index e201e80..cb6b8f8 100644
 +        self.inner.native_views.set_occluders(callback);
 +    }
 +
-     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+     fn sprite_atlas(&self) -> Rc<dyn PlatformAtlas> {
          self.inner.state.borrow().renderer.sprite_atlas().clone()
      }

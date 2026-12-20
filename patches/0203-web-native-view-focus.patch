@@ -11,10 +11,10 @@ in use. The slots, the window focus table and the input element are the backend'
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index 06e7cd7..c8ec704 100644
+index becb7aac..ccbe8ccd 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
-@@ -159,6 +159,7 @@ features = [
+@@ -170,6 +170,7 @@ features = [
      "MediaQueryList",
      "MouseEvent",
      "Navigator",
@@ -23,7 +23,7 @@ index 06e7cd7..c8ec704 100644
      "OffscreenCanvasRenderingContext2d",
      "Performance",
 diff --git a/gpui_platform_web/src/focus_registry.rs b/gpui_platform_web/src/focus_registry.rs
-index 398a0f2..5f13d7b 100644
+index 398a0f21..5f13d7b9 100644
 --- a/gpui_platform_web/src/focus_registry.rs
 +++ b/gpui_platform_web/src/focus_registry.rs
 @@ -35,6 +35,7 @@ impl Islands {
@@ -35,10 +35,10 @@ index 398a0f2..5f13d7b 100644
          let is_open = self.open.iter().any(|(open, _)| *open == window);
          let before = self.focused;
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index f2a5664..18afd10 100644
+index d30c1cde..d71c5a68 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -39,6 +39,8 @@ mod logging;
+@@ -43,6 +43,8 @@ mod logging;
  #[cfg(target_family = "wasm")]
  mod native_view_layout;
  #[cfg(target_family = "wasm")]
@@ -48,7 +48,7 @@ index f2a5664..18afd10 100644
  #[cfg(target_family = "wasm")]
  mod page_lifecycle;
 diff --git a/gpui_platform_web/src/ime_mirror.rs b/gpui_platform_web/src/ime_mirror.rs
-index 1a86853..c8d30f4 100644
+index 1a86853b..c8d30f4a 100644
 --- a/gpui_platform_web/src/ime_mirror.rs
 +++ b/gpui_platform_web/src/ime_mirror.rs
 @@ -356,6 +356,10 @@ impl ImeMirror {
@@ -64,7 +64,7 @@ index 1a86853..c8d30f4 100644
      }
 diff --git a/gpui_platform_web/src/native_view_focus.rs b/gpui_platform_web/src/native_view_focus.rs
 new file mode 100644
-index 0000000..801c5fd
+index 00000000..801c5fd1
 --- /dev/null
 +++ b/gpui_platform_web/src/native_view_focus.rs
 @@ -0,0 +1,186 @@
@@ -255,7 +255,7 @@ index 0000000..801c5fd
 +        .collect()
 +}
 diff --git a/gpui_platform_web/src/native_views.rs b/gpui_platform_web/src/native_views.rs
-index b21e781..76c1657 100644
+index b21e781f..76c16570 100644
 --- a/gpui_platform_web/src/native_views.rs
 +++ b/gpui_platform_web/src/native_views.rs
 @@ -28,7 +28,7 @@ use crate::events::{EventListenerHandle, Phase};
@@ -488,10 +488,10 @@ index b21e781..76c1657 100644
 -    }
  }
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 1fbd4b6..4c8a352 100644
+index 20bfe5a4..450a61c3 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -121,6 +121,7 @@ pub struct WebWindow {
+@@ -119,6 +119,7 @@ pub struct WebWindow {
      _cursor_reset: EventListenerHandle,
      _sight_watch: SightWatch,
      _focus_listeners: [EventListenerHandle; 2],
@@ -499,7 +499,7 @@ index 1fbd4b6..4c8a352 100644
      _raf_closure: Closure<dyn FnMut()>,
      _resize_observer: Option<web_sys::ResizeObserver>,
      _resize_observer_closure: Closure<dyn FnMut(js_sys::Array)>,
-@@ -300,6 +301,7 @@ impl WebWindow {
+@@ -297,6 +298,7 @@ impl WebWindow {
          }
  
          let focus_listeners = inner.focus_listeners();
@@ -507,7 +507,7 @@ index 1fbd4b6..4c8a352 100644
          let event_listeners = inner.register_event_listeners();
          inner.install_browser_history_on_reload();
          let safe_area_observer_closure = Closure::wrap(Box::new({
-@@ -350,6 +352,7 @@ impl WebWindow {
+@@ -351,6 +353,7 @@ impl WebWindow {
              _cursor_reset: cursor_reset,
              _sight_watch: sight_watch,
              _focus_listeners: focus_listeners,
@@ -515,7 +515,7 @@ index 1fbd4b6..4c8a352 100644
              _raf_closure: raf_closure,
              _resize_observer: resize_observer,
              _resize_observer_closure: resize_observer_closure,
-@@ -1182,8 +1185,11 @@ impl PlatformWindow for WebWindow {
+@@ -1187,8 +1190,11 @@ impl PlatformWindow for WebWindow {
          self.inner.attach_native_view(id, content)
      }
  
@@ -529,7 +529,7 @@ index 1fbd4b6..4c8a352 100644
      }
  
      fn on_hit_test_native_view(
-@@ -1201,6 +1207,13 @@ impl PlatformWindow for WebWindow {
+@@ -1206,6 +1212,13 @@ impl PlatformWindow for WebWindow {
          self.inner.native_views.set_focused(callback);
      }
  
@@ -540,11 +540,11 @@ index 1fbd4b6..4c8a352 100644
 +        self.inner.native_views.focus_left.set(callback);
 +    }
 +
-     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+     fn sprite_atlas(&self) -> Rc<dyn PlatformAtlas> {
          self.inner.state.borrow().renderer.sprite_atlas().clone()
      }
 diff --git a/gpui_platform_web/src/window_focus.rs b/gpui_platform_web/src/window_focus.rs
-index 34e97c3..9d77cde 100644
+index 34e97c3a..9d77cdee 100644
 --- a/gpui_platform_web/src/window_focus.rs
 +++ b/gpui_platform_web/src/window_focus.rs
 @@ -22,6 +22,8 @@ pub(crate) enum FocusEvent<W> {

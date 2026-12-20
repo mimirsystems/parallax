@@ -25,10 +25,10 @@ blank WebGPU they log both failures and still open the window.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 6b45e54..3b1c11a 100644
+index a4f7b90d..c23bebc6 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -44,6 +44,8 @@ mod text_system;
+@@ -48,6 +48,8 @@ mod text_system;
  #[cfg(target_family = "wasm")]
  mod viewport;
  #[cfg(target_family = "wasm")]
@@ -38,18 +38,18 @@ index 6b45e54..3b1c11a 100644
  
  #[cfg(target_family = "wasm")]
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index 946c5cd..8d01752 100644
+index 3c7d8dd0..9c4a5c24 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -6,6 +6,7 @@ use crate::http_client::FetchHttpClient;
+@@ -6,6 +6,7 @@ use crate::events::EventListenerHandle;
+ use crate::http_client::FetchHttpClient;
  use crate::keyboard::WebKeyboardLayout;
- use crate::page_lifecycle::{Document, PageEvent, PageState};
  use crate::text_system::WebTextSystem;
 +use crate::webgpu_canvas_probe;
  use crate::window::WebWindow;
  use anyhow::Result;
  use futures::channel::oneshot;
-@@ -279,6 +280,18 @@ async fn initialize_graphics(
+@@ -275,6 +276,18 @@ async fn initialize_graphics(
                      "browser WebGPU probe did not return a usable adapter"
                  ))
              };
@@ -70,7 +70,7 @@ index 946c5cd..8d01752 100644
                      return Ok((webgpu_canvas, context, surface));
 diff --git a/gpui_platform_web/src/webgpu_canvas_probe.rs b/gpui_platform_web/src/webgpu_canvas_probe.rs
 new file mode 100644
-index 0000000..72a4159
+index 00000000..72a41591
 --- /dev/null
 +++ b/gpui_platform_web/src/webgpu_canvas_probe.rs
 @@ -0,0 +1,178 @@

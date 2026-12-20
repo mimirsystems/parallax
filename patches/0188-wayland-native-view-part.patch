@@ -10,7 +10,7 @@ cropping a decoder's dmabuf any other way means copying it.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_linux/src/linux/wayland/window/native_view.rs b/gpui_platform_linux/src/linux/wayland/window/native_view.rs
-index 8ccd2d8..934e66c 100644
+index 8ccd2d8a..934e66c5 100644
 --- a/gpui_platform_linux/src/linux/wayland/window/native_view.rs
 +++ b/gpui_platform_linux/src/linux/wayland/window/native_view.rs
 @@ -286,6 +286,26 @@ fn shown(painted: &PaintNativeView, scale: f32) -> Option<Shown> {

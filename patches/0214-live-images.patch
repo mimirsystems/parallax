@@ -39,7 +39,7 @@ Wayland (NVIDIA, Vulkan; XR24 and NV12 dmabufs) and in Chromium (WebGPU and WebG
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/Cargo.toml b/gpui/Cargo.toml
-index 428d816..294e14e 100644
+index cec2fa07..e3214f6c 100644
 --- a/gpui/Cargo.toml
 +++ b/gpui/Cargo.toml
 @@ -665,6 +665,14 @@ features = [
@@ -69,7 +69,7 @@ index 428d816..294e14e 100644
      "Win32_Security",
      "Win32_Storage_FileSystem",
 diff --git a/gpui/src/backdrop_plan.rs b/gpui/src/backdrop_plan.rs
-index b8e54e5..070d55a 100644
+index b8e54e55..070d55ab 100644
 --- a/gpui/src/backdrop_plan.rs
 +++ b/gpui/src/backdrop_plan.rs
 @@ -11,8 +11,9 @@
@@ -240,30 +240,23 @@ index b8e54e5..070d55a 100644
                  for (element, backdrop) in scene.backdrops[range].iter().enumerate() {
                      let drawn = backdrop.bounds.intersect(&backdrop.content_mask.bounds);
 diff --git a/gpui/src/elements/img.rs b/gpui/src/elements/img.rs
-index 72f145d..bc37907 100644
+index b4a5413b..107b3e65 100644
 --- a/gpui/src/elements/img.rs
 +++ b/gpui/src/elements/img.rs
-@@ -2,8 +2,9 @@ use crate::{
-     AnyElement, AnyImageCache, App, Asset, AssetLogger, Bounds, DefiniteLength, Element, ElementId,
-     Entity, GlobalElementId, Hitbox, Image, ImageCache, InspectorElementId, InteractiveElement,
-     Interactivity, LayoutId, Length, MAX_DECODED_ANIMATION_FRAME_BYTES, MAX_DECODED_IMAGE_BYTES,
--    ObjectFit, Pixels, RenderImage, Resource, SharedString, SharedUri, StyleRefinement, Styled,
--    Task, Window, decode_gif_image, decode_static_image, decode_webp_image, px,
-+    ObjectFit, Pixels, RenderImage, Resource, SharedString, SharedUri, Size, Style,
-+    StyleRefinement, Styled, Task, Window, decode_gif_image, decode_static_image,
-+    decode_webp_image, px,
- };
- use anyhow::{Result, anyhow};
- 
-@@ -358,39 +359,7 @@ impl Element for Img {
+@@ -236,44 +236,7 @@ impl Element for Img {
  
                              let image_size = data.render_size(frame_index);
  
+-                            // With one dimension and an explicit ratio, leave the other
+-                            // dimension automatic so layout can resolve it against the parent.
+-                            let use_intrinsic_size = style.aspect_ratio.is_none()
+-                                || (style.size.width == Length::Auto
+-                                    && style.size.height == Length::Auto);
 -                            if style.aspect_ratio.is_none() {
 -                                style.aspect_ratio = Some(image_size.width / image_size.height);
 -                            }
 -
--                            if let Length::Auto = style.size.width {
+-                            if use_intrinsic_size && style.size.width == Length::Auto {
 -                                style.size.width = match style.size.height {
 -                                    Length::Definite(DefiniteLength::Absolute(abs_length)) => {
 -                                        let height_px = abs_length.to_pixels(window.rem_size());
@@ -278,7 +271,7 @@ index 72f145d..bc37907 100644
 -                                };
 -                            }
 -
--                            if let Length::Auto = style.size.height {
+-                            if use_intrinsic_size && style.size.height == Length::Auto {
 -                                style.size.height = match style.size.width {
 -                                    Length::Definite(DefiniteLength::Absolute(abs_length)) => {
 -                                        let width_px = abs_length.to_pixels(window.rem_size());
@@ -296,17 +289,21 @@ index 72f145d..bc37907 100644
  
                              if global_id.is_some()
                                  && data.frame_count() > 1
-@@ -523,6 +492,37 @@ impl Element for Img {
+@@ -401,6 +364,41 @@ impl Element for Img {
      }
  }
  
 +/// Gives `style` the aspect ratio and the lengths it leaves open from a picture's own size, as CSS sizes an `<img>`.
 +pub(super) fn fill_in_natural_size(style: &mut Style, natural: Size<Pixels>, window: &Window) {
++    // With one dimension and an explicit ratio, leave the other
++    // dimension automatic so layout can resolve it against the parent.
++    let use_intrinsic_size = style.aspect_ratio.is_none()
++        || (style.size.width == Length::Auto && style.size.height == Length::Auto);
 +    if style.aspect_ratio.is_none() {
 +        style.aspect_ratio = Some(natural.width / natural.height);
 +    }
 +
-+    if let Length::Auto = style.size.width {
++    if use_intrinsic_size && style.size.width == Length::Auto {
 +        style.size.width = match style.size.height {
 +            Length::Definite(DefiniteLength::Absolute(abs_length)) => {
 +                let height_px = abs_length.to_pixels(window.rem_size());
@@ -318,7 +315,7 @@ index 72f145d..bc37907 100644
 +        };
 +    }
 +
-+    if let Length::Auto = style.size.height {
++    if use_intrinsic_size && style.size.height == Length::Auto {
 +        style.size.height = match style.size.width {
 +            Length::Definite(DefiniteLength::Absolute(abs_length)) => {
 +                let width_px = abs_length.to_pixels(window.rem_size());
@@ -334,9 +331,26 @@ index 72f145d..bc37907 100644
  impl Styled for Img {
      fn style(&mut self) -> &mut StyleRefinement {
          &mut self.interactivity.base_style
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index bb20db7e..53ace9f9 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -2404,8 +2404,10 @@ impl Interactivity {
+                         |window| {
+                             let hitbox = if self.should_insert_hitbox(&style, window, cx) {
+                                 let hitbox = window.insert_hitbox(bounds, self.hitbox_behavior);
+-                                if let Some(inserted) = window.next_frame.hitboxes.last_mut() {
+-                                    inserted.is_modal = self.aria.form.modal;
++                                if let Some(inserted) =
++                                    window.rendered_frame.records.current().hitboxes.last_mut()
++                                {
++                                    inserted.is_modal = self.is_modal();
+                                 }
+                                 Some(hitbox)
+                             } else {
 diff --git a/gpui/src/elements/live_image.rs b/gpui/src/elements/live_image.rs
 new file mode 100644
-index 0000000..79b8e26
+index 00000000..79b8e261
 --- /dev/null
 +++ b/gpui/src/elements/live_image.rs
 @@ -0,0 +1,136 @@
@@ -477,30 +491,30 @@ index 0000000..79b8e26
 +    }
 +}
 diff --git a/gpui/src/elements/mod.rs b/gpui/src/elements/mod.rs
-index 77a2756..94da058 100644
+index d8fe459a..e7965e26 100644
 --- a/gpui/src/elements/mod.rs
 +++ b/gpui/src/elements/mod.rs
-@@ -7,6 +7,7 @@ mod div;
- mod image_cache;
+@@ -8,6 +8,7 @@ mod image_cache;
  mod img;
+ mod interactivity;
  mod list;
 +mod live_image;
  mod reveal;
  mod surface;
  mod svg;
-@@ -22,6 +23,7 @@ pub use div::*;
- pub use image_cache::*;
- pub use img::*;
+@@ -25,6 +26,7 @@ pub use img::*;
+ pub(crate) use interactivity::GroupHitboxes;
+ pub use interactivity::*;
  pub use list::*;
 +pub use live_image::*;
  pub use surface::*;
  pub use svg::*;
  pub use text::*;
 diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
-index 8b56277..f228e2a 100644
+index 44f98133..ac6d9bb5 100644
 --- a/gpui/src/gpui.rs
 +++ b/gpui/src/gpui.rs
-@@ -56,6 +56,7 @@ mod inspector;
+@@ -60,6 +60,7 @@ mod inspector;
  mod interactive;
  mod key_dispatch;
  mod keymap;
@@ -508,18 +522,9 @@ index 8b56277..f228e2a 100644
  mod material;
  /// The scenes and comparison every renderer's backdrop golden rows share.
  #[cfg(any(test, feature = "test-support"))]
-@@ -152,6 +153,8 @@ pub use input::*;
- pub use inspector::*;
- pub use interactive::*;
- pub use keymap::*;
-+pub use half::f16;
-+pub use live_image::*;
- pub use material::*;
- pub use material_shader::*;
- pub use path_builder::*;
 diff --git a/gpui/src/live_image.rs b/gpui/src/live_image.rs
 new file mode 100644
-index 0000000..eab8d07
+index 00000000..eab8d07a
 --- /dev/null
 +++ b/gpui/src/live_image.rs
 @@ -0,0 +1,483 @@
@@ -1008,7 +1013,7 @@ index 0000000..eab8d07
 +}
 diff --git a/gpui/src/live_image/apple.rs b/gpui/src/live_image/apple.rs
 new file mode 100644
-index 0000000..a0dbe51
+index 00000000..a0dbe51d
 --- /dev/null
 +++ b/gpui/src/live_image/apple.rs
 @@ -0,0 +1,40 @@
@@ -1054,7 +1059,7 @@ index 0000000..a0dbe51
 +}
 diff --git a/gpui/src/live_image/linux.rs b/gpui/src/live_image/linux.rs
 new file mode 100644
-index 0000000..1644e87
+index 00000000..1644e87c
 --- /dev/null
 +++ b/gpui/src/live_image/linux.rs
 @@ -0,0 +1,107 @@
@@ -1167,7 +1172,7 @@ index 0000000..1644e87
 +}
 diff --git a/gpui/src/live_image/web.rs b/gpui/src/live_image/web.rs
 new file mode 100644
-index 0000000..2403c61
+index 00000000..2403c615
 --- /dev/null
 +++ b/gpui/src/live_image/web.rs
 @@ -0,0 +1,94 @@
@@ -1267,7 +1272,7 @@ index 0000000..2403c61
 +}
 diff --git a/gpui/src/live_image/windows.rs b/gpui/src/live_image/windows.rs
 new file mode 100644
-index 0000000..401d160
+index 00000000..401d1606
 --- /dev/null
 +++ b/gpui/src/live_image/windows.rs
 @@ -0,0 +1,22 @@
@@ -1294,38 +1299,36 @@ index 0000000..401d160
 +    }
 +}
 diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
-index 3bcd67e..42495f7 100644
+index d346d9f8..cbed8eea 100644
 --- a/gpui/src/scene.rs
 +++ b/gpui/src/scene.rs
-@@ -5,15 +5,16 @@ use schemars::JsonSchema;
+@@ -8,9 +8,14 @@ use schemars::JsonSchema;
  use serde::{Deserialize, Serialize};
  
  use crate::{
--    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, HitboxId, Hsla,
--    NativeViewId, NativeViewStacking, PaintNativeViewStyle, Path, PathTiles, Pixels, Point, Radians,
--    ScaledPixels, Size, TimedTransformation,
-+    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, DevicePixels, Edges,
-+    HitboxId, Hsla, LiveImage, NativeViewId, NativeViewStacking, PaintNativeViewStyle, Path,
-+    PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
-     bounds_tree::BoundsTree, window::DevicePaintTransform,
+-    AtlasTextureId, AtlasTile, Background, Bounds, Corners, Edges, Hsla, Path, PathCurve, PathTile,
+-    Pixels, Point, ScaledPixels, TimedTransformation, TransformationMatrix, path::PathTiles,
++    AtlasTextureId, AtlasTile, Background, Bounds, Corners, DevicePixels, Edges, Hsla,
++    LiveImage, NativeViewStacking, PaintNativeViewStyle, Path, PathCurve, PathTile, Pixels, Point,
++    ScaledPixels, Size, TimedTransformation, TransformationMatrix, path::PathTiles,
  };
- use crate::{
-     CornerShape, MaterialShaders, MaterialTier, PaintBackdrop, PaintCustomMaterial, ShaderId,
- };
- use gpui_util::canonical_float_bits;
++use crate::{
++    CornerShape, MaterialShaders, MaterialTier, PaintBackdrop, PaintCustomMaterial, ShaderId,
++};
 +use gpui_util::collections::FxHashMap;
  use smallvec::SmallVec;
  use std::{
-     collections::VecDeque, fmt::Debug, iter::Peekable, ops::Range, rc::Rc, slice, time::Duration,
-@@ -71,6 +72,7 @@ pub struct Scene {
+     borrow::Cow, collections::VecDeque, fmt::Debug, iter::Peekable, ops::Range, rc::Rc, slice,
+@@ -96,16 +101,19 @@ pub struct Scene {
      pub subpixel_sprites: Vec<SubpixelSprite>,
      pub polychrome_sprites: Vec<PolychromeSprite>,
      pub surfaces: Vec<PaintSurface>,
 +    pub(crate) live_images: Vec<PaintLiveImage>,
      pub native_views: Vec<PaintNativeView>,
      pub backdrops: Vec<PaintBackdrop>,
-     /// The drawn shapes painted this frame (patch 0160), which backdrops name by `material.shape`.
-@@ -78,9 +80,11 @@ pub struct Scene {
+-    /// The drawn shapes painted this frame (patch 0160), which backdrops name by `material.shape`.
++    /// The drawn shapes the frame's glass is cut from (patch 0160), which backdrops name by `material.shape`.
+     pub backdrop_shapes: Vec<std::sync::Arc<crate::BackdropShape>>,
      pub custom_materials: Vec<PaintCustomMaterial>,
      /// The app's material shaders, which `custom_materials` name.
      pub material_shaders: MaterialShaders,
@@ -1340,7 +1343,7 @@ index 3bcd67e..42495f7 100644
      /// The draw order each backdrop group took with its first member; every later member shares it, so a group is
      /// one batch (patch 0158).
      backdrop_group_orders: Vec<(u32, DrawOrder)>,
-@@ -88,6 +92,12 @@ pub struct Scene {
+@@ -113,6 +121,12 @@ pub struct Scene {
      /// what showing one needs (a blending alpha mode, its hole pipeline) while this is
      /// true, so a view that hides and shows again rebuilds nothing.
      pub native_views_attached: bool,
@@ -1351,43 +1354,24 @@ index 3bcd67e..42495f7 100644
 +    /// not in `PaintNativeView`, so that stays `Copy`; filled when the view is inserted or replayed, cleared with the scene.
 +    native_view_pictures: FxHashMap<NativeViewId, LiveImage>,
      animations: Vec<SpriteAnimation>,
-     /// Closures painted again before each present (`Window::paint_animation`), in paint order.
-     pub(crate) paint_animations: Vec<crate::window::PaintAnimation>,
-@@ -110,11 +120,14 @@ impl Scene {
+     /// Reusable scratch buffer for index-keyed sorting in [`Self::finish`].
+     sort_keys: Vec<(u64, u32)>,
+@@ -134,11 +148,12 @@ impl Scene {
          self.subpixel_sprites.clear();
          self.polychrome_sprites.clear();
          self.surfaces.clear();
 +        self.live_images.clear();
          self.native_views.clear();
-+        self.native_view_pictures.clear();
          self.backdrops.clear();
-         self.backdrop_shapes.clear();
+-        self.backdrop_shapes.clear();
          self.custom_materials.clear();
 -        self.native_view_bounds.clear();
 +        self.views_under_glass.clear();
 +        self.glass_over_native_views.clear();
          self.backdrop_group_orders.clear();
          self.animations.clear();
-         self.paint_animations.clear();
-@@ -222,7 +235,7 @@ impl Scene {
-                 .insert(layer.bounds, layer.max_kind, layer.max_shared_kind);
-         for range in layer.primitives {
-             for operation in &paint_operations[range] {
--                if let PaintOperation::Primitive(primitive) = operation {
-+                if let Some(primitive) = operation.drawn() {
-                     self.push_primitive(primitive, order);
-                 }
-             }
-@@ -239,7 +252,7 @@ impl Scene {
-     fn insert_layer_in_paint_order(&mut self, layer: Layer, paint_operations: &[PaintOperation]) {
-         let mut part = Vec::new();
-         for index in layer.primitives.into_iter().flatten() {
--            let PaintOperation::Primitive(primitive) = &paint_operations[index] else {
-+            let Some(primitive) = paint_operations[index].drawn() else {
-                 continue;
-             };
-             if primitive.kind().keeps_paint_order() {
-@@ -266,7 +279,7 @@ impl Scene {
+     }
+@@ -262,7 +277,7 @@ impl Scene {
              max_kind = max_kind.max(kind);
              max_shared_kind = max_shared_kind.min(kind.max_shared_kind());
          }
@@ -1396,8 +1380,8 @@ index 3bcd67e..42495f7 100644
              [Primitive::Backdrop(backdrop)] => backdrop.group.id,
              _ => 0,
          };
-@@ -306,6 +319,36 @@ impl Scene {
-         self.try_insert_primitive(primitive.into());
+@@ -302,38 +317,74 @@ impl Scene {
+         self.try_insert_primitive(Cow::Owned(primitive.into()));
      }
  
 +    /// The live images the scene draws, in drawing order (patch 0214).
@@ -1417,13 +1401,9 @@ index 3bcd67e..42495f7 100644
 +        self.native_view_pictures.get(&id)
 +    }
 +
-+    /// Inserts a native view with its picture for glass.
-+    pub(crate) fn insert_native_view(&mut self, view: PaintNativeView, picture: Option<LiveImage>) {
-+        self.set_native_view_picture(view.id, picture);
-+        self.insert_primitive(view);
-+    }
-+
-+    fn set_native_view_picture(&mut self, id: NativeViewId, picture: Option<LiveImage>) {
++    /// Sets what the native view `id` shows for the glass over it. The picture outlives a rebuild of the scene from the
++    /// frame records, so a view in a reused record keeps it, until a frame shows the view no more (`finish`).
++    pub(crate) fn set_native_view_picture(&mut self, id: NativeViewId, picture: Option<LiveImage>) {
 +        match picture {
 +            Some(picture) => self.native_view_pictures.insert(id, picture),
 +            None => self.native_view_pictures.remove(&id),
@@ -1431,9 +1411,8 @@ index 3bcd67e..42495f7 100644
 +    }
 +
      /// Returns whether the primitive was kept, rather than clipped away.
-     fn try_insert_primitive(&mut self, mut primitive: Primitive) -> bool {
-         if let Some(transform) = &self.paint_transform {
-@@ -318,32 +361,52 @@ impl Scene {
+     fn try_insert_primitive(&mut self, primitive: Cow<'_, Primitive>) -> bool {
+         let clipped_bounds = primitive.clipped_bounds();
          if clipped_bounds.is_empty() {
              return false;
          }
@@ -1443,9 +1422,16 @@ index 3bcd67e..42495f7 100644
 -                // Above the window: what is painted over its place reads the window's own content.
 -                NativeViewStacking::AboveGpuiContent => {}
 -            },
-+        // Glass that can't be drawn is its fallback quad, and stays in the operations as the glass it is: replayed
-+        // into a later frame, it is judged again over the views and pictures that frame has.
-+        let operation = match primitive {
+-            Primitive::Backdrop(backdrop) => {
+-                let over_native_view = self
+-                    .native_view_bounds
+-                    .iter()
+-                    .any(|view| view.intersects(&backdrop.reach_bounds()));
+-                if backdrop.tier == MaterialTier::Solid || over_native_view {
+-                    primitive = Primitive::Quad(backdrop.fallback_quad());
++        // Glass that can't be drawn draws its fallback quad. The frame records keep the glass, so replayed into a later
++        // frame it is judged again over the views and pictures that frame has.
++        let fallback = match primitive.as_ref() {
 +            Primitive::NativeView(view) => {
 +                match view.style.stacking {
 +                    NativeViewStacking::BelowGpuiContent => {
@@ -1460,24 +1446,13 @@ index 3bcd67e..42495f7 100644
 +                    }
 +                    // Above the window: what is painted over its place reads the window's own content.
 +                    NativeViewStacking::AboveGpuiContent => {}
-+                }
-+                PaintOperation::Primitive(view.into())
-+            }
-             Primitive::Backdrop(backdrop) => {
--                let over_native_view = self
--                    .native_view_bounds
--                    .iter()
--                    .any(|view| view.intersects(&backdrop.reach_bounds()));
--                if backdrop.tier == MaterialTier::Solid || over_native_view {
--                    primitive = Primitive::Quad(backdrop.fallback_quad());
-+                let blur = ScaledPixels(backdrop.material.frost);
-+                match self.can_draw_glass(backdrop.tier, backdrop.reach_bounds(), blur) {
-+                    true => PaintOperation::Primitive(backdrop.into()),
-+                    false => PaintOperation::GlassAsQuad(Box::new((
-+                        backdrop.fallback_quad().into(),
-+                        backdrop.into(),
-+                    ))),
                  }
++                None
++            }
++            Primitive::Backdrop(backdrop) => {
++                let blur = ScaledPixels(backdrop.material.frost);
++                (!self.can_draw_glass(backdrop.tier, backdrop.reach_bounds(), blur))
++                    .then(|| backdrop.fallback_quad())
              }
              Primitive::CustomMaterial(material) => {
 -                let over_native_view = self
@@ -1486,36 +1461,23 @@ index 3bcd67e..42495f7 100644
 -                    .any(|view| view.intersects(&material.reach_bounds()));
 -                if material.tier == MaterialTier::Solid || over_native_view {
 -                    primitive = Primitive::Quad(material.fallback_quad());
+-                }
 +                // How much an app's shader blurs is its own: as sharp as clear glass.
-+                match self.can_draw_glass(material.tier, material.reach_bounds(), ScaledPixels(0.))
-+                {
-+                    true => PaintOperation::Primitive(material.into()),
-+                    false => PaintOperation::GlassAsQuad(Box::new((
-+                        material.fallback_quad().into(),
-+                        material.into(),
-+                    ))),
-                 }
++                (!self.can_draw_glass(material.tier, material.reach_bounds(), ScaledPixels(0.)))
++                    .then(|| material.fallback_quad())
              }
 -            _ => {}
 -        }
-+            primitive => PaintOperation::Primitive(primitive),
++            _ => None,
 +        };
-+        let Some(primitive) = operation.drawn() else {
-+            return false;
++        let primitive = match fallback {
++            Some(quad) => Cow::Owned(Primitive::Quad(quad)),
++            None => primitive,
 +        };
  
          let kind = primitive.kind();
          let order_bounds = primitive.order_bounds();
-@@ -364,13 +427,56 @@ impl Scene {
-                 _ => 0,
-             };
-             let order = self.draw_order(group, order_bounds, kind, kind.max_shared_kind());
--            self.push_primitive(&primitive, order);
-+            self.push_primitive(primitive, order);
-         }
--        self.paint_operations
--            .push(PaintOperation::Primitive(primitive));
-+        self.paint_operations.push(operation);
+@@ -369,6 +420,50 @@ impl Scene {
          true
      }
  
@@ -1566,7 +1528,7 @@ index 3bcd67e..42495f7 100644
      #[inline]
      fn push_primitive(&mut self, primitive: &Primitive, order: DrawOrder) {
          match primitive {
-@@ -399,6 +505,11 @@ impl Scene {
+@@ -397,6 +492,11 @@ impl Scene {
                  surface.order = order;
                  self.surfaces.push(surface);
              }
@@ -1578,7 +1540,7 @@ index 3bcd67e..42495f7 100644
              Primitive::NativeView(native_view) => self.native_views.push(PaintNativeView {
                  order,
                  ..*native_view
-@@ -408,7 +519,7 @@ impl Scene {
+@@ -406,7 +506,7 @@ impl Scene {
              }
              Primitive::CustomMaterial(material) => self
                  .custom_materials
@@ -1587,38 +1549,22 @@ index 3bcd67e..42495f7 100644
          }
      }
  
-@@ -420,6 +531,11 @@ impl Scene {
-         while let [operation, rest @ ..] = operations {
-             match operation {
-                 PaintOperation::Primitive(primitive) => {
-+                    // A view's picture lives in the scene, so it moves with the view.
-+                    if let Primitive::NativeView(view) = primitive {
-+                        let picture = prev_scene.native_view_picture(view.id).cloned();
-+                        self.set_native_view_picture(view.id, picture);
-+                    }
-                     // Animation ids index the scene they were inserted into.
-                     if let Primitive::MonochromeSprite(sprite) = primitive
-                         && let Some(animation) =
-@@ -444,6 +560,10 @@ impl Scene {
-                     self.pop_layer();
-                     operations = rest;
-                 }
-+                PaintOperation::GlassAsQuad(operation) => {
-+                    self.insert_primitive(operation.1.clone());
-+                    operations = rest;
-+                }
-             }
-         }
-         self.paint_transform = paint_transform;
-@@ -510,6 +630,7 @@ impl Scene {
+@@ -492,9 +592,11 @@ impl Scene {
              (sprite.order, sprite.tile.texture_id.index)
          });
          self.surfaces.sort_by_key(|surface| surface.order);
+-        self.native_views
+-            .sort_by_key(|native_view| native_view.order);
+-        self.keep_first_painted_native_views();
 +        self.live_images.sort_by_key(|image| image.order);
-         self.native_views
-             .sort_by_key(|native_view| native_view.order);
-         self.keep_first_painted_native_views();
-@@ -585,6 +706,8 @@ impl Scene {
++        // Shapes, like pictures, outlive a rebuild of the scene from the frame records, for the glass in reused records.
++        let backdrops = &self.backdrops;
++        self.backdrop_shapes
++            .retain(|shape| backdrops.iter().any(|backdrop| backdrop.material.shape == shape.id));
+         // A group's members share an order; side by side, they are one range of the batch.
+         self.backdrops
+             .sort_by_key(|backdrop| (backdrop.order, backdrop.group.id));
+@@ -560,6 +662,8 @@ impl Scene {
              polychrome_sprites_iter: self.polychrome_sprites.iter().peekable(),
              surfaces_start: 0,
              surfaces_iter: self.surfaces.iter().peekable(),
@@ -1627,7 +1573,7 @@ index 3bcd67e..42495f7 100644
              native_views_start: 0,
              native_views_iter: self.native_views.iter().peekable(),
              backdrops_start: 0,
-@@ -664,6 +787,7 @@ pub(crate) enum PrimitiveKind {
+@@ -639,6 +743,7 @@ enum PrimitiveKind {
      SubpixelSprite,
      PolychromeSprite,
      Surface,
@@ -1635,7 +1581,7 @@ index 3bcd67e..42495f7 100644
      NativeView,
      /// After every kind it may read, so a backdrop sharing a draw order is
      /// drawn over everything else in it, which it reads.
-@@ -689,6 +813,7 @@ impl PrimitiveKind {
+@@ -664,6 +769,7 @@ impl PrimitiveKind {
              | Self::Path
              | Self::Underline
              | Self::Surface
@@ -1643,7 +1589,7 @@ index 3bcd67e..42495f7 100644
              | Self::NativeView
              | Self::Backdrop
              | Self::CustomMaterial) => kind,
-@@ -708,7 +833,8 @@ impl PrimitiveKind {
+@@ -683,7 +789,8 @@ impl PrimitiveKind {
              | Self::MonochromeSprite
              | Self::SubpixelSprite
              | Self::PolychromeSprite
@@ -1653,28 +1599,10 @@ index 3bcd67e..42495f7 100644
          }
      }
  }
-@@ -716,11 +842,40 @@ impl PrimitiveKind {
- #[derive(Clone)]
- pub(crate) enum PaintOperation {
-     Primitive(Primitive),
-+    /// Glass that draws its fallback quad, and the glass.
-+    GlassAsQuad(Box<(Primitive, Primitive)>),
-     /// Carries the layer's bounds once it's known to have no nested layers.
-     StartLayer(Option<LayerBounds>),
-     EndLayer,
+@@ -698,6 +805,22 @@ pub(crate) struct FlatLayerHeader {
+     len: u32,
  }
  
-+impl PaintOperation {
-+    /// What it draws.
-+    fn drawn(&self) -> Option<&Primitive> {
-+        match self {
-+            Self::Primitive(primitive) => Some(primitive),
-+            Self::GlassAsQuad(operation) => Some(&operation.0),
-+            Self::StartLayer(_) | Self::EndLayer => None,
-+        }
-+    }
-+}
-+
 +/// A native view beneath the window's content, as glass painted after it finds it.
 +struct ViewUnderGlass {
 +    view: NativeViewId,
@@ -1692,9 +1620,9 @@ index 3bcd67e..42495f7 100644
 +}
 +
  #[derive(Clone)]
- pub(crate) struct LayerBounds {
-     bounds: Bounds<ScaledPixels>,
-@@ -740,6 +895,7 @@ pub enum Primitive {
+ pub(crate) enum PaintOperation<C = ()> {
+     Primitive(Primitive),
+@@ -792,6 +915,7 @@ pub enum Primitive {
      SubpixelSprite(SubpixelSprite),
      PolychromeSprite(PolychromeSprite),
      Surface(PaintSurface),
@@ -1702,7 +1630,7 @@ index 3bcd67e..42495f7 100644
      NativeView(PaintNativeView),
      Backdrop(PaintBackdrop),
      CustomMaterial(PaintCustomMaterial),
-@@ -757,6 +913,7 @@ impl Primitive {
+@@ -809,6 +933,7 @@ impl Primitive {
              Primitive::SubpixelSprite(_) => PrimitiveKind::SubpixelSprite,
              Primitive::PolychromeSprite(_) => PrimitiveKind::PolychromeSprite,
              Primitive::Surface(_) => PrimitiveKind::Surface,
@@ -1710,7 +1638,7 @@ index 3bcd67e..42495f7 100644
              Primitive::NativeView(_) => PrimitiveKind::NativeView,
              Primitive::Backdrop(_) => PrimitiveKind::Backdrop,
              Primitive::CustomMaterial(_) => PrimitiveKind::CustomMaterial,
-@@ -773,6 +930,7 @@ impl Primitive {
+@@ -825,6 +950,7 @@ impl Primitive {
              Primitive::SubpixelSprite(sprite) => &sprite.bounds,
              Primitive::PolychromeSprite(sprite) => &sprite.bounds,
              Primitive::Surface(surface) => &surface.bounds,
@@ -1718,7 +1646,7 @@ index 3bcd67e..42495f7 100644
              Primitive::NativeView(native_view) => &native_view.bounds,
              Primitive::Backdrop(backdrop) => &backdrop.bounds,
              Primitive::CustomMaterial(material) => &material.bounds,
-@@ -787,6 +945,7 @@ impl Primitive {
+@@ -839,6 +965,7 @@ impl Primitive {
              Primitive::Shadow(shadow) => shadow.transformation,
              Primitive::Underline(underline) => underline.transformation,
              Primitive::PolychromeSprite(sprite) => sprite.transformation,
@@ -1726,7 +1654,7 @@ index 3bcd67e..42495f7 100644
              Primitive::Path(_)
              | Primitive::Surface(_)
              | Primitive::NativeView(_)
-@@ -824,6 +983,7 @@ impl Primitive {
+@@ -876,6 +1003,7 @@ impl Primitive {
              Primitive::SubpixelSprite(sprite) => &sprite.content_mask,
              Primitive::PolychromeSprite(sprite) => &sprite.content_mask,
              Primitive::Surface(surface) => &surface.content_mask,
@@ -1734,7 +1662,7 @@ index 3bcd67e..42495f7 100644
              Primitive::NativeView(native_view) => &native_view.content_mask,
              Primitive::Backdrop(backdrop) => &backdrop.content_mask,
              Primitive::CustomMaterial(material) => &material.content_mask,
-@@ -865,6 +1025,8 @@ struct BatchIterator<'a> {
+@@ -917,6 +1045,8 @@ struct BatchIterator<'a> {
      polychrome_sprites_iter: Peekable<slice::Iter<'a, PolychromeSprite>>,
      surfaces_start: usize,
      surfaces_iter: Peekable<slice::Iter<'a, PaintSurface>>,
@@ -1743,7 +1671,7 @@ index 3bcd67e..42495f7 100644
      native_views_start: usize,
      native_views_iter: Peekable<slice::Iter<'a, PaintNativeView>>,
      backdrops_start: usize,
-@@ -907,6 +1069,10 @@ impl<'a> Iterator for BatchIterator<'a> {
+@@ -959,6 +1089,10 @@ impl<'a> Iterator for BatchIterator<'a> {
                  self.surfaces_iter.peek().map(|s| s.order),
                  PrimitiveKind::Surface,
              ),
@@ -1754,7 +1682,7 @@ index 3bcd67e..42495f7 100644
              (
                  self.native_views_iter
                      .peek()
-@@ -1068,6 +1234,20 @@ impl<'a> Iterator for BatchIterator<'a> {
+@@ -1120,6 +1254,20 @@ impl<'a> Iterator for BatchIterator<'a> {
                  self.surfaces_start = surfaces_end;
                  Some(PrimitiveBatch::Surfaces(surfaces_start..surfaces_end))
              }
@@ -1775,7 +1703,7 @@ index 3bcd67e..42495f7 100644
              PrimitiveKind::NativeView => {
                  let native_views_start = self.native_views_start;
                  let mut native_views_end = native_views_start + 1;
-@@ -1152,6 +1332,8 @@ pub enum PrimitiveBatch {
+@@ -1204,6 +1352,8 @@ pub enum PrimitiveBatch {
          range: Range<usize>,
      },
      Surfaces(Range<usize>),
@@ -1784,7 +1712,7 @@ index 3bcd67e..42495f7 100644
      NativeViews(Range<usize>),
      /// Backdrop materials, read from what was drawn before them.
      Backdrops(Range<usize>),
-@@ -1192,6 +1374,7 @@ impl PrimitiveBatch {
+@@ -1244,6 +1394,7 @@ impl PrimitiveBatch {
                  )
              }
              Self::Surfaces(range) => format!("surfaces ({})", range.len()),
@@ -1792,7 +1720,7 @@ index 3bcd67e..42495f7 100644
              Self::NativeViews(range) => format!("native views ({})", range.len()),
              Self::Backdrops(range) => format!("backdrops ({})", range.len()),
              Self::CustomMaterials { shader, range } => {
-@@ -1559,6 +1742,60 @@ impl From<PaintSurface> for Primitive {
+@@ -1509,6 +1660,60 @@ impl NativeViewId {
      }
  }
  
@@ -1853,82 +1781,59 @@ index 3bcd67e..42495f7 100644
  /// Where a platform view shows through the scene.
  ///
  /// The view sits beneath the window's rendered content, so the renderer
-@@ -1739,7 +1976,9 @@ mod tests {
-             .iter()
-             .filter_map(|operation| match operation {
-                 PaintOperation::StartLayer(bounds) => Some(bounds.is_some()),
--                PaintOperation::Primitive(_) | PaintOperation::EndLayer => None,
-+                PaintOperation::Primitive(_)
-+                | PaintOperation::GlassAsQuad(_)
-+                | PaintOperation::EndLayer => None,
-             })
-             .collect()
-     }
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 56b404e..5e58dc6 100644
+index b9e05214..8aa38891 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -81,6 +81,7 @@ use uuid::Uuid;
+@@ -82,6 +82,7 @@ use uuid::Uuid;
  
  pub(crate) mod a11y;
  mod bounds_history;
 +mod live_images;
- mod native_view;
- mod paint_animation;
- mod paint_transform;
-@@ -88,6 +89,7 @@ mod prompts;
+ mod dispatch;
+ mod focus;
+ mod frame_records;
+@@ -116,6 +117,7 @@ mod tab_stop;
  
  pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
  pub use a11y::{A11ySubtreeBuilder, PASSWORD_MASKING_CHARACTER};
 +pub use live_images::PictureForGlassRequest;
- use native_view::NativeViewState;
- pub use native_view::{InvalidGraft, NativeView, NativeViewA11yNode, NativeViewId};
- pub(crate) use paint_animation::PaintAnimation;
-@@ -1132,6 +1134,7 @@ pub(crate) struct Frame {
-     pub(crate) tooltip_requests: Vec<Option<TooltipRequest>>,
-     pub(crate) cursor_styles: Vec<CursorStyleRequest>,
-     pub(crate) painted_images: Vec<RenderImageParams>,
+ use focus::AnyWindowFocusListener;
+ pub(crate) use focus::FocusGeneration;
+ pub use focus::{FocusOutEvent, Focusable};
+@@ -931,6 +933,10 @@ pub(crate) struct Frame {
+     pub(crate) deferred_draws: SlotMap<DeferredDrawId, DeferredDraw>,
+     active_deferred_draws: Vec<DeferredDrawId>,
+     painted_images: Vec<ImageTileKey>,
++    /// The live images the frame shows, whose frames wake the window, and those of the frame before, whose wakes stop
++    /// when it no longer shows them (patch 0214).
 +    live_images: Vec<live_images::WatchedLiveImage>,
++    live_images_before: Vec<live_images::WatchedLiveImage>,
      #[cfg(any(test, feature = "test-support"))]
      pub(crate) debug_bounds: FxHashMap<String, Bounds<Pixels>>,
-     #[cfg(any(test, feature = "test-support"))]
-@@ -1168,6 +1171,7 @@ pub(crate) struct PaintIndex {
-     tab_handle_index: usize,
-     line_layout_index: LineLayoutIndex,
-     painted_images_index: usize,
-+    live_images_index: usize,
-     paint_animations_index: usize,
- }
- 
-@@ -1194,6 +1198,7 @@ impl Frame {
-             tooltip_requests: Vec::new(),
-             cursor_styles: Vec::new(),
+     #[cfg(any(feature = "inspector", debug_assertions))]
+@@ -1121,6 +1127,8 @@ impl Frame {
+             deferred_draws: SlotMap::with_key(),
+             active_deferred_draws: Vec::new(),
              painted_images: Vec::new(),
 +            live_images: Vec::new(),
++            live_images_before: Vec::new(),
  
              #[cfg(any(test, feature = "test-support"))]
              debug_bounds: FxHashMap::default(),
-@@ -1220,6 +1225,7 @@ impl Frame {
-         self.tooltip_requests.clear();
-         self.cursor_styles.clear();
-         self.painted_images.clear();
-+        self.live_images.clear();
-         self.hitboxes.clear();
-         self.window_control_hitboxes.clear();
-         self.deferred_draws.clear();
-@@ -1732,6 +1738,8 @@ pub struct Window {
+@@ -1432,6 +1440,8 @@ pub struct Window {
      opened_at: Instant,
      next_hitbox_id: HitboxId,
      native_views: Vec<std::rc::Weak<NativeViewState>>,
 +    /// Woken by new frames of the live images it shows; made with the first one.
 +    live_image_waker: Option<Arc<crate::live_image::LiveImageWaker>>,
-     next_native_view_id: u64,
+     next_native_view_id: NativeViewId,
      native_view_focus: NativeViewFocus,
-     pub(crate) next_tooltip_id: TooltipId,
-@@ -2692,6 +2700,12 @@ impl Window {
-                             window.repaint_animations(cx);
+     next_tooltip_id: TooltipId,
+@@ -2415,6 +2425,12 @@ impl Window {
+                         .update(&mut cx, |_, window, cx| {
                              window.advance_scene_animations(cx);
-                             window.present();
+                             draw_outcome = Some(window.present());
 +                            // A live image under glass presents without drawing: judge what that costs too.
 +                            let ceiling = window.material_governor.ceiling();
 +                            window.judge_glass_by_gpu_time();
@@ -1938,15 +1843,15 @@ index 56b404e..5e58dc6 100644
                          })
                          .with_context(|| {
                              format!("presenting frame for window {:?}", handle.window_id())
-@@ -3107,6 +3121,7 @@ impl Window {
+@@ -2782,6 +2798,7 @@ impl Window {
              next_frame_callbacks,
-             next_hitbox_id: HitboxId(0),
+             next_hitbox_id: HitboxId::FIRST,
              native_views: Vec::new(),
 +            live_image_waker: None,
-             next_native_view_id: 0,
+             next_native_view_id: NativeViewId::FIRST,
              native_view_focus: NativeViewFocus::default(),
              next_tooltip_id: TooltipId::default(),
-@@ -4857,19 +4872,7 @@ impl Window {
+@@ -4478,19 +4495,7 @@ impl Window {
          {
              self.platform_window.end_composition();
          }
@@ -1967,23 +1872,38 @@ index 56b404e..5e58dc6 100644
          let material_tier = crate::tier(
              self.platform_window.gpu_tier(),
              cx.reduce_transparency(),
-@@ -4977,6 +4980,7 @@ impl Window {
-         self.next_frame.scene.native_views_attached =
-             self.native_views.iter().any(|view| view.strong_count() > 0);
-         self.next_frame.finish(&mut self.rendered_frame);
+@@ -4595,6 +4600,7 @@ impl Window {
+                 .clear_dropping(&self.freed_records.layout_scopes);
+         }
+         self.text_system().finish_frame();
++        self.rendered_frame.scene.material_shaders = cx.material_shaders.clone();
+         self.rendered_frame.scene.native_views_attached = self
+             .native_views
+             .iter()
+@@ -4619,6 +4625,9 @@ impl Window {
+         self.rendered_frame
+             .records
+             .collect_painted_images(&mut self.rendered_frame.painted_images);
++        let frame = &mut self.rendered_frame;
++        mem::swap(&mut frame.live_images, &mut frame.live_images_before);
++        frame.records.collect_live_images(&mut frame.live_images);
+         self.rendered_frame
+             .records
+             .collect_window_control_hitboxes(&mut self.rendered_frame.window_control_hitboxes);
+@@ -4643,10 +4652,12 @@ impl Window {
+         {
+             self.mouse_hit_test = self.rendered_frame.hit_test(self.mouse_position);
+         }
 +        self.watch_pictures_for_glass(cx);
  
          self.invalidator.set_phase(DrawPhase::Focus);
-         let previous_focus_path = self.rendered_frame.focus_path();
-@@ -4984,6 +4988,7 @@ impl Window {
-         mem::swap(&mut self.rendered_frame, &mut self.next_frame);
          self.scene_animation_interval
              .set(self.rendered_frame.scene.animation_frame_interval());
 +        self.forget_live_images();
-         self.next_frame.clear();
          self.image_atlas_cache.finish_frame(
              self.sprite_atlas.as_ref(),
-@@ -5075,6 +5080,7 @@ impl Window {
+             &self.rendered_frame.painted_images,
+@@ -4703,6 +4714,7 @@ impl Window {
              self.refresh();
          }
          self.needs_present.set(true);
@@ -1991,7 +1911,7 @@ index 56b404e..5e58dc6 100644
  
          #[cfg(feature = "profiler")]
          {
-@@ -5091,6 +5097,23 @@ impl Window {
+@@ -4719,6 +4731,23 @@ impl Window {
          arena_scope.exit(&cx.element_arena)
      }
  
@@ -2012,10 +1932,10 @@ index 56b404e..5e58dc6 100644
 +        }
 +    }
 +
-     fn record_entities_accessed(&mut self, cx: &mut App) {
-         let entities = cx.entities.take_accessed();
-         let handle = self.handle;
-@@ -5117,6 +5140,10 @@ impl Window {
+     fn sweep_freed_records(&mut self, prev_root: FrameRecordId) {
+         self.rendered_frame
+             .records
+@@ -4766,6 +4795,10 @@ impl Window {
          let _foreground_turn = profiler::journal::foreground_turn();
          #[cfg(feature = "profiler")]
          let present_start = self.window_profiler.now();
@@ -2023,33 +1943,110 @@ index 56b404e..5e58dc6 100644
 +            self.rendered_frame.scene.hdr_headroom = self.platform_window.hdr_headroom();
 +        }
 +        self.rearm_live_images();
-         self.platform_window.draw(&self.rendered_frame.scene);
-         #[cfg(feature = "profiler")]
-         self.window_profiler.record_present(
-@@ -5607,6 +5634,7 @@ impl Window {
-             tab_handle_index: self.next_frame.tab_stops.paint_index(),
-             line_layout_index: self.text_system.layout_index(),
-             painted_images_index: self.next_frame.painted_images.len(),
-+            live_images_index: self.next_frame.live_images.len(),
-             paint_animations_index: self.next_frame.scene.paint_animations.len(),
+         let outcome = self.platform_window.draw(&self.rendered_frame.scene);
+         match outcome {
+             crate::DrawOutcome::Presented => {
+@@ -6007,8 +6040,9 @@ impl Window {
+     ) {
+         let mut material = material;
+         material.shape = shape.id;
+-        if !self.next_frame.scene.backdrop_shapes.iter().any(|s| s.id == shape.id) {
+-            self.next_frame.scene.backdrop_shapes.push(shape);
++        let shapes = &mut self.rendered_frame.scene.backdrop_shapes;
++        if !shapes.iter().any(|s| s.id == shape.id) {
++            shapes.push(shape);
          }
-     }
-@@ -5665,6 +5693,9 @@ impl Window {
-             &self.rendered_frame.painted_images
-                 [range.start.painted_images_index..range.end.painted_images_index],
-         );
-+        self.next_frame.live_images.extend_from_slice(
-+            &self.rendered_frame.live_images[range.start.live_images_index..range.end.live_images_index],
-+        );
+         self.paint_backdrop(
+             bounds,
+@@ -6110,7 +6144,7 @@ impl Window {
+         // Under a shader transform the parts' masks would clip to their bounding boxes, showing
+         // the interior's square corners past rounded ones and cutting the antialiased edge, and
+         // transformed parts skip the opaque prepass anyway: draw the quad whole.
+-        let transformed = (self.next_frame.scene.paint_transform.as_ref())
++        let transformed = (self.rendered_frame.paint_transform.as_ref())
+             .is_some_and(|transform| transform.transforms_in_shaders());
+         if (has_background && is_rectangle) || transformed {
+             self.rendered_frame.insert_primitive(quad);
+@@ -9286,11 +9320,14 @@ impl Window {
+ 
+         self.layout_engine.as_mut().unwrap().clear();
+         self.text_system().finish_frame();
+-        self.next_frame.scene.material_shaders = cx.material_shaders.clone();
++        self.rendered_frame.scene.material_shaders = cx.material_shaders.clone();
+         self.rendered_frame.scene.finish();
+         self.rendered_frame
+             .records
+             .collect_painted_images(&mut self.rendered_frame.painted_images);
++        let frame = &mut self.rendered_frame;
++        mem::swap(&mut frame.live_images, &mut frame.live_images_before);
++        frame.records.collect_live_images(&mut frame.live_images);
+         self.rendered_frame
+             .records
+             .collect_window_control_hitboxes(&mut self.rendered_frame.window_control_hitboxes);
+diff --git a/gpui/src/window/frame_records.rs b/gpui/src/window/frame_records.rs
+index b5d7d602..19b7b339 100644
+--- a/gpui/src/window/frame_records.rs
++++ b/gpui/src/window/frame_records.rs
+@@ -176,6 +176,8 @@ pub(crate) struct FrameRecords {
+     cursor_styles: SparseMap<SmallVec<[(u32, CursorStyleRequest); 1]>>,
+     tab_stops: SparseMap<SmallVec<[(u32, TabStopOperation); 2]>>,
+     painted_images: SparseMap<SmallVec<[ImageTileKey; 2]>>,
++    /// The live images each record painted, whose frames wake the window (patch 0214).
++    live_images: SparseMap<SmallVec<[super::live_images::WatchedLiveImage; 1]>>,
+     window_control_hitboxes: SparseMap<SmallVec<[(u32, (WindowControlArea, HitboxId)); 1]>>,
+     /// Each native view occurrence: its hitbox, and that hitbox's behavior when it shows the view
+     /// (Parallax patch 0180: from the view's pointer input and the platform).
+@@ -213,6 +215,7 @@ impl Default for FrameRecords {
+             cursor_styles: SparseMap::with_hasher(FxBuildHasher),
+             tab_stops: SparseMap::with_hasher(FxBuildHasher),
+             painted_images: SparseMap::with_hasher(FxBuildHasher),
++            live_images: SparseMap::with_hasher(FxBuildHasher),
+             window_control_hitboxes: SparseMap::with_hasher(FxBuildHasher),
+             native_view_hitboxes: SparseMap::with_hasher(FxBuildHasher),
+             outer_groups: SparseMap::with_hasher(FxBuildHasher),
+@@ -497,6 +500,9 @@ impl FrameRecords {
+         if !self.painted_images.is_empty() {
+             self.painted_images.remove(id);
+         }
++        if !self.live_images.is_empty() {
++            self.live_images.remove(id);
++        }
+         if !self.window_control_hitboxes.is_empty() {
+             self.window_control_hitboxes.remove(id);
+         }
+@@ -751,6 +757,10 @@ impl FrameRecords {
+         Self::sparse_entry(&mut self.painted_images, self.current).push(key);
      }
  
-     /// Push a text style onto the stack, and call a function with that style active.
++    pub(super) fn push_live_image(&mut self, image: super::live_images::WatchedLiveImage) {
++        Self::sparse_entry(&mut self.live_images, self.current).push(image);
++    }
++
+     pub(crate) fn push_window_control_hitbox(&mut self, area: WindowControlArea, hitbox: HitboxId) {
+         let after = self.records[self.current].paint_children.len() as u32;
+         Self::sparse_entry(&mut self.window_control_hitboxes, self.current)
+@@ -1201,6 +1211,15 @@ impl FrameRecords {
+         }
+     }
+ 
++    pub(super) fn collect_live_images(&self, out: &mut Vec<super::live_images::WatchedLiveImage>) {
++        out.clear();
++        if !self.live_images.is_empty() {
++            self.walk_paint_sparse(self.root, &self.live_images, &mut |images| {
++                out.extend_from_slice(images);
++            });
++        }
++    }
++
+     pub(crate) fn collect_window_control_hitboxes(
+         &self,
+         out: &mut Vec<(WindowControlArea, HitboxId)>,
 diff --git a/gpui/src/window/live_images.rs b/gpui/src/window/live_images.rs
 new file mode 100644
-index 0000000..f3f09fd
+index 00000000..0c029b5c
 --- /dev/null
 +++ b/gpui/src/window/live_images.rs
-@@ -0,0 +1,247 @@
+@@ -0,0 +1,261 @@
 +//! Live images in a window (patch 0214): painting one, waking the window on a new frame, and what glass over a native
 +//! view asks of the view's picture.
 +//!
@@ -2090,7 +2087,7 @@ index 0000000..f3f09fd
 +        }
 +        let scale_factor = self.scale_factor();
 +        let snapped = self.snap_bounds(visible);
-+        self.next_frame.scene.insert_primitive(PaintLiveImage {
++        self.rendered_frame.insert_primitive(PaintLiveImage {
 +            order: 0,
 +            image: image.clone(),
 +            placement: LiveImagePlacement {
@@ -2111,13 +2108,25 @@ index 0000000..f3f09fd
 +        });
 +    }
 +
-+    /// The frame being drawn has `image` in it, laid out for `size`: from now on its frames wake the window.
++    /// The frame being drawn has `image` in it, laid out for `size`: from now on its frames wake the window. Kept with
++    /// the element's frame record, so a cached view that is reused keeps watching it.
 +    pub(crate) fn watch_live_image(
 +        &mut self,
 +        image: &LiveImage,
 +        size: Option<Size<DevicePixels>>,
 +        cx: &mut App,
 +    ) {
++        let watched = self.arm_live_image(image, size, cx);
++        self.rendered_frame.records.push_live_image(watched);
++    }
++
++    /// Makes `image`'s frames wake the window.
++    fn arm_live_image(
++        &mut self,
++        image: &LiveImage,
++        size: Option<Size<DevicePixels>>,
++        cx: &mut App,
++    ) -> WatchedLiveImage {
 +        let waker = match &self.live_image_waker {
 +            Some(waker) => waker.clone(),
 +            None => {
@@ -2138,10 +2147,10 @@ index 0000000..f3f09fd
 +        if image.size() != size {
 +            waker.wake();
 +        }
-+        self.next_frame.live_images.push(WatchedLiveImage {
++        WatchedLiveImage {
 +            image: image.clone(),
 +            size,
-+        });
++        }
 +    }
 +
 +    /// The window's wake: a picture that started, stopped or changed size draws the window, any other new frame
@@ -2172,27 +2181,29 @@ index 0000000..f3f09fd
 +    }
 +
 +    /// The pictures of native views that glass in the frame being drawn reaches wake the window too. Called when the
-+    /// frame is painted.
++    /// frame is painted, after its records' live images are collected.
 +    pub(super) fn watch_pictures_for_glass(&mut self, cx: &mut App) {
-+        let scene = &self.next_frame.scene;
++        let scene = &self.rendered_frame.scene;
 +        let pictures: Vec<_> = scene
 +            .native_views
 +            .iter()
 +            .filter(|view| picture_wanted(scene, view.id).is_some())
 +            .filter_map(|view| Some((scene.native_view_picture(view.id)?.clone(), scene.picture_size(view.id))))
 +            .collect();
++        // Judged from the scene each frame, so not kept with any record.
 +        for (picture, size) in pictures {
-+            self.watch_live_image(&picture, size, cx);
++            let watched = self.arm_live_image(&picture, size, cx);
++            self.rendered_frame.live_images.push(watched);
 +        }
 +    }
 +
-+    /// Stops the wakes of pictures the window showed before this frame (now in `next_frame`) and no longer does.
++    /// Stops the wakes of pictures the window showed before this frame (`live_images_before`) and no longer does.
 +    pub(super) fn forget_live_images(&self) {
 +        let Some(waker) = &self.live_image_waker else {
 +            return;
 +        };
 +        let shown = &self.rendered_frame.live_images;
-+        for before in &self.next_frame.live_images {
++        for before in &self.rendered_frame.live_images_before {
 +            if !shown.iter().any(|watched| watched.image == before.image) {
 +                before.image.forget_window(waker);
 +            }
@@ -2298,7 +2309,7 @@ index 0000000..f3f09fd
 +    }
 +}
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index 3e6b98d..eb024eb 100644
+index d402c3b2..74807bbb 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
 @@ -8,6 +8,8 @@ use crate::{
@@ -2310,24 +2321,24 @@ index 3e6b98d..eb024eb 100644
  mod a11y;
  pub use a11y::{InvalidGraft, NativeViewA11yNode};
  use gpui_util::collections::FxHashSet;
-@@ -125,6 +127,8 @@ pub(crate) struct NativeViewState {
+@@ -113,6 +115,8 @@ pub(crate) struct NativeViewState {
      pub(super) input_support: NativeViewInputSupport,
      pub(super) tab_stops: RefCell<NativeViewTabStops>,
      background: Cell<Hsla>,
 +    /// What glass over it refracts (live_images.rs).
 +    pub(super) picture_for_glass: PictureForGlass,
-     /// The hitbox of the occurrence that shows the view, which is the one
-     /// painted first in a frame that paints the view more than once.
-     shown_hitbox: Cell<Option<HitboxId>>,
-@@ -184,6 +188,7 @@ impl NativeView {
+     /// The log was told that this platform gives the view no pointer input of its own.
+     unheard: Cell<bool>,
+     reserved_actions: RefCell<FxHashSet<TypeId>>,
+@@ -169,6 +173,7 @@ impl NativeView {
              input_support: window.platform_window.native_view_input_support(),
              tab_stops: RefCell::default(),
              background: Cell::new(Hsla::transparent_black()),
 +            picture_for_glass: PictureForGlass::default(),
-             shown_hitbox: Cell::new(None),
              unheard: Cell::new(false),
              reserved_actions: RefCell::default(),
-@@ -209,7 +214,11 @@ impl NativeView {
+             can_scroll_towards: RefCell::default(),
+@@ -193,7 +198,11 @@ impl NativeView {
          if self.0.background.replace(color) == color {
              return;
          }
@@ -2340,37 +2351,17 @@ index 3e6b98d..eb024eb 100644
          let window = self.0.window;
          cx.defer(move |cx| {
              window.update(cx, |_, window, _| window.refresh()).ok();
-@@ -393,15 +402,19 @@ impl Element for NativeViewElement {
+@@ -377,6 +386,8 @@ impl Element for NativeViewElement {
          let bounds = window.snap_bounds(hitbox.bounds);
          let content_mask = window.snapped_content_mask();
          let style = self.style.painted(window, bounds.size);
--        window.next_frame.scene.insert_primitive(PaintNativeView {
--            order: 0,
--            id,
--            hitbox_id: hitbox.id,
--            bounds,
--            content_mask,
--            background: self.view.0.background.get(),
--            style,
--        });
 +        let picture = self.view.0.picture_for_glass.picture.borrow().clone();
-+        window.next_frame.scene.insert_native_view(
-+            PaintNativeView {
-+                order: 0,
-+                id,
-+                hitbox_id: hitbox.id,
-+                bounds,
-+                content_mask,
-+                background: self.view.0.background.get(),
-+                style,
-+            },
-+            picture,
-+        );
-     }
- }
- 
++        window.rendered_frame.scene.set_native_view_picture(id, picture);
+         window.rendered_frame.insert_primitive(PaintNativeView {
+             order: 0,
+             id,
 diff --git a/gpui/src/window/native_view_placement.rs b/gpui/src/window/native_view_placement.rs
-index 432b32e..d793656 100644
+index 432b32e6..d7936569 100644
 --- a/gpui/src/window/native_view_placement.rs
 +++ b/gpui/src/window/native_view_placement.rs
 @@ -429,14 +429,14 @@ mod tests {
@@ -2412,7 +2403,7 @@ index 432b32e..d793656 100644
          let rows: [(&str, Range<usize>, &[(HoleShape, Range<usize>)]); 3] = [
              (
 diff --git a/gpui/src/window/paint_transform.rs b/gpui/src/window/paint_transform.rs
-index d947dcc..ceac94b 100644
+index c613a90e..ced13a27 100644
 --- a/gpui/src/window/paint_transform.rs
 +++ b/gpui/src/window/paint_transform.rs
 @@ -328,6 +328,10 @@ impl DevicePaintTransform {
@@ -2441,10 +2432,10 @@ index d947dcc..ceac94b 100644
              // subtree (its own content is laid out again by the OS, not scaled).
              Primitive::NativeView(native_view) => {
 diff --git a/gpui_renderer_wgpu/Cargo.toml b/gpui_renderer_wgpu/Cargo.toml
-index f3dc861..608a5ad 100644
+index 2e0c4f3a..c22d879b 100644
 --- a/gpui_renderer_wgpu/Cargo.toml
 +++ b/gpui_renderer_wgpu/Cargo.toml
-@@ -123,6 +123,9 @@ features = [
+@@ -107,6 +107,9 @@ features = [
      "const_new",
  ]
  
@@ -2454,7 +2445,7 @@ index f3dc861..608a5ad 100644
  [dependencies.swash]
  version = "0.2.6"
  
-@@ -134,6 +137,11 @@ default-features = false
+@@ -121,6 +124,11 @@ version = "0.5.7"
  [dependencies.unicode-segmentation]
  version = "1.10"
  
@@ -2466,7 +2457,7 @@ index f3dc861..608a5ad 100644
  [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.wgpu]
  version = "31.0.1"
  features = [
-@@ -153,9 +161,22 @@ default-features = true
+@@ -140,9 +148,22 @@ default-features = true
  [target.'cfg(target_family = "wasm")'.dependencies.js-sys]
  version = "0.3"
  
@@ -2492,7 +2483,7 @@ index f3dc861..608a5ad 100644
  version = "31.0.1"
 diff --git a/gpui_renderer_wgpu/src/shaders_live_image.wgsl b/gpui_renderer_wgpu/src/shaders_live_image.wgsl
 new file mode 100644
-index 0000000..d557c63
+index 00000000..d557c633
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/shaders_live_image.wgsl
 @@ -0,0 +1,137 @@
@@ -2634,7 +2625,7 @@ index 0000000..d557c63
 +    return color * live.opacity * saturate(0.5 - distance);
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_context.rs b/gpui_renderer_wgpu/src/wgpu_context.rs
-index 3dfae8d..a2075a6 100644
+index 1a138381..a6da6aec 100644
 --- a/gpui_renderer_wgpu/src/wgpu_context.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_context.rs
 @@ -435,6 +435,11 @@ impl WgpuContext {
@@ -2650,7 +2641,7 @@ index 3dfae8d..a2075a6 100644
          #[cfg(feature = "bench-support")]
          {
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
-index 2ed7d0f..4bb4b4b 100644
+index 17da2339..de69b3fc 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
 @@ -21,6 +21,7 @@ mod custom_material;
@@ -2672,7 +2663,7 @@ index 2ed7d0f..4bb4b4b 100644
      /// Draws custom materials, the app's material shaders (patch 0154).
      custom_materials: custom_material::CustomMaterialRenderer,
      /// Times each frame on the GPU for the window's frame-time governor (patch 0156); `None` without timestamp
-@@ -1615,6 +1620,8 @@ impl WgpuRendererCore {
+@@ -1620,6 +1625,8 @@ impl WgpuRendererCore {
              depth_texture: None,
              native_view_hole_inset: ScaledPixels(0.),
              backdrops: backdrop::BackdropRenderer::default(),
@@ -2681,7 +2672,7 @@ index 2ed7d0f..4bb4b4b 100644
              custom_materials: custom_material::CustomMaterialRenderer::default(),
              gpu_timer,
              target_format,
-@@ -1768,6 +1775,19 @@ impl WgpuRendererCore {
+@@ -1773,6 +1780,19 @@ impl WgpuRendererCore {
              target.copyable,
              clear_color,
          );
@@ -2701,7 +2692,7 @@ index 2ed7d0f..4bb4b4b 100644
          let globals = GlobalParams {
              viewport_size: [size.width.0 as f32, size.height.0 as f32],
              path_paint_base: instance_bindings.path_tiles.paint_base,
-@@ -1874,7 +1894,13 @@ impl WgpuRendererCore {
+@@ -1879,7 +1899,13 @@ impl WgpuRendererCore {
                          queries.pass_ending(&mut pass);
                      }
                      drop(pass);
@@ -2716,7 +2707,7 @@ index 2ed7d0f..4bb4b4b 100644
                      pass = begin_frame_pass(
                          &mut encoder,
                          frame_view,
-@@ -1963,6 +1989,7 @@ impl WgpuRendererCore {
+@@ -1968,6 +1994,7 @@ impl WgpuRendererCore {
                      // Surfaces are macOS-only for video playback and are not
                      // implemented by the WGPU renderer.
                      PrimitiveBatch::Surfaces(_surfaces) => {}
@@ -2725,7 +2716,7 @@ index 2ed7d0f..4bb4b4b 100644
                      // renderer only cuts their holes, in paint order.
                      PrimitiveBatch::NativeViews(range) => {
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
-index 0de8672..54fe570 100644
+index 3b4822b7..91968194 100644
 --- a/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/backdrop.rs
 @@ -11,12 +11,13 @@
@@ -2802,7 +2793,7 @@ index 0de8672..54fe570 100644
                          resolve_target: None,
                          ops: wgpu::Operations {
                              load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-@@ -797,7 +820,7 @@ impl Binding<'_> {
+@@ -799,7 +822,7 @@ impl Binding<'_> {
              })
          };
          let material_group = self.group(device, &view(0, None));
@@ -2813,7 +2804,7 @@ index 0de8672..54fe570 100644
              .collect();
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/live_image.rs b/gpui_renderer_wgpu/src/wgpu_renderer/live_image.rs
 new file mode 100644
-index 0000000..b353df2
+index 00000000..e1bf0546
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image.rs
 @@ -0,0 +1,674 @@
@@ -3493,7 +3484,7 @@ index 0000000..b353df2
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs
 new file mode 100644
-index 0000000..74e1b24
+index 00000000..8d61ad6d
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/dmabuf.rs
 @@ -0,0 +1,403 @@
@@ -3902,7 +3893,7 @@ index 0000000..74e1b24
 +}
 diff --git a/gpui_renderer_wgpu/src/wgpu_renderer/live_image/web.rs b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/web.rs
 new file mode 100644
-index 0000000..28ff3f9
+index 00000000..28ff3f90
 --- /dev/null
 +++ b/gpui_renderer_wgpu/src/wgpu_renderer/live_image/web.rs
 @@ -0,0 +1,104 @@

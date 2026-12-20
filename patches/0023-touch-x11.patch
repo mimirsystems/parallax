@@ -34,7 +34,7 @@ Linux/FreeBSD with the `x11` feature.
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/src/linux/x11/client.rs
-index 61a2937..cebfe04 100644
+index cb4422b5..b5236a5d 100644
 --- a/gpui_platform_linux/src/linux/x11/client.rs
 +++ b/gpui_platform_linux/src/linux/x11/client.rs
 @@ -42,12 +42,14 @@ use xim::{AttributeName, Client, InputStyle, x11rb::X11rbClient};
@@ -55,7 +55,7 @@ index 61a2937..cebfe04 100644
  };
  
  use crate::linux::{
-@@ -235,7 +237,7 @@ pub(crate) struct X11ClientState {
+@@ -242,7 +244,7 @@ pub(crate) struct X11ClientState {
  
      pointer_device_states: BTreeMap<xinput::DeviceId, PointerDeviceState>,
  
@@ -64,7 +64,7 @@ index 61a2937..cebfe04 100644
  
      pub(crate) common: Rc<RefCell<LinuxCommon>>,
      pub(crate) clipboard: Clipboard,
-@@ -389,9 +391,9 @@ impl X11Connection {
+@@ -396,9 +398,9 @@ impl X11Connection {
          xcb_connection.prefetch_extension_information(xinput::X11_EXTENSION_NAME)?;
  
          // Announce to X server that XInput up to 2.4 is supported.
@@ -77,7 +77,7 @@ index 61a2937..cebfe04 100644
          let xinput_version = get_reply(
              || "XInput XiQueryVersion failed",
              xcb_connection.xinput_xi_query_version(2, 4),
-@@ -400,13 +402,14 @@ impl X11Connection {
+@@ -407,13 +409,14 @@ impl X11Connection {
              xinput_version.major_version >= 2,
              "XInput version >= 2 required."
          );
@@ -98,7 +98,7 @@ index 61a2937..cebfe04 100644
          );
  
          let pointer_device_states =
-@@ -551,7 +554,7 @@ impl X11Connection {
+@@ -574,7 +577,7 @@ impl X11Connection {
  
                  pointer_device_states,
  
@@ -107,7 +107,7 @@ index 61a2937..cebfe04 100644
  
                  clipboard,
                  clipboard_item: None,
-@@ -1233,6 +1236,11 @@ impl X11Client {
+@@ -1272,6 +1275,11 @@ impl X11Client {
                  drop(state);
                  window.handle_input(PlatformInput::KeyUp(gpui::KeyUpEvent { keystroke }));
              }
@@ -119,7 +119,7 @@ index 61a2937..cebfe04 100644
              Event::XinputButtonPress(event) => {
                  let window = self.get_window(event.event)?;
                  let mut state = self.0.borrow_mut();
-@@ -1288,24 +1296,19 @@ impl X11Client {
+@@ -1327,24 +1335,19 @@ impl X11Client {
                      }
                      Some(ButtonOrScroll::Scroll(direction)) => {
                          drop(state);
@@ -157,7 +157,7 @@ index 61a2937..cebfe04 100644
                      }
                      None => {
                          log::error!("Unknown x11 button: {}", event.detail);
-@@ -1450,6 +1453,14 @@ impl X11Client {
+@@ -1489,6 +1492,14 @@ impl X11Client {
                      reset_pointer_device_scroll_positions(pointer);
                  }
              }
@@ -172,7 +172,7 @@ index 61a2937..cebfe04 100644
              Event::XinputGesturePinchBegin(event) => {
                  let window = self.get_window(event.event)?;
                  let mut state = self.0.borrow_mut();
-@@ -1697,7 +1708,7 @@ impl X11Client {
+@@ -1737,7 +1748,7 @@ impl X11Client {
          let scale_factor = state.scale_factor;
          let appearance = state.common.borrow().appearance;
          let compositor_gpu = state.compositor_gpu.take();
@@ -181,7 +181,7 @@ index 61a2937..cebfe04 100644
          let is_bgr = state
              .resource_database
              .get_string("Xft.rgba", "Xft.Rgba")
-@@ -1717,7 +1728,7 @@ impl X11Client {
+@@ -1758,7 +1769,7 @@ impl X11Client {
              scale_factor,
              appearance,
              parent_window,
@@ -191,7 +191,7 @@ index 61a2937..cebfe04 100644
          )?;
          check_reply(
 diff --git a/gpui_platform_linux/src/linux/x11/event.rs b/gpui_platform_linux/src/linux/x11/event.rs
-index 3fb9164..1ac02b9 100644
+index 3fb91642..1ac02b9e 100644
 --- a/gpui_platform_linux/src/linux/x11/event.rs
 +++ b/gpui_platform_linux/src/linux/x11/event.rs
 @@ -3,7 +3,11 @@ use x11rb::protocol::{
@@ -566,19 +566,19 @@ index 3fb9164..1ac02b9 100644
      fn test_get_valuator_axis_index() {
          assert!(get_valuator_axis_index(&vec![0b11], 0) == Some(0));
 diff --git a/gpui_platform_linux/src/linux/x11/window.rs b/gpui_platform_linux/src/linux/x11/window.rs
-index 5a48bb6..27da806 100644
+index 99c911b0..1a4ec0e6 100644
 --- a/gpui_platform_linux/src/linux/x11/window.rs
 +++ b/gpui_platform_linux/src/linux/x11/window.rs
-@@ -32,7 +32,7 @@ use std::{
-     cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc, sync::Arc,
- };
+@@ -30,7 +30,7 @@ use x11rb::{
+ 
+ use std::{cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc};
  
 -use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES};
 +use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES, XinputVersion};
  
  x11rb::atom_manager! {
-     pub XcbAtoms: AtomsCookie {
-@@ -481,7 +481,7 @@ impl X11WindowState {
+     #[cfg_attr(test, derive(Default))]
+@@ -512,7 +512,7 @@ impl X11WindowState {
          scale_factor: f32,
          appearance: WindowAppearance,
          parent_window: Option<X11WindowStatePtr>,
@@ -587,7 +587,7 @@ index 5a48bb6..27da806 100644
          is_bgr: bool,
      ) -> anyhow::Result<Self> {
          // Native popups are not implemented on X11 yet. Rejecting lets callers fall back to
-@@ -729,27 +729,13 @@ impl X11WindowState {
+@@ -746,27 +746,13 @@ impl X11WindowState {
                  ),
              )?;
  
@@ -616,7 +616,7 @@ index 5a48bb6..27da806 100644
                      }],
                  ),
              )?;
-@@ -945,7 +931,7 @@ impl X11Window {
+@@ -964,7 +950,7 @@ impl X11Window {
          scale_factor: f32,
          appearance: WindowAppearance,
          parent_window: Option<X11WindowStatePtr>,
@@ -625,7 +625,7 @@ index 5a48bb6..27da806 100644
          is_bgr: bool,
      ) -> anyhow::Result<Self> {
          let ptr = X11WindowStatePtr {
-@@ -964,7 +950,7 @@ impl X11Window {
+@@ -984,7 +970,7 @@ impl X11Window {
                  scale_factor,
                  appearance,
                  parent_window,
@@ -634,7 +634,7 @@ index 5a48bb6..27da806 100644
                  is_bgr,
              )?)),
              callbacks: Rc::new(RefCell::new(Callbacks::default())),
-@@ -1223,7 +1209,8 @@ impl X11WindowStatePtr {
+@@ -1233,7 +1219,8 @@ impl X11WindowStatePtr {
      }
  
      pub(crate) fn handle_input(&self, input: PlatformInput) {

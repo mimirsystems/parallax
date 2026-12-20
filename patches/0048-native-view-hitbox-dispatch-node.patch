@@ -14,10 +14,10 @@ cached-view tests keep passing.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 4ee1c69..f5dac7f 100644
+index c1683061..4f256aa6 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -870,6 +870,9 @@ pub struct Hitbox {
+@@ -660,6 +660,9 @@ pub struct Hitbox {
      pub content_mask: ContentMask<Pixels>,
      /// Flags that specify hitbox behavior.
      pub behavior: HitboxBehavior,
@@ -27,41 +27,12 @@ index 4ee1c69..f5dac7f 100644
  }
  
  impl Hitbox {
-@@ -5131,11 +5134,6 @@ impl Window {
-     }
- 
-     pub(crate) fn reuse_prepaint(&mut self, range: Range<PrepaintStateIndex>) {
--        self.next_frame.hitboxes.extend(
--            self.rendered_frame.hitboxes[range.start.hitboxes_index..range.end.hitboxes_index]
--                .iter()
--                .cloned(),
--        );
-         self.next_frame.tooltip_requests.extend(
-             self.rendered_frame.tooltip_requests
-                 [range.start.tooltips_index..range.end.tooltips_index]
-@@ -5156,6 +5154,17 @@ impl Window {
-             &mut self.rendered_frame.dispatch_tree,
-             self.focus,
-         );
-+        // After the dispatch subtree, whose new node ids the hitboxes take.
-+        self.next_frame.hitboxes.extend(
-+            self.rendered_frame.hitboxes[range.start.hitboxes_index..range.end.hitboxes_index]
-+                .iter()
-+                .map(|hitbox| Hitbox {
-+                    dispatch_node: hitbox
-+                        .dispatch_node
-+                        .map(|node| reused_subtree.refresh_node_id(node)),
-+                    ..hitbox.clone()
-+                }),
-+        );
- 
-         if reused_subtree.contains_focus() {
-             self.next_frame.focus = self.focus;
-@@ -6671,6 +6680,7 @@ impl Window {
+@@ -6364,6 +6367,8 @@ impl Window {
              bounds,
              content_mask,
              behavior,
-+            dispatch_node: self.next_frame.dispatch_tree.active_node_id(),
++            // Dispatch nodes persist with their frame record, so a reused hitbox keeps a live node.
++            dispatch_node: self.rendered_frame.dispatch_tree.active_node_id(),
          };
-         self.next_frame.hitboxes.push(hitbox.clone());
-         hitbox
+         self.rendered_frame
+             .records

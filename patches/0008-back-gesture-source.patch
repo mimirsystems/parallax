@@ -16,11 +16,11 @@ synthesized) and back key (none).
 
 Upstream PR: not filed yet.
 
-diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 4dfff70..9d59118 100644
---- a/gpui/src/gestures.rs
-+++ b/gpui/src/gestures.rs
-@@ -406,7 +406,7 @@ impl MouseEvent for TouchDragEvent {}
+diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
+index e616939b..c4c8afb8 100644
+--- a/gpui/src/interactive.rs
++++ b/gpui/src/interactive.rs
+@@ -126,7 +126,7 @@ impl MouseEvent for TouchDragEvent {}
  /// gesture when it starts; the platform cancels the gesture if no element does.
  /// Every phase is delivered at the start position, so the claiming element
  /// should stay in place while it animates its contents.
@@ -29,7 +29,7 @@ index 4dfff70..9d59118 100644
  pub struct BackGestureEvent {
      /// The phase of the gesture.
      pub phase: BackGesturePhase,
-@@ -414,6 +414,19 @@ pub struct BackGestureEvent {
+@@ -134,6 +134,19 @@ pub struct BackGestureEvent {
      pub start_position: Point<Pixels>,
      /// How far the gesture has travelled toward going back, from 0 to 1.
      pub progress: f32,
@@ -50,21 +50,10 @@ index 4dfff70..9d59118 100644
  
  /// The phase of a [`BackGestureEvent`].
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index d00195c..7797c21 100644
+index 20efc348..244245fe 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -28,7 +28,9 @@ use crate::{
-     WindowVisibility, point, prelude::*, px, rems, size, transparent_black,
- };
- 
--use crate::gestures::{GestureTuning, RecognizedTouchGesture, TouchGestureRecognizer};
-+use crate::gestures::{
-+    BackGestureSource, GestureTuning, RecognizedTouchGesture, TouchGestureRecognizer,
-+};
- use crate::interactive::{PointerDevice, PointerSource, TouchEvent, TouchId, TouchPhase};
- use anyhow::{Context as _, Result, anyhow};
- use derive_more::{Deref, DerefMut};
-@@ -1983,9 +1985,9 @@ enum TouchRoute {
+@@ -1707,9 +1707,9 @@ enum TouchRoute {
  }
  
  /// The pointer behind each platform input: one arm per variant, so a new
@@ -77,7 +66,7 @@ index d00195c..7797c21 100644
  fn pointer_source(event: &PlatformInput) -> Option<PointerSource> {
      let (device, synthesized) = match event {
          PlatformInput::KeyDown(_)
-@@ -2003,9 +2005,11 @@ fn pointer_source(event: &PlatformInput) -> Option<PointerSource> {
+@@ -1727,9 +1727,11 @@ fn pointer_source(event: &PlatformInput) -> Option<PointerSource> {
          | PlatformInput::FileDrop(_) => (PointerDevice::Mouse, false),
          PlatformInput::Touch(touch) => (touch.device, false),
          // The platform recognized these from touches it does not name.
@@ -92,30 +81,7 @@ index d00195c..7797c21 100644
      };
      Some(PointerSource {
          device,
-@@ -9218,14 +9222,14 @@ mod tests {
- 
-     use crate::executor::TaskExt as _;
-     use crate::{
--        AnyWindowHandle, AppContext as _, AtlasKey, BackGestureEvent, BackGesturePhase, Bounds,
--        ContentMask, Context, Corners, CursorStyle, DevicePixels, DispatchPhase, DragMoveEvent,
--        Empty, Entity, ExternalDragPayload, ExternalPaths, FileDragPaths, FileDropEvent,
--        FocusHandle, FontId, GlyphId, InputEvent as _, InteractiveElement as _, IntoElement,
--        KeyDownEvent, Keystroke, LongPressEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
--        MouseUpEvent, ParentElement, Pixels, PlatformAtlas as _, PlatformInput, Point,
--        PointerDevice, PointerSource, Render, RenderGlyphParams, RenderImage, RenderSvgParams,
--        RequestFrameOptions, ScaledPixels, ScrollEvent, SharedString,
-+        AnyWindowHandle, AppContext as _, AtlasKey, BackGestureEvent, BackGesturePhase,
-+        BackGestureSource, Bounds, ContentMask, Context, Corners, CursorStyle, DevicePixels,
-+        DispatchPhase, DragMoveEvent, Empty, Entity, ExternalDragPayload, ExternalPaths,
-+        FileDragPaths, FileDropEvent, FocusHandle, FontId, GlyphId, InputEvent as _,
-+        InteractiveElement as _, IntoElement, KeyDownEvent, Keystroke, LongPressEvent, MouseButton,
-+        MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, PlatformAtlas as _,
-+        PlatformInput, Point, PointerDevice, PointerSource, Render, RenderGlyphParams, RenderImage,
-+        RenderSvgParams, RequestFrameOptions, ScaledPixels, ScrollEvent, SharedString,
-         StatefulInteractiveElement as _, Styled, TestAppContext, ThermalState, TouchDragEvent,
-         TouchEvent, TouchId, TouchPhase, Underline, UnderlineStyle, Window, WindowAppearance,
-         WindowBounds, WindowOptions, canvas, div, hsla, point, prelude::FluentBuilder as _, px,
-@@ -11211,6 +11215,7 @@ mod tests {
+@@ -11273,6 +11275,7 @@ mod tests {
                                  phase: BackGesturePhase::Started,
                                  start_position: point(px(x), px(10.)),
                                  progress: 0.,
@@ -123,7 +89,7 @@ index d00195c..7797c21 100644
                              }
                              .to_platform_input(),
                              cx,
-@@ -11270,6 +11275,7 @@ mod tests {
+@@ -11332,6 +11335,7 @@ mod tests {
                                  phase: BackGesturePhase::Started,
                                  start_position: point(px(x), px(10.)),
                                  progress: 0.,
@@ -131,7 +97,7 @@ index d00195c..7797c21 100644
                              }
                              .to_platform_input(),
                              cx,
-@@ -11391,6 +11397,15 @@ mod tests {
+@@ -11453,6 +11457,15 @@ mod tests {
                  touch(TouchPhase::Ended, 10., device),
              ]
          };
@@ -147,7 +113,7 @@ index d00195c..7797c21 100644
          let source = |device, synthesized| {
              Some(PointerSource {
                  device,
-@@ -11499,16 +11514,14 @@ mod tests {
+@@ -11561,16 +11574,14 @@ mod tests {
              ),
              (
                  "edge swipe back",
@@ -171,7 +137,7 @@ index d00195c..7797c21 100644
          for (name, inputs, expected) in rows {
              let seen = Rc::new(RefCell::new(Vec::new()));
 diff --git a/gpui_platform_ios/src/ios/events.rs b/gpui_platform_ios/src/ios/events.rs
-index 90cfded..4a5b9f3 100644
+index 90cfdedc..4a5b9f37 100644
 --- a/gpui_platform_ios/src/ios/events.rs
 +++ b/gpui_platform_ios/src/ios/events.rs
 @@ -3,8 +3,8 @@
@@ -194,30 +160,10 @@ index 90cfded..4a5b9f3 100644
  }
  
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 2657b65..dfc1705 100644
+index 37ddbaec..1cb17cd0 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -13,12 +13,13 @@ use super::events::*;
- use super::text_input::TextInputView;
- use super::{CallbackSlot, IosDisplay, platform::IosPlatformState};
- use gpui::{
--    AnyWindowHandle, BackGestureEvent, BackGesturePhase, Bounds, Capslock, Corners, DevicePixels,
--    DispatchEventResult, DisplayId, Edges, GpuSpecs, Modifiers, Pixels, PlatformAtlas,
--    PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton,
--    PromptLevel, RequestFrameOptions, Scene, Size, TextInputConfiguration, TextInputStateChange,
--    TouchEvent, TouchId, TouchPhase, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
--    WindowControlArea, WindowInsets, WindowParams, WindowVisibility, px, size,
-+    AnyWindowHandle, BackGestureEvent, BackGesturePhase, BackGestureSource, Bounds, Capslock,
-+    Corners, DevicePixels, DispatchEventResult, DisplayId, Edges, GpuSpecs, Modifiers, Pixels,
-+    PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point,
-+    PromptButton, PromptLevel, RequestFrameOptions, Scene, Size, TextInputConfiguration,
-+    TextInputStateChange, TouchEvent, TouchId, TouchPhase, WindowAppearance,
-+    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowInsets, WindowParams,
-+    WindowVisibility, px, size,
- };
- use gpui_platform_apple::{
-     main_thread_marker,
-@@ -572,6 +573,7 @@ impl IosWindowState {
+@@ -567,6 +567,7 @@ impl IosWindowState {
                      phase: BackGesturePhase::Started,
                      start_position,
                      progress: 0.,

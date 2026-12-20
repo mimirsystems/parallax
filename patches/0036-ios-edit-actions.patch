@@ -25,7 +25,7 @@ simulator with `scripts/ios-text-oracle.sh` in Parallax.
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/src/ios/text_input.rs b/gpui_platform_ios/src/ios/text_input.rs
-index 2d840db..b36d435 100644
+index 00d58748..fde6140d 100644
 --- a/gpui_platform_ios/src/ios/text_input.rs
 +++ b/gpui_platform_ios/src/ios/text_input.rs
 @@ -4,12 +4,12 @@ use gpui::{
@@ -43,7 +43,7 @@ index 2d840db..b36d435 100644
  };
  use objc2_ui_kit::*;
  use std::{
-@@ -214,6 +214,72 @@ define_class!(
+@@ -215,6 +215,72 @@ define_class!(
              }
          }
  
@@ -116,7 +116,7 @@ index 2d840db..b36d435 100644
      }
  
      unsafe impl UIKeyInput for TextInputView {
-@@ -633,6 +699,29 @@ impl TextInputView {
+@@ -635,6 +701,29 @@ impl TextInputView {
          self.with_handler(document_range).flatten()
      }
  
@@ -146,7 +146,7 @@ index 2d840db..b36d435 100644
      // Ported from flutter/flutter FlutterTextInputPlugin.mm `-[FlutterTokenizer lineEnclosingPosition:inDirection:]`
      // @ 3.50.1 (its iOS 17 branch). Copyright 2014 The Flutter Authors. BSD-3-Clause, see third_party/flutter/LICENSE.
      fn line_enclosing_position(
-@@ -771,6 +860,16 @@ impl TextInputView {
+@@ -773,6 +862,16 @@ impl TextInputView {
      }
  }
  
@@ -164,7 +164,7 @@ index 2d840db..b36d435 100644
      CGRect::new(
          CGPoint::new(f64::from(bounds.origin.x), f64::from(bounds.origin.y)),
 diff --git a/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs b/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs
-index 94b4a1f..3531a6f 100644
+index c853a7bb..adc9d1e7 100644
 --- a/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs
 +++ b/gpui_platform_ios/src/ios/text_input_flutter_oracle.rs
 @@ -37,6 +37,9 @@ struct Field {
@@ -300,7 +300,7 @@ index 94b4a1f..3531a6f 100644
              Text(""),
          ]),
          row("testDeletingBackward", vec![
-@@ -774,6 +845,24 @@ fn run_step(view: &TextInputView, field: &Rc<RefCell<Field>>, step: &Step) -> Re
+@@ -776,6 +847,24 @@ fn run_step(view: &TextInputView, field: &Rc<RefCell<Field>>, step: &Step) -> Re
          }
          Step::Configure(configuration) => view.set_configuration(configuration),
          Step::Action(name) => send_action(view, name)?,

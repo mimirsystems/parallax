@@ -14,10 +14,10 @@ Test: `font_changes_drop_cached_fonts_and_bump_the_generation` (text_system.rs),
 Upstream PR: not filed yet.
 
 diff --git a/gpui/src/text_system.rs b/gpui/src/text_system.rs
-index 0c57e87..50425b2 100644
+index c817d471..4da56af8 100644
 --- a/gpui/src/text_system.rs
 +++ b/gpui/src/text_system.rs
-@@ -368,10 +368,20 @@ impl TextSystem {
+@@ -498,13 +498,23 @@ impl TextSystem {
      /// Layouts already in progress may complete against the previous font set.
      pub fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
          self.platform_text_system.add_fonts(fonts)?;
@@ -32,14 +32,17 @@ index 0c57e87..50425b2 100644
 +    ///
 +    /// Layouts already in progress may complete against the previous fonts.
 +    pub fn invalidate_fonts(&self) {
-         self.font_ids_by_font.write().clear();
+         *self.fonts.write() = FontCache::default();
+         self.raster_bounds.write().clear();
          self.missing_glyph_reporter.reset();
+         let mut pool = self.wrapper_pool.lock();
+         pool.clear();
          self.font_generation.fetch_add(1, Ordering::Release);
 -        Ok(())
      }
  
      /// Takes the receiver for missing-glyph reports.
-@@ -1512,6 +1522,34 @@ pub(crate) mod font_resolution_tests {
+@@ -1598,6 +1608,34 @@ pub(crate) mod font_resolution_tests {
          assert_eq!(text_system.resolve_font(&requested), FontId(42));
      }
  
@@ -55,14 +58,14 @@ index 0c57e87..50425b2 100644
 +        for (name, change) in rows {
 +            let text_system = TextSystem::new(Arc::new(NoopTextSystem::new()));
 +            text_system
-+                .font_ids_by_font
++                .fonts
 +                .write()
 +                .insert(font("Arial"), CachedFont::Direct(FontId(42)));
 +            let generation = text_system.font_generation.load(Ordering::Acquire);
 +
 +            change(&text_system);
 +
-+            assert!(text_system.font_ids_by_font.read().is_empty(), "{name}");
++            assert!(text_system.fonts.read().resolutions.is_empty(), "{name}");
 +            assert_eq!(
 +                text_system.font_generation.load(Ordering::Acquire),
 +                generation + 1,

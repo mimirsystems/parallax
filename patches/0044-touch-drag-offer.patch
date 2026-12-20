@@ -36,10 +36,10 @@ stays a tap, a long press held past its deadline beats the drag. Run: `scripts/p
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 648c8cd..c137d64 100644
+index 89b7ae5f..78125b04 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -40,8 +40,8 @@ use crate::{
+@@ -39,8 +39,8 @@ use crate::{
  
  mod pinch;
  pub mod scale;
@@ -49,87 +49,7 @@ index 648c8cd..c137d64 100644
  
  const SCROLL_EVENT_SEPARATION: Duration = Duration::from_millis(28);
  
-@@ -327,18 +327,77 @@ impl GestureKinds {
-     };
- }
- 
--/// A direct touch drag claimed by an element before touch input becomes a tap,
--/// long press, or scrolling gesture.
-+/// A direct touch drag an element took from the touch recognizer: claimed at
-+/// touch down, before the touch can become a tap, long press or pan, or won
-+/// once it passed the drag's slop ([`Window::compete_for_touch_drag`](crate::Window::compete_for_touch_drag)).
- #[derive(Clone, Debug)]
- pub struct TouchDragEvent {
-     /// The phase of the touch drag.
-     pub phase: TouchPhase,
-+    /// How the drag started: every event of one drag carries the same value.
-+    pub start: TouchDragStart,
-     /// The position where the touch started.
-     pub start_position: Point<Pixels>,
-     /// The touch's current position.
-     pub position: Point<Pixels>,
- }
- 
-+/// How a touch drag started, in Flutter's arena terms.
-+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-+pub enum TouchDragStart {
-+    /// Offered at touch down (the offer is the `Started` event): claiming it
-+    /// with `prevent_default` wins the touch at once, as a drag recognizer
-+    /// alone in its arena does.
-+    Down,
-+    /// Won once the touch moved past this kind's slop, ahead of the tap, the
-+    /// long press and the pan it competed with (the `Started` event comes
-+    /// then, at the touch's position).
-+    PastSlop(TouchDragKind),
-+}
-+
-+/// The drag an element competes for, and so what the touch must travel for it
-+/// to win: Flutter's `TapAndHorizontalDragGestureRecognizer` (a text field on
-+/// mobile) or `TapAndPanGestureRecognizer` (on desktop). A new kind gets one
-+/// arm in each `match` of [`TouchDragKind`]'s methods.
-+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-+pub enum TouchDragKind {
-+    /// Wins when the horizontal travel passes the hit slop.
-+    Horizontal,
-+    /// Wins when the travel on any axis passes the pan slop.
-+    Pan,
-+}
-+
-+// Ported from flutter/flutter packages/flutter/lib/src/gestures/tap_and_drag.dart @ 3.50.1
-+// (ae9b586f34a8443573f82ef57c3bf914a908cbf7) (BaseTapAndDragGestureRecognizer._checkDrag;
-+// TapAndHorizontalDragGestureRecognizer's and TapAndPanGestureRecognizer's _getDeltaForDetails,
-+// _getPrimaryValueFromOffset and _hasSufficientGlobalDistanceToAccept). Copyright 2014 The Flutter Authors.
-+// BSD-3-Clause, see third_party/flutter/LICENSE.
-+impl TouchDragKind {
-+    /// What one move of `delta` adds to `_globalDistanceMoved`:
-+    /// `_getDeltaForDetails(delta).distance * (_getPrimaryValueFromOffset(delta) ?? 1).sign`.
-+    fn global_distance_moved(self, delta: Point<Pixels>) -> f32 {
-+        match self {
-+            // Offset(delta.dx, 0.0), signed by dx: the horizontal travel.
-+            TouchDragKind::Horizontal => f32::from(delta.x),
-+            // The whole delta, unsigned.
-+            TouchDragKind::Pan => delta.magnitude() as f32,
-+        }
-+    }
-+
-+    /// `_hasSufficientGlobalDistanceToAccept`.
-+    fn has_sufficient_global_distance_to_accept(
-+        self,
-+        global_distance_moved: f32,
-+        slops: Slops,
-+    ) -> bool {
-+        let slop = match self {
-+            TouchDragKind::Horizontal => slops.hit,
-+            TouchDragKind::Pan => slops.pan,
-+        };
-+        global_distance_moved.abs() > f32::from(slop)
-+    }
-+}
-+
- impl Sealed for TouchDragEvent {}
- impl InputEvent for TouchDragEvent {
-     fn to_platform_input(self) -> PlatformInput {
-@@ -514,7 +573,7 @@ enum TouchGestureState {
+@@ -406,7 +406,7 @@ enum TouchGestureState {
          touch: ActiveTouch,
          deadline: Instant,
          long_press_offered: bool,
@@ -138,7 +58,7 @@ index 648c8cd..c137d64 100644
      },
      /// The touch exceeded `touch_slop`: it is a pan until it ends, and its
      /// movement flows out as scroll events.
-@@ -527,7 +586,24 @@ enum TouchGestureState {
+@@ -419,7 +419,24 @@ enum TouchGestureState {
      /// movement, not inherited from the fling it stopped.
      Caught(ActiveTouch),
      LongPressing(ActiveTouch),
@@ -164,7 +84,7 @@ index 648c8cd..c137d64 100644
  }
  
  /// What a tap lands on: the bounds of the innermost hitbox under the touch
-@@ -600,9 +676,8 @@ impl TouchGestureRecognizer {
+@@ -492,9 +509,8 @@ impl TouchGestureRecognizer {
                  TouchClaim::Possible(touch.id)
              }
              TouchGestureState::Panning { touch, .. } => TouchClaim::Pan(touch.id),
@@ -176,7 +96,7 @@ index 648c8cd..c137d64 100644
          }
      }
  
-@@ -704,7 +779,7 @@ impl TouchGestureRecognizer {
+@@ -596,7 +612,7 @@ impl TouchGestureRecognizer {
                              touch,
                              deadline: now + self.tuning.long_press_duration,
                              long_press_offered: false,
@@ -185,7 +105,7 @@ index 648c8cd..c137d64 100644
                          };
                      }
                  }
-@@ -714,19 +789,47 @@ impl TouchGestureRecognizer {
+@@ -606,19 +622,47 @@ impl TouchGestureRecognizer {
                      mut touch,
                      deadline,
                      long_press_offered,
@@ -236,7 +156,7 @@ index 648c8cd..c137d64 100644
                          let mut delta = target - touch.start_position;
                          lock_delta_to_axis(&mut delta, axis);
                          touch.last_movement = accumulated;
-@@ -748,7 +851,7 @@ impl TouchGestureRecognizer {
+@@ -640,7 +684,7 @@ impl TouchGestureRecognizer {
                              touch,
                              deadline,
                              long_press_offered,
@@ -245,7 +165,7 @@ index 648c8cd..c137d64 100644
                          };
                      }
                  }
-@@ -806,14 +909,15 @@ impl TouchGestureRecognizer {
+@@ -698,14 +742,15 @@ impl TouchGestureRecognizer {
                      }));
                      self.state = TouchGestureState::LongPressing(touch);
                  }
@@ -263,7 +183,7 @@ index 648c8cd..c137d64 100644
                  }
                  other @ (TouchGestureState::Idle
                  | TouchGestureState::Pending { .. }
-@@ -944,9 +1048,10 @@ impl TouchGestureRecognizer {
+@@ -836,9 +881,10 @@ impl TouchGestureRecognizer {
                          position: event.position,
                      }));
                  }
@@ -275,7 +195,7 @@ index 648c8cd..c137d64 100644
                          start_position: touch.start_position,
                          position: event.position,
                      }));
-@@ -976,9 +1081,10 @@ impl TouchGestureRecognizer {
+@@ -868,9 +914,10 @@ impl TouchGestureRecognizer {
                          position: event.position,
                      }));
                  }
@@ -287,7 +207,7 @@ index 648c8cd..c137d64 100644
                          start_position: touch.start_position,
                          position: event.position,
                      }));
-@@ -1076,23 +1182,39 @@ impl TouchGestureRecognizer {
+@@ -968,23 +1015,39 @@ impl TouchGestureRecognizer {
      pub(crate) fn offer_touch_drag(&mut self, id: TouchId) -> Option<RecognizedTouchGesture> {
          let TouchGestureState::Pending {
              touch,
@@ -330,7 +250,7 @@ index 648c8cd..c137d64 100644
      pub(crate) fn resolve_touch_drag(&mut self, claimed: bool) {
          if !claimed {
              return;
-@@ -1101,9 +1223,12 @@ impl TouchGestureRecognizer {
+@@ -993,9 +1056,12 @@ impl TouchGestureRecognizer {
          self.state = match state {
              TouchGestureState::Pending {
                  touch,
@@ -346,7 +266,7 @@ index 648c8cd..c137d64 100644
              | TouchGestureState::Pending { .. }
              | TouchGestureState::Panning { .. }
 diff --git a/gpui/src/gestures/recognizer_tests.rs b/gpui/src/gestures/recognizer_tests.rs
-index f8a1d4a..6f38603 100644
+index f8a1d4ae..6f386038 100644
 --- a/gpui/src/gestures/recognizer_tests.rs
 +++ b/gpui/src/gestures/recognizer_tests.rs
 @@ -1,5 +1,5 @@
@@ -395,6 +315,16 @@ index f8a1d4a..6f38603 100644
 -                        window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
 -                            if phase != DispatchPhase::Bubble {
 -                                return;
+-                            }
+-                            let at = event.position;
+-                            record(cx, LongPress(event.phase, at.x.into(), at.y.into()));
+-                            window.prevent_default();
+-                        })
+-                    }
+-                    Claim::TouchDrag => {
+-                        window.on_mouse_event(move |event: &TouchDragEvent, phase, window, cx| {
+-                            if phase != DispatchPhase::Bubble {
+-                                return;
 +                // The drag: `Some(None)` claims it at touch down, `Some(Some(kind))` competes for it.
 +                let (long_press, drag) = match claim {
 +                    Claim::Nothing => (false, None),
@@ -423,16 +353,6 @@ index f8a1d4a..6f38603 100644
 +                            (Some(kind), TouchDragStart::Down) => {
 +                                return window.compete_for_touch_drag(kind);
                              }
--                            let at = event.position;
--                            record(cx, LongPress(event.phase, at.x.into(), at.y.into()));
--                            window.prevent_default();
--                        })
--                    }
--                    Claim::TouchDrag => {
--                        window.on_mouse_event(move |event: &TouchDragEvent, phase, window, cx| {
--                            if phase != DispatchPhase::Bubble {
--                                return;
--                            }
 -                            let at = event.position;
 -                            record(cx, TouchDrag(event.phase, at.x.into(), at.y.into()));
 -                            window.prevent_default();
@@ -601,11 +521,95 @@ index f8a1d4a..6f38603 100644
          // Not a Flutter test: Flutter counts double taps per widget, GPUI's
          // one recognizer per window counts them per target (the innermost
          // hitbox). Two 50 px buttons side by side, taps 60 px apart.
+diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
+index f61fc43e..82f17292 100644
+--- a/gpui/src/interactive.rs
++++ b/gpui/src/interactive.rs
+@@ -96,18 +96,77 @@ pub enum TouchPhase {
+     Cancelled,
+ }
+ 
+-/// A direct touch drag claimed by an element before touch input becomes a tap,
+-/// long press, or scrolling gesture.
++/// A direct touch drag an element took from the touch recognizer: claimed at
++/// touch down, before the touch can become a tap, long press or pan, or won
++/// once it passed the drag's slop ([`Window::compete_for_touch_drag`](crate::Window::compete_for_touch_drag)).
+ #[derive(Clone, Debug)]
+ pub struct TouchDragEvent {
+     /// The phase of the touch drag.
+     pub phase: TouchPhase,
++    /// How the drag started: every event of one drag carries the same value.
++    pub start: TouchDragStart,
+     /// The position where the touch started.
+     pub start_position: Point<Pixels>,
+     /// The touch's current position.
+     pub position: Point<Pixels>,
+ }
+ 
++/// How a touch drag started, in Flutter's arena terms.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum TouchDragStart {
++    /// Offered at touch down (the offer is the `Started` event): claiming it
++    /// with `prevent_default` wins the touch at once, as a drag recognizer
++    /// alone in its arena does.
++    Down,
++    /// Won once the touch moved past this kind's slop, ahead of the tap, the
++    /// long press and the pan it competed with (the `Started` event comes
++    /// then, at the touch's position).
++    PastSlop(TouchDragKind),
++}
++
++/// The drag an element competes for, and so what the touch must travel for it
++/// to win: Flutter's `TapAndHorizontalDragGestureRecognizer` (a text field on
++/// mobile) or `TapAndPanGestureRecognizer` (on desktop). A new kind gets one
++/// arm in each `match` of [`TouchDragKind`]'s methods.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum TouchDragKind {
++    /// Wins when the horizontal travel passes the hit slop.
++    Horizontal,
++    /// Wins when the travel on any axis passes the pan slop.
++    Pan,
++}
++
++// Ported from flutter/flutter packages/flutter/lib/src/gestures/tap_and_drag.dart @ 3.50.1
++// (ae9b586f34a8443573f82ef57c3bf914a908cbf7) (BaseTapAndDragGestureRecognizer._checkDrag;
++// TapAndHorizontalDragGestureRecognizer's and TapAndPanGestureRecognizer's _getDeltaForDetails,
++// _getPrimaryValueFromOffset and _hasSufficientGlobalDistanceToAccept). Copyright 2014 The Flutter Authors.
++// BSD-3-Clause, see third_party/flutter/LICENSE.
++impl TouchDragKind {
++    /// What one move of `delta` adds to `_globalDistanceMoved`:
++    /// `_getDeltaForDetails(delta).distance * (_getPrimaryValueFromOffset(delta) ?? 1).sign`.
++    pub(crate) fn global_distance_moved(self, delta: Point<Pixels>) -> f32 {
++        match self {
++            // Offset(delta.dx, 0.0), signed by dx: the horizontal travel.
++            TouchDragKind::Horizontal => f32::from(delta.x),
++            // The whole delta, unsigned.
++            TouchDragKind::Pan => delta.magnitude() as f32,
++        }
++    }
++
++    /// `_hasSufficientGlobalDistanceToAccept`.
++    pub(crate) fn has_sufficient_global_distance_to_accept(
++        self,
++        global_distance_moved: f32,
++        slops: Slops,
++    ) -> bool {
++        let slop = match self {
++            TouchDragKind::Horizontal => slops.hit,
++            TouchDragKind::Pan => slops.pan,
++        };
++        global_distance_moved.abs() > f32::from(slop)
++    }
++}
++
+ impl Sealed for TouchDragEvent {}
+ impl InputEvent for TouchDragEvent {
+     fn to_platform_input(self) -> PlatformInput {
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 53bcbee..2c6b008 100644
+index 6b6696c7..0468fec1 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -4389,6 +4389,21 @@ impl Window {
+@@ -4018,6 +4018,21 @@ impl Window {
          self.long_press_capture == Some(entity.entity_id())
      }
  

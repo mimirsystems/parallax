@@ -20,21 +20,23 @@ It needs GNU sed (`sed -i`; on macOS, `gsed` as `sed`).
 `cargo test -p parallax-gpui --features test-support --lib` there, compiled into `target/patch-tests/`, then the
 lib tests of each backend crate in its `host_backends` list (on Linux, `parallax-gpui-linux`: patches 0022, 0023 and
 0053–0055's tables, [desktop-touch-linux.md](desktop-touch-linux.md#tests), [native-view-wayland.md](native-view-wayland.md#tests);
-`parallax-gpui-wgpu`: patch 0047's hole, drawn by its headless renderer on the host's Vulkan, [native-view-hole.md](native-view-hole.md#tests)). It never
+`parallax-gpui-wgpu`: patch 0047's hole, drawn by its headless renderer on the host's Vulkan, [native-view-hole.md](native-view-hole.md#tests)).
+Each row names its features: the wgpu one adds `bench-support`, which upstream's text tests read the scene through, and
+`gpui/image`, the PNG codec the [golden rows](material-goldens.md) read and write with. It never
 changes `build/parallax-gpui/`, so what it tests is what [`publish-fork.sh`](../scripts/publish-fork.sh) packages,
 plus the test-only changes the crates need because they can't run their own tests as shipped:
 
 | Shipped crate lacks | The scratch copy gets |
 |---|---|
-| `assets/fonts/…` that `svg_renderer.rs` and gpui_renderer_wgpu's `cosmic_text_system.rs` tests `include_bytes!` from GPUI's repo | the first three `.ttf` files under `/usr/share/fonts`, as stand-ins (Ubuntu: `fonts-dejavu-core`) |
+| `assets/fonts/…` and `gpui_visual_tests/fonts/…` that `svg_renderer.rs` and gpui_renderer_wgpu's `cosmic_text_system.rs` tests `include_bytes!` from GPUI's repo | the first four `.ttf` files under `/usr/share/fonts`, as stand-ins (Ubuntu: `fonts-dejavu-core`) |
 | the dev-dependencies the backends' tests use (the sync drops them) | the `dev_deps` table's rows: `naga` 31 with `wgsl-in` for parallax-gpui-wgpu's shader tests (wgpu 31's), `async-io` for parallax-gpui-linux's logind test; the script fails if a crate ships dev-dependencies of its own |
 | `gpui/test_fonts/` at the path gpui_renderer_wgpu's `cosmic_text_system.rs` tests include it from (`../../gpui/`) | a `crates/gpui` link to `parallax-gpui` |
 | the backdrop golden set gpui_renderer_wgpu's golden rows read from `../../goldens/` ([material-goldens.md](material-goldens.md)) | a `goldens` link to the repository's `goldens/`, so a new row's image lands there |
 
 ## Skipped tests
 
-The `skips` array in the script lists tests by full name, each with its reason: today the four `svg_renderer`
-tests that look IBM Plex Sans and Lilex up by family name, which the stand-ins don't have. Every other test must
+The `skips` array in the script lists tests by full name, each with its reason: today the `svg_renderer`
+test that measures text in IBM Plex Sans, found by family name, which the stand-ins don't have. Every other test must
 pass. Add a row only for a test this setup can't run, never for one a patch broke; fix the patch instead.
 libtest's `--skip` matches substrings, so the script lists the tests first (`--list`) and fails unless each row
 names exactly one test; your own filters still pass straight to libtest. `backend_skips` does the same for the backend

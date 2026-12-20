@@ -255,7 +255,7 @@ pub fn parallax_platform::behaviour::Haptics::fmt(&self, &mut core::fmt::Formatt
 impl core::marker::Copy for parallax_platform::behaviour::Haptics
 impl core::marker::StructuralPartialEq for parallax_platform::behaviour::Haptics
 #[non_exhaustive] pub struct parallax_platform::behaviour::SelectionRules
-pub parallax_platform::behaviour::SelectionRules::drag_recognizer: gpui::gestures::TouchDragKind
+pub parallax_platform::behaviour::SelectionRules::drag_recognizer: gpui::interactive::TouchDragKind
 pub parallax_platform::behaviour::SelectionRules::drag_toolbar: parallax_platform::behaviour::DragToolbar
 pub parallax_platform::behaviour::SelectionRules::handle_drag: parallax_platform::behaviour::HandleDrag
 pub parallax_platform::behaviour::SelectionRules::handle_size: gpui::geometry::Pixels

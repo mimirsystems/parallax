@@ -19,7 +19,7 @@ Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/src/focus_registry.rs b/gpui_platform_web/src/focus_registry.rs
 new file mode 100644
-index 0000000..398a0f2
+index 00000000..398a0f21
 --- /dev/null
 +++ b/gpui_platform_web/src/focus_registry.rs
 @@ -0,0 +1,120 @@
@@ -144,11 +144,11 @@ index 0000000..398a0f2
 +    }
 +}
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 1d13773..f2a5664 100644
+index 76d7be8f..d30c1cde 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -19,6 +19,8 @@ mod dispatcher;
- mod display;
+@@ -23,6 +23,8 @@ mod display;
+ mod event_translation;
  #[cfg(target_family = "wasm")]
  mod events;
 +#[cfg(target_family = "wasm")]
@@ -156,7 +156,7 @@ index 1d13773..f2a5664 100644
  #[cfg(any(target_family = "wasm", test))]
  mod glyph_cache;
  #[cfg(target_family = "wasm")]
-@@ -61,6 +63,8 @@ mod webgpu_canvas_probe;
+@@ -65,6 +67,8 @@ mod webgpu_canvas_probe;
  #[cfg(target_family = "wasm")]
  mod web_windows;
  #[cfg(target_family = "wasm")]
@@ -166,10 +166,10 @@ index 1d13773..f2a5664 100644
  #[cfg(target_family = "wasm")]
  mod window;
 diff --git a/gpui_platform_web/src/platform.rs b/gpui_platform_web/src/platform.rs
-index 7cad133..6f87607 100644
+index 1084cfa7..efd0ba78 100644
 --- a/gpui_platform_web/src/platform.rs
 +++ b/gpui_platform_web/src/platform.rs
-@@ -37,7 +37,8 @@ pub struct WebPlatform {
+@@ -35,7 +35,8 @@ pub struct WebPlatform {
      platform_info: gpui::PlatformInfo,
      foreground_executor: ForegroundExecutor,
      text_system: Arc<dyn PlatformTextSystem>,
@@ -179,7 +179,7 @@ index 7cad133..6f87607 100644
      active_display: Rc<dyn PlatformDisplay>,
      callbacks: RefCell<WebPlatformCallbacks>,
      backend_preference: WebBackendPreference,
-@@ -241,7 +242,7 @@ impl WebPlatform {
+@@ -236,7 +237,7 @@ impl WebPlatform {
              platform_info,
              foreground_executor,
              text_system,
@@ -188,7 +188,7 @@ index 7cad133..6f87607 100644
              active_display,
              callbacks: RefCell::new(WebPlatformCallbacks::default()),
              backend_preference,
-@@ -440,7 +441,7 @@ impl Platform for WebPlatform {
+@@ -430,7 +431,7 @@ impl Platform for WebPlatform {
      fn on_displays_changed(&self, _callback: Box<dyn FnMut()>) {}
  
      fn active_window(&self) -> Option<AnyWindowHandle> {
@@ -197,7 +197,7 @@ index 7cad133..6f87607 100644
      }
  
      fn open_window(
-@@ -490,7 +491,7 @@ impl Platform for WebPlatform {
+@@ -480,7 +481,7 @@ impl Platform for WebPlatform {
              canvas,
              surface,
              self.browser_window.clone(),
@@ -207,7 +207,7 @@ index 7cad133..6f87607 100644
          );
          match window {
 diff --git a/gpui_platform_web/src/sight_watch.rs b/gpui_platform_web/src/sight_watch.rs
-index 24cfb8b..9959488 100644
+index 24cfb8b2..9959488c 100644
 --- a/gpui_platform_web/src/sight_watch.rs
 +++ b/gpui_platform_web/src/sight_watch.rs
 @@ -4,6 +4,7 @@
@@ -232,12 +232,14 @@ index 24cfb8b..9959488 100644
  
      /// Tells GPUI what changed between the view it last heard and the view now ([`reports`]).
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index 31531c3..1fbd4b6 100644
+index 723435db..20bfe5a4 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -1,10 +1,12 @@
+@@ -1,11 +1,13 @@
  use crate::display::WebDisplay;
- use crate::events::{ClickState, EventListenerHandle, TouchIds, WebEventListeners};
+ use crate::event_translation::TouchIds;
+-use crate::events::{ClickState, EventListenerHandle, WebEventListeners, is_mac_platform};
++use crate::events::{ClickState, EventListenerHandle, WebEventListeners};
 +use crate::focus_registry::{Islands, Refresh};
  use crate::ime_mirror::ImeMirror;
  use crate::native_views::NativeViews;
@@ -246,9 +248,9 @@ index 31531c3..1fbd4b6 100644
  use crate::web_windows::CANVAS_ATTRIBUTE;
 +use crate::window_focus::{FocusEvent, focused_view};
  use crate::window_sight::{Sight, SightEvent, status};
- use std::sync::Arc;
  use std::{cell::Cell, cell::RefCell, rc::Rc};
-@@ -103,6 +105,9 @@ pub(crate) struct WebWindowInner {
+ 
+@@ -101,6 +103,9 @@ pub(crate) struct WebWindowInner {
      mql_handle: RefCell<Option<MqlHandle>>,
      /// The canvas against the viewport (window_sight.rs).
      pub(crate) sight: Cell<Sight>,
@@ -258,7 +260,7 @@ index 31531c3..1fbd4b6 100644
      pending_physical_size: Cell<Option<(u32, u32)>>,
      raf_id: Cell<Option<i32>>,
      raf_function: RefCell<Option<js_sys::Function>>,
-@@ -111,12 +116,11 @@ pub(crate) struct WebWindowInner {
+@@ -109,12 +114,11 @@ pub(crate) struct WebWindowInner {
  pub struct WebWindow {
      inner: Rc<WebWindowInner>,
      display: Rc<dyn PlatformDisplay>,
@@ -272,7 +274,7 @@ index 31531c3..1fbd4b6 100644
      _raf_closure: Closure<dyn FnMut()>,
      _resize_observer: Option<web_sys::ResizeObserver>,
      _resize_observer_closure: Closure<dyn FnMut(js_sys::Array)>,
-@@ -175,7 +179,7 @@ impl WebWindow {
+@@ -173,7 +177,7 @@ impl WebWindow {
          canvas: web_sys::HtmlCanvasElement,
          surface: wgpu::Surface<'static>,
          browser_window: web_sys::Window,
@@ -281,7 +283,7 @@ index 31531c3..1fbd4b6 100644
          a11y_host: Option<crate::A11yHostFactory>,
      ) -> anyhow::Result<Self> {
          let document = browser_window
-@@ -229,7 +233,10 @@ impl WebWindow {
+@@ -227,7 +231,10 @@ impl WebWindow {
          };
  
          // In view until the canvas's observer first reports.
@@ -293,7 +295,7 @@ index 31531c3..1fbd4b6 100644
          let mutable_state = WebWindowMutableState {
              renderer,
              background_appearance: WindowBackgroundAppearance::Opaque,
-@@ -272,6 +279,8 @@ impl WebWindow {
+@@ -269,6 +276,8 @@ impl WebWindow {
              browser_history: RefCell::new(None),
              mql_handle: RefCell::new(None),
              sight: Cell::new(Sight::InView),
@@ -302,7 +304,7 @@ index 31531c3..1fbd4b6 100644
              pending_physical_size: Cell::new(None),
              raf_id: Cell::new(None),
              raf_function: RefCell::new(None),
-@@ -290,6 +299,7 @@ impl WebWindow {
+@@ -287,6 +296,7 @@ impl WebWindow {
              inner.watch_dpr_changes(observer);
          }
  
@@ -310,7 +312,7 @@ index 31531c3..1fbd4b6 100644
          let event_listeners = inner.register_event_listeners();
          inner.install_browser_history_on_reload();
          let safe_area_observer_closure = Closure::wrap(Box::new({
-@@ -321,16 +331,25 @@ impl WebWindow {
+@@ -318,8 +328,18 @@ impl WebWindow {
              })
          });
  
@@ -328,6 +330,10 @@ index 31531c3..1fbd4b6 100644
 +            },
 +            Refresh::Later,
 +        );
+         if let Some(title) = params.titlebar.and_then(|titlebar| titlebar.title) {
+             document.set_title(&title);
+         }
+@@ -327,11 +347,10 @@ impl WebWindow {
          Ok(Self {
              inner,
              display,
@@ -340,7 +346,7 @@ index 31531c3..1fbd4b6 100644
              _raf_closure: raf_closure,
              _resize_observer: resize_observer,
              _resize_observer_closure: resize_observer_closure,
-@@ -694,9 +713,8 @@ impl Drop for WebWindow {
+@@ -695,9 +714,8 @@ impl Drop for WebWindow {
          let canvas: &web_sys::Element = self.inner.canvas.as_ref();
          canvas.remove();
          self.inner.ime_mirror.remove();
@@ -352,7 +358,7 @@ index 31531c3..1fbd4b6 100644
          // A context of its own goes back to the browser, after the renderer drawing with it.
          if self.own_context.take().is_some() {
              self.inner.state.borrow_mut().renderer.destroy();
-@@ -1013,7 +1031,8 @@ impl PlatformWindow for WebWindow {
+@@ -1014,7 +1032,8 @@ impl PlatformWindow for WebWindow {
      }
  
      fn activate(&self) {
@@ -364,7 +370,7 @@ index 31531c3..1fbd4b6 100644
      fn is_active(&self) -> bool {
 diff --git a/gpui_platform_web/src/window_focus.rs b/gpui_platform_web/src/window_focus.rs
 new file mode 100644
-index 0000000..34e97c3
+index 00000000..34e97c3a
 --- /dev/null
 +++ b/gpui_platform_web/src/window_focus.rs
 @@ -0,0 +1,96 @@

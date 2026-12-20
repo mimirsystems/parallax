@@ -134,7 +134,7 @@ impl Screencast {
 
 fn decode(data: &str, svg_renderer: SvgRenderer) -> anyhow::Result<LiveImageFrame> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(data)?;
-    let image = Image::from_bytes(ImageFormat::Jpeg, bytes).to_image_data(svg_renderer)?;
+    let image = Image::from_bytes(ImageFormat::JPEG, bytes).to_image_data(svg_renderer)?;
     let size = image.size(0);
     let pixels = image.as_bytes(0).unwrap_or_default().to_vec();
     Ok(LiveImageFrame::bgra8(

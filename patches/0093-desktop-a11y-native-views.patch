@@ -24,10 +24,10 @@ Why: a native view was outside reading order on macOS and unreachable on Windows
 Upstream PR: none; it needs the AccessKit fork crates (patch 0090).
 
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index 87ced68..10face5 100644
+index 24f2e443..e1842049 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
-@@ -2694,6 +2694,15 @@ impl PlatformWindow for MacWindow {
+@@ -2797,6 +2797,15 @@ impl PlatformWindow for MacWindow {
      fn a11y_update_window_bounds(&self) {
          // macOS handles window bounds tracking automatically via NSAccessibility.
      }
@@ -44,7 +44,7 @@ index 87ced68..10face5 100644
  
  struct A11yActivationHandler {
 diff --git a/gpui_platform_macos/src/window/native_views.rs b/gpui_platform_macos/src/window/native_views.rs
-index 1229f17..edf6a6e 100644
+index 1229f179..edf6a6e1 100644
 --- a/gpui_platform_macos/src/window/native_views.rs
 +++ b/gpui_platform_macos/src/window/native_views.rs
 @@ -112,6 +112,27 @@ impl NativeViews {
@@ -77,7 +77,7 @@ index 1229f17..edf6a6e 100644
              .iter()
 diff --git a/gpui_platform_windows/src/a11y_native_views.rs b/gpui_platform_windows/src/a11y_native_views.rs
 new file mode 100644
-index 0000000..cc6dc24
+index 00000000..a2cb96fb
 --- /dev/null
 +++ b/gpui_platform_windows/src/a11y_native_views.rs
 @@ -0,0 +1,81 @@
@@ -89,7 +89,7 @@ index 0000000..cc6dc24
 +//! the providers of the placeholders in the tree, and Narrator reads the page in place. A view without one (a swap
 +//! chain) can graft a tree instead (`NativeView::set_accessibility_tree`).
 +
-+use crate::WindowsWindowState;
++use crate::window::WindowsWindowState;
 +use crate::native_view_attachment::NativeViewAttachment;
 +use gpui::{NativeView, NativeViewA11yNode};
 +use gpui_util::ResultExt as _;
@@ -155,56 +155,44 @@ index 0000000..cc6dc24
 +            .filter_map(|node| Some((node.node_id, views.providers.get(&node.view)?.clone())))
 +            .collect()
 +    };
-+    let Ok(mut a11y) = state.a11y.try_borrow_mut() else {
++    let Ok(mut adapter) = state.a11y.adapter.try_borrow_mut() else {
 +        return;
 +    };
-+    if let Some(a11y) = a11y.as_mut() {
-+        a11y.adapter.set_native_views(stitched).log_err();
++    if let Some(adapter) = adapter.as_mut() {
++        adapter.adapter.set_native_views(stitched).log_err();
 +    }
 +}
-diff --git a/gpui_platform_windows/src/events.rs b/gpui_platform_windows/src/events.rs
-index ca26cd6..68f3aed 100644
---- a/gpui_platform_windows/src/events.rs
-+++ b/gpui_platform_windows/src/events.rs
-@@ -1132,7 +1132,11 @@ impl WindowsWindowInner {
-             return Some(result);
-         }
-         let result = {
--            let mut a11y = self.state.a11y.borrow_mut();
-+            // A nested `WM_GETOBJECT` (sent while the adapter answers the outer one) goes to `DefWindowProc`: the
-+            // adapter is mid-call.
-+            let Ok(mut a11y) = self.state.a11y.try_borrow_mut() else {
-+                return None;
-+            };
-             let a11y = a11y.as_mut()?;
-             a11y.adapter.handle_wm_getobject(
-                 accesskit_windows::WPARAM(wparam.0),
 diff --git a/gpui_platform_windows/src/gpui_platform_windows.rs b/gpui_platform_windows/src/gpui_platform_windows.rs
-index 7a78fc9..1bd124f 100644
+index 2d5f291f..d5d26374 100644
 --- a/gpui_platform_windows/src/gpui_platform_windows.rs
 +++ b/gpui_platform_windows/src/gpui_platform_windows.rs
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,8 @@
  #![cfg(target_os = "windows")]
+ #![doc = include_str!("../README.md")]
  
 +mod a11y_native_views;
- mod accessibility_display;
++mod accessibility_display;
  mod clipboard;
  mod destination_list;
-@@ -37,6 +38,7 @@ pub(crate) use vsync::*;
- pub(crate) use window::*;
- pub(crate) use wrapper::*;
+ mod dialog;
+@@ -23,6 +25,7 @@ mod wic;
+ mod window;
+ mod wrapper;
  
 +pub use a11y_native_views::set_native_view_automation_provider;
  pub use native_view_host::{composition_device, on_composition_device_changed};
  pub use platform::WindowsPlatform;
  
 diff --git a/gpui_platform_windows/src/native_view_attachment.rs b/gpui_platform_windows/src/native_view_attachment.rs
-index 258b8f7..75b5417 100644
+index 258b8f79..0234ebd5 100644
 --- a/gpui_platform_windows/src/native_view_attachment.rs
 +++ b/gpui_platform_windows/src/native_view_attachment.rs
-@@ -11,7 +11,8 @@ use gpui_util::ResultExt as _;
+@@ -9,9 +9,10 @@ use std::{
+ use gpui::NativeViewId;
+ use gpui_util::ResultExt as _;
  
- use crate::WindowsWindowInner;
+-use crate::WindowsWindowInner;
++use crate::window::WindowsWindowInner;
  
 -/// Keeps a native view in its window's visual tree; dropping it takes the view out and releases its content.
 +/// Keeps a native view in its window's visual tree; dropping it takes the view out and releases its content and its
@@ -221,27 +209,27 @@ index 258b8f7..75b5417 100644
          // device-changed callback, may drop a view), at the start of the next frame.
          match window.state.renderer.try_borrow_mut() {
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 2f7ee74..476dacc 100644
+index d2b9f30a..cb8836ea 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -93,6 +93,8 @@ pub(crate) struct WindowsWindowState {
+@@ -201,6 +201,8 @@ struct WindowsWindowState {
      pending_show: Cell<Option<SHOW_WINDOW_CMD>>,
      hwnd: HWND,
-     pub(crate) a11y: RefCell<Option<A11yState>>,
+     a11y: A11yState,
 +    /// Native views' own UI Automation providers (a11y_native_views.rs).
 +    pub(crate) native_view_providers: RefCell<crate::a11y_native_views::NativeViewProviders>,
-     pub(crate) mouse_position: Cell<Point<Pixels>>,
+     mouse_position: Cell<Point<Pixels>>,
      /// The `CF_HDROP` data of a drag that `start_external_drag` accepted, waiting for
      /// `WM_GPUI_START_EXTERNAL_DRAG` to start the OS drag outside of GPUI's update.
-@@ -209,6 +211,7 @@ impl WindowsWindowState {
-             draw_coordinator,
+@@ -293,6 +295,7 @@ impl WindowsWindowState {
+             hwnd,
              direct_manipulation,
-             a11y: RefCell::new(None),
+             a11y: A11yState::default(),
 +            native_view_providers: RefCell::default(),
              mouse_position: Cell::new(Point::default()),
              pending_external_drag: RefCell::new(None),
              pointer_contacts: RefCell::new(crate::pointer::Contacts::default()),
-@@ -1095,11 +1098,13 @@ impl PlatformWindow for WindowsWindow {
+@@ -1506,11 +1509,13 @@ impl PlatformWindow for WindowsWindow {
              .attach_native_view(id, content)
              .context("attaching a native view")
              .log_err()?;
@@ -260,7 +248,7 @@ index 2f7ee74..476dacc 100644
      }
  
      /// A DirectComposition visual takes no input: the window's own messages carry the mouse over it.
-@@ -1232,6 +1237,10 @@ impl PlatformWindow for WindowsWindow {
+@@ -1694,6 +1699,10 @@ impl PlatformWindow for WindowsWindow {
      fn a11y_update_window_bounds(&self) {
          // Windows UIA handles window bounds tracking automatically.
      }
@@ -270,4 +258,20 @@ index 2f7ee74..476dacc 100644
 +    }
  }
  
- pub(crate) struct A11yState {
+ #[derive(Default)]
+diff --git a/gpui_platform_windows/src/window/events.rs b/gpui_platform_windows/src/window/events.rs
+index 6fb33561..71a85f12 100644
+--- a/gpui_platform_windows/src/window/events.rs
++++ b/gpui_platform_windows/src/window/events.rs
+@@ -1171,6 +1171,11 @@ impl WindowsWindowInner {
+         if let Some(result) = hidden_titlebar_getobject_result(self.hide_title_bar, lparam) {
+             return Some(result);
+         }
++        // A nested `WM_GETOBJECT` (sent while the adapter answers the outer one) goes to `DefWindowProc`: the
++        // adapter is mid-call.
++        if self.state.a11y.adapter.try_borrow_mut().is_err() {
++            return None;
++        }
+         let result = self.state.a11y.with_adapter(|a11y| {
+             a11y.adapter.handle_wm_getobject(
+                 accesskit_windows::WPARAM(wparam.0),

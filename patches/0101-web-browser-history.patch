@@ -38,10 +38,10 @@ Depends on: 0100 (`PlatformWindow::set_framework_handles_back`).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_web/Cargo.toml b/gpui_platform_web/Cargo.toml
-index 5687939..8b85dcf 100644
+index 647538d8..ca9f5344 100644
 --- a/gpui_platform_web/Cargo.toml
 +++ b/gpui_platform_web/Cargo.toml
-@@ -142,6 +142,7 @@ features = [
+@@ -153,6 +153,7 @@ features = [
      "EventTarget",
      "File",
      "FocusOptions",
@@ -49,7 +49,7 @@ index 5687939..8b85dcf 100644
      "HtmlCanvasElement",
      "HtmlElement",
      "HtmlInputElement",
-@@ -159,6 +160,7 @@ features = [
+@@ -170,6 +171,7 @@ features = [
      "OffscreenCanvasRenderingContext2d",
      "Performance",
      "PointerEvent",
@@ -59,7 +59,7 @@ index 5687939..8b85dcf 100644
      "ReadableStreamReadResult",
 diff --git a/gpui_platform_web/src/browser_history.rs b/gpui_platform_web/src/browser_history.rs
 new file mode 100644
-index 0000000..061d964
+index 00000000..061d9646
 --- /dev/null
 +++ b/gpui_platform_web/src/browser_history.rs
 @@ -0,0 +1,373 @@
@@ -437,7 +437,7 @@ index 0000000..061d964
 +    }
 +}
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 9cbb619..91efce1 100644
+index a4236d06..94c2c7a7 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
 @@ -5,6 +5,8 @@
@@ -449,7 +449,7 @@ index 9cbb619..91efce1 100644
  pub mod canvas_fallback;
  
  pub use canvas_fallback::CanvasFontFallback;
-@@ -46,6 +48,8 @@ mod text_scale;
+@@ -50,6 +52,8 @@ mod text_scale;
  #[cfg(target_family = "wasm")]
  mod text_system;
  #[cfg(target_family = "wasm")]
@@ -460,7 +460,7 @@ index 9cbb619..91efce1 100644
  mod webgpu_canvas_probe;
 diff --git a/gpui_platform_web/src/url_strategy.rs b/gpui_platform_web/src/url_strategy.rs
 new file mode 100644
-index 0000000..bf79e33
+index 00000000..bf79e33a
 --- /dev/null
 +++ b/gpui_platform_web/src/url_strategy.rs
 @@ -0,0 +1,165 @@
@@ -630,10 +630,10 @@ index 0000000..bf79e33
 +    }
 +}
 diff --git a/gpui_platform_web/src/window.rs b/gpui_platform_web/src/window.rs
-index e759b7c..2969243 100644
+index 64588a7a..b5977eda 100644
 --- a/gpui_platform_web/src/window.rs
 +++ b/gpui_platform_web/src/window.rs
-@@ -96,6 +96,8 @@ pub(crate) struct WebWindowInner {
+@@ -94,6 +94,8 @@ pub(crate) struct WebWindowInner {
      pub(crate) touch_slop: Cell<Pixels>,
      /// DOM elements shown under the canvas (`NativeView`).
      pub(crate) native_views: NativeViews,
@@ -642,7 +642,7 @@ index e759b7c..2969243 100644
      mql_handle: RefCell<Option<MqlHandle>>,
      pending_physical_size: Cell<Option<(u32, u32)>>,
      raf_id: Cell<Option<i32>>,
-@@ -245,6 +247,7 @@ impl WebWindow {
+@@ -242,6 +244,7 @@ impl WebWindow {
              touch_tap_candidate: Cell::new(None),
              touch_slop: Cell::new(params.gesture_tuning.touch_slop),
              native_views: NativeViews::default(),
@@ -650,7 +650,7 @@ index e759b7c..2969243 100644
              mql_handle: RefCell::new(None),
              pending_physical_size: Cell::new(None),
              raf_id: Cell::new(None),
-@@ -264,6 +267,7 @@ impl WebWindow {
+@@ -261,6 +264,7 @@ impl WebWindow {
          }
  
          let event_listeners = inner.register_event_listeners();
@@ -658,7 +658,7 @@ index e759b7c..2969243 100644
          let safe_area_observer_closure = Closure::wrap(Box::new({
              let inner = Rc::downgrade(&inner);
              move |_: js_sys::Array| {
-@@ -930,6 +934,14 @@ impl PlatformWindow for WebWindow {
+@@ -931,6 +935,14 @@ impl PlatformWindow for WebWindow {
          self.inner.touch_slop.set(tuning.touch_slop);
      }
  

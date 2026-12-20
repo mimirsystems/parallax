@@ -14,11 +14,11 @@ Tests: `test_write_a11y_info_custom_actions`; parallax-widgets' list tests drive
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 06f9a51..09e4273 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -1694,6 +1694,29 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index 716e065c..4c600053 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -1722,6 +1722,29 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -33,7 +33,7 @@ index 06f9a51..09e4273 100644
 +        listener: impl Fn(&mut crate::Window, &mut crate::App) + 'static,
 +    ) -> Self {
 +        let interactivity = self.interactivity();
-+        interactivity.aria.custom_actions.push((id, label.into()));
++        interactivity.aria_mut().custom_actions.push((id, label.into()));
 +        interactivity.a11y_action_listeners.push((
 +            accesskit::Action::CustomAction,
 +            Box::new(move |data, window, cx| {
@@ -48,7 +48,7 @@ index 06f9a51..09e4273 100644
      /// Set this element to focusable.
      fn focusable(mut self) -> Self {
          self.interactivity().focusable = true;
-@@ -2455,6 +2478,8 @@ pub(crate) struct AriaProperties {
+@@ -2071,6 +2094,8 @@ pub(crate) struct AriaProperties {
      pub(crate) live: Option<accesskit::Live>,
      pub(crate) form: crate::window::a11y::form::FormProperties,
      pub(crate) controls: SmallVec<[SharedString; 1]>,
@@ -56,12 +56,12 @@ index 06f9a51..09e4273 100644
 +    pub(crate) custom_actions: SmallVec<[(i32, SharedString); 2]>,
  }
  
- /// The interactivity struct. Powers all of the general-purpose
-@@ -4266,6 +4291,12 @@ impl Interactivity {
+ #[derive(Default)]
+@@ -3788,6 +3813,12 @@ impl Interactivity {
          for (action, _) in &self.a11y_action_listeners {
              node.add_action(*action);
          }
-+        for (id, label) in &self.aria.custom_actions {
++        for (id, label) in self.aria.iter().flat_map(|aria| &aria.custom_actions) {
 +            node.push_custom_action(accesskit::CustomAction {
 +                id: *id,
 +                description: label.as_ref().into(),
@@ -70,8 +70,8 @@ index 06f9a51..09e4273 100644
      }
  }
  
-@@ -6281,6 +6312,24 @@ mod tests {
-         assert_eq!(node.position_in_set(), Some(0));
+@@ -6099,6 +6130,24 @@ mod tests {
+         assert_eq!(list_node.size_of_set(), Some(3));
      }
  
 +    /// Custom actions: each named on the node, and the node offers AccessKit's `CustomAction`.

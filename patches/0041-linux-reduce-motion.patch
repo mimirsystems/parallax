@@ -21,27 +21,10 @@ private to gpui_linux, so a Parallax crate cannot listen on it.
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_linux/src/linux/platform.rs b/gpui_platform_linux/src/linux/platform.rs
-index 451f98e..58cd704 100644
+index 7c0a29e4..183b65de 100644
 --- a/gpui_platform_linux/src/linux/platform.rs
 +++ b/gpui_platform_linux/src/linux/platform.rs
-@@ -29,11 +29,11 @@ use crate::linux::{
-     select_backend,
- };
- use gpui::{
--    Action, ActivityGuard, AnyWindowHandle, ClipboardItem, CursorStyle, ForegroundExecutor,
--    GraphicalEnvironment, Keymap, Menu, MenuItem, OwnedMenu, PathPromptOptions, Platform,
--    PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem,
--    PlatformWindow, PowerMode, Result, RunnableVariant, Task, ThermalState, WindowAppearance,
--    WindowButtonLayout, WindowParams, WindowingModes, WindowingRequest,
-+    AccessibilityDisplaySettings, Action, ActivityGuard, AnyWindowHandle, ClipboardItem,
-+    CursorStyle, ForegroundExecutor, GraphicalEnvironment, Keymap, Menu, MenuItem, OwnedMenu,
-+    PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper,
-+    PlatformTextSystem, PlatformWindow, PowerMode, Result, RunnableVariant, Task, ThermalState,
-+    WindowAppearance, WindowButtonLayout, WindowParams, WindowingModes, WindowingRequest,
- };
- #[cfg(any(feature = "wayland", feature = "x11"))]
- use gpui::{BackgroundExecutor, Pixels, Point, px};
-@@ -67,6 +67,93 @@ pub(crate) struct PlatformHandlers {
+@@ -63,6 +63,93 @@ pub(crate) struct PlatformHandlers {
      pub(crate) system_wake: Option<Box<dyn FnMut()>>,
      pub(crate) power_mode_change: Option<Box<dyn FnMut()>>,
      pub(crate) displays_changed: Option<Box<dyn FnMut()>>,
@@ -144,7 +127,7 @@ index 451f98e..58cd704 100644
      /// Runs after each foreground runnable registered by [`LinuxCommon::register_sources`].
      ///
      /// X11 uses this to handle events that a runnable's requests read into xcb's queue, where
-@@ -150,6 +239,7 @@ impl LinuxCommon {
+@@ -149,6 +238,7 @@ impl LinuxCommon {
              #[cfg(all(target_os = "linux", any(feature = "wayland", feature = "x11")))]
              power_event_listener: None,
              power_mode: PowerMode::Unknown,
@@ -152,7 +135,7 @@ index 451f98e..58cd704 100644
              #[cfg(any(feature = "wayland", feature = "x11"))]
              power_mode_listener: None,
              after_runnable: None,
-@@ -216,6 +306,38 @@ impl LinuxCommon {
+@@ -215,6 +305,38 @@ impl LinuxCommon {
          Ok(())
      }
  
@@ -191,8 +174,8 @@ index 451f98e..58cd704 100644
      /// Runs the app's power callback, without `common` borrowed, since the callback
      /// can call back into the platform.
      fn handle_system_power_event(common: &RefCell<Self>, event: SystemPowerEvent) {
-@@ -593,6 +715,17 @@ impl Platform for LinuxPlatform {
-         ThermalState::Nominal
+@@ -584,6 +706,17 @@ impl Platform for LinuxPlatform {
+         self.with_common(|common| common.callbacks.keyboard_layout_change = Some(callback));
      }
  
 +    fn accessibility_display_settings(&self) -> Option<AccessibilityDisplaySettings> {
@@ -209,7 +192,7 @@ index 451f98e..58cd704 100644
      fn power_mode(&self) -> PowerMode {
          self.with_common(|common| common.power_mode)
      }
-@@ -1796,6 +1929,105 @@ mod tests {
+@@ -1752,6 +1885,105 @@ mod tests {
          Ok(())
      }
  
@@ -316,10 +299,10 @@ index 451f98e..58cd704 100644
      #[test]
      fn rejects_null_xkb_context() {
 diff --git a/gpui_platform_linux/src/linux/wayland/client.rs b/gpui_platform_linux/src/linux/wayland/client.rs
-index fc94735..b0b4f44 100644
+index 96f8b4c4..901f926a 100644
 --- a/gpui_platform_linux/src/linux/wayland/client.rs
 +++ b/gpui_platform_linux/src/linux/wayland/client.rs
-@@ -1225,6 +1225,12 @@ impl WaylandConnection {
+@@ -1241,6 +1241,12 @@ impl WaylandConnection {
                              }
                          }
                      }
@@ -333,10 +316,10 @@ index fc94735..b0b4f44 100644
              }),
              "failed to register desktop portal source",
 diff --git a/gpui_platform_linux/src/linux/x11/client.rs b/gpui_platform_linux/src/linux/x11/client.rs
-index cebfe04..480d27d 100644
+index b5236a5d..38f85206 100644
 --- a/gpui_platform_linux/src/linux/x11/client.rs
 +++ b/gpui_platform_linux/src/linux/x11/client.rs
-@@ -634,6 +634,10 @@ impl X11Client {
+@@ -666,6 +666,10 @@ impl X11Client {
                              // noop, the desktop already folds this into `Xft.dpi`, which
                              // the scale factor comes from.
                          }
@@ -348,27 +331,18 @@ index cebfe04..480d27d 100644
                  }
              })
 diff --git a/gpui_platform_linux/src/linux/xdg_desktop_portal.rs b/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
-index 9d41786..de36256 100644
+index 015ea972..a6473701 100644
 --- a/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
 +++ b/gpui_platform_linux/src/linux/xdg_desktop_portal.rs
-@@ -10,6 +10,8 @@ use futures::future::BoxFuture;
- 
- use gpui::{BackgroundExecutor, Task, WindowAppearance};
- 
-+use crate::linux::{MotionReport, MotionSetting, PortalMotion};
-+
- pub(super) enum Event {
-     WindowAppearance(WindowAppearance),
-     #[cfg_attr(feature = "x11", allow(dead_code))]
-@@ -19,6 +21,7 @@ pub(super) enum Event {
-     ButtonLayout(String),
+@@ -22,6 +22,7 @@ pub(super) enum Event {
      #[cfg_attr(feature = "x11", allow(dead_code))]
      TextScaleFactor(f32),
+     TextRenderingMode(SystemTextRenderingMode),
 +    Motion(MotionReport),
  }
  
- /// Forwards desktop settings from the portal to the event loop.
-@@ -84,6 +87,22 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
+ const GNOME_INTERFACE: &str = "org.gnome.desktop.interface";
+@@ -120,6 +121,22 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
          }
      }
  
@@ -388,10 +362,10 @@ index 9d41786..de36256 100644
 +    }
 +    sender.send(Event::Motion(MotionReport::Read(motion)))?;
 +
-     // Each listener runs until its stream or the channel closes. They're joined rather than
-     // spawned, so that cancelling this future cancels them all.
-     let mut listeners: Vec<BoxFuture<'_, anyhow::Result<()>>> = Vec::new();
-@@ -145,6 +164,39 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
+     if let Ok(mut cursor_theme_changed) = settings
+         .receive_setting_changed_with_args("org.gnome.desktop.interface", "cursor-theme")
+         .await
+@@ -177,6 +194,39 @@ async fn listen(sender: Sender<Event>) -> anyhow::Result<()> {
          }));
      }
  

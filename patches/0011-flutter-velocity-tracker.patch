@@ -28,7 +28,7 @@ third_party/flutter/PORTED.md).
 Upstream PR: not filed yet.
 
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 9d59118..4713433 100644
+index f0b00413..408c3cf4 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
 @@ -6,7 +6,18 @@
@@ -69,7 +69,7 @@ index 9d59118..4713433 100644
          }
      }
  }
-@@ -515,18 +530,6 @@ const MAX_FLING_VELOCITY: f32 = 8000.;
+@@ -408,18 +423,6 @@ const MAX_FLING_VELOCITY: f32 = 8000.;
  /// of its own.)
  const MOMENTUM_STOP_VELOCITY: f32 = 10.;
  
@@ -88,7 +88,7 @@ index 9d59118..4713433 100644
  /// The portable recognizer behind raw touch input: it watches the
  /// [`TouchEvent`] stream for one touch at a time and resolves it into either
  /// a tap or a pan, following the competition model described in the module
-@@ -687,8 +690,9 @@ impl TouchGestureRecognizer {
+@@ -580,8 +583,9 @@ impl TouchGestureRecognizer {
                      false
                  };
                  if matches!(self.state, TouchGestureState::Idle) {
@@ -100,7 +100,7 @@ index 9d59118..4713433 100644
                      let touch = ActiveTouch {
                          id: event.id,
                          device: event.device,
-@@ -729,7 +733,9 @@ impl TouchGestureRecognizer {
+@@ -622,7 +626,9 @@ impl TouchGestureRecognizer {
                      long_press_offered,
                      touch_drag_offered,
                  } if touch.id == event.id => {
@@ -111,7 +111,7 @@ index 9d59118..4713433 100644
                      touch.last_position = event.position;
                      let accumulated = event.position - touch.start_position;
                      if accumulated.magnitude() > f64::from(self.tuning.touch_slop) {
-@@ -781,7 +787,9 @@ impl TouchGestureRecognizer {
+@@ -674,7 +680,9 @@ impl TouchGestureRecognizer {
                      if raw_delta != Point::default() {
                          touch.last_movement = raw_delta;
                      }
@@ -122,7 +122,7 @@ index 9d59118..4713433 100644
                      touch.last_position = event.position;
                      let mut target = event.predicted_position.unwrap_or(event.position);
                      let mut delta = target - touch.emitted_position;
-@@ -876,21 +884,10 @@ impl TouchGestureRecognizer {
+@@ -769,21 +777,10 @@ impl TouchGestureRecognizer {
                      // The release deliberately contributes no velocity
                      // sample: it usually repeats the last movement's position
                      // with a later timestamp, which would dilute the
@@ -148,7 +148,7 @@ index 9d59118..4713433 100644
                      match axis {
                          Axis::Vertical => velocity.x = 0.,
                          Axis::Horizontal => velocity.y = 0.,
-@@ -1152,112 +1149,6 @@ fn scroll_event(
+@@ -1045,112 +1042,6 @@ fn scroll_event(
      }
  }
  
@@ -261,7 +261,7 @@ index 9d59118..4713433 100644
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -2143,16 +2034,16 @@ mod tests {
+@@ -2036,16 +1927,16 @@ mod tests {
          // A uniformly accelerating flick: position grows quadratically, so
          // the speed at the newest sample (2·k·t) is twice the window
          // average (k·t). The estimator must report the former.
@@ -281,7 +281,7 @@ index 9d59118..4713433 100644
          let release_speed = 2. * 1000. * 0.096;
          assert!(
              (velocity.y - release_speed).abs() < 1.,
-@@ -2237,13 +2128,13 @@ mod tests {
+@@ -2130,13 +2021,13 @@ mod tests {
          // Fast motion, then a hold longer than the stopped-finger gap, then
          // a slow nudge: only the motion after the pause describes the
          // release.
@@ -303,7 +303,7 @@ index 9d59118..4713433 100644
              "pre-pause motion leaked into the estimate: {} px/s",
 diff --git a/gpui/src/gestures/lsq_solver.rs b/gpui/src/gestures/lsq_solver.rs
 new file mode 100644
-index 0000000..9b565ae
+index 00000000..9b565aeb
 --- /dev/null
 +++ b/gpui/src/gestures/lsq_solver.rs
 @@ -0,0 +1,222 @@
@@ -531,7 +531,7 @@ index 0000000..9b565ae
 +}
 diff --git a/gpui/src/gestures/lsq_solver_test.rs b/gpui/src/gestures/lsq_solver_test.rs
 new file mode 100644
-index 0000000..6b463d4
+index 00000000..6b463d4c
 --- /dev/null
 +++ b/gpui/src/gestures/lsq_solver_test.rs
 @@ -0,0 +1,85 @@
@@ -622,7 +622,7 @@ index 0000000..6b463d4
 +}
 diff --git a/gpui/src/gestures/velocity_tracker.rs b/gpui/src/gestures/velocity_tracker.rs
 new file mode 100644
-index 0000000..c0692ce
+index 00000000..c0692ce2
 --- /dev/null
 +++ b/gpui/src/gestures/velocity_tracker.rs
 @@ -0,0 +1,289 @@
@@ -917,7 +917,7 @@ index 0000000..c0692ce
 +}
 diff --git a/gpui/src/gestures/velocity_tracker_data.rs b/gpui/src/gestures/velocity_tracker_data.rs
 new file mode 100644
-index 0000000..6aa1a13
+index 00000000..6aa1a132
 --- /dev/null
 +++ b/gpui/src/gestures/velocity_tracker_data.rs
 @@ -0,0 +1,341 @@
@@ -1264,7 +1264,7 @@ index 0000000..6aa1a13
 +];
 diff --git a/gpui/src/gestures/velocity_tracker_test.rs b/gpui/src/gestures/velocity_tracker_test.rs
 new file mode 100644
-index 0000000..8016591
+index 00000000..80165910
 --- /dev/null
 +++ b/gpui/src/gestures/velocity_tracker_test.rs
 @@ -0,0 +1,297 @@

@@ -36,19 +36,19 @@ Parallax crate nor an extension trait can change them. cfg: the crate's own (iOS
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 258cf22..1c04305 100644
+index 5c355e15..c5c3e319 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -118,6 +118,8 @@ default-features = false
+@@ -128,6 +128,8 @@ default-features = false
  version = "=0.3.2"
  features = [
      "std",
 +    "CAAnimation",
 +    "CABase",
      "CALayer",
+     "CADisplayLink",
      "CAMetalLayer",
-     "objc2-metal",
-@@ -137,6 +139,7 @@ features = [
+@@ -146,6 +148,7 @@ features = [
      "UICommand",
      "UICornerConfiguration",
      "UICornerRadius",
@@ -57,7 +57,7 @@ index 258cf22..1c04305 100644
      "UIFeedbackGenerator",
      "UIImpactFeedbackGenerator",
 diff --git a/gpui_platform_ios/src/ios.rs b/gpui_platform_ios/src/ios.rs
-index 7de9471..e3d1b02 100644
+index 7de94711..e3d1b023 100644
 --- a/gpui_platform_ios/src/ios.rs
 +++ b/gpui_platform_ios/src/ios.rs
 @@ -4,7 +4,9 @@ mod application;
@@ -71,7 +71,7 @@ index 7de9471..e3d1b02 100644
  mod window;
  
 diff --git a/gpui_platform_ios/src/ios/application.rs b/gpui_platform_ios/src/ios/application.rs
-index a767971..76c7be3 100644
+index a7679713..76c7be36 100644
 --- a/gpui_platform_ios/src/ios/application.rs
 +++ b/gpui_platform_ios/src/ios/application.rs
 @@ -289,9 +289,12 @@ define_class!(
@@ -91,7 +91,7 @@ index a767971..76c7be3 100644
      }
 diff --git a/gpui_platform_ios/src/ios/keyboard_inset.rs b/gpui_platform_ios/src/ios/keyboard_inset.rs
 new file mode 100644
-index 0000000..bddd5d6
+index 00000000..bddd5d67
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/keyboard_inset.rs
 @@ -0,0 +1,794 @@
@@ -891,7 +891,7 @@ index 0000000..bddd5d6
 +}
 diff --git a/gpui_platform_ios/src/ios/spring_animation.rs b/gpui_platform_ios/src/ios/spring_animation.rs
 new file mode 100644
-index 0000000..351ab14
+index 00000000..351ab148
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/spring_animation.rs
 @@ -0,0 +1,139 @@
@@ -1035,7 +1035,7 @@ index 0000000..351ab14
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 4ebd54a..d7ea8e5 100644
+index 8bd5d5fa..5ff64dc6 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
 @@ -11,6 +11,10 @@
@@ -1049,7 +1049,7 @@ index 4ebd54a..d7ea8e5 100644
  use super::text_input::TextInputView;
  use super::{CallbackSlot, IosDisplay, platform::IosPlatformState};
  use gpui::{
-@@ -33,12 +37,16 @@ use objc2::{
+@@ -30,12 +34,16 @@ use objc2::{
  };
  use objc2_core_foundation::{CGPoint, CGRect, CGSize};
  use objc2_foundation::{
@@ -1070,7 +1070,7 @@ index 4ebd54a..d7ea8e5 100644
  };
  use objc2_ui_kit::{
      UICornerConfiguration, UICornerRadius, UIEvent, UIGestureRecognizer,
-@@ -351,7 +359,13 @@ pub(crate) struct IosWindowState {
+@@ -346,7 +354,13 @@ pub(crate) struct IosWindowState {
      touch_ids: RefCell<TouchIds>,
      /// Where the back gesture an element claimed started, while it runs.
      back_gesture_start: Cell<Option<Point<Pixels>>>,
@@ -1084,7 +1084,7 @@ index 4ebd54a..d7ea8e5 100644
      /// Current mouse position (from touch)
      mouse_position: Cell<Point<Pixels>>,
      /// Current modifiers
-@@ -487,6 +501,10 @@ impl IosWindow {
+@@ -482,6 +496,10 @@ impl IosWindow {
          text_input_view.setUserInteractionEnabled(true);
          view.addSubview(&text_input_view);
  
@@ -1095,7 +1095,7 @@ index 4ebd54a..d7ea8e5 100644
          let state = IosWindowState {
              platform: Rc::downgrade(platform),
              keyboard_observers: RefCell::default(),
-@@ -517,6 +535,8 @@ impl IosWindow {
+@@ -511,6 +529,8 @@ impl IosWindow {
              touch_ids: RefCell::default(),
              back_gesture_start: Cell::new(None),
              keyboard_height: Cell::new(0.),
@@ -1104,27 +1104,14 @@ index 4ebd54a..d7ea8e5 100644
              mouse_position: Cell::new(Point::default()),
              modifiers: Cell::new(Modifiers::default()),
              key_responder: RefCell::default(),
-@@ -551,50 +571,182 @@ impl IosWindowState {
+@@ -545,50 +565,182 @@ impl IosWindowState {
      }
  
      fn register_keyboard_observers(self: &Rc<Self>) {
 -        unsafe {
 -            let notification_center = NSNotificationCenter::defaultCenter();
 -
-+        let notification_center = NSNotificationCenter::defaultCenter();
-+        // SAFETY: UIKit's notification names, immutable statics.
-+        let notifications = unsafe {
-+            [
-+                (UIKeyboardWillShowNotification, NotificationName::WillShow),
-+                (
-+                    UIKeyboardWillChangeFrameNotification,
-+                    NotificationName::WillChangeFrame,
-+                ),
-+                (UIKeyboardWillHideNotification, NotificationName::WillHide),
-+            ]
-+        };
-+        let observers = notifications.map(|(notification, name)| {
-             let window = Rc::downgrade(self);
+-            let window = Rc::downgrade(self);
 -            let frame_change_block =
 -                block2::RcBlock::new(move |notification: NonNull<NSNotification>| {
 -                    let Some(user_info) = notification.as_ref().userInfo() else {
@@ -1143,7 +1130,20 @@ index 4ebd54a..d7ea8e5 100644
 -                    }
 -                });
 -
--            let window = Rc::downgrade(self);
++        let notification_center = NSNotificationCenter::defaultCenter();
++        // SAFETY: UIKit's notification names, immutable statics.
++        let notifications = unsafe {
++            [
++                (UIKeyboardWillShowNotification, NotificationName::WillShow),
++                (
++                    UIKeyboardWillChangeFrameNotification,
++                    NotificationName::WillChangeFrame,
++                ),
++                (UIKeyboardWillHideNotification, NotificationName::WillHide),
++            ]
++        };
++        let observers = notifications.map(|(notification, name)| {
+             let window = Rc::downgrade(self);
 -            let hide_block = block2::RcBlock::new(move |_notification: NonNull<NSNotification>| {
 +            let block = block2::RcBlock::new(move |notification: NonNull<NSNotification>| {
                  if let Some(window) = window.upgrade() {
@@ -1170,6 +1170,12 @@ index 4ebd54a..d7ea8e5 100644
 -                None,
 -                None,
 -                &frame_change_block,
+-            );
+-            let hide_observer = notification_center.addObserverForName_object_queue_usingBlock(
+-                Some(UIKeyboardWillHideNotification),
+-                None,
+-                None,
+-                &hide_block,
 +    // Ported from flutter/flutter engine/src/flutter/shell/platform/darwin/ios/framework/Source/
 +    // KeyboardInsetManager.swift (`handleKeyboardNotification(_:)`, `startKeyBoardAnimation(_:)`,
 +    // `handleKeyboardAnimationCallback(withTargetTime:)`) and FlutterViewController.mm (`keyboardWillShowNotification:`,
@@ -1296,12 +1302,6 @@ index 4ebd54a..d7ea8e5 100644
 +                original_view_inset_bottom,
 +                start_time,
              );
--            let hide_observer = notification_center.addObserverForName_object_queue_usingBlock(
--                Some(UIKeyboardWillHideNotification),
--                None,
--                None,
--                &hide_block,
--            );
 -            self.keyboard_observers
 -                .borrow_mut()
 -                .extend([frame_observer, hide_observer]);
@@ -1325,7 +1325,7 @@ index 4ebd54a..d7ea8e5 100644
          }
      }
  
-@@ -803,7 +955,9 @@ impl IosWindowState {
+@@ -797,7 +949,9 @@ impl IosWindowState {
          }
      }
  
@@ -1336,7 +1336,7 @@ index 4ebd54a..d7ea8e5 100644
          self.request_frame_callback.with(|callback| {
              let force_render = self.force_next_frame.replace(false);
              callback(RequestFrameOptions {
-@@ -966,6 +1120,16 @@ impl IosWindowState {
+@@ -960,6 +1114,16 @@ impl IosWindowState {
      }
  }
  

@@ -26,10 +26,10 @@ refresh); fails without this patch.
 
 Upstream PR: not filed (filing paused, patch rule 14).
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 83cdfef..4b23e0d 100644
+index 44d25437..f8eef243 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -8805,6 +8805,8 @@ impl Window {
+@@ -8501,6 +8501,8 @@ impl Window {
          // Fall back to built-in action handling.
          match request.action {
              accesskit::Action::Click => {
@@ -39,7 +39,7 @@ index 83cdfef..4b23e0d 100644
                      let center = bounds.center();
                      let mouse_down = PlatformInput::MouseDown(crate::MouseDownEvent {
 diff --git a/gpui/src/window/a11y/scroll.rs b/gpui/src/window/a11y/scroll.rs
-index 50c79a6..f04eb35 100644
+index a9cf950b..7f4c6e1a 100644
 --- a/gpui/src/window/a11y/scroll.rs
 +++ b/gpui/src/window/a11y/scroll.rs
 @@ -270,7 +270,22 @@ impl Window {
@@ -76,7 +76,7 @@ index 50c79a6..f04eb35 100644
              ancestor = self.a11y.nodes.parents.get(&id).copied();
          }
 diff --git a/gpui/src/window/a11y/scroll/tests.rs b/gpui/src/window/a11y/scroll/tests.rs
-index 6592d7e..044ee77 100644
+index 6592d7e0..044ee77a 100644
 --- a/gpui/src/window/a11y/scroll/tests.rs
 +++ b/gpui/src/window/a11y/scroll/tests.rs
 @@ -1,5 +1,5 @@

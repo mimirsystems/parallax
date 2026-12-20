@@ -14,10 +14,10 @@ Tests: none here; core's `hole_inset` is 0050's, and when iOS insets is 0063's `
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui_platform_apple/src/metal_renderer.rs b/gpui_platform_apple/src/metal_renderer.rs
-index b7cc288..57a24b1 100644
---- a/gpui_platform_apple/src/metal_renderer.rs
-+++ b/gpui_platform_apple/src/metal_renderer.rs
+diff --git a/gpui_renderer_metal/src/metal_renderer.rs b/gpui_renderer_metal/src/metal_renderer.rs
+index d8585087..abbbc396 100644
+--- a/gpui_renderer_metal/src/metal_renderer.rs
++++ b/gpui_renderer_metal/src/metal_renderer.rs
 @@ -127,6 +127,9 @@ pub struct MetalRenderer {
      opaque: bool,
      /// Whether the last scene drawn to the layer let native views show through it.
@@ -28,7 +28,7 @@ index b7cc288..57a24b1 100644
      command_queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
      path_tiles_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
      shadows_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
-@@ -389,6 +392,7 @@ impl MetalRenderer {
+@@ -385,6 +388,7 @@ impl MetalRenderer {
              is_unified_memory,
              opaque,
              shows_native_views: false,
@@ -36,7 +36,7 @@ index b7cc288..57a24b1 100644
              command_queue,
              path_tiles_pipeline_state,
              shadows_pipeline_state,
-@@ -436,6 +440,13 @@ impl MetalRenderer {
+@@ -445,6 +449,13 @@ impl MetalRenderer {
          }
      }
  
@@ -50,7 +50,7 @@ index b7cc288..57a24b1 100644
      pub fn update_drawable_size(&mut self, size: Size<DevicePixels>) {
          if let Some(layer) = &self.layer {
              layer.setDrawableSize(CGSize::new(size.width.0 as f64, size.height.0 as f64));
-@@ -546,7 +557,7 @@ impl MetalRenderer {
+@@ -569,7 +580,7 @@ impl MetalRenderer {
              &self.instance_buffer_pool,
              self.is_unified_memory,
          )?;
@@ -59,7 +59,7 @@ index b7cc288..57a24b1 100644
              format!(
                  "writing instance data: {} paths, {} shadows, {} quads, {} underlines, {} mono, {} poly, {} surfaces",
                  scene.paths.len(),
-@@ -1444,7 +1455,11 @@ struct InstanceBindings {
+@@ -1469,7 +1480,11 @@ struct InstanceBindings {
      native_views: InstanceBinding,
  }
  
@@ -72,7 +72,7 @@ index b7cc288..57a24b1 100644
      let mut path_paints = Vec::with_capacity(scene.paths.len());
      let mut path_curves = Vec::new();
      let mut path_tiles = Vec::new();
-@@ -1465,8 +1480,15 @@ fn write_instances(scene: &Scene, writer: &mut InstanceBufferWriter) -> Result<I
+@@ -1490,8 +1505,15 @@ fn write_instances(scene: &Scene, writer: &mut InstanceBufferWriter) -> Result<I
              content_mask: surface.content_mask,
          }))?,
          native_views: writer.write_iter(scene.native_views.iter().map(|native_view| {

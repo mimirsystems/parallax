@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui-macros"
-version = "0.3.1-gpui.20261214.gdbda355"
+version = "0.3.1-gpui.20261219.gb3503fc"
 build = false
 publish = true
 autolib = false
@@ -20,8 +20,15 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "Macros used by gpui"
+description = "Procedural macros and derives for the GPUI framework"
+homepage = "https://gpui.rs"
 readme = "README.md"
+keywords = [
+    "gpui",
+    "macros",
+    "derive",
+]
+categories = ["development-tools::procedural-macro-helpers"]
 license = "Apache-2.0"
 repository = "https://github.com/zed-industries/gpui"
 resolver = "2"

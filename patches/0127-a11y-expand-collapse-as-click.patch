@@ -22,10 +22,10 @@ closes, a node's own Expand listener is not pressed as well); its first two rows
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 4b23e0d..03a52fc 100644
+index f8eef243..dc129b94 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -8801,6 +8801,10 @@ impl Window {
+@@ -8497,6 +8497,10 @@ impl Window {
          if let Some(step) = self.set_value_as_step(&request) {
              return self.handle_a11y_action(step, cx);
          }
@@ -37,10 +37,10 @@ index 4b23e0d..03a52fc 100644
          // Fall back to built-in action handling.
          match request.action {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index 415cacd..e197e8e 100644
+index 90329554..602b41ea 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -105,6 +105,7 @@ use crate::*;
+@@ -103,6 +103,7 @@
  pub(crate) mod activation;
  pub(crate) mod announce;
  mod aria_sets;
@@ -50,7 +50,7 @@ index 415cacd..e197e8e 100644
  mod form_tests;
 diff --git a/gpui/src/window/a11y/expand_as_click.rs b/gpui/src/window/a11y/expand_as_click.rs
 new file mode 100644
-index 0000000..5b5491b
+index 00000000..5b5491bb
 --- /dev/null
 +++ b/gpui/src/window/a11y/expand_as_click.rs
 @@ -0,0 +1,124 @@

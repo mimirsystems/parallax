@@ -21,7 +21,7 @@ and sets no key equivalents, so the order rule is Parallax's (gpui_ios's, from p
 Upstream PR: not filed (patch rule 14).
 
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index 10face5..ec0617f 100644
+index e1842049..b2f004ab 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
 @@ -76,6 +76,7 @@ use std::{
@@ -32,7 +32,7 @@ index 10face5..ec0617f 100644
  mod touch;
  mod touch_recognizer;
  
-@@ -1867,13 +1868,10 @@ impl PlatformWindow for MacWindow {
+@@ -1947,13 +1948,10 @@ impl PlatformWindow for MacWindow {
          // focus (and therefore Space) defaults to Cancel, leaving the middle button of
          // prompts like "Save / Don't Save / Cancel" unreachable from the keyboard. Move
          // the initial focus onto the last non-cancel, non-default button instead.
@@ -50,7 +50,7 @@ index 10face5..ec0617f 100644
  
          let alert = NSAlert::new(self.1);
          alert.setAlertStyle(match level {
-@@ -1890,12 +1888,13 @@ impl PlatformWindow for MacWindow {
+@@ -1970,12 +1968,13 @@ impl PlatformWindow for MacWindow {
          }
  
          let mut initial_focus_button: Option<Retained<NSButton>> = None;
@@ -68,7 +68,7 @@ index 10face5..ec0617f 100644
                      button.setKeyEquivalent(&key);
 diff --git a/gpui_platform_macos/src/window/prompt_buttons.rs b/gpui_platform_macos/src/window/prompt_buttons.rs
 new file mode 100644
-index 0000000..b7474ef
+index 00000000..b7474eff
 --- /dev/null
 +++ b/gpui_platform_macos/src/window/prompt_buttons.rs
 @@ -0,0 +1,71 @@

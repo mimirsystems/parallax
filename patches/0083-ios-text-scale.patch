@@ -18,10 +18,10 @@ hello's log (docs/ios-a11y.md).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index e97267b..e09dec5 100644
+index d79666e2..23250a3b 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -138,6 +138,7 @@ features = [
+@@ -147,6 +147,7 @@ features = [
      "UIAccessibility",
      "UIApplication",
      "UICommand",
@@ -30,7 +30,7 @@ index e97267b..e09dec5 100644
      "UICornerRadius",
      "UIDevice",
 diff --git a/gpui_platform_ios/src/ios.rs b/gpui_platform_ios/src/ios.rs
-index 425bcaa..41761aa 100644
+index 425bcaa2..41761aac 100644
 --- a/gpui_platform_ios/src/ios.rs
 +++ b/gpui_platform_ios/src/ios.rs
 @@ -10,6 +10,7 @@ mod native_view_state;
@@ -42,10 +42,10 @@ index 425bcaa..41761aa 100644
  
  use std::cell::{Cell, RefCell};
 diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
-index 872e65b..4d8aa6e 100644
+index 2505c318..0d9df8d4 100644
 --- a/gpui_platform_ios/src/ios/platform.rs
 +++ b/gpui_platform_ios/src/ios/platform.rs
-@@ -34,7 +34,8 @@ use objc2_foundation::{
+@@ -32,7 +32,8 @@ use objc2_foundation::{
  use objc2_ui_kit::{
      UIAccessibilityIsReduceMotionEnabled, UIAccessibilityIsReduceTransparencyEnabled,
      UIAccessibilityReduceMotionStatusDidChangeNotification,
@@ -55,7 +55,7 @@ index 872e65b..4d8aa6e 100644
      UIScreenModeDidChangeNotification, UITextInputCurrentInputModeDidChangeNotification,
      UITraitEnvironment, UIUserInterfaceStyle, UIViewController,
  };
-@@ -63,6 +64,8 @@ pub(crate) struct IosPlatformState {
+@@ -61,6 +62,8 @@ pub(crate) struct IosPlatformState {
      displays_changed_callback: CallbackSlot<Box<dyn FnMut()>>,
      /// Observes the keyboard's input mode (a hardware layout or software keyboard language) changing.
      keyboard_layout_observer: RefCell<Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>>,
@@ -64,7 +64,7 @@ index 872e65b..4d8aa6e 100644
      /// Makes each window's accessibility adapter (`set_a11y_host`); none until the app's platform installs one.
      pub(super) a11y_host: RefCell<Option<super::A11yHostFactory>>,
  }
-@@ -91,6 +94,7 @@ impl IosPlatform {
+@@ -89,6 +92,7 @@ impl IosPlatform {
              display_task: RefCell::new(None),
              displays_changed_callback: CallbackSlot::default(),
              keyboard_layout_observer: RefCell::new(None),
@@ -72,7 +72,7 @@ index 872e65b..4d8aa6e 100644
              a11y_host: RefCell::new(None),
          });
          let (sender, mut receiver) = mpsc::unbounded();
-@@ -542,6 +546,29 @@ impl Platform for IosPlatform {
+@@ -521,6 +525,29 @@ impl Platform for IosPlatform {
          }
      }
  
@@ -104,7 +104,7 @@ index 872e65b..4d8aa6e 100644
      }
 diff --git a/gpui_platform_ios/src/ios/text_scale.rs b/gpui_platform_ios/src/ios/text_scale.rs
 new file mode 100644
-index 0000000..b14942c
+index 00000000..b14942c3
 --- /dev/null
 +++ b/gpui_platform_ios/src/ios/text_scale.rs
 @@ -0,0 +1,91 @@

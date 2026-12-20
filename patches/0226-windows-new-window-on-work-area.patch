@@ -15,7 +15,7 @@ hung below the taskbar, its bottom out of reach. Prism's prism-windows keeps a n
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_windows/src/display.rs b/gpui_platform_windows/src/display.rs
-index aec4187..f87131c 100644
+index 4a30a77c..4502685e 100644
 --- a/gpui_platform_windows/src/display.rs
 +++ b/gpui_platform_windows/src/display.rs
 @@ -28,6 +28,8 @@ pub(crate) struct WindowsDisplay {
@@ -35,7 +35,7 @@ index aec4187..f87131c 100644
              uuid,
          })
      }
-@@ -134,6 +137,10 @@ impl WindowsDisplay {
+@@ -132,6 +135,10 @@ impl WindowsDisplay {
              .collect()
      }
  
@@ -47,58 +47,49 @@ index aec4187..f87131c 100644
          self.physical_bounds
      }
 diff --git a/gpui_platform_windows/src/window.rs b/gpui_platform_windows/src/window.rs
-index 66ac5ef..14f3554 100644
+index 3470f5dd..96771c22 100644
 --- a/gpui_platform_windows/src/window.rs
 +++ b/gpui_platform_windows/src/window.rs
-@@ -550,10 +550,45 @@ impl WindowsWindow {
-         .or_else(WindowsDisplay::primary_monitor)
-         .context("failed to find any monitor")?;
-         let appearance = system_appearance().unwrap_or_default();
--        let restore_bounds = restore_bounds(display, params.window_bounds.get_bounds());
-+        let mut restore_bounds = restore_bounds(display, params.window_bounds.get_bounds());
+@@ -958,9 +958,37 @@ impl WindowResources {
+             .upgrade()
+             .context("platform closed")?
+             .window_appearance();
+-        let (display, requested_frame) = restore_bounds(target, params.window_bounds);
++        let (display, mut requested_frame) = restore_bounds(target, params.window_bounds);
          let border_offset =
              WindowBorderOffset::new(dwstyle, dwexstyle, display.dpi(), hide_title_bar)?;
--        let window_rect = calculate_window_rect(restore_bounds, &border_offset);
-+        let mut window_rect = calculate_window_rect(restore_bounds, &border_offset);
-+        // Windows does not keep a new overlapped window on the screen; apps do. A centred window
-+        // centres its content and forgets the title bar above it, and one taller than the work area
-+        // hangs below the taskbar. So the frame is shrunk to the work area (never below the window's
-+        // min size) and slid onto it; a window that already fits is left exactly as asked.
++        // Windows does not keep a new overlapped window on the screen; apps do. One taller than the work area hangs
++        // below the taskbar. So the frame is shrunk to the work area (never below the window's min size) and slid onto
++        // it; a window that already fits is left exactly as asked.
 +        if !matches!(params.window_bounds, WindowBounds::Fullscreen(_)) {
 +            let work = display.work_area();
-+            let min_client = params.window_min_size.map_or((0, 0), |min| {
++            let min_frame = params.window_min_size.map_or((0, 0), |min| {
 +                let scale = display.scale_factor();
 +                (
-+                    min.width.scale(scale).as_f32().ceil() as i32,
-+                    min.height.scale(scale).as_f32().ceil() as i32,
++                    min.width.scale(scale).as_f32().ceil() as i32 + border_offset.width_offset.get(),
++                    min.height.scale(scale).as_f32().ceil() as i32 + border_offset.height_offset.get(),
 +                )
 +            });
-+            (window_rect.left, window_rect.right) = fit_span(
-+                (window_rect.left, window_rect.right),
++            let frame = requested_frame;
++            let (left, right) = fit_span(
++                (frame.origin.x.0, frame.origin.x.0 + frame.size.width.0),
 +                (work.left, work.right),
-+                min_client.0 + border_offset.width_offset.get(),
++                min_frame.0,
 +            );
-+            (window_rect.top, window_rect.bottom) = fit_span(
-+                (window_rect.top, window_rect.bottom),
++            let (top, bottom) = fit_span(
++                (frame.origin.y.0, frame.origin.y.0 + frame.size.height.0),
 +                (work.top, work.bottom),
-+                min_client.1 + border_offset.height_offset.get(),
++                min_frame.1,
 +            );
-+            let (left, top, right, bottom) = border_offset.sides();
-+            restore_bounds = Bounds::from_corners(
-+                point(
-+                    DevicePixels(window_rect.left + left),
-+                    DevicePixels(window_rect.top + top),
-+                ),
-+                point(
-+                    DevicePixels(window_rect.right - right),
-+                    DevicePixels(window_rect.bottom - bottom),
-+                ),
++            requested_frame = Bounds::from_corners(
++                point(DevicePixels(left), DevicePixels(top)),
++                point(DevicePixels(right), DevicePixels(bottom)),
 +            );
 +        }
-         let fullscreen = matches!(params.window_bounds, WindowBounds::Fullscreen(_));
-         let monitor = display.physical_bounds();
-         // What leaving fullscreen restores.
-@@ -1830,6 +1865,14 @@ fn calculate_client_rect(
+         // The visible border can only be measured once the HWND exists, so start
+         // from the usual 1px and correct the placement after creation.
+         let window_rect = border_offset.window_rect_for_frame(requested_frame, 1);
+@@ -2405,6 +2433,14 @@ fn screen_rect(bounds: Bounds<DevicePixels>) -> RECT {
      }
  }
  
@@ -110,6 +101,6 @@ index 66ac5ef..14f3554 100644
 +    (start, start + len)
 +}
 +
- /// The client bounds a new window restores to, in device pixels.
- fn restore_bounds(display: WindowsDisplay, requested: Bounds<Pixels>) -> Bounds<DevicePixels> {
-     // the bounds may be not inside the display
+ fn rect_bounds(rect: RECT) -> Bounds<DevicePixels> {
+     Bounds::from_corners(
+         point(DevicePixels(rect.left), DevicePixels(rect.top)),

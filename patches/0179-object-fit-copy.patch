@@ -9,11 +9,11 @@ Additive: no existing code changes.
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui/src/style.rs b/gpui/src/style.rs
-index 8837fda..b75abf4 100644
+index a62e7348..eace36ee 100644
 --- a/gpui/src/style.rs
 +++ b/gpui/src/style.rs
-@@ -27,6 +27,7 @@ pub struct DebugBelow;
- impl crate::Global for DebugBelow {}
+@@ -18,6 +18,7 @@ use schemars::JsonSchema;
+ use serde::{Deserialize, Serialize};
  
  /// How to fit the image into the bounds of the element.
 +#[derive(Clone, Copy, Debug, PartialEq, Eq)]

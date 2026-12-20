@@ -30,29 +30,19 @@ dropped. Key dispatch and focus are GPUI's own, so this is a core patch (rule 12
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 953a432..2014302 100644
+index 292209f8..c5db4b54 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -84,8 +84,8 @@ use native_view::NativeViewState;
- pub use native_view::{NativeView, NativeViewId};
- mod native_view_input;
- pub mod native_view_placement;
--use native_view_input::Occlusion;
- pub use native_view_input::NativeViewInput;
-+use native_view_input::Occlusion;
- 
- use self::a11y::A11y;
- #[cfg(not(target_family = "wasm"))]
-@@ -1612,6 +1612,8 @@ pub struct Window {
+@@ -1324,6 +1324,8 @@ pub struct Window {
      next_hitbox_id: HitboxId,
      native_views: Vec<std::rc::Weak<NativeViewState>>,
-     next_native_view_id: u64,
+     next_native_view_id: NativeViewId,
 +    /// The native view last given keyboard input (`sync_native_view_focus`).
 +    focused_native_view_sent: Option<NativeViewId>,
-     pub(crate) next_tooltip_id: TooltipId,
-     pub(crate) tooltip_bounds: Option<TooltipBounds>,
+     next_tooltip_id: TooltipId,
+     tooltip_bounds: Option<TooltipBounds>,
      pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
-@@ -1924,6 +1926,15 @@ impl PendingInputTimeout {
+@@ -1643,6 +1645,15 @@ impl PendingInputTimeout {
      }
  }
  
@@ -68,15 +58,15 @@ index 953a432..2014302 100644
  #[derive(Default, Debug)]
  struct PendingInput {
      keystrokes: SmallVec<[Keystroke; 1]>,
-@@ -2882,6 +2893,7 @@ impl Window {
-             next_hitbox_id: HitboxId(0),
+@@ -2568,6 +2579,7 @@ impl Window {
+             next_hitbox_id: HitboxId::FIRST,
              native_views: Vec::new(),
-             next_native_view_id: 0,
+             next_native_view_id: NativeViewId::FIRST,
 +            focused_native_view_sent: None,
              next_tooltip_id: TooltipId::default(),
              tooltip_bounds: None,
              dirty_views: FxHashSet::default(),
-@@ -4528,6 +4540,7 @@ impl Window {
+@@ -4156,6 +4168,7 @@ impl Window {
              self.refresh();
          }
          self.can_use_subpixel_rendering = can_use_subpixel_rendering(self.platform_window.as_ref());
@@ -84,20 +74,16 @@ index 953a432..2014302 100644
          // A field that focus left (blur, another element) ends its IME composition before this
          // draw drops its input handler, so its marked text becomes plain text and no stale composing
          // range reaches the next input session; the platform then ends its IME's side. A tap's
-@@ -4631,10 +4644,8 @@ impl Window {
- 
-         self.layout_engine.as_mut().unwrap().clear();
-         self.text_system().finish_frame();
--        self.next_frame.scene.native_views_attached = self
--            .native_views
--            .iter()
--            .any(|view| view.strong_count() > 0);
-+        self.next_frame.scene.native_views_attached =
-+            self.native_views.iter().any(|view| view.strong_count() > 0);
-         self.next_frame.finish(&mut self.rendered_frame);
- 
-         self.invalidator.set_phase(DrawPhase::Focus);
-@@ -7665,11 +7676,29 @@ impl Window {
+@@ -7140,7 +7153,7 @@ impl Window {
+                 touch_owner: Some(owner.clone()),
+             };
+             self.mouse_position = event.position;
+-            cx.propagate_event = true;
++            cx.propagate();
+             self.dispatch_mouse_event(&event, cx);
+         }
+         self.mouse_position = mouse_position;
+@@ -7472,11 +7485,29 @@ impl Window {
                  InputPreference::KeyBindings,
                  dispatch_path,
                  self.context_stack(),
@@ -114,9 +100,9 @@ index 953a432..2014302 100644
 +            && self.platform_window.native_view_input() == NativeViewInput::Window
 +            && self.native_view_key_order(&keystroke, cx) == Some(native_view::KeyOrder::ViewFirst)
 +        {
-+            cx.propagate_event = true;
++            cx.propagate();
 +            self.dispatch_key_down_up_event(event, &dispatch_path, cx);
-+            if !cx.propagate_event {
++            if !cx.is_propagating() {
 +                return;
 +            }
 +            KeyListeners::Heard
@@ -126,8 +112,8 @@ index 953a432..2014302 100644
 +
          let input_preference = self.input_preference(event, cx);
  
-         cx.propagate_event = true;
-@@ -7686,6 +7715,7 @@ impl Window {
+         cx.propagate();
+@@ -7493,6 +7524,7 @@ impl Window {
                  input_preference,
                  dispatch_path,
                  self.context_stack(),
@@ -135,7 +121,7 @@ index 953a432..2014302 100644
                  cx,
              );
              return;
-@@ -7772,6 +7802,7 @@ impl Window {
+@@ -7579,6 +7611,7 @@ impl Window {
              input_preference,
              dispatch_path,
              match_result.context_stack,
@@ -143,7 +129,7 @@ index 953a432..2014302 100644
              cx,
          );
          self.pending_input_changed(cx);
-@@ -7832,11 +7863,18 @@ impl Window {
+@@ -7639,11 +7672,18 @@ impl Window {
          input_preference: InputPreference,
          dispatch_path: SmallVec<[DispatchNodeId; 32]>,
          context_stack: Vec<KeyContext>,
@@ -151,13 +137,13 @@ index 953a432..2014302 100644
          cx: &mut App,
      ) {
 -        self.dispatch_key_down_up_event(event, &dispatch_path, cx);
--        if !cx.propagate_event {
+-        if !cx.is_propagating() {
 -            return;
 +        // key listeners → whether they hear the key now.
 +        match key_listeners {
 +            KeyListeners::NotHeard => {
 +                self.dispatch_key_down_up_event(event, &dispatch_path, cx);
-+                if !cx.propagate_event {
++                if !cx.is_propagating() {
 +                    return;
 +                }
 +            }
@@ -165,7 +151,7 @@ index 953a432..2014302 100644
          }
  
          self.dispatch_modifiers_changed_event(event, &dispatch_path, cx);
-@@ -11829,7 +11867,12 @@ mod tests {
+@@ -11886,7 +11926,12 @@ mod tests {
          // (name, override set before the window opens, finger travel, events seen). The row
          // without an override runs first: an override stays for the rest of the app.
          let rows: [(&str, Option<GestureTuning>, f32, &[(&str, bool)]); 4] = [
@@ -179,7 +165,7 @@ index 953a432..2014302 100644
              (
                  "override 8 px (Android's ViewConfiguration): 12 px pans",
                  Some(tuning(8.)),
-@@ -11869,7 +11912,12 @@ mod tests {
+@@ -11926,7 +11971,12 @@ mod tests {
          // (name, touch slop set on the open window after the touch starts, finger travel,
          // events seen). Each row opens its own window with the default tuning.
          let rows: [(&str, Option<f32>, f32, &[(&str, bool)]); 3] = [
@@ -194,7 +180,7 @@ index 953a432..2014302 100644
                  "retuned to 8 px mid-touch (Android after a density change): 12 px pans",
                  Some(8.),
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index 1777957..19ed1c5 100644
+index ae1259c5..ab2255aa 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
 @@ -1,4 +1,4 @@
@@ -202,8 +188,8 @@ index 1777957..19ed1c5 100644
 +use crate::{Action, KeyBinding, KeyDownEvent, Keystroke, PlatformInput};
  use crate::{
      AnyWindowHandle, App, Bounds, Element, ElementId, FocusHandle, FocusId, Focusable,
-     GlobalElementId, Hitbox, HitboxId, Hsla, InspectorElementId, InteractiveElement, IntoElement,
-@@ -14,6 +14,18 @@ use std::{
+     GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId, InteractiveElement,
+@@ -15,6 +15,18 @@ use std::{
      rc::{Rc, Weak},
  };
  
@@ -219,10 +205,10 @@ index 1777957..19ed1c5 100644
 +    ViewFirst,
 +}
 +
- /// Identifies a [`NativeView`] within its window.
- #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
- pub struct NativeViewId(u64);
-@@ -40,8 +52,11 @@ impl NativeViewId {
+ /// A view owned by the platform's UI toolkit, shown inside a GPUI window.
+ ///
+ /// macOS shows an `NSView`, iOS a `UIView`, Windows DirectComposition
+@@ -29,8 +41,11 @@ use std::{
  /// and its ancestors hear it, elements painted before the view hear nothing
  /// over it, elements painted after the view take theirs, and
  /// [`bounds`](Self::bounds) makes positions view-relative. Keys pressed while
@@ -236,7 +222,7 @@ index 1777957..19ed1c5 100644
  /// The rest of this comment describes macOS ([`crate::NativeViewInput::View`]).
  ///
  /// The view is composited beneath the window's GPUI content and shows through
-@@ -306,16 +321,18 @@ impl Element for NativeViewElement {
+@@ -285,16 +300,18 @@ impl Element for NativeViewElement {
  }
  
  impl Window {
@@ -260,7 +246,7 @@ index 1777957..19ed1c5 100644
      }
  
      /// Ends an unfinished composition in the window's own content when keyboard
-@@ -369,14 +386,34 @@ impl Window {
+@@ -348,14 +365,34 @@ impl Window {
          event: KeyDownEvent,
          cx: &mut App,
      ) -> bool {
@@ -300,7 +286,7 @@ index 1777957..19ed1c5 100644
          let node_id = self.focus_node_id_in_rendered_frame(self.focus);
          let dispatch_path = self.rendered_frame.dispatch_tree.dispatch_path(node_id);
          let dispatch_tree = &self.rendered_frame.dispatch_tree;
-@@ -384,13 +421,13 @@ impl Window {
+@@ -363,13 +400,13 @@ impl Window {
          let is_pending = pending.is_some();
          let continues_pending = pending.is_some_and(|pending| {
              let mut input = pending.to_vec();
@@ -316,7 +302,7 @@ index 1777957..19ed1c5 100644
              let (bindings, _, context_stack) =
                  dispatch_tree.bindings_for_input(input, &dispatch_path);
              let reserved_actions = view.reserved_actions.borrow();
-@@ -406,20 +443,13 @@ impl Window {
+@@ -385,20 +422,13 @@ impl Window {
                      .any(is_reserved)
          };
          if is_pending && !continues_pending {
@@ -342,7 +328,7 @@ index 1777957..19ed1c5 100644
      }
  
      /// Focuses the handle of a native view that the platform gave keyboard input to.
-@@ -440,11 +470,13 @@ mod tests {
+@@ -419,11 +449,13 @@ mod tests {
      use super::*;
      use crate::{
          Context, Entity, FocusHandle, InputHandler, KeyBinding, Keystroke, Modifiers, MouseButton,
@@ -358,7 +344,7 @@ index 1777957..19ed1c5 100644
      #[gpui::test]
      fn focusing_a_native_view_gives_it_keyboard_input(cx: &mut TestAppContext) {
          let window = open_window(cx);
-@@ -472,6 +504,62 @@ mod tests {
+@@ -451,6 +483,62 @@ mod tests {
          assert_eq!(platform_window.focused_native_view(), None);
      }
  
@@ -421,7 +407,7 @@ index 1777957..19ed1c5 100644
      #[gpui::test]
      fn platform_focus_of_a_native_view_focuses_its_handle(cx: &mut TestAppContext) {
          let window = open_window(cx);
-@@ -741,7 +829,9 @@ mod tests {
+@@ -923,7 +1011,9 @@ mod tests {
              actions: Vec::new(),
              keys: Vec::new(),
              presses: Vec::new(),
@@ -431,7 +417,7 @@ index 1777957..19ed1c5 100644
              unmark_count: 0,
          });
          cx.run_until_parked();
-@@ -786,7 +876,13 @@ mod tests {
+@@ -968,7 +1058,13 @@ mod tests {
          /// The key presses dispatched to the window's content.
          keys: Vec<String>,
          presses: Vec<&'static str>,
@@ -445,7 +431,7 @@ index 1777957..19ed1c5 100644
          /// How many times the input handler of the "cover" element was told to
          /// end its composition.
          unmark_count: usize,
-@@ -801,10 +897,26 @@ mod tests {
+@@ -983,10 +1079,26 @@ mod tests {
                  .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, _| {
                      this.keys.push(event.keystroke.key.clone())
                  }))
@@ -473,7 +459,7 @@ index 1777957..19ed1c5 100644
                          .left_0()
                          .size(px(100.))
                          .bg(rgb(0xff0000))
-@@ -812,7 +924,35 @@ mod tests {
+@@ -994,7 +1106,35 @@ mod tests {
                              MouseButton::Left,
                              cx.listener(|this, _, _, _| this.presses.push("behind view")),
                          )
@@ -510,7 +496,7 @@ index 1777957..19ed1c5 100644
                  )
                  .when(self.paints_native_view_twice, |this| {
                      this.child(
-@@ -953,7 +1093,9 @@ mod tests {
+@@ -1135,7 +1275,9 @@ mod tests {
              actions: Vec::new(),
              keys: Vec::new(),
              presses: Vec::new(),
@@ -522,7 +508,7 @@ index 1777957..19ed1c5 100644
      }
 diff --git a/gpui/src/window/native_view/tests/window_input.rs b/gpui/src/window/native_view/tests/window_input.rs
 new file mode 100644
-index 0000000..5882a72
+index 00000000..5882a72d
 --- /dev/null
 +++ b/gpui/src/window/native_view/tests/window_input.rs
 @@ -0,0 +1,188 @@

@@ -17,10 +17,10 @@ Why: without the crop, a view scrolled partly out of its container draws over wh
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window/native_view.rs b/gpui/src/window/native_view.rs
-index 5f12a24..246c491 100644
+index 7500c0bf..4f694f35 100644
 --- a/gpui/src/window/native_view.rs
 +++ b/gpui/src/window/native_view.rs
-@@ -133,7 +133,10 @@ impl NativeView {
+@@ -119,7 +119,10 @@ impl NativeView {
      /// On Wayland it is a `wl_proxy` of a `wl_surface`
      /// made on the window's own `wl_display`, with no role, no `wp_viewport`
      /// and no subsurfaces of its own; GPUI makes it a subsurface of the window
@@ -33,10 +33,10 @@ index 5f12a24..246c491 100644
      /// GPUI retains the view and puts it inside a view of its own, until the
      /// last clone of the returned handle is dropped. Until then GPUI decides the
 diff --git a/gpui_platform_linux/src/gpui_platform_linux.rs b/gpui_platform_linux/src/gpui_platform_linux.rs
-index a5390e7..6d7d37a 100644
+index 1d6495f6..a547e6a9 100644
 --- a/gpui_platform_linux/src/gpui_platform_linux.rs
 +++ b/gpui_platform_linux/src/gpui_platform_linux.rs
-@@ -2,3 +2,6 @@
+@@ -4,3 +4,6 @@
  mod linux;
  
  pub use linux::{current_platform, linux_platform};
@@ -44,7 +44,7 @@ index a5390e7..6d7d37a 100644
 +#[cfg(feature = "wayland")]
 +pub use linux::{Committed, NativeViewBuffers};
 diff --git a/gpui_platform_linux/src/linux.rs b/gpui_platform_linux/src/linux.rs
-index cb42537..6a5a162 100644
+index cb42537d..6a5a1626 100644
 --- a/gpui_platform_linux/src/linux.rs
 +++ b/gpui_platform_linux/src/linux.rs
 @@ -26,6 +26,8 @@ pub(crate) use platform::*;
@@ -57,7 +57,7 @@ index cb42537..6a5a162 100644
  #[cfg(feature = "x11")]
  pub(crate) use x11::*;
 diff --git a/gpui_platform_linux/src/linux/wayland.rs b/gpui_platform_linux/src/linux/wayland.rs
-index fd35102..fa81733 100644
+index fd35102f..fa817330 100644
 --- a/gpui_platform_linux/src/linux/wayland.rs
 +++ b/gpui_platform_linux/src/linux/wayland.rs
 @@ -7,6 +7,8 @@ mod serial;
@@ -69,20 +69,8 @@ index fd35102..fa81733 100644
  /// Contains Types for configuring layer_shell surfaces.
  mod layer_shell;
  
-diff --git a/gpui_platform_linux/src/linux/wayland/window.rs b/gpui_platform_linux/src/linux/wayland/window.rs
-index c1d0af7..3b6a811 100644
---- a/gpui_platform_linux/src/linux/wayland/window.rs
-+++ b/gpui_platform_linux/src/linux/wayland/window.rs
-@@ -36,6 +36,7 @@ use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1;
- use crate::linux::wayland::{display::WaylandDisplay, serial::SerialKind};
- 
- mod native_view;
-+pub use native_view::{Committed, NativeViewBuffers};
- use crate::linux::{Globals, Output, PendingActivation, WaylandClientStatePtr, get_window};
- use gpui::{
-     AnyWindowHandle, Bounds, Capslock, Corners, Decorations, DevicePixels, ExternalDragPayload,
 diff --git a/gpui_platform_linux/src/linux/wayland/window/native_view.rs b/gpui_platform_linux/src/linux/wayland/window/native_view.rs
-index 3d85721..d508ec7 100644
+index 3d85721a..d508ec71 100644
 --- a/gpui_platform_linux/src/linux/wayland/window/native_view.rs
 +++ b/gpui_platform_linux/src/linux/wayland/window/native_view.rs
 @@ -6,7 +6,7 @@

@@ -11,7 +11,7 @@ Why: Core Spotlight opens an app with an `NSUserActivity` of type `com.apple.cor
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_apple/src/app_delegate_hooks.rs b/gpui_platform_apple/src/app_delegate_hooks.rs
-index 773e070..e07c6fb 100644
+index 773e0707..e07c6fbd 100644
 --- a/gpui_platform_apple/src/app_delegate_hooks.rs
 +++ b/gpui_platform_apple/src/app_delegate_hooks.rs
 @@ -20,6 +20,7 @@ use std::{
@@ -43,7 +43,7 @@ index 773e070..e07c6fb 100644
      };
      set_app_delegate_hook(hook, function);
 diff --git a/gpui_platform_ios/src/ios/application.rs b/gpui_platform_ios/src/ios/application.rs
-index 201868a..ba4eb2d 100644
+index 201868a4..ba4eb2db 100644
 --- a/gpui_platform_ios/src/ios/application.rs
 +++ b/gpui_platform_ios/src/ios/application.rs
 @@ -195,6 +195,12 @@ impl IosApplicationState {
@@ -60,10 +60,10 @@ index 201868a..ba4eb2d 100644
          }
          let Some(url) = activity.webpageURL().and_then(|url| url.absoluteString()) else {
 diff --git a/gpui_platform_macos/src/platform.rs b/gpui_platform_macos/src/platform.rs
-index 5d1b06f..01991b1 100644
+index d1bd76f9..d73ba5ca 100644
 --- a/gpui_platform_macos/src/platform.rs
 +++ b/gpui_platform_macos/src/platform.rs
-@@ -149,6 +149,11 @@ unsafe fn build_classes() {
+@@ -145,6 +145,11 @@ unsafe fn build_classes() {
                  did_fail_to_register_for_remote_notifications
                      as extern "C-unwind" fn(_, Sel, *mut AnyObject, *mut AnyObject),
              );
@@ -75,7 +75,7 @@ index 5d1b06f..01991b1 100644
              decl.add_method(
                  sel!(application:didReceiveRemoteNotification:),
                  did_receive_remote_notification as extern "C-unwind" fn(_, Sel, *mut AnyObject, *mut AnyObject),
-@@ -1595,6 +1600,38 @@ extern "C-unwind" fn did_fail_to_register_for_remote_notifications(
+@@ -1621,6 +1626,38 @@ extern "C-unwind" fn did_fail_to_register_for_remote_notifications(
      );
  }
  

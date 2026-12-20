@@ -18,10 +18,10 @@ unchanged; `scripts/web-checks.mjs` covers typing, Enter and the software keyboa
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 2baf70a..038860e 100644
+index a5ea2741..4f6915cd 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -787,7 +787,7 @@ impl WebWindowInner {
+@@ -763,7 +763,7 @@ impl WebWindowInner {
                  && !modifiers.platform
                  && !modifiers.control
                  && !modifiers.alt
@@ -30,7 +30,7 @@ index 2baf70a..038860e 100644
                      || matches!(key.as_str(), "backspace" | "delete")
                      // A textarea turns Enter into an `insertLineBreak`
                      // beforeinput; an `<input>` has no line breaks, so its
-@@ -823,7 +823,7 @@ impl WebWindowInner {
+@@ -799,7 +799,7 @@ impl WebWindowInner {
              }
  
              if keystroke_inserts_text(&modifiers, is_mac_platform(this.os))
@@ -39,7 +39,7 @@ index 2baf70a..038860e 100644
              {
                  this.with_input_handler(|handler| {
                      handler.replace_text_in_range(None, &text);
-@@ -1423,6 +1423,10 @@ fn compute_key_char(
+@@ -1384,6 +1384,10 @@ fn compute_key_char(
          return Some(" ".to_string());
      }
  
@@ -51,10 +51,10 @@ index 2baf70a..038860e 100644
  
      if raw_key.len() == 1 {
 diff --git a/gpui_platform_web/src/gpui_platform_web.rs b/gpui_platform_web/src/gpui_platform_web.rs
-index 91efce1..2e34a0a 100644
+index 94c2c7a7..e0a21f57 100644
 --- a/gpui_platform_web/src/gpui_platform_web.rs
 +++ b/gpui_platform_web/src/gpui_platform_web.rs
-@@ -28,6 +28,7 @@ mod ime_mirror;
+@@ -32,6 +32,7 @@ mod ime_mirror;
  #[cfg(target_family = "wasm")]
  mod keyboard;
  #[cfg(target_family = "wasm")]
@@ -64,7 +64,7 @@ index 91efce1..2e34a0a 100644
  mod logging;
 diff --git a/gpui_platform_web/src/key_char.rs b/gpui_platform_web/src/key_char.rs
 new file mode 100644
-index 0000000..9a60698
+index 00000000..9a606980
 --- /dev/null
 +++ b/gpui_platform_web/src/key_char.rs
 @@ -0,0 +1,80 @@

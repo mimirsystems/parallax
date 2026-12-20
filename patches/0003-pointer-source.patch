@@ -33,21 +33,11 @@ the type and the literal updates land together to compile, and the window query 
 
 Upstream PR: not filed yet.
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 72178d6..2b501f9 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -4656,8 +4656,7 @@ mod tests {
-     use super::*;
-     use crate::{
-         AnyWindowHandle, AppContext as _, Context, GestureTuning, InputEvent, IntoElement,
--        Keystroke, Modifiers, MouseMoveEvent, ScrollDelta, TestAppContext, TouchEvent, TouchId,
--        WindowHandle, canvas, util::FluentBuilder as _,
-+        Keystroke, Modifiers, MouseMoveEvent, ScrollDelta, TestAppContext, TouchEvent, TouchId, WindowHandle, canvas, util::FluentBuilder as _, PointerDevice,
-     };
-     use std::{cell::Cell, rc::Weak};
- 
-@@ -5186,6 +5185,7 @@ mod tests {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index 62d20c0c..9a77cc88 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -5011,6 +5011,7 @@ mod tests {
                          predicted_position: None,
                          force: None,
                          timestamp: None,
@@ -55,7 +45,7 @@ index 72178d6..2b501f9 100644
                      }
                      .to_platform_input(),
                      cx,
-@@ -5213,6 +5213,7 @@ mod tests {
+@@ -5038,6 +5039,7 @@ mod tests {
                          predicted_position: None,
                          force: None,
                          timestamp: None,
@@ -63,7 +53,7 @@ index 72178d6..2b501f9 100644
                      }
                      .to_platform_input(),
                      cx,
-@@ -5235,6 +5236,7 @@ mod tests {
+@@ -5060,6 +5062,7 @@ mod tests {
                          predicted_position: None,
                          force: None,
                          timestamp: None,
@@ -71,7 +61,7 @@ index 72178d6..2b501f9 100644
                      }
                      .to_platform_input(),
                      cx,
-@@ -5627,6 +5629,7 @@ mod tests {
+@@ -5452,6 +5455,7 @@ mod tests {
                      phase: TouchPhase::Started,
                      position: point(px(75.), px(75.)),
                      force: None,
@@ -79,7 +69,7 @@ index 72178d6..2b501f9 100644
                      predicted_position: None,
                      timestamp: None,
                  };
-@@ -5688,6 +5691,7 @@ mod tests {
+@@ -5513,6 +5517,7 @@ mod tests {
                              predicted_position: None,
                              force: None,
                              timestamp: None,
@@ -88,21 +78,10 @@ index 72178d6..2b501f9 100644
                          .to_platform_input(),
                          cx,
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 104f0e0..4dfff70 100644
+index ea364c27..f0b00413 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -15,8 +15,8 @@ use smallvec::SmallVec;
- 
- use crate::{
-     Axis, GestureEvent, InputEvent, IsZero, Modifiers, MouseButton, MouseDownEvent, MouseEvent,
--    MouseUpEvent, Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchEvent,
--    TouchId, TouchPhase, point, px, seal::Sealed,
-+    MouseUpEvent, Pixels, PlatformInput, Point, PointerDevice, ScrollDelta, ScrollEvent,
-+    ScrollSource, TouchEvent, TouchId, TouchPhase, point, px, seal::Sealed,
- };
- 
- const SCROLL_EVENT_SEPARATION: Duration = Duration::from_millis(28);
-@@ -575,6 +575,8 @@ enum TouchGestureState {
+@@ -481,6 +481,8 @@ enum TouchGestureState {
  
  struct ActiveTouch {
      id: TouchId,
@@ -111,7 +90,7 @@ index 104f0e0..4dfff70 100644
      start_position: Point<Pixels>,
      /// The latest raw position reported for this touch.
      last_position: Point<Pixels>,
-@@ -602,6 +604,8 @@ struct CompletedTap {
+@@ -508,6 +510,8 @@ struct CompletedTap {
  /// exactly frame-rate independent: a stalled frame simply resumes further
  /// along the same curve.
  struct Momentum {
@@ -120,7 +99,7 @@ index 104f0e0..4dfff70 100644
      /// Where the pan started; synthesized scroll events keep hit-testing
      /// there so momentum stays with the container the gesture began on.
      position: Point<Pixels>,
-@@ -625,11 +629,24 @@ impl TouchGestureRecognizer {
+@@ -531,11 +535,24 @@ impl TouchGestureRecognizer {
          }
      }
  
@@ -147,7 +126,7 @@ index 104f0e0..4dfff70 100644
      }
  
      fn handle_event_at(
-@@ -645,6 +662,7 @@ impl TouchGestureRecognizer {
+@@ -551,6 +568,7 @@ impl TouchGestureRecognizer {
          let mut recognized = SmallVec::new();
          match event.phase {
              TouchPhase::Started => {
@@ -155,7 +134,7 @@ index 104f0e0..4dfff70 100644
                  let caught_fling = if let Some(momentum) = self.momentum.take() {
                      recognized.push(RecognizedTouchGesture::Scroll(scroll_event(
                          momentum.position,
-@@ -660,6 +678,7 @@ impl TouchGestureRecognizer {
+@@ -566,6 +584,7 @@ impl TouchGestureRecognizer {
                      velocity_tracker.push(sampled_at, event.position);
                      let touch = ActiveTouch {
                          id: event.id,
@@ -163,7 +142,7 @@ index 104f0e0..4dfff70 100644
                          start_position: event.position,
                          last_position: event.position,
                          emitted_position: event.position,
-@@ -890,6 +909,7 @@ impl TouchGestureRecognizer {
+@@ -796,6 +815,7 @@ impl TouchGestureRecognizer {
                                  0.
                              };
                              self.momentum = Some(Momentum {
@@ -171,7 +150,7 @@ index 104f0e0..4dfff70 100644
                                  position: touch.start_position,
                                  direction,
                                  speed,
-@@ -962,7 +982,7 @@ impl TouchGestureRecognizer {
+@@ -868,7 +888,7 @@ impl TouchGestureRecognizer {
          recognized
      }
  
@@ -180,7 +159,7 @@ index 104f0e0..4dfff70 100644
          let TouchGestureState::Pending {
              touch,
              deadline,
-@@ -972,7 +992,11 @@ impl TouchGestureRecognizer {
+@@ -878,7 +898,11 @@ impl TouchGestureRecognizer {
          else {
              return None;
          };
@@ -193,7 +172,7 @@ index 104f0e0..4dfff70 100644
      }
  
      pub(crate) fn offer_long_press(&mut self, id: TouchId) -> Option<RecognizedTouchGesture> {
-@@ -1062,8 +1086,10 @@ impl TouchGestureRecognizer {
+@@ -968,8 +992,10 @@ impl TouchGestureRecognizer {
      /// Advances post-fling momentum by one frame, returning the scroll step
      /// to dispatch, or `None` when no momentum is in progress. The final step
      /// carries [`TouchPhase::Ended`] to close the synthetic scroll stream.
@@ -206,7 +185,7 @@ index 104f0e0..4dfff70 100644
      }
  
      fn tick_momentum_at(&mut self, now: Instant) -> Option<RecognizedTouchGesture> {
-@@ -2389,7 +2415,7 @@ mod tests {
+@@ -2295,7 +2321,7 @@ mod tests {
                  .is_empty()
          );
          let cancelled = recognizer.handle_event(&touch_event(touch, TouchPhase::Cancelled, 6., 7.));
@@ -215,7 +194,7 @@ index 104f0e0..4dfff70 100644
              panic!("expected cancelled long press, got {cancelled:?}");
          };
          assert_eq!(cancelled.phase, TouchPhase::Cancelled);
-@@ -2434,6 +2460,7 @@ mod tests {
+@@ -2340,6 +2366,7 @@ mod tests {
              predicted_position: None,
              force: None,
              timestamp: None,
@@ -224,10 +203,10 @@ index 104f0e0..4dfff70 100644
      }
  }
 diff --git a/gpui/src/interactive.rs b/gpui/src/interactive.rs
-index 6adde60..0094fa6 100644
+index ff44d8a3..0fc99d4d 100644
 --- a/gpui/src/interactive.rs
 +++ b/gpui/src/interactive.rs
-@@ -150,6 +150,34 @@ pub struct TouchEvent {
+@@ -241,6 +241,34 @@ pub struct TouchEvent {
      /// Set it on every event of a touch or on none: dispatch times and
      /// sample times do not mix.
      pub timestamp: Option<Instant>,
@@ -263,11 +242,11 @@ index 6adde60..0094fa6 100644
  
  impl Sealed for TouchEvent {}
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index dca10b1..0fca3b7 100644
+index e64d4c7c..1df23d9a 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -29,7 +29,7 @@ use crate::{
- };
+@@ -42,7 +42,7 @@ use crate::{
+ use crate::{SystemWindowTab, SystemWindowTabController};
  
  use crate::gestures::{GestureTuning, RecognizedTouchGesture, TouchGestureRecognizer};
 -use crate::interactive::TouchEvent;
@@ -275,7 +254,7 @@ index dca10b1..0fca3b7 100644
  use anyhow::{Context as _, Result, anyhow};
  use derive_more::{Deref, DerefMut};
  use futures::channel::oneshot;
-@@ -1625,6 +1625,8 @@ pub struct Window {
+@@ -1339,6 +1339,8 @@ pub struct Window {
      last_input_modality: InputModality,
      touch_gestures: TouchGestureRecognizer,
      touch_prediction_enabled: bool,
@@ -283,8 +262,8 @@ index dca10b1..0fca3b7 100644
 +    pointer_source: Option<PointerSource>,
      long_press_timer: Option<Task<()>>,
      long_press_capture: Option<EntityId>,
-     pub(crate) refreshing: bool,
-@@ -1964,6 +1966,37 @@ fn default_bounds(
+     refreshing: bool,
+@@ -1685,6 +1687,37 @@ fn default_bounds(
      window_bounds_ctor(Bounds::new(final_origin, base_size))
  }
  
@@ -322,7 +301,7 @@ index dca10b1..0fca3b7 100644
  impl Window {
      pub(crate) fn new(
          handle: AnyWindowHandle,
-@@ -2829,6 +2862,7 @@ impl Window {
+@@ -2517,6 +2550,7 @@ impl Window {
                      .map_or_else(GestureTuning::default, |gestures| gestures.tuning()),
              ),
              touch_prediction_enabled: true,
@@ -330,7 +309,7 @@ index dca10b1..0fca3b7 100644
              long_press_timer: None,
              long_press_capture: None,
              refreshing: false,
-@@ -4256,6 +4290,15 @@ impl Window {
+@@ -3886,6 +3920,15 @@ impl Window {
          self.last_input_modality == InputModality::Touch
      }
  
@@ -346,7 +325,7 @@ index dca10b1..0fca3b7 100644
      /// The current state of the keyboard's capslock
      pub fn capslock(&self) -> Capslock {
          self.capslock
-@@ -6779,6 +6822,9 @@ impl Window {
+@@ -6523,6 +6566,9 @@ impl Window {
          // Handlers may set this to true by calling `prevent_default`.
          self.default_prevented = false;
  
@@ -356,7 +335,7 @@ index dca10b1..0fca3b7 100644
          let event = match event {
              // Track the mouse position with our own state, since accessing the platform
              // API for the mouse position can only occur on the main thread.
-@@ -6916,6 +6962,7 @@ impl Window {
+@@ -6669,6 +6715,7 @@ impl Window {
          // Must run after the move is dispatched: the platform owns the gesture afterwards, so this
          // is the last chance for drag listeners to see the pointer leave and reset their state.
          self.promote_external_drag_to_platform(&event, cx);
@@ -364,7 +343,7 @@ index dca10b1..0fca3b7 100644
  
          let caused_invalidation = self.invalidator.update_count() > update_count_before;
          if caused_invalidation {
-@@ -6986,7 +7033,7 @@ impl Window {
+@@ -6727,7 +6774,7 @@ impl Window {
          if event.phase == crate::TouchPhase::Started
              && let Some(touch_drag) = self.touch_gestures.offer_touch_drag(event.id)
          {
@@ -373,7 +352,7 @@ index dca10b1..0fca3b7 100644
          }
          if event.phase == crate::TouchPhase::Started
              && self.touch_gestures.pending_long_press().is_some()
-@@ -6994,9 +7041,9 @@ impl Window {
+@@ -6735,9 +6782,9 @@ impl Window {
              self.long_press_capture = None;
          }
          let mut tapped = false;
@@ -385,7 +364,7 @@ index dca10b1..0fca3b7 100644
          }
          if event.phase == crate::TouchPhase::Started {
              self.schedule_long_press_timer(cx);
-@@ -7009,14 +7056,29 @@ impl Window {
+@@ -6750,14 +6797,29 @@ impl Window {
          // are registered during draw, so draw now to make them reflect any
          // focus change the tap just caused.
          if tapped && self.invalidator.is_dirty() {
@@ -416,7 +395,7 @@ index dca10b1..0fca3b7 100644
          match gesture {
              RecognizedTouchGesture::Scroll(scroll_wheel) => {
                  self.mouse_position = scroll_wheel.position;
-@@ -7067,11 +7129,12 @@ impl Window {
+@@ -6808,11 +6870,12 @@ impl Window {
                  }
              }
          }
@@ -430,7 +409,7 @@ index dca10b1..0fca3b7 100644
              return;
          };
          self.long_press_timer = Some(self.spawn(cx, async move |cx| {
-@@ -7079,7 +7142,7 @@ impl Window {
+@@ -6820,7 +6883,7 @@ impl Window {
              cx.update(move |window, cx| {
                  window.long_press_timer.take();
                  if let Some(gesture) = window.touch_gestures.offer_long_press(touch_id) {
@@ -439,7 +418,7 @@ index dca10b1..0fca3b7 100644
                  }
              })
              .with_context(|| {
-@@ -7094,8 +7157,8 @@ impl Window {
+@@ -6835,8 +6898,8 @@ impl Window {
  
      fn schedule_touch_momentum_tick(&mut self) {
          self.on_next_frame(|window, cx| {
@@ -450,27 +429,7 @@ index dca10b1..0fca3b7 100644
              }
              if window.touch_gestures.has_momentum() {
                  window.schedule_touch_momentum_tick();
-@@ -9078,12 +9141,13 @@ mod tests {
-         Empty, Entity, ExternalDragPayload, ExternalPaths, FileDragPaths, FileDropEvent,
-         FocusHandle, FontId, GlyphId, InputEvent as _, InteractiveElement as _, IntoElement,
-         KeyDownEvent, Keystroke, LongPressEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
--        MouseUpEvent, ParentElement, Pixels, PlatformAtlas as _, PlatformInput, Point, Render,
--        RenderGlyphParams, RenderImage, RenderSvgParams, RequestFrameOptions, ScaledPixels,
--        SharedString, StatefulInteractiveElement as _, Styled, TestAppContext, ThermalState,
--        TouchDragEvent, TouchEvent, TouchId, TouchPhase, Underline, UnderlineStyle, Window,
--        WindowAppearance, WindowBounds, WindowOptions, canvas, div, hsla, point,
--        prelude::FluentBuilder as _, px, size,
-+        MouseUpEvent, ParentElement, Pixels, PlatformAtlas as _, PlatformInput, Point,
-+        PointerDevice, PointerSource, Render, RenderGlyphParams, RenderImage, RenderSvgParams,
-+        RequestFrameOptions, ScaledPixels, ScrollEvent, SharedString,
-+        StatefulInteractiveElement as _, Styled, TestAppContext, ThermalState, TouchDragEvent,
-+        TouchEvent, TouchId, TouchPhase, Underline, UnderlineStyle, Window, WindowAppearance,
-+        WindowBounds, WindowOptions, canvas, div, hsla, point, prelude::FluentBuilder as _, px,
-+        size,
-     };
- 
-     #[gpui::test]
-@@ -11125,6 +11189,207 @@ mod tests {
+@@ -11185,6 +11248,207 @@ mod tests {
          }
      }
  
@@ -678,7 +637,7 @@ index dca10b1..0fca3b7 100644
      #[gpui::test]
      fn long_press_is_claimed_only_when_started_prevents_default(cx: &mut TestAppContext) {
          for response in [
-@@ -12023,6 +12288,7 @@ mod tests {
+@@ -12112,6 +12376,7 @@ mod tests {
                          predicted_position: None,
                          force: None,
                          timestamp: None,
@@ -687,7 +646,7 @@ index dca10b1..0fca3b7 100644
                      .to_platform_input(),
                      cx,
 diff --git a/gpui_platform_ios/src/ios/events.rs b/gpui_platform_ios/src/ios/events.rs
-index 1073ac2..90cfded 100644
+index 1073ac2a..90cfdedc 100644
 --- a/gpui_platform_ios/src/ios/events.rs
 +++ b/gpui_platform_ios/src/ios/events.rs
 @@ -3,14 +3,14 @@
@@ -726,10 +685,10 @@ index 1073ac2..90cfded 100644
 +    }
 +}
 diff --git a/gpui_platform_ios/src/ios/window.rs b/gpui_platform_ios/src/ios/window.rs
-index 3a78165..2657b65 100644
+index a1eb7c5b..37ddbaec 100644
 --- a/gpui_platform_ios/src/ios/window.rs
 +++ b/gpui_platform_ios/src/ios/window.rs
-@@ -542,6 +542,7 @@ impl IosWindowState {
+@@ -537,6 +537,7 @@ impl IosWindowState {
              predicted_position: None,
              force: touch_force(touch),
              timestamp: touch_sampled_at(touch),
@@ -738,22 +697,10 @@ index 3a78165..2657b65 100644
          self.handle_keyboard_dismiss_touch(&event);
          self.input_callback
 diff --git a/gpui_platform_web/src/events.rs b/gpui_platform_web/src/events.rs
-index 8d44b35..cda9cdb 100644
+index 9a3c66e1..c76501dc 100644
 --- a/gpui_platform_web/src/events.rs
 +++ b/gpui_platform_web/src/events.rs
-@@ -3,10 +3,7 @@ use std::{rc::Rc, time::Duration};
- 
- use gpui::{
-     Capslock, ClipboardEntry, ClipboardItem, ClipboardString, DispatchEventResult, GestureTuning,
--    Image, ImageFormat, Instant, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers,
--    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
--    MouseUpEvent, NavigationDirection, Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent,
--    ScrollSource, TouchEvent, TouchId, TouchPhase, point, px,
-+        Image, ImageFormat, Instant, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, NavigationDirection, Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchEvent, TouchId, TouchPhase, point, px, PointerDevice,
- };
- use wasm_bindgen::prelude::*;
- 
-@@ -276,6 +273,7 @@ impl WebWindowInner {
+@@ -252,6 +252,7 @@ impl WebWindowInner {
                      predicted_position: None,
                      force: None,
                      timestamp: event_sampled_at(&event),
@@ -761,7 +708,7 @@ index 8d44b35..cda9cdb 100644
                  }));
                  // Keyboard and IME focus intentionally do not change here:
                  // whether this touch is a tap or a pan is only known at
-@@ -350,6 +348,7 @@ impl WebWindowInner {
+@@ -326,6 +327,7 @@ impl WebWindowInner {
                      predicted_position: None,
                      force: None,
                      timestamp: event_sampled_at(&event),
@@ -769,7 +716,7 @@ index 8d44b35..cda9cdb 100644
                  }));
  
                  // A keyboard opening or closing mid-gesture reflows the
-@@ -467,6 +466,7 @@ impl WebWindowInner {
+@@ -443,6 +445,7 @@ impl WebWindowInner {
                      predicted_position: None,
                      force: None,
                      timestamp: event_sampled_at(&event),
@@ -777,7 +724,7 @@ index 8d44b35..cda9cdb 100644
                  }));
              } else {
                  this.pressed_button.set(None);
-@@ -602,6 +602,7 @@ impl WebWindowInner {
+@@ -578,6 +581,7 @@ impl WebWindowInner {
                      predicted_position: predicted_pointer_position(&event, position),
                      force: None,
                      timestamp: event_sampled_at(&event),

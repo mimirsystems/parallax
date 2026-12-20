@@ -21,11 +21,11 @@ stale-timer row), `flutter_modal_rows` (its three modal-dialog rows), and
 
 Upstream PR: not filed (filing paused, patch rule 14).
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index 30a352a..7d7131c 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -1584,6 +1584,14 @@ pub trait StatefulInteractiveElement: InteractiveElement {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index e6504568..927d3ec8 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -1613,6 +1613,14 @@ pub trait StatefulInteractiveElement: InteractiveElement {
          self
      }
  
@@ -33,56 +33,56 @@ index 30a352a..7d7131c 100644
 +    /// changes, without moving focus there (`aria-live`). Descendants inherit it; `Live::Off` stops that.
 +    /// For a one-off message, use [`Window::announce`](crate::Window::announce).
 +    fn aria_live(mut self, live: accesskit::Live) -> Self {
-+        self.interactivity().aria.live = Some(live);
++        self.interactivity().aria_mut().live = Some(live);
 +        self
 +    }
 +
      /// Register a handler for an accessibility action on this element.
      /// The handler is called when a screen reader requests the given action.
      ///
-@@ -2332,6 +2340,7 @@ pub(crate) struct AriaProperties {
+@@ -1962,6 +1970,7 @@ pub(crate) struct AriaProperties {
      pub(crate) column_index: Option<usize>,
      pub(crate) row_count: Option<usize>,
      pub(crate) column_count: Option<usize>,
 +    pub(crate) live: Option<accesskit::Live>,
  }
  
- /// The interactivity struct. Powers all of the general-purpose
-@@ -4079,6 +4088,9 @@ impl Interactivity {
-         if let Some(count) = self.aria.column_count {
+ #[derive(Default)]
+@@ -3698,6 +3707,9 @@ impl AriaProperties {
+         if let Some(count) = self.column_count {
              node.set_column_count(count);
          }
 +        if let Some(live) = self.aria.live {
 +            node.set_live(live);
 +        }
-         if !self.click_listeners.is_empty() {
-             node.add_action(accesskit::Action::Click);
-         }
+     }
+ }
+ 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index 545fe00..4035b02 100644
+index 36dba50a..988a1872 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -80,6 +80,7 @@ mod native_view;
- mod prompts;
+@@ -93,6 +93,7 @@ mod style;
+ mod tab_stop;
  
  pub use a11y::A11ySubtreeBuilder;
 +pub use a11y::announce::{Assertiveness, LIVE_MESSAGE_DURATION};
- use native_view::NativeViewState;
- pub use native_view::{NativeView, NativeViewId};
- mod native_view_input;
+ use focus::AnyWindowFocusListener;
+ pub(crate) use focus::FocusGeneration;
+ pub use focus::{FocusOutEvent, Focusable};
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index 72c1966..3908e89 100644
+index e0e2f848..19d225a1 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -102,6 +102,7 @@
- 
- use crate::*;
+@@ -100,6 +100,7 @@
+ //!
+ //! [`NodeId`]: accesskit::NodeId
  
 +pub(crate) mod announce;
  pub(crate) mod debug;
  
- use crate::{App, Bounds, FocusId, Pixels, SharedString, Window};
-@@ -160,6 +161,8 @@ pub(crate) struct A11y {
+ #[cfg(debug_assertions)]
+@@ -164,6 +165,8 @@ pub(crate) struct A11y {
      /// Retains the last tree update (and, in debug builds, per-node provenance)
      /// so it can be dumped via [`crate::Window::debug_a11y_tree_json`].
      debug: debug::A11yDebug,
@@ -91,7 +91,7 @@ index 72c1966..3908e89 100644
      /// Maps a view's [`EntityId`] to its `Render` type name
      #[cfg(debug_assertions)]
      pub(crate) view_type_names: FxHashMap<EntityId, &'static str>,
-@@ -182,6 +185,7 @@ impl A11y {
+@@ -205,6 +208,7 @@ impl A11y {
              window_title,
              last_focus_without_node: None,
              debug: debug::A11yDebug::default(),
@@ -99,7 +99,7 @@ index 72c1966..3908e89 100644
              #[cfg(debug_assertions)]
              view_type_names: FxHashMap::default(),
          }
-@@ -283,7 +287,8 @@ impl A11y {
+@@ -410,7 +414,8 @@ impl A11y {
  
      /// Finalize the tree and produce a [`TreeUpdate`] for the platform adapter.
      pub(super) fn end_frame(&mut self, frame: debug::FrameDebugInfo) -> TreeUpdate {
@@ -111,7 +111,7 @@ index 72c1966..3908e89 100644
              self.nodes.focus,
 diff --git a/gpui/src/window/a11y/announce.rs b/gpui/src/window/a11y/announce.rs
 new file mode 100644
-index 0000000..566e062
+index 00000000..566e0628
 --- /dev/null
 +++ b/gpui/src/window/a11y/announce.rs
 @@ -0,0 +1,433 @@
@@ -549,7 +549,7 @@ index 0000000..566e062
 +    }
 +}
 diff --git a/gpui/src/window/a11y/debug.rs b/gpui/src/window/a11y/debug.rs
-index 495dee1..5195440 100644
+index 71c8087f..ef54fdd9 100644
 --- a/gpui/src/window/a11y/debug.rs
 +++ b/gpui/src/window/a11y/debug.rs
 @@ -273,6 +273,12 @@ fn node_to_json(

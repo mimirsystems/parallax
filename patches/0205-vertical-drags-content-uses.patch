@@ -14,19 +14,21 @@ Hooks: the call in `dispatch_event`, the room noted by the scroll listeners of `
 
 Upstream: not filed (patch rule 14).
 
-diff --git a/gpui/src/elements/div.rs b/gpui/src/elements/div.rs
-index f707bb4..72a69c4 100644
---- a/gpui/src/elements/div.rs
-+++ b/gpui/src/elements/div.rs
-@@ -3930,6 +3930,14 @@ impl Interactivity {
+diff --git a/gpui/src/elements/interactivity.rs b/gpui/src/elements/interactivity.rs
+index 488c9677..06239597 100644
+--- a/gpui/src/elements/interactivity.rs
++++ b/gpui/src/elements/interactivity.rs
+@@ -3524,7 +3524,15 @@ impl Interactivity {
+             let current_view = window.current_view();
              let scroll_max = self.scroll_max;
              // Its scroll range, for chaining (reveal.rs).
-             let max = scroll_max;
+-            let max = scroll_max;
++            let max = scroll_max.map(Pixels::from);
 +            if overflow.y == Overflow::Scroll {
 +                let offset = scroll_offset.clone();
 +                crate::note_vertical_scroll_room(
 +                    &hitbox,
-+                    move || (offset.borrow().y, max.y),
++                    move || (offset.borrow().y.into(), max.y),
 +                    window,
 +                );
 +            }
@@ -34,7 +36,7 @@ index f707bb4..72a69c4 100644
                  if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                      let mut scroll_offset = scroll_offset.borrow_mut();
 diff --git a/gpui/src/elements/list.rs b/gpui/src/elements/list.rs
-index cb26a11..7d47fa7 100644
+index f443bddd..43651987 100644
 --- a/gpui/src/elements/list.rs
 +++ b/gpui/src/elements/list.rs
 @@ -1735,6 +1735,15 @@ impl Element for List {
@@ -52,12 +54,12 @@ index cb26a11..7d47fa7 100644
 +        );
          window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
              if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
-                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
+                 let moved = list_state.0.borrow_mut().scroll(
 diff --git a/gpui/src/gestures.rs b/gpui/src/gestures.rs
-index 0ea9d72..e58fd56 100644
+index fac6d256..404a6df4 100644
 --- a/gpui/src/gestures.rs
 +++ b/gpui/src/gestures.rs
-@@ -42,6 +42,9 @@ mod native_view;
+@@ -41,6 +41,9 @@ mod native_view;
  pub(crate) use native_view::{Contest, NativeViewTouch};
  mod pinch;
  pub mod scale;
@@ -68,7 +70,7 @@ index 0ea9d72..e58fd56 100644
  pub(crate) use pinch::{PinchArena, PinchChange};
  
 diff --git a/gpui/src/gestures/drag_arena.rs b/gpui/src/gestures/drag_arena.rs
-index 21cb03a..7c3f81f 100644
+index 21cb03a0..7c3f81f5 100644
 --- a/gpui/src/gestures/drag_arena.rs
 +++ b/gpui/src/gestures/drag_arena.rs
 @@ -67,6 +67,11 @@ impl DragArena {
@@ -85,7 +87,7 @@ index 21cb03a..7c3f81f 100644
      /// that wins the touch with it, if any accepts.
 diff --git a/gpui/src/gestures/vertical_drag_use.rs b/gpui/src/gestures/vertical_drag_use.rs
 new file mode 100644
-index 0000000..ee5e5cd
+index 00000000..ee5e5cd3
 --- /dev/null
 +++ b/gpui/src/gestures/vertical_drag_use.rs
 @@ -0,0 +1,230 @@
@@ -320,10 +322,10 @@ index 0000000..ee5e5cd
 +    }
 +}
 diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
-index f8d46fe..14338e1 100644
+index e935bc03..21dc9f0a 100644
 --- a/gpui/src/platform.rs
 +++ b/gpui/src/platform.rs
-@@ -1593,6 +1593,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1563,6 +1563,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// follows it.
      fn set_gesture_tuning(&self, _tuning: crate::GestureTuning) {}
  
@@ -337,10 +339,10 @@ index f8d46fe..14338e1 100644
      /// ([`Window::set_framework_handles_back`](crate::Window::set_framework_handles_back)).
      /// The default ignores it: platforms without a system back (desktops, iOS,
 diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
-index 973343a..f7465fe 100644
+index 63cab420..fe7ba8a4 100644
 --- a/gpui/src/platform/test/window.rs
 +++ b/gpui/src/platform/test/window.rs
-@@ -37,6 +37,7 @@ pub(crate) struct TestWindowState {
+@@ -39,6 +39,7 @@ pub(crate) struct TestWindowState {
      attached_native_views: Rc<Cell<usize>>,
      focused_native_view: Option<NativeViewId>,
      native_view_input_support: NativeViewInputSupport,
@@ -348,7 +350,7 @@ index 973343a..f7465fe 100644
      hit_test_native_view_callback: Option<Box<dyn FnMut(Point<Pixels>) -> Option<NativeViewId>>>,
      native_view_occluders_callback: Option<Box<dyn FnMut() -> Vec<Bounds<Pixels>>>>,
      native_view_focused_callback: Option<Box<dyn FnMut(NativeViewId)>>,
-@@ -167,6 +168,7 @@ impl TestWindow {
+@@ -177,6 +178,7 @@ impl TestWindow {
              attached_native_views: Rc::new(Cell::new(0)),
              focused_native_view: None,
              native_view_input_support: NativeViewInputSupport::DeliveredByPlatform,
@@ -356,7 +358,7 @@ index 973343a..f7465fe 100644
              hit_test_native_view_callback: None,
              native_view_occluders_callback: None,
              native_view_focused_callback: None,
-@@ -349,6 +351,11 @@ impl TestWindow {
+@@ -361,6 +363,11 @@ impl TestWindow {
          self.0.lock().native_view_input_support = input;
      }
  
@@ -368,7 +370,7 @@ index 973343a..f7465fe 100644
      /// How many native views are attached to the window.
      pub fn attached_native_view_count(&self) -> usize {
          self.0.lock().attached_native_views.get()
-@@ -777,6 +784,10 @@ impl PlatformWindow for TestWindow {
+@@ -956,6 +963,10 @@ impl PlatformWindow for TestWindow {
          self.0.lock().native_view_input_support
      }
  
@@ -380,12 +382,12 @@ index 973343a..f7465fe 100644
          &self,
          view: Option<(NativeViewId, crate::NativeViewFocusEntry)>,
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index e60e13f..fffe1ae 100644
+index 8766ac04..02b4fa6f 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -1765,7 +1765,9 @@ pub struct Window {
+@@ -1467,7 +1467,9 @@ pub struct Window {
      #[cfg(feature = "profiler")]
-     pub(crate) window_profiler: profiler::WindowProfiler,
+     window_profiler: profiler::WindowProfiler,
      last_input_modality: InputModality,
 -    touch_gestures: TouchGestureRecognizer,
 +    pub(crate) touch_gestures: TouchGestureRecognizer,
@@ -394,7 +396,7 @@ index e60e13f..fffe1ae 100644
      /// Whether the app takes back presses ([`Window::set_framework_handles_back`]).
      framework_handles_back: FrameworkHandlesBack,
      touch_prediction_enabled: bool,
-@@ -3102,6 +3104,7 @@ impl Window {
+@@ -2778,6 +2780,7 @@ impl Window {
              window_profiler: profiler::WindowProfiler::with_clock(handle.window_id(), clock)?,
              last_input_modality: InputModality::Mouse,
              touch_gestures: TouchGestureRecognizer::new(gesture_tuning),
@@ -402,7 +404,7 @@ index e60e13f..fffe1ae 100644
              framework_handles_back: FrameworkHandlesBack::default(),
              touch_prediction_enabled: true,
              pointer_source: None,
-@@ -7665,6 +7668,7 @@ impl Window {
+@@ -7365,6 +7368,7 @@ impl Window {
              self.dispatch_key_event(any_key_event, cx);
          } else if let Some(touch_event) = event.touch_event() {
              self.dispatch_platform_touch(touch_event, cx);

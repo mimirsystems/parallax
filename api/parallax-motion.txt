@@ -1548,9 +1548,9 @@ pub type parallax_motion::AnimatedLayout<E>::Element = <E as gpui::element::Into
 pub fn parallax_motion::AnimatedLayout<E>::into_element(self) -> Self::Element
 impl<E: gpui::element::ParentElement> gpui::element::ParentElement for parallax_motion::AnimatedLayout<E>
 pub fn parallax_motion::AnimatedLayout<E>::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
-impl<E: gpui::elements::div::InteractiveElement> gpui::elements::div::InteractiveElement for parallax_motion::AnimatedLayout<E>
-pub fn parallax_motion::AnimatedLayout<E>::interactivity(&mut self) -> &mut gpui::elements::div::Interactivity
-impl<E: gpui::elements::div::StatefulInteractiveElement> gpui::elements::div::StatefulInteractiveElement for parallax_motion::AnimatedLayout<E>
+impl<E: gpui::elements::interactivity::InteractiveElement> gpui::elements::interactivity::InteractiveElement for parallax_motion::AnimatedLayout<E>
+pub fn parallax_motion::AnimatedLayout<E>::interactivity(&mut self) -> &mut gpui::elements::interactivity::Interactivity
+impl<E: gpui::elements::interactivity::StatefulInteractiveElement> gpui::elements::interactivity::StatefulInteractiveElement for parallax_motion::AnimatedLayout<E>
 impl<E: gpui::styled::Styled> gpui::styled::Styled for parallax_motion::AnimatedLayout<E>
 pub fn parallax_motion::AnimatedLayout<E>::style(&mut self) -> &mut gpui::style::StyleRefinement
 pub struct parallax_motion::implicit::AnimatedSize
@@ -2244,13 +2244,13 @@ pub struct parallax_motion::navigator::FocusScope
 impl parallax_motion::navigator::FocusScope
 pub fn parallax_motion::navigator::FocusScope::enter(&self, &mut gpui::window::Window, &mut gpui::app::App)
 pub fn parallax_motion::navigator::FocusScope::first_focusable(&self) -> core::option::Option<gpui::element::AnyElement>
-pub fn parallax_motion::navigator::FocusScope::handle(&self) -> &gpui::window::FocusHandle
+pub fn parallax_motion::navigator::FocusScope::handle(&self) -> &gpui::focus::FocusHandle
 pub fn parallax_motion::navigator::FocusScope::leave(&mut self, &gpui::window::Window, &gpui::app::App)
 pub fn parallax_motion::navigator::FocusScope::new(&mut gpui::app::App) -> Self
 pub struct parallax_motion::navigator::Navigator
 impl parallax_motion::navigator::Navigator
 pub fn parallax_motion::navigator::Navigator::can_pop(&self) -> bool
-pub fn parallax_motion::navigator::Navigator::handle_back_gesture(&mut self, &gpui::gestures::BackGestureEvent, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
+pub fn parallax_motion::navigator::Navigator::handle_back_gesture(&mut self, &gpui::interactive::BackGestureEvent, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
 pub fn parallax_motion::navigator::Navigator::handles_back(&self) -> bool
 pub fn parallax_motion::navigator::Navigator::maybe_pop(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> bool
 pub fn parallax_motion::navigator::Navigator::maybe_pop_with<R: 'static>(&mut self, R, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::result::Result<bool, parallax_motion::Error>
@@ -2357,7 +2357,7 @@ pub const parallax_motion::navigator::BACK_KEYS: &[&str]
 pub const parallax_motion::navigator::DROPPED_SWIPE_PAGE_ANIMATION_DURATION: core::time::Duration
 pub const parallax_motion::navigator::MIN_FLING_VELOCITY: f32
 pub fn parallax_motion::navigator::bind_back_keys(&mut gpui::app::App)
-pub fn parallax_motion::navigator::may_move_focus(&gpui::window::FocusHandle, &gpui::window::Window, &gpui::app::App) -> bool
+pub fn parallax_motion::navigator::may_move_focus(&gpui::focus::FocusHandle, &gpui::window::Window, &gpui::app::App) -> bool
 pub type parallax_motion::navigator::PageBuilder = alloc::rcs::rc::Rc<dyn core::ops::function::Fn(&parallax_motion::navigator::RouteContext, &mut gpui::window::Window, &mut gpui::app::App) -> gpui::element::AnyElement>
 pub type parallax_motion::navigator::PopInvokedCallback = alloc::rcs::rc::Rc<dyn core::ops::function::Fn(&parallax_motion::navigator::PopInvoked<'_>, &mut gpui::window::Window, &mut gpui::app::App)>
 pub type parallax_motion::navigator::TransitionBuilder = alloc::rcs::rc::Rc<dyn core::ops::function::Fn(&parallax_motion::navigator::RouteContext, gpui::element::AnyElement, &mut gpui::window::Window, &mut gpui::app::App) -> gpui::element::AnyElement>
@@ -2835,9 +2835,9 @@ pub type parallax_motion::AnimatedLayout<E>::Element = <E as gpui::element::Into
 pub fn parallax_motion::AnimatedLayout<E>::into_element(self) -> Self::Element
 impl<E: gpui::element::ParentElement> gpui::element::ParentElement for parallax_motion::AnimatedLayout<E>
 pub fn parallax_motion::AnimatedLayout<E>::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
-impl<E: gpui::elements::div::InteractiveElement> gpui::elements::div::InteractiveElement for parallax_motion::AnimatedLayout<E>
-pub fn parallax_motion::AnimatedLayout<E>::interactivity(&mut self) -> &mut gpui::elements::div::Interactivity
-impl<E: gpui::elements::div::StatefulInteractiveElement> gpui::elements::div::StatefulInteractiveElement for parallax_motion::AnimatedLayout<E>
+impl<E: gpui::elements::interactivity::InteractiveElement> gpui::elements::interactivity::InteractiveElement for parallax_motion::AnimatedLayout<E>
+pub fn parallax_motion::AnimatedLayout<E>::interactivity(&mut self) -> &mut gpui::elements::interactivity::Interactivity
+impl<E: gpui::elements::interactivity::StatefulInteractiveElement> gpui::elements::interactivity::StatefulInteractiveElement for parallax_motion::AnimatedLayout<E>
 impl<E: gpui::styled::Styled> gpui::styled::Styled for parallax_motion::AnimatedLayout<E>
 pub fn parallax_motion::AnimatedLayout<E>::style(&mut self) -> &mut gpui::style::StyleRefinement
 pub struct parallax_motion::AnimationController

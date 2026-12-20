@@ -10,7 +10,7 @@ Why a patch: the visual tree is the renderer's own (patch 0057).
 Upstream: not filed (patch rule 14).
 
 diff --git a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
-index 17c5f51..c991714 100644
+index 17c5f512..c9917143 100644
 --- a/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 +++ b/gpui_renderer_d3d11/src/directx_renderer/native_view_tree.rs
 @@ -12,8 +12,8 @@ use std::{cell::RefCell, ops::Range, rc::Rc};
@@ -207,7 +207,7 @@ index 17c5f51..c991714 100644
          let commits = match step {
              PresentStep::Present => placed,
 diff --git a/gpui_renderer_d3d11/src/native_views.rs b/gpui_renderer_d3d11/src/native_views.rs
-index 456ae76..d047f67 100644
+index 456ae767..d047f67a 100644
 --- a/gpui_renderer_d3d11/src/native_views.rs
 +++ b/gpui_renderer_d3d11/src/native_views.rs
 @@ -6,12 +6,14 @@
@@ -266,15 +266,15 @@ index 456ae76..d047f67 100644
 +            }
 +        }
 +        Self { views, groups, background }
++    }
++
++    /// The views, back to front, each with its group: the shape of the visual tree.
++    pub(crate) fn members(&self) -> impl Iterator<Item = (NativeViewId, Option<ScrollGroupKey>)> + '_ {
++        self.views.iter().map(|(id, placement)| (*id, placement.group))
      }
  
 -    pub(crate) fn stacking(&self) -> impl Iterator<Item = NativeViewId> + '_ {
 -        self.views.iter().map(|(id, _)| *id)
-+    /// The views, back to front, each with its group: the shape of the visual tree.
-+    pub(crate) fn members(&self) -> impl Iterator<Item = (NativeViewId, Option<ScrollGroupKey>)> + '_ {
-+        self.views.iter().map(|(id, placement)| (*id, placement.group))
-+    }
-+
 +    /// What is right under the views' root visual, back to front.
 +    pub(crate) fn stacking(&self) -> Vec<StackedItem> {
 +        back_to_front_order(self.members())

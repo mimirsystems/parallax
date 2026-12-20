@@ -1,10 +1,10 @@
 {
 "files": {
-"Cargo.lock": "a73600c49e55248cc8d775e99692d10291aafe03e739d9c667e02397dc2a671b",
-"Cargo.toml": "551596683c9b6e45e79c121f6932e79a165a0ac4ad1a61f4e96ac26c59172d06",
-"Cargo.toml.orig": "76a9d4eff820107692f739d4e71781218df0907f9439c1d7204eeb78bdc6ade5",
+"Cargo.lock": "92b8fc0bc37ae5d38d520435862cdda2d81b7b9dc64b8f23dc85c6660734d869",
+"Cargo.toml": "22bc39d23ee194692e6af72ee64f0e45abac450077d787ce8e23b119a2ff5b34",
+"Cargo.toml.orig": "a4d949426060f48caf934b6bc1b74027b9e9d3ee9cf78de5b67dfd0b2029054e",
 "LICENSE-APACHE": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a",
-"README.md": "fc61ebf729e0bba2f7c9c954bd186dfd31b7b05c4eaa741f0d55c9b8ec70263a",
+"README.md": "2ba8d9283ffa08f99ad7d5a433c7d8943864b9cb03ddf593e1b2629e016a1191",
 "src/bench.rs": "83167d70a2ff4c422e9552c2b63e35ba4afaac3318989e822db4466b57ad9930",
 "src/derive_action.rs": "b6cd01a85b47b075d35c56011a91adc8a49563be52fb9c05f75bca9a703af8de",
 "src/derive_app_context.rs": "67506d46fc147ea1737547ed623cb599da4e595a0f9450dab0c7300079b5cede",
@@ -12,14 +12,14 @@
 "src/derive_into_element.rs": "fc2cef51873f1a93ed5e8b7649434c3278f904217ed22623ea9f70bb71b0f488",
 "src/derive_render.rs": "bcfd3d6644cb758df33a7b7bcbec63eba2b7c9c094bee0f08cedb7f601b23777",
 "src/derive_visual_context.rs": "c346cf5d7df5e94cad0829a5ef30b87b9efff1570794e374ef55e5cf8acdc1da",
-"src/gpui_macros.rs": "e3ebfe50ad89428a463ed610faed7a4ea336840509dcaa09f8c63bdec36dc28e",
+"src/gpui_macros.rs": "48a4930eba16b704f75a1982062aa2570fbe0751a337167e1ada85e5bffb0cc1",
 "src/property_test.rs": "ee5c1dc757250c93437f740ea1ba30ed082b05535bfa72a2f515bf614070303b",
 "src/register_action.rs": "564005f22f134ee750f2a5e3629b4e9dab50f3143d4b1338b57114fad98bdb04",
 "src/styles.rs": "d7ca9028b592d1cd012a827b1c3e1a86f27a94d8e37e26254904ec5fb4077330",
-"src/test.rs": "10558f03576dd0bf2231c0aed9cff32cdcbf403b79af928e8b1f689e8ecc684b",
+"src/test.rs": "6f4f11f5397a8b396c18c59bbf30157841948d3ee67b32b9e8bf40b42598e2c1",
 "tests/derive_context.rs": "5ab297be108b4df4c27f3d7e3face8a9be1eecd2567d366f0608714d4b9a7013",
 "tests/derive_inspector_reflection.rs": "acea844c426da87a57ace4780bc03cfbb61fc879d3d0c402649a3fcd9316ab51",
 "tests/render_test.rs": "d2460de4cfa37fd171c92ae18c9005e02a8ae394f5a612628cdba3c3b30c35ac"
 },
-"package": "5b7499cd33262ef9693a5d9b331be6822e188327e3e6336fe9b1aaa9725877df"
+"package": "ba18303ba24ff3b3a674fa3f115e68f8015339cc640b0331133150a45435679d"
 }

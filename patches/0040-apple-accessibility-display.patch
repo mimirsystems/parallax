@@ -21,7 +21,7 @@ notifications, iOS).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui_platform_apple/src/process_info.rs b/gpui_platform_apple/src/process_info.rs
-index e0763ca..d3ea1db 100644
+index e0763ca4..d3ea1dbc 100644
 --- a/gpui_platform_apple/src/process_info.rs
 +++ b/gpui_platform_apple/src/process_info.rs
 @@ -1,7 +1,10 @@
@@ -95,10 +95,10 @@ index e0763ca..d3ea1db 100644
              Box::new({
                  let calls = calls.clone();
 diff --git a/gpui_platform_ios/Cargo.toml b/gpui_platform_ios/Cargo.toml
-index 3dca175..e97267b 100644
+index fc278da1..d79666e2 100644
 --- a/gpui_platform_ios/Cargo.toml
 +++ b/gpui_platform_ios/Cargo.toml
-@@ -135,6 +135,7 @@ features = [
+@@ -144,6 +144,7 @@ features = [
      "objc2-quartz-core",
      "objc2-core-foundation",
      "NSText",
@@ -107,26 +107,10 @@ index 3dca175..e97267b 100644
      "UICommand",
      "UICornerConfiguration",
 diff --git a/gpui_platform_ios/src/ios/platform.rs b/gpui_platform_ios/src/ios/platform.rs
-index 30e4082..767f1ce 100644
+index 01c2ce0c..851e2205 100644
 --- a/gpui_platform_ios/src/ios/platform.rs
 +++ b/gpui_platform_ios/src/ios/platform.rs
-@@ -17,10 +17,11 @@ use futures::{
-     channel::{mpsc, oneshot},
- };
- use gpui::{
--    Action, AnyWindowHandle, AppLifecyclePhase, ClipboardItem, CursorStyle, DummyKeyboardMapper,
--    ForegroundExecutor, Keymap, Menu, MenuItem, PathPromptOptions, Platform, PlatformDisplay,
--    PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, PowerMode,
--    Result, Task, ThermalState, WindowAppearance, WindowParams,
-+    AccessibilityDisplaySettings, Action, AnyWindowHandle, AppLifecyclePhase, ClipboardItem,
-+    CursorStyle, DummyKeyboardMapper, ForegroundExecutor, Keymap, Menu, MenuItem,
-+    PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout, PlatformKeyboardMapper,
-+    PlatformTextSystem, PlatformWindow, PowerMode, Result, Task, ThermalState, WindowAppearance,
-+    WindowParams,
- };
- use gpui_platform_apple::{
-     AppleDispatcher, keychain, main_thread_marker,
-@@ -31,9 +32,11 @@ use objc2_foundation::{
+@@ -30,9 +30,11 @@ use objc2_foundation::{
      NSBundle, NSDictionary, NSNotification, NSNotificationCenter, NSObjectProtocol, NSString, NSURL,
  };
  use objc2_ui_kit::{
@@ -141,7 +125,7 @@ index 30e4082..767f1ce 100644
  };
  #[allow(deprecated)]
  // Match UIScreen enumeration, including displays without a connected scene.
-@@ -53,6 +56,8 @@ pub(crate) struct IosPlatformState {
+@@ -52,6 +54,8 @@ pub(crate) struct IosPlatformState {
      text_system: Arc<dyn PlatformTextSystem>,
      thermal_observer: RefCell<Option<ProcessInfoObserver>>,
      power_mode_observer: RefCell<Option<ProcessInfoObserver>>,
@@ -150,7 +134,7 @@ index 30e4082..767f1ce 100644
      display_observers: RefCell<Vec<Retained<ProtocolObject<dyn NSObjectProtocol>>>>,
      display_task: RefCell<Option<Task<()>>>,
      displays_changed_callback: CallbackSlot<Box<dyn FnMut()>>,
-@@ -79,6 +84,7 @@ impl IosPlatform {
+@@ -78,6 +82,7 @@ impl IosPlatform {
              text_system,
              thermal_observer: RefCell::new(None),
              power_mode_observer: RefCell::new(None),
@@ -158,7 +142,7 @@ index 30e4082..767f1ce 100644
              display_observers: RefCell::new(Vec::new()),
              display_task: RefCell::new(None),
              displays_changed_callback: CallbackSlot::default(),
-@@ -467,6 +473,39 @@ impl Platform for IosPlatform {
+@@ -447,6 +452,39 @@ impl Platform for IosPlatform {
              .spawn(async move { Ok(keychain::delete_credentials(&url)?) })
      }
  
@@ -198,7 +182,7 @@ index 30e4082..767f1ce 100644
      fn on_keyboard_layout_change(&self, callback: Box<dyn FnMut()>) {
          // The user switching keyboard (another layout or language, from the globe key or a hardware keyboard's
          // shortcut) posts UIKit's input-mode notification. It can arrive inside a UIKit text callback, so GPUI runs
-@@ -521,6 +560,17 @@ impl Platform for IosPlatform {
+@@ -497,6 +535,17 @@ impl Platform for IosPlatform {
      }
  }
  
@@ -217,10 +201,10 @@ index 30e4082..767f1ce 100644
      fn drop(&mut self) {
          for observer in self
 diff --git a/gpui_platform_macos/Cargo.toml b/gpui_platform_macos/Cargo.toml
-index bee687b..7f798ab 100644
+index 28b181ff..3c2a3bcb 100644
 --- a/gpui_platform_macos/Cargo.toml
 +++ b/gpui_platform_macos/Cargo.toml
-@@ -141,6 +141,7 @@ version = "0.6"
+@@ -135,6 +135,7 @@ version = "0.6"
  [target.'cfg(target_os = "macos")'.dependencies.objc2-app-kit]
  version = "0.3.2"
  features = [
@@ -229,39 +213,10 @@ index bee687b..7f798ab 100644
      "NSAppearance",
      "NSApplication",
 diff --git a/gpui_platform_macos/src/platform.rs b/gpui_platform_macos/src/platform.rs
-index 52d5485..ae1073b 100644
+index d35c7681..76a5a566 100644
 --- a/gpui_platform_macos/src/platform.rs
 +++ b/gpui_platform_macos/src/platform.rs
-@@ -11,12 +11,12 @@ use ctor::ctor;
- use dispatch2::DispatchQueue;
- use futures::channel::oneshot;
- use gpui::{
--    Action, ActivationPolicy, ActivityGuard, AnyWindowHandle, ClipboardItem, CursorStyle,
--    ForegroundExecutor, GraphicalEnvironment, KeyContext, Keymap, Menu, MenuItem, OsMenu,
--    OwnedMenu, PathPromptOptions, Platform, PlatformDisplay, PlatformKeyboardLayout,
--    PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, PowerMode, Result, SystemMenuType,
--    Task, ThermalState, WindowAppearance, WindowKind, WindowParams, WindowingRequest,
--    popup::PopupNotSupportedError,
-+    AccessibilityDisplaySettings, Action, ActivationPolicy, ActivityGuard, AnyWindowHandle,
-+    ClipboardItem, CursorStyle, ForegroundExecutor, GraphicalEnvironment, KeyContext, Keymap, Menu,
-+    MenuItem, OsMenu, OwnedMenu, PathPromptOptions, Platform, PlatformDisplay,
-+    PlatformKeyboardLayout, PlatformKeyboardMapper, PlatformTextSystem, PlatformWindow, PowerMode,
-+    Result, SystemMenuType, Task, ThermalState, WindowAppearance, WindowKind, WindowParams,
-+    WindowingRequest, popup::PopupNotSupportedError,
- };
- use gpui_platform_apple::{
-     keychain,
-@@ -35,7 +35,8 @@ use objc2_app_kit::{
-     NSAppearanceNameVibrantLight, NSApplication, NSApplicationActivationPolicy,
-     NSApplicationOcclusionState, NSControlStateValueOn, NSCursor, NSDocumentController,
-     NSEventModifierFlags, NSMenu, NSMenuItem, NSModalResponse, NSModalResponseOK, NSOpenPanel,
--    NSSavePanel, NSScroller, NSScrollerStyle, NSWorkspace, NSWorkspaceDidWakeNotification,
-+    NSSavePanel, NSScroller, NSScrollerStyle, NSWorkspace,
-+    NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification, NSWorkspaceDidWakeNotification,
-     NSWorkspaceWillSleepNotification,
- };
- use objc2_foundation::{
-@@ -178,6 +179,7 @@ pub(crate) struct MacPlatformState {
+@@ -237,6 +237,7 @@ pub(crate) struct MacPlatformState {
      on_keyboard_layout_change: Option<Box<dyn FnMut()>>,
      thermal_observer: Option<ProcessInfoObserver>,
      power_mode_observer: Option<ProcessInfoObserver>,
@@ -269,7 +224,7 @@ index 52d5485..ae1073b 100644
      on_displays_changed: Option<Box<dyn FnMut()>>,
      on_system_sleep: Option<Box<dyn FnMut()>>,
      on_system_wake: Option<Box<dyn FnMut()>>,
-@@ -255,6 +257,7 @@ impl MacPlatform {
+@@ -311,6 +312,7 @@ impl MacPlatform {
              on_keyboard_layout_change: None,
              thermal_observer: None,
              power_mode_observer: None,
@@ -277,7 +232,7 @@ index 52d5485..ae1073b 100644
              on_displays_changed: None,
              on_system_sleep: None,
              on_system_wake: None,
-@@ -1058,6 +1061,26 @@ impl Platform for MacPlatform {
+@@ -1069,6 +1071,26 @@ impl Platform for MacPlatform {
          self.0.lock().power_mode_observer = Some(observer);
      }
  
@@ -304,7 +259,7 @@ index 52d5485..ae1073b 100644
      fn on_system_wake(&self, callback: Box<dyn FnMut()>) {
          self.0.lock().on_system_wake = Some(callback);
          self.ensure_system_power_observers();
-@@ -1370,6 +1393,15 @@ extern "C-unwind" fn did_finish_launching(this: &AnyObject, _: Sel, _: *mut AnyO
+@@ -1399,6 +1421,15 @@ extern "C-unwind" fn did_finish_launching(this: &AnyObject, _: Sel, _: *mut AnyO
      }
  }
  

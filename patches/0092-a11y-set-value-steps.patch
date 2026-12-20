@@ -17,10 +17,10 @@ with and without its own SetValue listener).
 Upstream PR: not filed (filing paused, patch rule 14).
 
 diff --git a/gpui/src/window.rs b/gpui/src/window.rs
-index f0de324..d26a80b 100644
+index 6fb4906a..f119f04c 100644
 --- a/gpui/src/window.rs
 +++ b/gpui/src/window.rs
-@@ -8721,6 +8721,11 @@ impl Window {
+@@ -8391,6 +8391,11 @@ impl Window {
              }
          }
  
@@ -33,10 +33,10 @@ index f0de324..d26a80b 100644
          match request.action {
              accesskit::Action::Click => {
 diff --git a/gpui/src/window/a11y.rs b/gpui/src/window/a11y.rs
-index dee9a7c..bcd08f9 100644
+index e5d26a8b..9769f229 100644
 --- a/gpui/src/window/a11y.rs
 +++ b/gpui/src/window/a11y.rs
-@@ -105,6 +105,7 @@ use crate::*;
+@@ -103,6 +103,7 @@
  pub(crate) mod announce;
  mod aria_sets;
  pub(crate) mod password;
@@ -44,7 +44,7 @@ index dee9a7c..bcd08f9 100644
  pub use password::PASSWORD_MASKING_CHARACTER;
  pub(crate) mod debug;
  pub(crate) mod scroll;
-@@ -408,6 +409,8 @@ pub(crate) struct A11yNodeBuilder {
+@@ -543,6 +544,8 @@ pub(crate) struct A11yNodeBuilder {
      seen_ids: FxHashSet<NodeId>,
      /// Each node's parent this frame, for `ScrollIntoView` to find the scroll containers around a node.
      parents: FxHashMap<NodeId, NodeId>,
@@ -53,7 +53,7 @@ index dee9a7c..bcd08f9 100644
      /// The node that GPUI considers focused. Note that this may be different to
      /// what is reported to accesskit - see [`Self::active_descendant`]
      focus: Option<NodeId>,
-@@ -428,6 +431,7 @@ impl A11yNodeBuilder {
+@@ -563,6 +566,7 @@ impl A11yNodeBuilder {
              all_nodes: Vec::new(),
              seen_ids: FxHashSet::default(),
              parents: FxHashMap::default(),
@@ -61,7 +61,7 @@ index dee9a7c..bcd08f9 100644
              focus: None,
              active_descendant: None,
              #[cfg(debug_assertions)]
-@@ -457,9 +461,10 @@ impl A11yNodeBuilder {
+@@ -592,9 +596,10 @@ impl A11yNodeBuilder {
      }
  
      /// What every node added this frame, pushed or a leaf, goes through once: the frame's records of it (its parent
@@ -73,7 +73,7 @@ index dee9a7c..bcd08f9 100644
          if let Some(parent) = self.ids_stack.last() {
              self.parents.insert(id, *parent);
          }
-@@ -526,6 +531,7 @@ impl A11yNodeBuilder {
+@@ -661,6 +666,7 @@ impl A11yNodeBuilder {
          self.nodes_stack.clear();
          self.seen_ids.clear();
          self.parents.clear();
@@ -83,7 +83,7 @@ index dee9a7c..bcd08f9 100644
          let mut root_node = accesskit::Node::new(accesskit::Role::Window);
 diff --git a/gpui/src/window/a11y/set_value.rs b/gpui/src/window/a11y/set_value.rs
 new file mode 100644
-index 0000000..f8fc03c
+index 00000000..f8fc03cb
 --- /dev/null
 +++ b/gpui/src/window/a11y/set_value.rs
 @@ -0,0 +1,177 @@

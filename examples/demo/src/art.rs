@@ -143,13 +143,13 @@ impl Picture {
             )
             .into_bytes();
             ppm.extend(rgb);
-            Arc::new(Image::from_bytes(ImageFormat::Pnm, ppm))
+            Arc::new(Image::from_bytes(ImageFormat::PNM, ppm))
         });
         let mut picture = Picture {
             aspect,
             alt: row.alt,
             placeholder,
-            image: ImageSource::Image(Arc::new(Image::from_bytes(ImageFormat::Png, Vec::new()))),
+            image: ImageSource::Image(Arc::new(Image::from_bytes(ImageFormat::PNG, Vec::new()))),
             files,
         };
         if let Some(first) = picture.files.first().map(|(e, _, _)| *e)
@@ -355,7 +355,7 @@ impl Art {
         let svg = svg(style, seed, w, h);
         Art {
             aspect,
-            image: Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes())),
+            image: Arc::new(Image::from_bytes(ImageFormat::SVG, svg.into_bytes())),
         }
     }
 }
@@ -705,7 +705,7 @@ fn paint_motion(m: Motion, t: f32, b: Bounds<Pixels>, window: &mut Window, _: &m
 /// The Parallax mark (assets/brand/mark.svg), as provided: never recoloured. Made once (the store keeps it).
 pub fn mark() -> Arc<Image> {
     Arc::new(Image::from_bytes(
-        ImageFormat::Svg,
+        ImageFormat::SVG,
         include_bytes!("../../../assets/brand/mark.svg").to_vec(),
     ))
 }

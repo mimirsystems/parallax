@@ -35,10 +35,10 @@ the crate's own (macOS).
 Upstream PR: not filed yet.
 
 diff --git a/gpui_platform_macos/src/window.rs b/gpui_platform_macos/src/window.rs
-index 64c01be..a229f0f 100644
+index c66687ed..c8c3a5c9 100644
 --- a/gpui_platform_macos/src/window.rs
 +++ b/gpui_platform_macos/src/window.rs
-@@ -75,6 +75,7 @@ use std::{
+@@ -76,6 +76,7 @@ use std::{
  };
  
  mod native_views;
@@ -48,7 +48,7 @@ index 64c01be..a229f0f 100644
  
 diff --git a/gpui_platform_macos/src/window/touch.rs b/gpui_platform_macos/src/window/touch.rs
 new file mode 100644
-index 0000000..b9e14b9
+index 00000000..b9e14b9a
 --- /dev/null
 +++ b/gpui_platform_macos/src/window/touch.rs
 @@ -0,0 +1,609 @@
