@@ -7,6 +7,11 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 
 ## [Unreleased]
 
+### Fixed
+
+- `parallax-style`: a `layout_id` / `morph_layout` morph at fractional positions (scale 1.25) no longer stays stuck at an old size: the painted size is compared to the layout's within 0.01 px. A window resize jumps the morphs to their new layout instead of trailing it (Framer's `updateBlockedByResize`).
+- `parallax-style`: nested layout ids no longer move twice: a morph inside another works in the outer morph's space.
+
 ## [0.10.1] - 2026-12-16
 
 A hardening pass after 0.10.0: leaks, hangs, panics and wrong answers found by a read of every plugin and essential,

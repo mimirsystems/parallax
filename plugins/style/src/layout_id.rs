@@ -11,12 +11,15 @@
 //! transition than the trailing one (parallax-motion's `span`, the widgets' tab-bar pill rule). A move only offsets the element in prepaint,
 //! so its hitboxes move with it. A size change lays the element out again, every frame of the morph, at the morph's
 //! size over an empty slot of its new layout's size: real sizes, so a pill's corners stay round and text reflows,
-//! where Framer's scale FLIP needs border-radius correction and squashes text (see [`Draw`]).
+//! where Framer's scale FLIP needs border-radius correction and squashes text (see [`Draw`]). A window resize
+//! jumps every morph to its new layout instead of animating (Framer's `updateBlockedByResize`). A morph inside another
+//! works in its nearest morphing ancestor's space (`MorphFrames`), so the ancestor's offset isn't animated twice.
 
 use std::{mem, sync::Arc};
 
+use parallax::gpui::Point;
 use parallax::gpui::{
-    AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
+    AnyElement, App, AvailableSpace, Bounds, Element, ElementId, Global, GlobalElementId,
     InspectorElementId, InteractiveElement, Interactivity, IntoElement, LayoutId, Length,
     ParentElement, Pixels, Refineable, Size, StatefulInteractiveElement, Style, StyleRefinement,
     Styled, Window, point, px,
@@ -177,7 +180,20 @@ struct Morph {
     axes: [Span; 2],
     /// The layout it heads to.
     target: Bounds<Pixels>,
+    /// The window's viewport when last framed: a change is a window resize, which jumps instead of morphing.
+    viewport: Size<Pixels>,
 }
+
+/// How far a painted size may differ from the layout's and still count as arrived: spans subtract f32 edges, so at
+/// fractional positions (scale 1.25) they miss the layout's size by rounding error, and an exact compare never ends.
+const SIZE_TOLERANCE: f32 = 0.01;
+
+/// The layout origins of the morphs being prepainted, innermost last: mirrors GPUI's element-offset stack, and is empty
+/// outside prepaint. A nested morph measures in the space of the top one, whose offset already moves it.
+#[derive(Default)]
+struct MorphFrames(Vec<Point<Pixels>>);
+
+impl Global for MorphFrames {}
 
 /// A rect's horizontal and vertical spans, `(start, end)` in pixels.
 fn spans(rect: Bounds<Pixels>) -> [(f32, f32); 2] {
@@ -189,7 +205,7 @@ fn spans(rect: Bounds<Pixels>) -> [(f32, f32); 2] {
 
 impl Morph {
     /// Painted at `start`, heading there.
-    fn new(start: Bounds<Pixels>, reduce_motion: ReduceMotion) -> Self {
+    fn new(start: Bounds<Pixels>, reduce_motion: ReduceMotion, viewport: Size<Pixels>) -> Self {
         Morph {
             axes: spans(start).map(|(from, to)| {
                 Span::new([from, to].map(|edge| {
@@ -199,6 +215,7 @@ impl Morph {
                 }))
             }),
             target: start,
+            viewport,
         }
     }
 
@@ -212,7 +229,10 @@ impl Morph {
     /// How this frame draws the child, ticked to this frame (asking for the next while it moves).
     fn draw(&mut self, window: &mut Window, cx: &App) -> Draw {
         let painted = self.sample(window, cx).size;
-        match painted == self.target.size {
+        let near = |a: Pixels, b: Pixels| f32::from(a - b).abs() <= SIZE_TOLERANCE;
+        match near(painted.width, self.target.size.width)
+            && near(painted.height, self.target.size.height)
+        {
             true => Draw::InPlace,
             false => Draw::Resized {
                 painted,
@@ -231,7 +251,14 @@ impl Morph {
         window: &mut Window,
         cx: &App,
     ) -> Bounds<Pixels> {
-        if target != self.target {
+        let viewport = window.viewport_size();
+        if viewport != self.viewport {
+            for (axis, to) in self.axes.iter_mut().zip(spans(target)) {
+                axis.set(to);
+            }
+            self.target = target;
+            self.viewport = viewport;
+        } else if target != self.target {
             let (leading, trailing) = transitions();
             for (axis, to) in self.axes.iter_mut().zip(spans(target)) {
                 axis.to(to, &leading, &trailing);
@@ -346,12 +373,19 @@ impl Element for MorphElement {
     ) {
         let id = id.expect("MorphElement has an id");
         let offset = window.element_offset();
-        let target = Bounds::new(bounds.origin - offset, bounds.size);
+        // The nearest morphing ancestor's layout origin: its offset already moves this element.
+        let frame = cx
+            .default_global::<MorphFrames>()
+            .0
+            .last()
+            .copied()
+            .unwrap_or_default();
+        let target = Bounds::new(bounds.origin - offset - frame, bounds.size);
         // Where the shared id was painted last frame, in this element's layout space.
         let from = match &self.sharing {
             Sharing::Shared(key) => window
                 .previous_bounds(key)
-                .map(|rect| Bounds::new(rect.origin - offset, rect.size)),
+                .map(|rect| Bounds::new(rect.origin - offset - frame, rect.size)),
             Sharing::Own => None,
         };
         // Unset options follow the theme's motion tokens (the widgets' selection indicators), else these.
@@ -370,25 +404,32 @@ impl Element for MorphElement {
             (leading, trailing)
         };
         let painted = window.with_element_state(id, |morph: Option<Option<Morph>>, window| {
-            let mut morph = morph
-                .flatten()
-                .unwrap_or_else(|| Morph::new(from.unwrap_or(target), reduce_motion));
+            let mut morph = morph.flatten().unwrap_or_else(|| {
+                Morph::new(
+                    from.unwrap_or(target),
+                    reduce_motion,
+                    window.viewport_size(),
+                )
+            });
             (morph.frame(target, transitions, window, cx), Some(morph))
         });
         if let Sharing::Shared(key) = &self.sharing {
             window.record_bounds(
                 key.clone(),
-                Bounds::new(painted.origin + offset, painted.size),
+                Bounds::new(painted.origin + frame + offset, painted.size),
             );
         }
+        cx.default_global::<MorphFrames>().0.push(target.origin);
         match draw {
             Draw::InPlace => window.with_element_offset(painted.origin - target.origin, |window| {
                 self.child.prepaint(window, cx);
             }),
             Draw::Resized { .. } => {
-                self.child.prepaint_at(painted.origin + offset, window, cx);
+                self.child
+                    .prepaint_at(painted.origin + frame + offset, window, cx);
             }
         }
+        cx.default_global::<MorphFrames>().0.pop();
     }
 
     fn paint(

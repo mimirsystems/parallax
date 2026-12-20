@@ -26,7 +26,7 @@ whose target stays put stays still across retargets; the edge leading the travel
 the trailing one, as the tab bar's pill) is GPUI keyed element state, dropped when it stops rendering. A move offsets
 the element in prepaint (hitboxes follow). A size change lays the element out again, each frame of the morph, at the
 morph's size over an empty slot laid out with the element's own style: real sizes, so corners stay round and text
-reflows, and a size the app or parent changes mid-morph retargets at once (Framer). Idle: no frames.
+reflows, and a size the app or parent changes mid-morph retargets at once (Framer). A window resize jumps every morph to its new layout (Framer blocks layout animations while it resizes). A morph inside another works in the outer morph's layout space, so the outer offset is not animated twice. Idle: no frames.
 
 **Limits.** Ids are window-wide: scope them by name (`format!("{list}-pill")`, Framer's `LayoutGroup`). A morph needs
 the old and new element in consecutive frames. The first frame of a size change shows the new size at the old place.
