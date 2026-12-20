@@ -32,7 +32,9 @@ drawing, size and position, so a repaint builds again only the icons that moved 
 
 - `set.with("search", &["M11 4a7 7 0 1 0 0 14 …"])` replaces a built-in or adds a name (absolute and relative
   M L H V C S Q T A Z; strokes on the 24 grid).
-- `set.with_svg("logo", svg_text)` reads a 24 x 24 SVG: `<path d>`, `<circle>`, `<ellipse>`, `<rect>`, `<line>`,
+- `set.with_grid(15.)` puts the set's own drawings on a 15 x 15 grid (default 24), before `with` and `with_svg`: they are
+  scaled from it and the stroke is in its units; built-ins stay on 24 (`IconSet::grid_of(name)` says which).
+- `set.with_svg("logo", svg_text)` reads a 24 x 24 SVG (the set's grid): `<path d>`, `<circle>`, `<ellipse>`, `<rect>`, `<line>`,
   `<polyline>`, `<polygon>`. A different `viewBox` is refused. Comments, `<?…?>`, CDATA and `<!DOCTYPE>` are skipped
   whole (a commented-out shape is not drawn); a `<rect>` radius follows SVG's rule (one given serves both, each
   capped at half its side, negative refused); an odd `points` count is an error.

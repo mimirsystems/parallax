@@ -98,7 +98,12 @@ pub struct IconRule {
 
 /// The device-pixel stroke width: the scaled width rounded to whole device pixels, never under the minimum.
 pub fn snapped_stroke(style: &IconStyle, size: f32, scale_factor: f32) -> f32 {
-    let wanted = style.stroke * size / GRID * scale_factor;
+    snapped_stroke_on_grid(style, size, GRID, scale_factor)
+}
+
+/// [`snapped_stroke`] for a drawing on a `grid` x `grid` grid (`style.stroke` is in its units).
+pub fn snapped_stroke_on_grid(style: &IconStyle, size: f32, grid: f32, scale_factor: f32) -> f32 {
+    let wanted = style.stroke * size / grid * scale_factor;
     wanted.round().max(style.min_stroke_device_px) / scale_factor
 }
 

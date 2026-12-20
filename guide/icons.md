@@ -26,6 +26,8 @@ theme.parts.icons.set = theme.parts.icons.set
     .with_svg("logo", include_str!("logo.svg"))?;     // a 24 x 24 SVG of strokes
 ```
 
+`IconSet::with_grid(15.)` (before `with`) draws the app's own icons on another grid than 24; `with_svg` then wants that `viewBox`.
+
 `with_svg` reads `<path>`, `<circle>`, `<ellipse>`, `<rect>`, `<line>`, `<polyline>` and `<polygon>`; another
 `viewBox` is refused.
 

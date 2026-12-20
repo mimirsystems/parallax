@@ -11,6 +11,7 @@ use gpui::SharedString;
 use crate::{
     Error, ICONS,
     path::{Seg, parse_path},
+    style::GRID,
 };
 
 /// Parsed drawings: one segment list per stroked path.
@@ -26,6 +27,8 @@ pub struct IconSet {
     /// One slot per [`ICONS`] row, parsed on first use and kept for every clone of this set; `None` for
     /// [`IconSet::empty`]. Parsing on use keeps a theme build from parsing the 2,500 built-ins up front.
     builtin: Option<Arc<[Builtin]>>,
+    /// The square grid the app's drawings are on, in units ([`IconSet::with_grid`]); the built-ins stay on [`GRID`].
+    grid: f32,
 }
 
 /// A built-in row: its name, and its drawing once something has asked for it (`None` inside: it does not parse).
@@ -58,6 +61,7 @@ impl Default for IconSet {
         Self {
             icons: Arc::default(),
             builtin: Some(builtins()),
+            grid: GRID,
         }
     }
 }
@@ -72,10 +76,33 @@ impl IconSet {
         Self {
             icons: Arc::default(),
             builtin: None,
+            grid: GRID,
         }
     }
 
-    /// This set with `name` drawn by `paths` (SVG path strings on the 24 grid): replaces the built-in or adds a new name.
+    /// This set with the app's drawings on a `grid` x `grid` grid (default 24, Lucide's): an icon set drawn on 15
+    /// units takes `with_grid(15.)` and is drawn scaled from there, with no rescaling of its path data. Set it before
+    /// [`IconSet::with`] and [`IconSet::with_svg`], which read it (an SVG's `viewBox` must be `0 0 grid grid`). The
+    /// built-ins stay on their own 24 grid.
+    pub fn with_grid(mut self, grid: f32) -> Self {
+        self.grid = grid;
+        self
+    }
+
+    /// The grid the app's drawings are on ([`IconSet::with_grid`]).
+    pub fn grid(&self) -> f32 {
+        self.grid
+    }
+
+    /// The grid the drawing `name` is on: the app's grid for its own drawings, [`GRID`] for a built-in.
+    pub fn grid_of(&self, name: &str) -> f32 {
+        match self.icons.contains_key(name) {
+            true => self.grid,
+            false => GRID,
+        }
+    }
+
+    /// This set with `name` drawn by `paths` (SVG path strings on the set's grid, 24 by default): replaces the built-in or adds a new name.
     pub fn with(mut self, name: impl Into<SharedString>, paths: &[&str]) -> Result<Self, Error> {
         Arc::make_mut(&mut self.icons).insert(name.into(), parse_all(paths)?);
         Ok(self)
@@ -83,7 +110,7 @@ impl IconSet {
 
     /// This set with `name` drawn by the shapes of a 24 x 24 SVG file's text ([`parse_svg`]).
     pub fn with_svg(mut self, name: impl Into<SharedString>, svg: &str) -> Result<Self, Error> {
-        Arc::make_mut(&mut self.icons).insert(name.into(), parse_svg(svg)?);
+        Arc::make_mut(&mut self.icons).insert(name.into(), parse_svg_on_grid(svg, self.grid)?);
         Ok(self)
     }
 
@@ -266,16 +293,29 @@ const SHAPES: &[&str] = &[
 /// shape is not drawn. First match wins: to skip another kind, add its row above the catch-all `!` one.
 const SKIPPED: &[(&str, &str)] = &[("!--", "-->"), ("![CDATA[", "]]>"), ("?", "?>"), ("!", ">")];
 
-/// Parses a 24 x 24 SVG file's text: every `<path d>`, `<circle>`, `<ellipse>`, `<rect>`, `<line>`, `<polyline>` and
+/// Parses a 24 x 24 SVG file's text ([`parse_svg_on_grid`] for another grid): every `<path d>`, `<circle>`, `<ellipse>`, `<rect>`, `<line>`, `<polyline>` and
 /// `<polygon>`, in file order, as one stroked path each. Fills, transforms and styles are ignored: icons are
 /// stroke drawings, coloured by [`crate::IconStyle`]. A `viewBox` other than `0 0 24 24` is refused (scale the file first).
 pub fn parse_svg(svg: &str) -> Result<Paths, Error> {
-    svg_paths(svg)?.iter().map(|d| parse_path(d)).collect()
+    parse_svg_on_grid(svg, GRID)
+}
+
+/// [`parse_svg`] for an SVG on a `grid` x `grid` grid: its `viewBox` must be `0 0 grid grid`.
+pub fn parse_svg_on_grid(svg: &str, grid: f32) -> Result<Paths, Error> {
+    svg_paths_on_grid(svg, grid)?
+        .iter()
+        .map(|d| parse_path(d))
+        .collect()
 }
 
 /// The path strings [`parse_svg`] draws, one per shape element in file order, each shape written as the equal path
 /// string (the Lucide generator, `crates/icons-gen`, writes the built-in table with it).
 pub fn svg_paths(svg: &str) -> Result<Vec<String>, Error> {
+    svg_paths_on_grid(svg, GRID)
+}
+
+/// [`svg_paths`] for an SVG on a `grid` x `grid` grid.
+pub fn svg_paths_on_grid(svg: &str, grid: f32) -> Result<Vec<String>, Error> {
     let mut paths = Vec::new();
     let mut rest = svg;
     while let Some(open) = rest.find('<') {
@@ -312,7 +352,7 @@ pub fn svg_paths(svg: &str) -> Result<Vec<String>, Error> {
             if let Some(view_box) = attr(tag, "viewBox") {
                 let norm = view_box.replace(',', " ");
                 let norm = norm.split_whitespace().collect::<Vec<_>>().join(" ");
-                if norm != "0 0 24 24" {
+                if norm != format!("0 0 {grid} {grid}") {
                     return Err(Error::NotGrid(view_box.to_string()));
                 }
             }

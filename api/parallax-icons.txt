@@ -123,8 +123,11 @@ pub struct parallax_icons::IconSet
 impl parallax_icons::IconSet
 pub fn parallax_icons::IconSet::empty() -> Self
 pub fn parallax_icons::IconSet::get(&self, &str) -> core::option::Option<&alloc::rcs::arc::Arc<[alloc::vec::Vec<parallax_icons::Seg>]>>
+pub fn parallax_icons::IconSet::grid(&self) -> f32
+pub fn parallax_icons::IconSet::grid_of(&self, &str) -> f32
 pub fn parallax_icons::IconSet::names(&self) -> impl core::iter::traits::iterator::Iterator<Item = &gpui_shared_string::SharedString>
 pub fn parallax_icons::IconSet::with(self, impl core::convert::Into<gpui_shared_string::SharedString>, &[&str]) -> core::result::Result<Self, parallax_icons::Error>
+pub fn parallax_icons::IconSet::with_grid(self, f32) -> Self
 pub fn parallax_icons::IconSet::with_svg(self, impl core::convert::Into<gpui_shared_string::SharedString>, &str) -> core::result::Result<Self, parallax_icons::Error>
 impl core::clone::Clone for parallax_icons::IconSet
 pub fn parallax_icons::IconSet::clone(&self) -> Self
@@ -193,6 +196,9 @@ pub fn parallax_icons::icon(impl core::convert::Into<gpui_shared_string::SharedS
 pub fn parallax_icons::lookup(&str) -> core::option::Option<&'static parallax_icons::IconData>
 pub fn parallax_icons::morph(&[alloc::vec::Vec<parallax_icons::Seg>], &[alloc::vec::Vec<parallax_icons::Seg>], f32) -> core::result::Result<alloc::rcs::arc::Arc<[alloc::vec::Vec<parallax_icons::Seg>]>, parallax_icons::Error>
 pub fn parallax_icons::paint_paths(&[alloc::vec::Vec<parallax_icons::Seg>], gpui::geometry::Bounds<gpui::geometry::Pixels>, &parallax_icons::IconStyle, gpui::color::Hsla, &mut gpui::window::Window)
+pub fn parallax_icons::paint_paths_on_grid(&[alloc::vec::Vec<parallax_icons::Seg>], f32, gpui::geometry::Bounds<gpui::geometry::Pixels>, &parallax_icons::IconStyle, gpui::color::Hsla, &mut gpui::window::Window)
 pub fn parallax_icons::parse_path(&str) -> core::result::Result<alloc::vec::Vec<parallax_icons::Seg>, parallax_icons::Error>
 pub fn parallax_icons::parse_svg(&str) -> core::result::Result<alloc::rcs::arc::Arc<[alloc::vec::Vec<parallax_icons::Seg>]>, parallax_icons::Error>
+pub fn parallax_icons::parse_svg_on_grid(&str, f32) -> core::result::Result<alloc::rcs::arc::Arc<[alloc::vec::Vec<parallax_icons::Seg>]>, parallax_icons::Error>
 pub fn parallax_icons::svg_paths(&str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, parallax_icons::Error>
+pub fn parallax_icons::svg_paths_on_grid(&str, f32) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, parallax_icons::Error>

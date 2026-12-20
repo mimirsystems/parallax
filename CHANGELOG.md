@@ -16,6 +16,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-widgets`: the Scaffold's title bar zooms the window only on a double click on the bar itself, not on a `title_bar_child` control; `ScaffoldTokens::title_bar_border_width` (1; 0 turns the line under it off).
 - `parallax-widgets`: a `DropdownMenu`'s rows take their trigger's control size, and `MenuBuilder::row_size` picks another; `size.min_touch_target` holds only while the last input is a touch.
 - `parallax-system`: `NativeContextMenu` implements `Styled` (on its wrapper), so `.flex_1()` or `.size_full()` reaches the element.
+- `parallax-icons`: `IconSet::with_grid` puts an app's own icons on a grid other than 24 (`paint_paths_on_grid`, `parse_svg_on_grid`).
 
 ## [0.10.1] - 2026-12-16
 

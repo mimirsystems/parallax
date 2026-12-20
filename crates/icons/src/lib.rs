@@ -15,12 +15,12 @@ mod path;
 mod set;
 mod style;
 
-pub use element::{Icon, IconTheme, icon, paint_paths};
+pub use element::{Icon, IconTheme, icon, paint_paths, paint_paths_on_grid};
 pub use lucide::{ALIASES, ICONS, LUCIDE_TAG};
 pub use morph::{MORPHS, MorphPair, morph};
 pub use names::PARALLAX_NAMES;
 pub use path::{ArcSeg, Seg, parse_path};
-pub use set::{IconSet, parse_svg, svg_paths};
+pub use set::{IconSet, parse_svg, parse_svg_on_grid, svg_paths, svg_paths_on_grid};
 pub use style::{
     GRID, IconColor, IconOverride, IconRule, IconStyle, MIN_STROKE_DEVICE_PX, SIZE_LARGE,
     SIZE_MEDIUM, SIZE_SMALL, STROKE_AT_GRID, U, geometry,
@@ -50,8 +50,8 @@ pub enum Error {
     /// Path data the parser cannot read: byte offset and what it wanted.
     #[error("path data: {what} at byte {at}")]
     Path { at: usize, what: &'static str },
-    /// An SVG whose `viewBox` is not the 24 x 24 grid.
-    #[error("svg viewBox is {0:?}, not \"0 0 24 24\"")]
+    /// An SVG whose `viewBox` is not the set's grid (24 x 24 unless [`IconSet::with_grid`] says otherwise).
+    #[error("svg viewBox is {0:?}, not the icon set's square grid from 0 0")]
     NotGrid(String),
     /// An SVG with no drawable element.
     #[error("svg has no path, circle, ellipse, rect, line, polyline or polygon")]

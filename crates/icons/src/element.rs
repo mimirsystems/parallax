@@ -13,7 +13,7 @@ use crate::{
     IconColor, IconOverride, IconSet, IconStyle, Seg,
     morph::MORPHS,
     set::Paths,
-    style::{GRID, snapped_stroke},
+    style::{GRID, snapped_stroke_on_grid},
 };
 
 /// What the app's theme holds for icons: the set and the look every icon starts from. Install it with
@@ -78,7 +78,7 @@ impl Icon {
         self
     }
 
-    /// Instance override: stroke width at the 24 grid.
+    /// Instance override: stroke width in grid units (the set's grid, 24 by default).
     pub fn stroke(mut self, stroke: f32) -> Self {
         self.over.stroke = Some(stroke);
         self
@@ -117,16 +117,22 @@ impl RenderOnce for Icon {
             IconColor::Inherit => window.text_style().color,
             IconColor::Fixed(c) => c,
         };
-        let paths = match self.src {
-            Source::Paths(p) => p,
-            Source::Name(name) => theme.set.get(&name).cloned().unwrap_or_else(|| {
-                log::warn!("icons: no icon named `{name}`");
-                Paths::from(Vec::new())
-            }),
+        // A name's grid is its set's (the app's drawings) or Lucide's; drawn paths and morphs are on Lucide's.
+        let (paths, grid) = match self.src {
+            Source::Paths(p) => (p, GRID),
+            Source::Name(name) => (
+                theme.set.get(&name).cloned().unwrap_or_else(|| {
+                    log::warn!("icons: no icon named `{name}`");
+                    Paths::from(Vec::new())
+                }),
+                theme.set.grid_of(&name),
+            ),
         };
         canvas(
             |_, _, _| (),
-            move |bounds, (), window, _| paint_paths(&paths, bounds, &style, color, window),
+            move |bounds, (), window, _| {
+                paint_paths_on_grid(&paths, grid, bounds, &style, color, window)
+            },
         )
         .size(style.size)
         .flex_none()
@@ -142,6 +148,18 @@ pub fn paint_paths(
     color: Hsla,
     window: &mut Window,
 ) {
+    paint_paths_on_grid(paths, GRID, bounds, style, color, window)
+}
+
+/// [`paint_paths`] for `paths` drawn on a `grid` x `grid` grid ([`IconSet::with_grid`]).
+pub fn paint_paths_on_grid(
+    paths: &[Vec<Seg>],
+    grid: f32,
+    bounds: Bounds<Pixels>,
+    style: &IconStyle,
+    color: Hsla,
+    window: &mut Window,
+) {
     let dpr = window.scale_factor();
     let snap = |v: f32| (v * dpr).round() / dpr;
     let side = snap(f32::from(style.size));
@@ -149,13 +167,13 @@ pub fn paint_paths(
         snap(f32::from(bounds.origin.x) + (f32::from(bounds.size.width) - side) / 2.),
         snap(f32::from(bounds.origin.y) + (f32::from(bounds.size.height) - side) / 2.),
     ];
-    let k = side / GRID;
+    let k = side / grid;
     let at = |p: [f32; 2]| point(px(origin[0] + p[0] * k), px(origin[1] + p[1] * k));
-    let width = snapped_stroke(style, side, dpr);
+    let width = snapped_stroke_on_grid(style, side, grid, dpr);
     // The built (tessellated) paths for this drawing at this snapped geometry, reused across frames:
     // a repaint for something else on screen strokes no icon that stayed put. One that moved (a scroll) builds again,
     // as its curves hold window positions.
-    let key = PathKey::for_paint(paths, origin, side, width, style, dpr);
+    let key = PathKey::for_paint(paths, grid, origin, side, width, style, dpr);
     let built = PATH_CACHE.with(|cache| {
         if let Some(built) = cache.borrow().get(&key) {
             return built;
@@ -207,6 +225,7 @@ pub fn paint_paths(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct PathKey {
     fingerprint: u64,
+    grid: u32,
     origin: [i32; 2],
     side: i32,
     width: u32,
@@ -217,6 +236,7 @@ struct PathKey {
 impl PathKey {
     fn for_paint(
         paths: &[Vec<Seg>],
+        grid: f32,
         origin: [f32; 2],
         side: f32,
         width: f32,
@@ -241,6 +261,7 @@ impl PathKey {
         }
         Self {
             fingerprint: fingerprint(paths),
+            grid: grid.to_bits(),
             origin: [
                 (origin[0] * dpr).round() as i32,
                 (origin[1] * dpr).round() as i32,
@@ -330,6 +351,7 @@ mod tests {
     fn key(fingerprint: u64) -> PathKey {
         PathKey {
             fingerprint,
+            grid: crate::style::GRID.to_bits(),
             origin: [3, 4],
             side: 48,
             width: 2.0_f32.to_bits(),
