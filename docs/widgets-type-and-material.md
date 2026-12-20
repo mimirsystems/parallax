@@ -37,7 +37,7 @@ value, the widgets that read it in this table.
 
 ## Material roles
 
-`MaterialTokens` holds one `Material` per surface role; widgets paint their role with the crate's `material(m)`.
+`MaterialTokens` holds one `Material` per surface role; widgets paint their role with `MaterialExt::material(m)`, public so an app's own surface wears one too (`div().material(cx.theme().material.bar)`).
 `Material::Solid(colour)` paints a background. `Material::Backdrop(BackdropMaterial)` paints GPUI's `Style.backdrop`
 ([material.md](material.md)): glass or frost from what is behind it, as much as the window's material tier draws.
 The Solid tier (a renderer without backdrops, reduced transparency, the app's cap) draws its `fallback` colour.

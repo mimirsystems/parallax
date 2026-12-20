@@ -593,8 +593,14 @@ impl Material {
     }
 }
 
-/// Paints a surface with its theme material.
-pub(crate) trait MaterialExt: Styled + Sized {
+/// Paints a surface with its theme material, so an app's own surface wears the same solid or glass as the widgets':
+///
+/// ```ignore
+/// use parallax::prelude::*;
+///
+/// div().material(cx.theme().material.bar).p_3().child("A bar")
+/// ```
+pub trait MaterialExt: Styled + Sized {
     /// `material` as this element's surface: a solid as its background, a backdrop as GPUI's `Style.backdrop`.
     fn material(self, material: Material) -> Self {
         match material {

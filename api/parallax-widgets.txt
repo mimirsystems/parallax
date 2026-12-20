@@ -14292,6 +14292,10 @@ impl core::fmt::Debug for parallax_widgets::theme_tokens::ToggleMetrics
 pub fn parallax_widgets::theme_tokens::ToggleMetrics::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for parallax_widgets::theme_tokens::ToggleMetrics
 impl core::marker::StructuralPartialEq for parallax_widgets::theme_tokens::ToggleMetrics
+pub trait parallax_widgets::theme_tokens::MaterialExt: gpui::styled::Styled + core::marker::Sized
+pub fn parallax_widgets::theme_tokens::MaterialExt::material(self, parallax_widgets::theme_tokens::Material) -> Self
+impl<E: gpui::styled::Styled> parallax_widgets::theme_tokens::MaterialExt for E
+pub fn E::material(self, parallax_widgets::theme_tokens::Material) -> Self
 pub mod parallax_widgets::time_dial
 pub mod parallax_widgets::time_dial::elastic
 pub enum parallax_widgets::time_dial::elastic::DialInput
@@ -21510,6 +21514,10 @@ impl parallax_widgets::FormControl for parallax_widgets::generic::TextField
 pub fn parallax_widgets::generic::TextField::form_link(self, parallax_widgets::FormLink) -> Self
 impl parallax_widgets::FormControl for parallax_widgets::text_field::elastic::ElasticField
 pub fn parallax_widgets::text_field::elastic::ElasticField::form_link(self, parallax_widgets::FormLink) -> Self
+pub trait parallax_widgets::MaterialExt: gpui::styled::Styled + core::marker::Sized
+pub fn parallax_widgets::MaterialExt::material(self, parallax_widgets::theme_tokens::Material) -> Self
+impl<E: gpui::styled::Styled> parallax_widgets::theme_tokens::MaterialExt for E
+pub fn E::material(self, parallax_widgets::theme_tokens::Material) -> Self
 pub trait parallax_widgets::MenuBuilder: core::marker::Sized
 pub fn parallax_widgets::MenuBuilder::accessibility_id(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn parallax_widgets::MenuBuilder::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self

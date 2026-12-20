@@ -12,6 +12,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-style`: a `layout_id` / `morph_layout` morph at fractional positions (scale 1.25) no longer stays stuck at an old size: the painted size is compared to the layout's within 0.01 px. A window resize jumps the morphs to their new layout instead of trailing it (Framer's `updateBlockedByResize`).
 - `parallax-style`: nested layout ids no longer move twice: a morph inside another works in the outer morph's space.
 - `cargo parallax shot`: `scripts/build-weston.sh` names each missing build dependency with its Fedora and Debian package (it said only "run build-weston.sh"); a fractional `[shot] scale` or `--scale` is refused with a message that Weston's scale is an integer, and docs/cli-shot.md says shots use the pixman renderer, so materials show their Solid tier.
+- `parallax-widgets`: `MaterialExt` (`.material(Material)`) is public, so an app's own surface wears a theme solid or glass.
 
 ## [0.10.1] - 2026-12-16
 
