@@ -25,6 +25,8 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-widgets`: a `DropdownMenu`'s rows take their trigger's control size, and `MenuBuilder::row_size` picks another; `size.min_touch_target` holds only while the last input is a touch.
 - `parallax-system`: `NativeContextMenu` implements `Styled` (on its wrapper), so `.flex_1()` or `.size_full()` reaches the element.
 - `parallax-icons`: `IconSet::with_grid` puts an app's own icons on a grid other than 24 (`paint_paths_on_grid`, `parse_svg_on_grid`).
+- A `HeadlessAppContext` window on a real renderer (the widget harness's twin, an app's snapshots) reports its GPU's
+  tier, so it draws glass and custom materials; it drew everything at the Solid tier.
 
 ### Known issues
 

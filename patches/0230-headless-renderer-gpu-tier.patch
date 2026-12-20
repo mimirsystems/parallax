@@ -1,0 +1,123 @@
+gpui: a headless renderer reports its GPU tier, and a headless window reports it.
+
+What: `PlatformHeadlessRenderer::gpu_tier` (default `GpuTier::None`); the wgpu, Direct3D 11 and Metal headless
+renderers answer their device's tier, as their windowed renderers do. The test window reports a tier a test set with
+`set_gpu_tier`, else its headless renderer's, else none.
+
+Why: a `HeadlessAppContext` on a real renderer (Parallax's twin, an app's snapshot tests) always reported
+`GpuTier::None`, so its windows drew every material at the Solid tier: no glass, no custom materials, whatever the GPU.
+Only `TestAppContext` could set a tier, by hand. Found by an app (Seesaw) whose twin previews its shaders.
+
+Upstream: not filed (patch rule 14).
+
+diff --git a/gpui/src/platform.rs b/gpui/src/platform.rs
+index d7cb566f..92109578 100644
+--- a/gpui/src/platform.rs
++++ b/gpui/src/platform.rs
+@@ -1897,6 +1897,11 @@ pub trait PlatformHeadlessRenderer {
+     /// Returns the sprite atlas used by this renderer.
+     fn sprite_atlas(&self) -> Rc<dyn PlatformAtlas>;
+ 
++    /// What this renderer's device draws of a backdrop material, as its windowed renderer reports it (patch 0230).
++    fn gpu_tier(&self) -> GpuTier {
++        GpuTier::None
++    }
++
+     /// Waits for frames submitted by [`Self::render_scene`] since the last call to
+     /// finish, then returns their GPU statistics. Fails with [`GpuStatsUnsupported`]
+     /// when this renderer can't measure GPU work.
+diff --git a/gpui/src/platform/test/window.rs b/gpui/src/platform/test/window.rs
+index 48a823e1..bb019320 100644
+--- a/gpui/src/platform/test/window.rs
++++ b/gpui/src/platform/test/window.rs
+@@ -78,7 +78,8 @@ pub(crate) struct TestWindowState {
+     external_drag_files: Vec<(PathBuf, bool)>,
+     start_external_drag_result: bool,
+     pub(crate) a11y: super::a11y::TestA11y,
+-    gpu_tier: GpuTier,
++    /// The tier a test set; `None` reports the headless renderer's (patch 0230).
++    gpu_tier: Option<GpuTier>,
+     gpu_frame_time: Option<std::time::Duration>,
+     dynamic_range: DynamicRange,
+     display_headroom: f32,
+@@ -165,7 +166,7 @@ impl TestWindow {
+             insets_callback: None,
+             virtual_keyboard_requests: 0,
+             haptics: Vec::new(),
+-            gpu_tier: GpuTier::None,
++            gpu_tier: None,
+             gpu_frame_time: None,
+             dynamic_range: params.dynamic_range,
+             display_headroom: 1.0,
+@@ -290,9 +291,10 @@ impl TestWindow {
+         self.0.lock().virtual_keyboard_dismissals
+     }
+ 
+-    /// Makes the window report `gpu_tier` from the next draw on, as a renderer that draws backdrops would.
++    /// Makes the window report `gpu_tier` from the next draw on, as a renderer that draws backdrops would, whatever
++    /// its headless renderer draws.
+     pub fn set_gpu_tier(&self, gpu_tier: GpuTier) {
+-        self.0.lock().gpu_tier = gpu_tier;
++        self.0.lock().gpu_tier = Some(gpu_tier);
+     }
+ 
+     /// Makes the window's display report `headroom` (1.0 = SDR, the default), as an EDR or HDR display would.
+@@ -1074,7 +1076,11 @@ impl PlatformWindow for TestWindow {
+     }
+ 
+     fn gpu_tier(&self) -> GpuTier {
+-        self.0.lock().gpu_tier
++        let state = self.0.lock();
++        state
++            .gpu_tier
++            .or_else(|| state.renderer.as_ref().map(|renderer| renderer.gpu_tier()))
++            .unwrap_or(GpuTier::None)
+     }
+ 
+     fn gpu_frame_time(&self) -> Option<std::time::Duration> {
+diff --git a/gpui_renderer_d3d11/src/headless.rs b/gpui_renderer_d3d11/src/headless.rs
+index c366e844..fc5a472a 100644
+--- a/gpui_renderer_d3d11/src/headless.rs
++++ b/gpui_renderer_d3d11/src/headless.rs
+@@ -89,6 +89,10 @@ impl gpui::PlatformHeadlessRenderer for D3D11HeadlessRenderer {
+         self.renderer.sprite_atlas()
+     }
+ 
++    fn gpu_tier(&self) -> gpui::GpuTier {
++        self.renderer.gpu_tier()
++    }
++
+     #[cfg(feature = "bench-support")]
+     fn take_gpu_stats(&mut self) -> Result<gpui::GpuStats> {
+         let stats = self.gpu_frame_profiler.take_stats()?;
+diff --git a/gpui_renderer_metal/src/metal_renderer.rs b/gpui_renderer_metal/src/metal_renderer.rs
+index 9fd93059..a8494c1b 100644
+--- a/gpui_renderer_metal/src/metal_renderer.rs
++++ b/gpui_renderer_metal/src/metal_renderer.rs
+@@ -1995,6 +1995,10 @@ impl gpui::PlatformHeadlessRenderer for MetalHeadlessRenderer {
+         self.renderer.sprite_atlas().clone()
+     }
+ 
++    fn gpu_tier(&self) -> gpui::GpuTier {
++        self.renderer.gpu_tier()
++    }
++
+     #[cfg(feature = "bench-support")]
+     fn take_gpu_stats(&mut self) -> Result<gpui::GpuStats> {
+         for command_buffer in &self.pending_frames {
+diff --git a/gpui_renderer_wgpu/src/wgpu_renderer.rs b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+index 545760e5..a66957b7 100644
+--- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+@@ -3377,6 +3377,11 @@ impl gpui::PlatformHeadlessRenderer for WgpuHeadlessRenderer {
+         self.core.atlas.clone()
+     }
+ 
++    fn gpu_tier(&self) -> gpui::GpuTier {
++        let info = &self.core.adapter_info;
++        gpu_tier(HOST, info.device_type, info.backend)
++    }
++
+     #[cfg(feature = "bench-support")]
+     fn take_gpu_stats(&mut self) -> anyhow::Result<gpui::GpuStats> {
+         let Some(profiler) = &mut self.gpu_frame_profiler else {
