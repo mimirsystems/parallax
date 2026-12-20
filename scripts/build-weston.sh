@@ -7,6 +7,7 @@
 #
 # Usage: scripts/build-weston.sh
 # Needs: git, meson, ninja and Weston's build dependencies (CI's linux-touch job lists them: .github/workflows/ci.yml).
+# Checks them first and names what is missing, with its Fedora and Debian package.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -20,6 +21,44 @@ stamp=$(cd "$repo/scripts" && cat "${patches[@]}" | sha256sum | cut -c1-12)
 dir=$repo/target/weston
 src=$dir/src-$tag-$stamp
 out=$dir/build-$tag-$stamp
+
+# Build dependencies: pkg-config name, Fedora package, Debian package. To need another: a row.
+libraries=(
+  "wayland-server wayland-devel libwayland-dev"
+  "wayland-protocols wayland-protocols-devel wayland-protocols"
+  "pixman-1 pixman-devel libpixman-1-dev"
+  "libinput libinput-devel libinput-dev"
+  "libevdev libevdev-devel libevdev-dev"
+  "libdrm libdrm-devel libdrm-dev"
+  "libudev systemd-devel libudev-dev"
+  "xkbcommon libxkbcommon-devel libxkbcommon-dev"
+  "cairo cairo-devel libcairo2-dev"
+  "libpng libpng-devel libpng-dev"
+  "xcb libxcb-devel libxcb1-dev"
+  "xcb-composite libxcb-devel libxcb-composite0-dev"
+  "xcb-shape libxcb-devel libxcb-shape0-dev"
+  "xcb-xfixes libxcb-devel libxcb-xfixes0-dev"
+  "xcb-cursor xcb-util-cursor-devel libxcb-cursor-dev"
+  "xcursor libXcursor-devel libxcursor-dev"
+)
+# Programs: command, Fedora package, Debian package.
+programs=("git git git" "meson meson meson" "ninja ninja-build ninja-build" "pkg-config pkgconf-pkg-config pkg-config")
+missing=()
+for row in "${programs[@]}"; do
+  read -r name fedora debian <<<"$row"
+  command -v "$name" >/dev/null || missing+=("$name: dnf install $fedora / apt install $debian")
+done
+if command -v pkg-config >/dev/null; then
+  for row in "${libraries[@]}"; do
+    read -r name fedora debian <<<"$row"
+    pkg-config --exists "$name" || missing+=("$name: dnf install $fedora / apt install $debian")
+  done
+fi
+if ((${#missing[@]})); then
+  echo "build-weston: missing build dependencies (pkg-config or program name: Fedora / Debian package):" >&2
+  printf '  %s\n' "${missing[@]}" >&2
+  exit 1
+fi
 
 # Clone unless $src is already that commit's own checkout. A cache (CI's rust-cache keeps target/) can restore part
 # of it, or none of its .git, so git would answer for the enclosing repository: start again then.

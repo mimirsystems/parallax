@@ -254,7 +254,8 @@ struct WindowsToml {
 struct ShotToml {
     weston: Option<String>,
     size: Option<[u32; 2]>,
-    scale: Option<u32>,
+    /// Read as a float so a fraction (1.25) gets [`CliError::ShotScale`], not a type error.
+    scale: Option<f64>,
 }
 
 /// `[macos] notarize = { keychain_profile = "…" }`: the name of a notarytool keychain profile, never credentials
@@ -657,9 +658,21 @@ impl Config {
         let shot = Shot {
             weston: raw.shot.weston.map(PathBuf::from),
             size: raw.shot.size.unwrap_or(SHOT_DEFAULTS.size),
-            scale: raw.shot.scale.unwrap_or(SHOT_DEFAULTS.scale),
+            scale: match raw.shot.scale {
+                None => SHOT_DEFAULTS.scale,
+                // Weston's output scale is an integer (wl_output.scale).
+                Some(scale) if scale.fract() != 0.0 && scale.is_finite() && scale > 0.0 => {
+                    return Err(CliError::ShotScale(scale));
+                }
+                Some(scale)
+                    if scale.is_finite() && scale >= 1.0 && scale <= f64::from(u32::MAX) =>
+                {
+                    scale as u32
+                }
+                Some(_) => return Err(CliError::ShotSize),
+            },
         };
-        if shot.scale == 0 || shot.size.contains(&0) {
+        if shot.size.contains(&0) {
             return Err(CliError::ShotSize);
         }
 

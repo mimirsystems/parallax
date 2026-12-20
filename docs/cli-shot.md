@@ -19,13 +19,13 @@ cargo parallax record --duration 1500 --fps 20 --out open.mp4
 | `--crop x,y,w,h` | both | Cut to this rectangle, in logical px (times the scale); it must lie inside the output (`ShotCrop`) |
 | `--weston <dir>` | both | The Weston build, over `[shot] weston` |
 | `--size <w>x<h>` | both | The output in logical px, over `[shot] size` (shots of one app at several sizes, `--size 390x844`) |
-| `--scale <n>` | both | The output scale, over `[shot] scale` |
+| `--scale <n>` | both | The output scale, a whole number (no 1.25), over `[shot] scale` |
 | `--release` | both | Release build |
 | `--help`, `-h` | both | Prints the usage text and exits 0 |
 
 ## How it works
 
-1. `cargo build --bin` of the app crate, as `run linux` does.
+1. `cargo build --bin` of the app crate, as `run linux` does. (Building Weston first: `build-weston.sh` checks its dependencies with `pkg-config` and prints each missing one with its Fedora and Debian package, `libinput-devel` / `libinput-dev` say.)
 2. Weston from a [build-weston.sh](../scripts/build-weston.sh) build starts headless (pixman renderer, kiosk shell,
    so the app's one window fills the output) in its own `XDG_RUNTIME_DIR` (`$TMPDIR/parallax-shot-<package>-<pid>`,
    mode 0700): one per run, so concurrent shots of one package (agents in separate worktrees) never share a socket. Its modules are named through Weston's own `WESTON_MODULE_MAP`, so Weston is our child, not `meson
@@ -49,7 +49,7 @@ The app needs no code and no debug hook. The trade-offs of capturing from outsid
   clock (Rune's offscreen runner does this in-process); that is a facade hook, not built.
 - **No element lookup yet.** `--crop` takes a rectangle. Cropping to an element by id needs its bounds: the AccessKit
   tree over AT-SPI ([a11y-checks.md](a11y-checks.md) reads it) or GPUI's inspector bounds; not built.
-- **Software rendering.** The pixman Weston offers a hardware Vulkan adapter no surface format, so wgpu picks
+- **Software rendering, Solid tier.** Shots use Weston's pixman renderer, so they never show glass: materials draw their Solid tier. The pixman Weston offers a hardware Vulkan adapter no surface format, so wgpu picks
   llvmpipe (Vulkan, a CPU adapter): GPU tier none, and glass and blur draw their solid fallback colour (`app.log`
   names the adapter under `RUST_LOG=gpui_renderer_wgpu=info`; [glass.md](../guide/glass.md), "It degrades").
 
@@ -59,7 +59,7 @@ The app needs no code and no debug hook. The trade-offs of capturing from outsid
 |---|---|---|
 | `shot.weston` | none: shot asks for one | Weston build directory (what `scripts/build-weston.sh` prints), relative to `parallax.toml`. Per developer, like `ios.team` |
 | `shot.size` | `[800, 600]` | The output in logical px; the window fills it |
-| `shot.scale` | `1` | The output scale |
+| `shot.scale` | `1` | The output scale, a whole number: Weston's output scale is an integer (`wl_output.scale`; the build passes `--scale`), so a fraction such as `1.25` is refused with `ShotScale`. To see a fractional scale, run the app on a real display |
 
 ## Other targets
 

@@ -208,7 +208,11 @@ fn number(flag: &str, text: &str) -> Result<u32, CliError> {
     text.parse()
         .ok()
         .filter(|n| *n > 0)
-        .ok_or_else(|| CliError::Usage(format!("{flag} takes a number above 0, not {text:?}")))
+        .ok_or_else(|| {
+            CliError::Usage(format!(
+                "{flag} takes a whole number above 0, not {text:?} (Weston's output scale is an integer: no 1.25)"
+            ))
+        })
 }
 
 /// `--size`'s value: `<w>x<h>`, both whole numbers above 0.

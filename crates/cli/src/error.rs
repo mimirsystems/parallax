@@ -363,11 +363,15 @@ pub enum CliError {
     #[error("parallax.toml: shot.size and shot.scale must be above 0")]
     ShotSize,
     #[error(
+        "parallax.toml: shot.scale {0} must be a whole number: Weston's output scale is an integer, so a fractional scale such as 1.25 cannot be shot (docs/cli-shot.md)"
+    )]
+    ShotScale(f64),
+    #[error(
         "cargo parallax shot and record run on Linux only so far (host is {0}); docs/cli-shot.md lists the other targets"
     )]
     ShotHost(String),
     #[error(
-        "shot and record need a Weston build: run Parallax's scripts/build-weston.sh, then set [shot] weston in parallax.toml to the directory it prints, or pass --weston <dir>"
+        "shot and record need a Weston build: run Parallax's scripts/build-weston.sh (it names any missing -dev package, with its Fedora and Debian name), then set [shot] weston in parallax.toml to the directory it prints, or pass --weston <dir>"
     )]
     ShotNoWeston,
     #[error("headless Weston did not start; its log: {0}")]
