@@ -60,6 +60,9 @@ mirrors the edge. Not yet: dragging an open drawer closed (the scrim, Escape and
 `WindowChrome::Native` (default) leaves the title bar to the OS; `Client` has the Scaffold draw gpui-kit's bar and, on a
 client-decorated window, libadwaita's frame, shadow and resize band: [widgets-scaffold-chrome.md](widgets-scaffold-chrome.md).
 
+A double click zooms the window (macOS: runs the title bar's double-click action) only where it lands on the bar itself:
+one on a `title_bar_child` (a button, a menu trigger, a title) belongs to that child and zooms nothing.
+
 ## Tokens (`theme.layout.scaffold`)
 
 | Field | Default | Why |
@@ -70,6 +73,7 @@ client-decorated window, libadwaita's frame, shadow and resize band: [widgets-sc
 | `title_bar_height`, `title_bar_padding` | 46, 7 on Linux; 34, 12 elsewhere | libadwaita's header bar; gpui-kit's `TITLE_BAR_HEIGHT`, `TITLE_BAR_LEFT_PADDING` (the `TITLE_BAR` row per desktop) |
 | `traffic_light_inset` | 80 | gpui-kit's, clear of macOS's traffic lights |
 | `window_radius`, `window_inset` | 15, 20 | libadwaita's `--window-radius`; gpui-kit's `SHADOW_SIZE`, room for libadwaita's shadow |
+| `title_bar_border_width` | 1 | the line under the drawn title bar, in `colors.border`; 0 turns it off |
 | `title_bar_fill` | `Ground` | what the drawn title bar paints: the ground, or `Bar` (`theme.material.bar`; Donux: libadwaita's header bar colour) |
 
 Instance setters (`drawer_width`, `body_margin`) win over the theme, the theme over `ScaffoldTokens::derive`.

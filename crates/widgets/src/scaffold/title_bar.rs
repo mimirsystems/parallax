@@ -20,10 +20,10 @@
 //! room for the traffic lights. See docs/widgets-scaffold.md.
 
 use gpui::{
-    AnyElement, App, Decorations, ElementId, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, TitlebarOptions,
-    Window, WindowButton, WindowButtonLayout, WindowControlArea, WindowOptions, div, point,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Bounds, Decorations, ElementId, InteractiveElement as _, IntoElement,
+    MouseButton, ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _,
+    TitlebarOptions, Window, WindowButton, WindowButtonLayout, WindowControlArea, WindowOptions,
+    div, point, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -236,6 +236,9 @@ pub(crate) fn title_bar(
     cx: &mut App,
 ) -> AnyElement {
     let press = window.use_keyed_state((id.clone(), "title-bar"), cx, |_, _| Press::Idle);
+    let children_bounds = window.use_keyed_state((id.clone(), "title-bar-children"), cx, |_, _| {
+        Vec::<Bounds<Pixels>>::new()
+    });
     let layout = button_layout(cx);
     let start = controls(layout.left, tokens, window, cx);
     let end = controls(layout.right, tokens, window, cx);
@@ -267,16 +270,27 @@ pub(crate) fn title_bar(
         .h(tokens.title_bar_height)
         .pl(start_padding)
         .when(is_linux, |this| this.pr(tokens.title_bar_padding))
-        .border_b_1()
+        .border_b(tokens.title_bar_border_width)
         .border_color(border)
-        // A double click: gpui-kit's `on_double_click` is a click of count 2.
-        .on_click(
-            move |event, window, _| match (event.click_count() == 2, is_linux, is_macos) {
-                (true, true, _) => window.zoom_window(),
-                (true, false, true) => window.titlebar_double_click(),
-                (true, false, false) | (false, _, _) => {}
-            },
-        )
+        // A double click on the bar itself (gpui-kit's `on_double_click` is a click of count 2); one that lands on a
+        // `title_bar_child` (a button, a menu trigger) belongs to that control, so the click's position is checked
+        // against the children's bounds.
+        .on_click({
+            let children_bounds = children_bounds.clone();
+            move |event, window, cx| {
+                let on_child = event.mouse_position().is_some_and(|position| {
+                    children_bounds
+                        .read(cx)
+                        .iter()
+                        .any(|bounds| bounds.contains(&position))
+                });
+                match (event.click_count() == 2 && !on_child, is_linux, is_macos) {
+                    (true, true, _) => window.zoom_window(),
+                    (true, false, true) => window.titlebar_double_click(),
+                    (true, false, false) | (false, _, _) => {}
+                }
+            }
+        })
         .on_mouse_down_out(window.listener_for(&press, |press, _, _, _| *press = Press::Idle))
         .on_mouse_down(
             MouseButton::Left,
@@ -307,6 +321,10 @@ pub(crate) fn title_bar(
         .children(start)
         .child(
             div()
+                .on_children_prepainted({
+                    let children_bounds = children_bounds.clone();
+                    move |bounds, _, cx| children_bounds.update(cx, |stored, _| *stored = bounds)
+                })
                 .id("scaffold-title-bar-drag")
                 .flex()
                 .flex_row()

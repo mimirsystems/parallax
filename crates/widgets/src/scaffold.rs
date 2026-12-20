@@ -105,6 +105,8 @@ pub struct ScaffoldTokens {
     /// What the window's own title bar paints: the ground (default) or the bar material (Donux: libadwaita's header
     /// bar colour).
     pub title_bar_fill: TitleBarFill,
+    /// The width of the line under the window's own title bar, in `colors.border`: 1. 0 turns the line off.
+    pub title_bar_border_width: Pixels,
 }
 
 impl ScaffoldTokens {
@@ -123,6 +125,7 @@ impl ScaffoldTokens {
             window_radius: px(15.),
             window_inset: px(20.),
             title_bar_fill: TitleBarFill::Ground,
+            title_bar_border_width: px(1.),
         }
     }
 }

@@ -10252,6 +10252,7 @@ pub parallax_widgets::scaffold::ScaffoldTokens::drawer_scrim_min: gpui::geometry
 pub parallax_widgets::scaffold::ScaffoldTokens::drawer_width: gpui::geometry::Pixels
 pub parallax_widgets::scaffold::ScaffoldTokens::edge_drag_width: gpui::geometry::Pixels
 pub parallax_widgets::scaffold::ScaffoldTokens::min_fling_velocity: f32
+pub parallax_widgets::scaffold::ScaffoldTokens::title_bar_border_width: gpui::geometry::Pixels
 pub parallax_widgets::scaffold::ScaffoldTokens::title_bar_fill: parallax_widgets::TitleBarFill
 pub parallax_widgets::scaffold::ScaffoldTokens::title_bar_height: gpui::geometry::Pixels
 pub parallax_widgets::scaffold::ScaffoldTokens::title_bar_padding: gpui::geometry::Pixels
@@ -20045,6 +20046,7 @@ pub parallax_widgets::ScaffoldTokens::drawer_scrim_min: gpui::geometry::Pixels
 pub parallax_widgets::ScaffoldTokens::drawer_width: gpui::geometry::Pixels
 pub parallax_widgets::ScaffoldTokens::edge_drag_width: gpui::geometry::Pixels
 pub parallax_widgets::ScaffoldTokens::min_fling_velocity: f32
+pub parallax_widgets::ScaffoldTokens::title_bar_border_width: gpui::geometry::Pixels
 pub parallax_widgets::ScaffoldTokens::title_bar_fill: parallax_widgets::TitleBarFill
 pub parallax_widgets::ScaffoldTokens::title_bar_height: gpui::geometry::Pixels
 pub parallax_widgets::ScaffoldTokens::title_bar_padding: gpui::geometry::Pixels

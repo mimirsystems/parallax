@@ -13,6 +13,7 @@ All notable changes to the published crates (`parallax`, `parallax-platform`, `p
 - `parallax-style`: nested layout ids no longer move twice: a morph inside another works in the outer morph's space.
 - `cargo parallax shot`: `scripts/build-weston.sh` names each missing build dependency with its Fedora and Debian package (it said only "run build-weston.sh"); a fractional `[shot] scale` or `--scale` is refused with a message that Weston's scale is an integer, and docs/cli-shot.md says shots use the pixman renderer, so materials show their Solid tier.
 - `parallax-widgets`: `MaterialExt` (`.material(Material)`) is public, so an app's own surface wears a theme solid or glass.
+- `parallax-widgets`: the Scaffold's title bar zooms the window only on a double click on the bar itself, not on a `title_bar_child` control; `ScaffoldTokens::title_bar_border_width` (1; 0 turns the line under it off).
 
 ## [0.10.1] - 2026-12-16
 
