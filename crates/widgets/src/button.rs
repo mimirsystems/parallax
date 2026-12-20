@@ -339,6 +339,11 @@ impl Button {
         self
     }
 
+    /// The control size the button reads (a dropdown menu's rows follow it).
+    pub(crate) fn control_size(&self) -> ControlSize {
+        self.size
+    }
+
     /// Sets whether the button ignores pointer and keyboard activation.
     ///
     /// Disabled buttons are skipped during Tab traversal. If this button already

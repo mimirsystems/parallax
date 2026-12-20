@@ -845,6 +845,7 @@ pub struct MenuOptions {
     style: StyleRefinement,
     parts: StyleSheet<MenuPart>,
     motion: Option<Customize<MenuMotion>>,
+    row_size: Option<ControlSize>,
 }
 
 /// The options [`DropdownMenu`] and [`ContextMenu`] share.
@@ -870,6 +871,14 @@ pub trait MenuBuilder: Sized {
     /// The identifier accessibility clients and UI tests see for the menu's node.
     fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
         self.options().accessibility_id = Some(id.into());
+        self
+    }
+
+    /// Which row of the theme's `size.controls` the menu's rows read (padding, gap and, off touch, height). A
+    /// [`DropdownMenu`] takes its trigger's [`Button::size`] when this is not set; a [`ContextMenu`] takes
+    /// [`ControlSize::Medium`]. While the last input is a touch, a row is still at least `size.min_touch_target` tall.
+    fn row_size(mut self, size: ControlSize) -> Self {
+        self.options().row_size = Some(size);
         self
     }
 
@@ -1658,7 +1667,12 @@ fn render_level(
         }
         (true, _, _) | (false, _, _) => surface,
     };
-    let metrics = size.control(ControlSize::Medium);
+    let metrics = size.control(menu.options.row_size.unwrap_or(ControlSize::Medium));
+    // The existing touch rule: a finger needs the touch target; a pointer takes the row size's own height.
+    let row_height = match window.last_input_was_touch() {
+        true => metrics.height.max(size.min_touch_target),
+        false => metrics.height,
+    };
     let (body, scale) = (theme.text.body, cx.text_scale_factor());
     let rtl = LayoutDirection::global(cx).is_rtl();
     let viewport = window.viewport_size();
@@ -1776,7 +1790,7 @@ fn render_level(
             })
             .items_center()
             .gap(metrics.gap)
-            .min_h(size.min_touch_target)
+            .min_h(row_height)
             .px(metrics.padding_x)
             .rounded(radius.sm)
             .text_color(foreground)
@@ -2104,8 +2118,13 @@ impl Styled for DropdownMenu {
 }
 
 impl RenderOnce for DropdownMenu {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = window.use_keyed_state(self.id.clone(), cx, |_, cx| MenuState::new(cx));
+        // The rows follow the trigger's control size unless `row_size` says otherwise.
+        self.options.row_size = self
+            .options
+            .row_size
+            .or(self.trigger.as_ref().map(Button::control_size));
         let reveal = prepare(&state, self.options, Some(Placing::Trigger), window, cx);
         let open = state.read(cx).is_open();
         let offset = cx.theme().size.overlay_offset;

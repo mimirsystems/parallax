@@ -19,6 +19,9 @@ DropdownMenu::new("edit").accessibility_label("Edit").action_context(editor_focu
 ContextMenu::new("row").accessibility_label("Row").on_open_change(|open, _, _| …).child(row).items(items);
 ```
 
+A dropdown's rows take its trigger's control size (`Button::size`), a context menu's `Medium`; `.row_size(ControlSize)`
+picks another. A row is that size's height, at least `size.min_touch_target` while the last input is a touch.
+
 Items are data given on every render. A chosen row closes the menu, gives focus back, then runs its handler or
 dispatches its action (to `action_context`, else where focus went). `.open(bool)` makes a menu controlled;
 `on_open_change` reports user requests. An empty menu (nothing to choose) never opens: a context menu then lets the
@@ -46,13 +49,12 @@ rows say `has_popup: Menu`. The highlighted row is the tree's focus.
 ## Styling ([widgets-styling.md](widgets-styling.md))
 
 `Styled` on either menu styles every level's surface. `.part(MenuPart::…, |s| …)` and `.part_state(part, State::…, |s| …)`
-layer over the theme's look; `.motion(|m| …)` changes transitions, reduce motion still applies.
+layer over the theme's look; `.motion(|m| …)` changes transitions, reduce motion still applies. Slots: the dropdown's
+trigger (`Button`), a row's `leading` element and `content`.
 
 | Parts | States (precedence order) | `MenuMotion` (theme default) |
 |---|---|---|
 | `Surface`, `Item`, `ItemIcon`, `ItemLabel`, `ItemShortcut`, `Check`, `SubmenuIndicator`, `Separator`, `GroupLabel` | shared `State`: `Selected` (highlighted row), `Checked`, `Open` (submenu row), `Disabled` | `open` (`motion.open`), `close` (`motion.close`), `submenu` (`motion.open`), `highlight` (`motion.hover`) |
-
-Slots: the dropdown's trigger (`Button`), a row's `leading` element and `content`.
 
 ## Parity
 

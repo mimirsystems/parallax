@@ -7008,6 +7008,7 @@ pub fn parallax_widgets::menu::ContextMenu::on_open_change(self, impl core::ops:
 pub fn parallax_widgets::menu::ContextMenu::open(self, bool) -> Self
 pub fn parallax_widgets::menu::ContextMenu::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::ContextMenu::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::ContextMenu::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 pub struct parallax_widgets::menu::DropdownMenu
 impl parallax_widgets::menu::DropdownMenu
 pub fn parallax_widgets::menu::DropdownMenu::anchor(self, gpui::geometry::Anchor) -> Self
@@ -7033,6 +7034,7 @@ pub fn parallax_widgets::menu::DropdownMenu::on_open_change(self, impl core::ops
 pub fn parallax_widgets::menu::DropdownMenu::open(self, bool) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::DropdownMenu::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 pub struct parallax_widgets::menu::MenuItem
 impl parallax_widgets::menu::MenuItem
 pub fn parallax_widgets::menu::MenuItem::accessibility_id(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -7105,6 +7107,7 @@ pub fn parallax_widgets::menu::MenuBuilder::on_open_change(self, impl core::ops:
 pub fn parallax_widgets::menu::MenuBuilder::open(self, bool) -> Self
 pub fn parallax_widgets::menu::MenuBuilder::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::MenuBuilder::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::MenuBuilder::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 impl parallax_widgets::menu::MenuBuilder for parallax_widgets::menu::ContextMenu
 pub fn parallax_widgets::menu::ContextMenu::accessibility_id(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn parallax_widgets::menu::ContextMenu::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -7116,6 +7119,7 @@ pub fn parallax_widgets::menu::ContextMenu::on_open_change(self, impl core::ops:
 pub fn parallax_widgets::menu::ContextMenu::open(self, bool) -> Self
 pub fn parallax_widgets::menu::ContextMenu::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::ContextMenu::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::ContextMenu::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 impl parallax_widgets::menu::MenuBuilder for parallax_widgets::menu::DropdownMenu
 pub fn parallax_widgets::menu::DropdownMenu::accessibility_id(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -7127,6 +7131,7 @@ pub fn parallax_widgets::menu::DropdownMenu::on_open_change(self, impl core::ops
 pub fn parallax_widgets::menu::DropdownMenu::open(self, bool) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::DropdownMenu::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 impl parallax_widgets::menu::MenuBuilder for parallax_widgets::split_button::SplitButton
 pub fn parallax_widgets::split_button::SplitButton::accessibility_id(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn parallax_widgets::split_button::SplitButton::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -7138,6 +7143,7 @@ pub fn parallax_widgets::split_button::SplitButton::on_open_change(self, impl co
 pub fn parallax_widgets::split_button::SplitButton::open(self, bool) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::split_button::SplitButton::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 pub fn parallax_widgets::menu::shortcut_text(&gpui::platform::keystroke::Modifiers, &str, gpui::platform::platform_info::OperatingSystem) -> alloc::string::String
 pub mod parallax_widgets::navigation_drawer
 pub mod parallax_widgets::navigation_drawer::elastic
@@ -12440,6 +12446,7 @@ pub fn parallax_widgets::split_button::SplitButton::on_open_change(self, impl co
 pub fn parallax_widgets::split_button::SplitButton::open(self, bool) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::split_button::SplitButton::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 pub mod parallax_widgets::state_style
 #[non_exhaustive] pub enum parallax_widgets::state_style::State
 pub parallax_widgets::state_style::State::Busy
@@ -18552,6 +18559,7 @@ pub fn parallax_widgets::menu::ContextMenu::on_open_change(self, impl core::ops:
 pub fn parallax_widgets::menu::ContextMenu::open(self, bool) -> Self
 pub fn parallax_widgets::menu::ContextMenu::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::ContextMenu::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::ContextMenu::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 #[non_exhaustive] pub struct parallax_widgets::ControlMetrics
 pub parallax_widgets::ControlMetrics::gap: gpui::geometry::Pixels
 pub parallax_widgets::ControlMetrics::height: gpui::geometry::Pixels
@@ -18860,6 +18868,7 @@ pub fn parallax_widgets::menu::DropdownMenu::on_open_change(self, impl core::ops
 pub fn parallax_widgets::menu::DropdownMenu::open(self, bool) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::DropdownMenu::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 pub struct parallax_widgets::ElasticButtonGroup
 impl parallax_widgets::button_group::elastic::ElasticButtonGroup
 pub fn parallax_widgets::button_group::elastic::ElasticButtonGroup::metrics(self, parallax_widgets::button_group::elastic::GroupMetrics) -> Self
@@ -20675,6 +20684,7 @@ pub fn parallax_widgets::split_button::SplitButton::on_open_change(self, impl co
 pub fn parallax_widgets::split_button::SplitButton::open(self, bool) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::split_button::SplitButton::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 #[non_exhaustive] pub struct parallax_widgets::SplitTokens
 pub parallax_widgets::SplitTokens::hit_padding: gpui::geometry::Pixels
 pub parallax_widgets::SplitTokens::key_step: parallax_widgets::space::Space
@@ -21531,6 +21541,7 @@ pub fn parallax_widgets::MenuBuilder::on_open_change(self, impl core::ops::funct
 pub fn parallax_widgets::MenuBuilder::open(self, bool) -> Self
 pub fn parallax_widgets::MenuBuilder::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::MenuBuilder::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::MenuBuilder::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 impl parallax_widgets::menu::MenuBuilder for parallax_widgets::menu::ContextMenu
 pub fn parallax_widgets::menu::ContextMenu::accessibility_id(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn parallax_widgets::menu::ContextMenu::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -21542,6 +21553,7 @@ pub fn parallax_widgets::menu::ContextMenu::on_open_change(self, impl core::ops:
 pub fn parallax_widgets::menu::ContextMenu::open(self, bool) -> Self
 pub fn parallax_widgets::menu::ContextMenu::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::ContextMenu::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::ContextMenu::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 impl parallax_widgets::menu::MenuBuilder for parallax_widgets::menu::DropdownMenu
 pub fn parallax_widgets::menu::DropdownMenu::accessibility_id(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -21553,6 +21565,7 @@ pub fn parallax_widgets::menu::DropdownMenu::on_open_change(self, impl core::ops
 pub fn parallax_widgets::menu::DropdownMenu::open(self, bool) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::menu::DropdownMenu::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::menu::DropdownMenu::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 impl parallax_widgets::menu::MenuBuilder for parallax_widgets::split_button::SplitButton
 pub fn parallax_widgets::split_button::SplitButton::accessibility_id(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn parallax_widgets::split_button::SplitButton::accessibility_label(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -21564,6 +21577,7 @@ pub fn parallax_widgets::split_button::SplitButton::on_open_change(self, impl co
 pub fn parallax_widgets::split_button::SplitButton::open(self, bool) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part(self, parallax_widgets::menu::MenuPart, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
 pub fn parallax_widgets::split_button::SplitButton::part_state(self, parallax_widgets::menu::MenuPart, parallax_widgets::state_style::State, impl core::ops::function::FnOnce(parallax_widgets::state_style::StateStyle) -> parallax_widgets::state_style::StateStyle) -> Self
+pub fn parallax_widgets::split_button::SplitButton::row_size(self, parallax_widgets::theme_tokens::ControlSize) -> Self
 pub trait parallax_widgets::RootPlugin: gpui::element::Render + core::marker::Sized
 pub fn parallax_widgets::RootPlugin::decorate(&self, gpui::element::AnyElement, &parallax_widgets::root::Root, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn parallax_widgets::RootPlugin::has_open_layers(&self, &gpui::app::App) -> bool
