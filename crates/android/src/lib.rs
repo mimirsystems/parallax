@@ -341,6 +341,24 @@ pub fn commit_saved_file(window: &gpui::Window, path: &std::path::Path) -> Resul
     services::commit_saved_file(&*native_view::activity_window(window)?, path)
 }
 
+/// Starts the system document-tree picker (ACTION_OPEN_DOCUMENT_TREE) for `window`'s Activity.
+/// The selected `content://` tree URI is captured and can be read with [`take_picked_tree_uri`].
+///
+/// # Errors
+/// [`Error::Busy`] when another file prompt is already open; [`Error::NoActivityForWindow`] or
+/// [`Error::Jni`] when the Activity cannot be reached.
+#[cfg(target_os = "android")]
+pub fn start_open_document_tree(window: &gpui::Window) -> Result<(), Error> {
+    services::start_open_document_tree(&*native_view::activity_window(window)?)
+}
+
+/// Takes the last tree URI returned by [`start_open_document_tree`], if any.
+#[cfg(target_os = "android")]
+pub fn take_picked_tree_uri() -> Option<String> {
+    services::take_picked_tree_uri()
+}
+
+
 /// The Android platform for GPUI, bound to the Activity that loaded the app. Call it on the main thread, once,
 /// after `JNI_OnLoad`. Apps pick platforms through `parallax_platform::current_platform`, which routes Android here.
 /// parallax-android starts its own platform on the first surface, with the app's locales from the view; this entry

@@ -56,6 +56,7 @@ final class FilePicker
   // Expo's request code, and the next one for saving. Plugins pick their own.
   static final int OPEN_DOCUMENT_CODE = 4137;
   static final int CREATE_DOCUMENT_CODE = 4138;
+  static final int OPEN_DOCUMENT_TREE_CODE = 4139;
 
   /** The one prompt open: its Rust token and request code. */
   private static final class Pending {
@@ -103,6 +104,17 @@ final class FilePicker
       }
     }
     return start(token, intent, OPEN_DOCUMENT_CODE);
+  }
+
+  /** ACTION_OPEN_DOCUMENT_TREE; {@code false} while another prompt is open. */
+  boolean showOpenDocumentTree(int token) {
+    if (pending != null) {
+      return false;
+    }
+    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+    return start(token, intent, OPEN_DOCUMENT_TREE_CODE);
   }
 
   /** ACTION_CREATE_DOCUMENT; {@code false} while another prompt is open. */
@@ -164,10 +176,26 @@ final class FilePicker
       return true;
     }
     try {
-      String[] paths =
-          requestCode == OPEN_DOCUMENT_CODE
-              ? createPickFilesResult(data)
-              : new String[] {saveTarget(data.getData())};
+      String[] paths;
+      if (requestCode == OPEN_DOCUMENT_CODE) {
+        paths = createPickFilesResult(data);
+      } else if (requestCode == OPEN_DOCUMENT_TREE_CODE) {
+        Uri tree = data.getData();
+        if (tree == null) {
+          ParallaxSurfaceView.nativePathsResult(token, null, null);
+          return true;
+        }
+        final int flags = (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            & data.getFlags();
+        try {
+          activity.getContentResolver().takePersistableUriPermission(tree, flags);
+        } catch (RuntimeException ignored) {
+          // Some providers do not support persistable permissions.
+        }
+        paths = new String[] {tree.toString()};
+      } else {
+        paths = new String[] {saveTarget(data.getData())};
+      }
       ParallaxSurfaceView.nativePathsResult(token, paths, null);
     } catch (IOException | RuntimeException e) {
       Log.e(TAG, "file prompt failed", e);

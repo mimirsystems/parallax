@@ -28,6 +28,26 @@ use crate::{
 type PathsSender = oneshot::Sender<anyhow::Result<Option<Vec<PathBuf>>>>;
 type NewPathSender = oneshot::Sender<anyhow::Result<Option<PathBuf>>>;
 
+static TREE_URI: std::sync::OnceLock<std::sync::Mutex<Option<String>>> = std::sync::OnceLock::new();
+fn tree_uri_slot() -> &'static std::sync::Mutex<Option<String>> {
+    TREE_URI.get_or_init(|| std::sync::Mutex::new(None))
+}
+/// Takes a tree URI returned by ACTION_OPEN_DOCUMENT_TREE, if one was captured.
+pub fn take_picked_tree_uri() -> Option<String> {
+    tree_uri_slot().lock().ok().and_then(|mut slot| slot.take())
+}
+/// Clears any pending captured tree URI.
+pub fn clear_picked_tree_uri() {
+    if let Ok(mut slot) = tree_uri_slot().lock() {
+        *slot = None;
+    }
+}
+fn set_picked_tree_uri(uri: Option<String>) {
+    if let Ok(mut slot) = tree_uri_slot().lock() {
+        *slot = uri;
+    }
+}
+
 /// A request Java answers later, and where its answer goes.
 pub(crate) enum Request {
     Prompt {
@@ -189,6 +209,7 @@ pub(crate) enum FilePrompt<'a> {
 enum Ask<'a> {
     Open { multiple: bool },
     Save { suggested_name: Option<&'a str> },
+    Tree,
 }
 
 /// `Platform::prompt_for_paths` / `prompt_for_new_path` on the newest Activity: the storage access framework, through
@@ -236,6 +257,12 @@ pub(crate) fn prompt_for_file(shell: &Shell, prompt: FilePrompt, filters: &[Stri
                                 ],
                             )
                         }
+                        Ask::Tree => env.call_method(
+                            picker,
+                            "showOpenDocumentTree",
+                            "(I)Z",
+                            &[JValue::Int(token)],
+                        )
                     }?
                     .z()
                 },
@@ -245,6 +272,61 @@ pub(crate) fn prompt_for_file(shell: &Shell, prompt: FilePrompt, filters: &[Stri
         Ok(true) => {}
         Ok(false) => send_paths(shell, token, Err(Error::Busy("a file prompt").into())),
         Err(error) => send_paths(shell, token, Err(error.into())),
+    }
+}
+
+/// Opens ACTION_OPEN_DOCUMENT_TREE through the Activity's `FilePicker`.
+/// The result is delivered as a single URI string path (content://...) or cancel.
+pub(crate) fn prompt_for_tree(shell: &Shell, answer: PathsSender) {
+    let token = shell.requests.open(Request::Paths(answer));
+    let shown = shell
+        .newest_window()
+        .ok_or(Error::NoActivityForWindow)
+        .and_then(|window| {
+            call_module(
+                &window,
+                "filePicker",
+                "Lio/github/xuckless/parallax/FilePicker;",
+                |env, picker| {
+                    env.call_method(
+                        picker,
+                        "showOpenDocumentTree",
+                        "(I)Z",
+                        &[JValue::Int(token)],
+                    )?
+                    .z()
+                },
+            )
+        });
+    match shown {
+        Ok(true) => {}
+        Ok(false) => send_paths(shell, token, Err(Error::Busy("a file prompt").into())),
+        Err(error) => send_paths(shell, token, Err(error.into())),
+    }
+}
+
+/// Starts ACTION_OPEN_DOCUMENT_TREE on the window's Activity. The selected tree URI is
+/// stored globally and can be retrieved with [`take_picked_tree_uri()`].
+pub(crate) fn start_open_document_tree(window: &ActivityWindow) -> Result<(), Error> {
+    clear_picked_tree_uri();
+    let started = call_module(
+        window,
+        "filePicker",
+        "Lio/github/xuckless/parallax/FilePicker;",
+        |env, picker| {
+            env.call_method(
+                picker,
+                "showOpenDocumentTree",
+                "(I)Z",
+                &[JValue::Int(-1)],
+            )?
+            .z()
+        },
+    )?;
+    if started {
+        Ok(())
+    } else {
+        Err(Error::Busy("a file prompt"))
     }
 }
 
@@ -298,12 +380,21 @@ pub(crate) fn dialog_result(shell: &Shell, token: jint, action: &str, which: jin
 }
 
 /// `nativePathsResult`: the file prompt opened under `token` was answered with `paths`, a cancel (`None`) or Java's
-/// error message.
+/// error message. Token -1 is reserved for the tree-URI picker and is stored globally.
 pub(crate) fn paths_result(
     shell: &Shell,
     token: jint,
     paths: Result<Option<Vec<PathBuf>>, String>,
 ) {
+    if token == -1 {
+        let uri = paths
+            .ok()
+            .flatten()
+            .and_then(|mut v| v.pop())
+            .map(|p| p.to_string_lossy().into_owned());
+        set_picked_tree_uri(uri);
+        return;
+    }
     send_paths(
         shell,
         token,
